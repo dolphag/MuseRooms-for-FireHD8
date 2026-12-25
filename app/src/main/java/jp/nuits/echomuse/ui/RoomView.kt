@@ -310,7 +310,7 @@ class RoomView(context: Context) : FrameLayout(context) {
 
     private fun releaseFreeze() {
         if (freeze.visibility != View.VISIBLE) return
-        freeze.animate().alpha(0f).setDuration(450).withEndAction {
+        freeze.animate().alpha(0f).setDuration(700).setInterpolator(android.view.animation.AccelerateDecelerateInterpolator()).withEndAction {
             freeze.visibility = View.GONE
             freeze.setImageDrawable(null)
         }.start()

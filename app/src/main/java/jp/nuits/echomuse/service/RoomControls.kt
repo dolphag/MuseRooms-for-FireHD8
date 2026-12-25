@@ -76,6 +76,13 @@ object RoomControls {
     fun actionFile(name: String): File? =
         dir?.let { File(it, "actions") }?.listFiles()?.firstOrNull { it.nameWithoutExtension == name }
 
+    /** Plays a saved action from an adb broadcast, for checking the screen without Muse. */
+    fun playLocally(name: String): String {
+        val file = actionFile(name.lowercase()) ?: return "ERROR: no action named $name"
+        _cues.tryEmit(RoomCue.Act(name.lowercase(), file))
+        return "OK: playing $name"
+    }
+
     private fun actionsDir() = dir?.let { File(it, "actions") } ?: throw CommandFailure("unavailable", "device unavailable")
     private fun actionNames() = actionsDir().listFiles()?.map { it.nameWithoutExtension }?.sorted() ?: emptyList()
 

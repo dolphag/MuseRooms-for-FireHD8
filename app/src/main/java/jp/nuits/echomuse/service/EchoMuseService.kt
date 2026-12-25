@@ -851,6 +851,8 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
                     transcriptText = s(R.string.preview_transcript, "Good morning. It's sunny today with a high of 14°C. You have a design review scheduled at 10:00 AM. Are there any notes or items you'd like to prepare?"),
                 )
             }
+            "thinking" -> _state.update { it.copy(callPhase = CallPhase.THINKING, transcriptText = "") }
+            "connecting" -> _state.update { it.copy(callPhase = CallPhase.CONNECTING, transcriptText = "") }
             "listening" -> _state.update {
                 it.copy(
                     callPhase = CallPhase.LISTENING,
@@ -2757,6 +2759,11 @@ class AdminCommandReceiver : BroadcastReceiver() {
                 EchoMuseRuntime.setWakeWordEnabled(next)
                 resultCode = 0
                 resultData = "OK: wakeWordEnabled=$next"
+            }
+            "jp.nuits.echomuse.ACTION_SCENE_ACTION" -> {
+                val name = intent.getStringExtra("name") ?: ""
+                resultData = RoomControls.playLocally(name)
+                resultCode = if (resultData.startsWith("OK")) 0 else 1
             }
             "jp.nuits.echomuse.ACTION_PREVIEW_UI" -> {
                 val mode = intent.getStringExtra("mode") ?: "reset"
