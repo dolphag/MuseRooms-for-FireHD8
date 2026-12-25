@@ -67,6 +67,12 @@ class DeviceControlsTest {
                 "media.next",
                 "media.previous",
                 "media.now_playing",
+                "display.set_scene",
+                "display.clear_scene",
+                "scene.add_action",
+                "scene.action",
+                "scene.list",
+                "scene.remove_action",
             ),
             names,
         )

@@ -70,6 +70,9 @@ import jp.nuits.echomuse.service.CommandPermissions
 import jp.nuits.echomuse.service.EchoMuseRuntime
 import jp.nuits.echomuse.service.EchoMuseService
 import jp.nuits.echomuse.service.EchoMuseUiState
+import jp.nuits.echomuse.service.RoomControls
+import jp.nuits.echomuse.service.RoomCue
+import jp.nuits.echomuse.service.SceneKind
 import jp.nuits.echomuse.service.ErrorSeverity
 import jp.nuits.echomuse.service.MediaAccessService
 import jp.nuits.echomuse.service.ScreenStage
@@ -267,20 +270,19 @@ class MainActivity : Activity() {
 
     private lateinit var micState: TextView
     private lateinit var talk: TextView
-    private lateinit var walk: StandbyMotion
+    private lateinit var room: RoomView
+    private val fadeTargets = HashMap<View, Boolean>()
+    private var chromeDrift = 0
     private lateinit var clockTextView: TextView
     private lateinit var dateTextView: TextView
     private lateinit var pinnedNoticeView: TextView
     private lateinit var standbyNightBtn: TextView
-    private lateinit var standbyPrimaryCard: FrameLayout
-    private lateinit var standbyAvatarImage: ImageView
-    private lateinit var standbyAvatarVideo: TextureView
-    private lateinit var standbyPrimaryTitle: TextView
 
     private lateinit var callHeaderText: TextView
     private lateinit var callLiveVideoView: TextureView
     private lateinit var callLiveVideoCover: View
     private lateinit var callAvatarImage: ImageView
+    private lateinit var callBodyFrame: FrameLayout
     private lateinit var stageVisualizer: StageVisualizerView
     private lateinit var captionScrollView: ScrollView
     private lateinit var captionTextView: TextView
@@ -291,11 +293,6 @@ class MainActivity : Activity() {
 
     private var loadedStillKey: String? = null
     private var loadedStillBitmap: Bitmap? = null
-    private lateinit var callAvatarVideo: TextureView
-    private var clipPlayer: MediaPlayer? = null
-    private var clipTarget: TextureView? = null
-    private var playingClip: File? = null
-    private var playingAssets: AvatarAssets? = null
     private var resumed = false
     private var callLiveSurface: Surface? = null
     private var lastLiveVideoW: Int = 0
@@ -349,12 +346,26 @@ class MainActivity : Activity() {
                 renderState(st)
             }
         }
+        uiScope.launch {
+            RoomControls.background.collect { bg ->
+                room.setScene(bg.file, bg.kind == SceneKind.VIDEO, bg.kind == SceneKind.HTML)
+                renderState(EchoMuseRuntime.state.value)
+            }
+        }
+        uiScope.launch {
+            RoomControls.cues.collect { cue ->
+                lastInteractionMs = SystemClock.elapsedRealtime()
+                if (autoDimmed) restoreFromAutoDim()
+                when (cue) {
+                    is RoomCue.Act -> if (!room.sendAction(cue.name)) cue.file?.let { room.playAction(it) }
+                }
+            }
+        }
         clockJob = uiScope.launch {
             while (isActive) {
                 updateClockText()
                 autoDimTick()
-                walk.tick(standbyContainer.isShown && hasWindowFocus() && settingsOverlay.visibility != View.VISIBLE,
-                    EchoMuseRuntime.state.value.nightDimEnabled)
+                driftChrome()
                 delay(1000L)
             }
         }
@@ -476,12 +487,11 @@ class MainActivity : Activity() {
         EchoMuseRuntime.commandPermissions.openSettings = null
         resumed = false
         super.onPause()
-        walk.stop()
-        releaseClip()
+        room.setActive(false)
     }
 
     override fun onDestroy() {
-        releaseClip()
+        room.setActive(false)
         EchoMuseRuntime.attachVideoSurface(null)
         callLiveSurface?.release()
         callLiveSurface = null
@@ -525,6 +535,17 @@ class MainActivity : Activity() {
         rootFrame = FrameLayout(this).apply {
             setBackgroundColor(0xFF11172E.toInt())
         }
+        // Tapping anywhere on the scene (outside the buttons) starts a call.
+        room = RoomView(this).apply {
+            setOnClickListener {
+                val st = EchoMuseRuntime.state.value
+                if (st.effectiveStage == ScreenStage.STANDBY && st.errorSeverity == ErrorSeverity.NONE &&
+                    !st.hardwareMicMuted) {
+                    EchoMuseRuntime.startVoiceCall()
+                }
+            }
+        }
+        rootFrame.addView(room, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
 
         standbyContainer = buildStandbyLayout()
         callContainer = buildCallLayout()
@@ -604,12 +625,7 @@ class MainActivity : Activity() {
             }
             return true
         }
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) walk.touch(true)
-        val handled = super.dispatchTouchEvent(event)
-        if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
-            walk.touch(false)
-        }
-        return handled
+        return super.dispatchTouchEvent(event)
     }
 
     private fun buildSuspendedLayout() = FrameLayout(this).apply {
@@ -634,97 +650,87 @@ class MainActivity : Activity() {
         place(label(getString(R.string.suspended_footer), 24), 0, 383, 960, 48)
     }
 
+    // The room (RoomView) sits behind this; standby only adds the clock and a few quiet controls.
     private fun buildStandbyLayout() = FrameLayout(this).apply {
-        val lake = ImageView(context).apply {
-            setImageResource(R.drawable.lake)
-            scaleType = ImageView.ScaleType.FIT_XY
-            translationX = 55f
+        fun TextView.soften() = setShadowLayer(14f, 0f, 2f, 0x73000000)
+        clockTextView = label("", 128).apply {
+            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+            letterSpacing = -0.03f
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            soften()
         }
-        place(lake, -67, -34, 1094, 548)
-        val shade = View(context).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(0x000A1536, 0x9E0A1536.toInt(), 0xBB0B1639.toInt()))
-            alpha = 0f
+        place(clockTextView, 40, 22, 520, 140)
+        dateTextView = label("", 26).apply {
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            soften()
         }
-        place(shade, 240, 0, 720, 480)
-        val panel = FrameLayout(context).apply { clipChildren = false }
-        addView(panel, MATCH_PARENT, MATCH_PARENT)
-        val brand = LinearLayout(context).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            chatLabel = label(headerTitle(), 24, true).apply {
-                icon(R.drawable.ic_wave, 34, mint)
-                gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-            }
-            addView(chatLabel, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
-            micState = label("", 17, true).apply { setPadding(12, 0, 0, 0) }
-            addView(micState)
+        place(dateTextView, 48, 158, 500, 40)
+        pinnedNoticeView = label("", 19).apply {
+            gravity = Gravity.START or Gravity.TOP
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+            soften()
         }
-        panel.place(brand, 40, 28, 310, 54)
+        place(pinnedNoticeView, 48, 204, 520, 56)
+        talk = label("", 21, true).apply {
+            maxLines = 2
+            visibility = View.GONE
+        }
+        place(talk, 48, 262, 440, 64)
+        chatLabel = label("", 20, true).apply {
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            soften()
+        }
+        place(chatLabel, 470, 28, 250, 54)
+        micState = label("", 17, true).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
+        place(micState, 600, 82, 320, 40)
         standbyNightBtn = roundButton(R.drawable.ic_moon, getString(R.string.cd_night_mode)) { EchoMuseRuntime.toggleNightDim() }
-        panel.place(standbyNightBtn, 356, 28, 54, 54)
+        place(standbyNightBtn, 800, 28, 54, 54)
         val gear = roundButton(R.drawable.ic_gear, getString(R.string.cd_settings)) {
-            walk.stop()
             renderSettings(EchoMuseRuntime.state.value)
             settingsOverlay.visibility = View.VISIBLE
         }
-        panel.place(gear, 424, 28, 54, 54)
-        val clock = FrameLayout(context).apply {
-            clockTextView = label("", 144).apply {
-                typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
-                letterSpacing = -0.04f
-                gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            }
-            place(clockTextView, 0, 0, 420, 170)
-            dateTextView = label("", 26).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL }
-            place(dateTextView, 9, 157, 410, 42)
-            pinnedNoticeView = label("", 17).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL }
-            place(pinnedNoticeView, 9, 200, 426, 56)
-        }
-        panel.place(clock, 35, 105, 440, 256)
-        clock.pivotY = 105f
-        clock.pivotX = 172f
-        val portrait = FrameLayout(context).apply {
-            background = roundedBg(0x17FFFFFF, 224f)
-        }
-        panel.place(portrait, 496, 16, 448, 448)
-        val rim = View(context).apply { background = roundedBg(0x75FFFFFF, 214f) }
-        portrait.place(rim, 10, 10, 428, 428)
-        standbyPrimaryCard = object : FrameLayout(context) {
-            override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-                if (event.actionMasked == MotionEvent.ACTION_DOWN &&
-                    kotlin.math.hypot(event.x - width / 2f, event.y - height / 2f) > width / 2f) return false
-                return super.dispatchTouchEvent(event)
-            }
-        }.apply {
-            background = roundedBg(Color.WHITE, 210f)
-            outlineProvider = roundedOutline(210f)
-            clipToOutline = true
-            contentDescription = getString(R.string.cd_talk_with_muse)
-        }
-        portrait.place(standbyPrimaryCard, 14, 14, 420, 420)
-        standbyAvatarImage = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
-        standbyPrimaryCard.place(standbyAvatarImage, 19, 38, 382, 382)
-        standbyAvatarVideo = avatarVideo()
-        standbyPrimaryCard.place(standbyAvatarVideo, 19, 38, 382, 382)
-        standbyPrimaryTitle = label("", 23, true).apply {
-            setTextColor(ink)
-            setPadding(44, 0, 44, 0)
-        }
-        standbyPrimaryCard.addView(standbyPrimaryTitle, MATCH_PARENT, MATCH_PARENT)
-        talk = label("", 25, true).apply {
-            setTextColor(ink)
-            maxLines = 1
-            setOnClickListener { standbyPrimaryCard.performClick() }
-        }
-        panel.place(talk, 40, 372, 438, 74)
-        walk = StandbyMotion(panel, lake, shade, portrait, clock, talk, listOf(gear, standbyNightBtn, brand))
+        place(gear, 866, 28, 54, 54)
     }
 
+    /** Nudges the clock and buttons by a few pixels each minute so nothing burns in. */
+    private fun driftChrome() {
+        if (System.currentTimeMillis() / 1000 % 60 != 0L) return
+        val shifts = listOf(0f to 0f, 3f to -2f, -2f to 3f, 2f to 2f, -3f to -3f)
+        chromeDrift = (chromeDrift + 1) % shifts.size
+        val (x, y) = shifts[chromeDrift]
+        standbyContainer.translationX = x
+        dateTextView.animate().translationY(y).setDuration(2000).start()
+        clockTextView.animate().translationY(y).setDuration(2000).start()
+    }
+
+    /** Fades [this] in or out once per change of target, like a polished product would. */
+    private fun View.fadeTo(show: Boolean, ms: Long = 420L, rise: Float = 0f) {
+        if (fadeTargets[this] == show && (visibility == View.VISIBLE) == show) return
+        fadeTargets[this] = show
+        animate().cancel()
+        if (show) {
+            if (visibility != View.VISIBLE) {
+                alpha = 0f
+                translationY = rise
+                visibility = View.VISIBLE
+            }
+            animate().alpha(1f).translationY(0f).setDuration(ms)
+                .setInterpolator(android.view.animation.DecelerateInterpolator(1.5f)).withEndAction(null).start()
+        } else if (visibility == View.VISIBLE) {
+            animate().alpha(0f).translationY(-rise).setDuration(ms * 2 / 3)
+                .setInterpolator(android.view.animation.AccelerateInterpolator())
+                .withEndAction { visibility = View.GONE; translationY = 0f }.start()
+        }
+    }
+
+    // The call sits on top of the room: Muse stays at the left, and a soft gradient carries the captions.
     private fun buildCallLayout() = FrameLayout(this).apply {
         visibility = View.GONE
-        setBackgroundColor(0xFF11172E.toInt())
+        background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(0x000B1020, 0x260B1020, 0xB30B1020.toInt(), 0xD90B1020.toInt()))
         callName = label("", 24, true).apply {
             gravity = Gravity.CENTER_VERTICAL
             maxLines = 1
@@ -745,9 +751,10 @@ class MainActivity : Activity() {
             setGradientCenter(.65f, .28f)
             colors = intArrayOf(0xFFD3FFF7.toInt(), 0xFF47C9D6.toInt(), 0xFF6158C7.toInt(), 0xFFFFABAF.toInt())
         }
-        val callBodyFrame = FrameLayout(context).apply {
+        callBodyFrame = FrameLayout(context).apply {
             outlineProvider = roundedOutline(210f)
             clipToOutline = true
+            visibility = View.GONE
         }
         place(callBodyFrame, 30, 30, 420, 420)
         callLiveVideoView = TextureView(context).apply {
@@ -789,8 +796,6 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.WHITE)
         }
         callBodyFrame.place(callAvatarImage, 19, 38, 382, 382)
-        callAvatarVideo = avatarVideo()
-        callBodyFrame.place(callAvatarVideo, 19, 38, 382, 382)
         stageVisualizer = StageVisualizerView(context).apply { background = orb }
         callBodyFrame.addView(stageVisualizer, MATCH_PARENT, MATCH_PARENT)
         callHeaderText = label("", 23, true).apply {
@@ -1200,18 +1205,33 @@ class MainActivity : Activity() {
         perimeterView.setCountdown(if (sig == PerimeterFrameView.SignalMode.LISTENING) st.hangupSeconds else 0)
 
         val showSuspended = stage == ScreenStage.STANDBY && st.suspendedVmId != null
-        suspendedPanel.visibility = if (showSuspended) View.VISIBLE else View.GONE
-        standbyContainer.visibility = if (stage == ScreenStage.STANDBY && !showSuspended) View.VISIBLE else View.GONE
-        callContainer.visibility = if (stage == ScreenStage.CALL) View.VISIBLE else View.GONE
-        setupContainer.visibility = if (stage == ScreenStage.SETUP) View.VISIBLE else View.GONE
+        suspendedPanel.fadeTo(showSuspended)
+        standbyContainer.fadeTo(stage == ScreenStage.STANDBY && !showSuspended, rise = 12f)
+        callContainer.fadeTo(stage == ScreenStage.CALL, ms = 520L)
+        setupContainer.fadeTo(stage == ScreenStage.SETUP)
 
-        if (stage != ScreenStage.STANDBY || showSuspended) walk.stop()
-        // Live H.264 and avatar clips share the hardware decoder, so release the clip first.
-        if (stage == ScreenStage.SETUP || (stage == ScreenStage.CALL && st.videoCallEnabled)) releaseClip()
         ensureStillBitmapLoaded(st.avatarAssets)
+        // Live H.264 and avatar clips share the hardware decoder, so the room steps aside for live video.
+        val liveCall = stage == ScreenStage.CALL && st.videoCallEnabled
+        val roomShown = stage != ScreenStage.SETUP && !showSuspended
+        room.setActive(resumed && roomShown && !liveCall)
+        room.setCall(stage == ScreenStage.CALL)
+        room.sendState(when (st.callPhase) {
+            CallPhase.IDLE -> "idle"
+            CallPhase.CONNECTING, CallPhase.WAKING_VM -> "connecting"
+            CallPhase.LISTENING -> "listening"
+            CallPhase.THINKING -> "thinking"
+            CallPhase.SPEAKING -> "speaking"
+        })
+        val assets = st.avatarAssets
+        room.setAvatar(loadedStillBitmap, when (st.callPhase) {
+            CallPhase.CONNECTING, CallPhase.WAKING_VM -> assets.wakingClip ?: assets.idleClip
+            CallPhase.THINKING -> assets.workingClip ?: assets.idleClip
+            else -> assets.idleClip
+        })
 
         when (stage) {
-            ScreenStage.STANDBY -> if (!showSuspended) renderStandby(st) else releaseClip()
+            ScreenStage.STANDBY -> if (!showSuspended) renderStandby(st)
             ScreenStage.CALL -> renderCall(st)
             ScreenStage.SETUP -> renderSetup(st)
         }
@@ -1227,29 +1247,43 @@ class MainActivity : Activity() {
         if (chatLabel.text != label) chatLabel.text = label
         val muted = st.hardwareMicMuted
         val blocked = muted && st.errorSeverity == ErrorSeverity.NONE
-        standbyPrimaryCard.isEnabled = !blocked
-        talk.isEnabled = !blocked
-        val action = when (st.errorSeverity) {
-            ErrorSeverity.AUTH_REQUIRED -> getString(R.string.standby_action_repair)
-            ErrorSeverity.NETWORK_WARNING -> getString(R.string.standby_action_reconnect)
-            else -> if (blocked) getString(R.string.standby_action_unmute_top) else getString(R.string.standby_action_tap_to_talk)
+        val hasAvatar = st.errorSeverity == ErrorSeverity.NONE && st.avatarAssets.hasAnyMedia
+        // Tapping Muse starts a call, so the pill only appears when something needs attention.
+        val notice = when {
+            st.errorSeverity == ErrorSeverity.AUTH_REQUIRED -> st.errorMessage.ifEmpty { getString(R.string.standby_action_repair) }
+            st.errorSeverity == ErrorSeverity.NETWORK_WARNING -> getString(R.string.standby_action_reconnect)
+            blocked -> getString(R.string.standby_action_unmute_top)
+            !hasAvatar -> getString(R.string.standby_action_tap_to_talk)
+            else -> ""
         }
-        if (talk.text != action) {
-            talk.text = action
-            val inset = if (blocked || st.errorSeverity != ErrorSeverity.NONE) 16 else 96
-            talk.setPadding(inset, 0, inset, 0)
-            talk.background = roundedBg(if (blocked) 0x20FFFFFF else mint, 37f)
-            talk.setTextColor(if (blocked) Color.WHITE else ink)
-            if (blocked || st.errorSeverity != ErrorSeverity.NONE) talk.setCompoundDrawables(null, null, null, null)
-            else talk.icon(R.drawable.ic_mic, 30, ink)
+        if (talk.text != notice) {
+            talk.text = notice
+            talk.setPadding(28, 0, 28, 0)
+            val calm = blocked
+            talk.background = roundedBg(if (calm) 0x33000000 else mint, 32f, if (calm) 0x40FFFFFF else 0, if (calm) 1 else 0)
+            talk.setTextColor(if (calm) Color.WHITE else ink)
+            if (!hasAvatar && st.errorSeverity == ErrorSeverity.NONE && !blocked) talk.icon(R.drawable.ic_mic, 28, ink)
+            else talk.setCompoundDrawables(null, null, null, null)
         }
+        talk.fadeTo(notice.isNotEmpty(), rise = 8f)
+        talk.setOnClickListener {
+            when (st.errorSeverity) {
+                ErrorSeverity.AUTH_REQUIRED -> EchoMuseRuntime.openSetupStep(2)
+                ErrorSeverity.NETWORK_WARNING -> EchoMuseRuntime.reconnectNow()
+                else -> if (!blocked) EchoMuseRuntime.startVoiceCall()
+            }
+        }
+        talk.setOnLongClickListener(if (st.errorSeverity == ErrorSeverity.NETWORK_WARNING) View.OnLongClickListener {
+            startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
+            true
+        } else null)
         if (micState.tag != muted) {
             micState.tag = muted
             micState.text = if (muted) getString(R.string.standby_mic_off) else ""
             micState.contentDescription = if (muted) getString(R.string.cd_mic_off) else getString(R.string.cd_mic_on)
             micState.setTextColor(0xFFFF949A.toInt())
-            micState.icon(if (muted) R.drawable.ic_muted else R.drawable.ic_mic, 25,
-                if (muted) 0xFFFF949A.toInt() else mint)
+            if (muted) micState.icon(R.drawable.ic_muted, 25, 0xFFFF949A.toInt())
+            else micState.setCompoundDrawables(null, null, null, null)
         }
         if (standbyNightBtn.tag != st.nightDimEnabled) {
             standbyNightBtn.tag = st.nightDimEnabled
@@ -1257,41 +1291,6 @@ class MainActivity : Activity() {
             standbyNightBtn.contentDescription = if (st.nightDimEnabled) getString(R.string.cd_normal_brightness) else getString(R.string.cd_night_mode)
         }
         pinnedNoticeView.text = st.pinnedNotice.ifEmpty { if (!st.linkConnected) st.linkStatusText else "" }
-        val hasAvatar = st.errorSeverity == ErrorSeverity.NONE && st.avatarAssets.hasAnyMedia
-        standbyPrimaryTitle.visibility = if (hasAvatar) View.GONE else View.VISIBLE
-        if (hasAvatar) {
-            if (loadedStillBitmap != null) {
-                standbyAvatarImage.setImageBitmap(loadedStillBitmap)
-                standbyAvatarImage.visibility = View.VISIBLE
-            } else {
-                standbyAvatarImage.visibility = View.GONE
-            }
-            showClip(standbyAvatarVideo, st.avatarAssets.idleClip, st.avatarAssets)
-            standbyPrimaryCard.setOnClickListener {
-                EchoMuseRuntime.startVoiceCall()
-            }
-            standbyPrimaryCard.setOnLongClickListener(null)
-        } else {
-            releaseClip()
-            standbyAvatarVideo.visibility = View.GONE
-            standbyAvatarImage.visibility = View.GONE
-            standbyPrimaryTitle.text = st.errorMessage.ifEmpty { st.museName } +
-                if (st.errorSeverity == ErrorSeverity.NETWORK_WARNING) getString(R.string.standby_long_press_wifi) else ""
-            standbyPrimaryCard.setOnClickListener {
-                when (st.errorSeverity) {
-                    ErrorSeverity.AUTH_REQUIRED -> EchoMuseRuntime.openSetupStep(2)
-                    ErrorSeverity.NETWORK_WARNING -> EchoMuseRuntime.reconnectNow()
-                    else -> EchoMuseRuntime.startVoiceCall()
-                }
-            }
-            standbyPrimaryCard.setOnLongClickListener(null)
-            if (st.errorSeverity == ErrorSeverity.NETWORK_WARNING) {
-                standbyPrimaryCard.setOnLongClickListener {
-                    startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
-                    true
-                }
-            }
-        }
     }
 
     private fun renderCall(st: EchoMuseUiState) {
@@ -1321,17 +1320,15 @@ class MainActivity : Activity() {
             lastLiveVideoH = st.liveVideoHeight
             applyAspectFitMatrix(callLiveVideoView, lastLiveVideoW, lastLiveVideoH)
         }
-        val assets = st.avatarAssets
-        val clip = if (st.videoCallEnabled) null else when (st.callPhase) {
-            CallPhase.CONNECTING, CallPhase.WAKING_VM -> assets.wakingClip
-            CallPhase.THINKING -> assets.workingClip
-            else -> assets.idleClip
-        }
-        showClip(callAvatarVideo, clip, assets)
+        // In a voice call Muse is the figure in the room; the round frame is only for live video
+        // or when there is no avatar to show.
+        val inRoom = !st.videoCallEnabled && (room.hasScene ||
+            (st.errorSeverity == ErrorSeverity.NONE && st.avatarAssets.hasAnyMedia))
+        callBodyFrame.fadeTo(!inRoom)
         val still = !live && loadedStillBitmap != null
         if (still) callAvatarImage.setImageBitmap(loadedStillBitmap)
         callAvatarImage.visibility = if (still) View.VISIBLE else View.GONE
-        val visualize = !live && !still && clip == null
+        val visualize = !inRoom && !live && !still
         stageVisualizer.visibility = if (visualize) View.VISIBLE else View.GONE
         if (visualize) stageVisualizer.updateState(st.callPhase, st.micRms)
         val transcript = st.transcriptText.ifBlank {
@@ -1467,72 +1464,6 @@ class MainActivity : Activity() {
         } else {
             null
         }
-    }
-
-    private fun avatarVideo() = TextureView(this).apply {
-        visibility = View.GONE
-        isOpaque = false
-        val view = this
-        surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-            override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
-                if (resumed && view.isShown) renderState(EchoMuseRuntime.state.value)
-            }
-
-            override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {
-                if (view === clipTarget) clipPlayer?.let { applyAspectFitMatrix(view, it.videoWidth, it.videoHeight) }
-            }
-
-            override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
-                if (view === clipTarget) releaseClip()
-                return true
-            }
-
-            override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
-        }
-    }
-
-    private fun showClip(view: TextureView, file: File?, assets: AvatarAssets) {
-        view.visibility = if (file == null) View.GONE else View.VISIBLE
-        if (view === clipTarget && playingClip == file && playingAssets == assets) return
-        releaseClip()
-        if (!resumed || file == null) return
-        val texture = view.surfaceTexture ?: return
-        val player = MediaPlayer()
-        clipPlayer = player
-        clipTarget = view
-        playingClip = file
-        playingAssets = assets
-        try {
-            player.setDataSource(file.absolutePath)
-            val surface = Surface(texture)
-            try {
-                player.setSurface(surface)
-            } finally {
-                surface.release()
-            }
-            player.setVolume(0f, 0f)
-            player.isLooping = true
-            player.setOnVideoSizeChangedListener { mp, w, h ->
-                if (mp === clipPlayer) applyAspectFitMatrix(view, w, h)
-            }
-            player.setOnPreparedListener { if (it === clipPlayer) it.start() }
-            player.setOnErrorListener { mp, _, _ ->
-                if (mp === clipPlayer) releaseClip()
-                true
-            }
-            player.prepareAsync()
-        } catch (_: Exception) {
-            releaseClip()
-        }
-    }
-
-    private fun releaseClip() {
-        val player = clipPlayer
-        clipPlayer = null
-        clipTarget = null
-        playingClip = null
-        playingAssets = null
-        player?.release()
     }
 
     private fun applyAspectFitMatrix(view: TextureView, videoW: Int, videoH: Int) {

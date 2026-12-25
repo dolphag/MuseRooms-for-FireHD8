@@ -1,0 +1,300 @@
+package jp.nuits.echomuse.service
+
+import android.content.Context
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
+import java.io.ByteArrayOutputStream
+import java.io.File
+import jp.nuits.muse.protocol.Command
+import jp.nuits.muse.protocol.CommandFailure
+import jp.nuits.muse.protocol.JsonType
+import jp.nuits.muse.protocol.LinkSession
+import jp.nuits.muse.protocol.NoiseHeader
+import jp.nuits.muse.protocol.Parameter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+
+/** What Muse asked the scene to do; the screen plays it when it can. */
+sealed class RoomCue {
+    /** A saved action clip to play once ([file]), or for an HTML scene just the [name] event. */
+    data class Act(val name: String, val file: File?) : RoomCue()
+}
+
+enum class SceneKind { IMAGE, VIDEO, HTML }
+
+data class RoomBackground(val file: File? = null, val kind: SceneKind = SceneKind.IMAGE, val stamp: Long = 0L) {
+    val video: Boolean get() = kind == SceneKind.VIDEO
+}
+
+/**
+ * The standby scene, made entirely by Muse: a picture, a looping video, or a three.js
+ * (HTML) page saved on the Muse VM, plus short action clips Muse made for video scenes.
+ */
+object RoomControls {
+    private const val CHUNK = 64 * 1024
+    private const val MAX_IMAGE = 8 * 1024 * 1024
+    private const val MAX_VIDEO = 24 * 1024 * 1024
+    private const val MAX_HTML = 8 * 1024 * 1024
+    private const val MAX_ACTIONS = 16
+    private val IMAGE_EXT = setOf("png", "jpg", "jpeg", "webp")
+    private val VIDEO_EXT = setOf("mp4", "m4v", "webm", "3gp")
+    private val HTML_EXT = setOf("html", "htm")
+    private val ACTION_NAME = Regex("[a-z0-9_-]{1,32}")
+    private val CONTENT_RANGE = Regex("bytes (\\d+)-(\\d+)/(\\d+)")
+
+    private val _background = MutableStateFlow(RoomBackground())
+    val background: StateFlow<RoomBackground> = _background
+    private val _cues = MutableSharedFlow<RoomCue>(extraBufferCapacity = 16)
+    val cues: SharedFlow<RoomCue> = _cues
+    private val downloading = Mutex()
+    private var dir: File? = null
+
+    private fun kindOf(ext: String) = when (ext.lowercase()) {
+        in VIDEO_EXT -> SceneKind.VIDEO
+        in HTML_EXT -> SceneKind.HTML
+        in IMAGE_EXT -> SceneKind.IMAGE
+        else -> null
+    }
+
+    fun load(ctx: Context) {
+        val d = File(ctx.filesDir, "room").also { it.mkdirs() }
+        File(d, "actions").mkdirs()
+        dir = d
+        val file = d.listFiles()?.filter { it.name.startsWith("background.") }?.maxByOrNull { it.lastModified() }
+        val kind = file?.let { kindOf(it.extension) }
+        _background.value = if (file == null || kind == null) RoomBackground() else RoomBackground(file, kind, file.lastModified())
+    }
+
+    private fun actionsDir() = dir?.let { File(it, "actions") } ?: throw CommandFailure("unavailable", "device unavailable")
+    private fun actionNames() = actionsDir().listFiles()?.map { it.nameWithoutExtension }?.sorted() ?: emptyList()
+
+    /** Commands for the scene; [guard] throws when the link no longer belongs to the pairing. */
+    fun commands(session: LinkSession, guard: () -> Unit): List<Command> = listOf(
+        Command(
+            name = "display.set_scene",
+            description = "Show a scene you made on this VM full screen on the Echo Show standby screen (960x480 landscape, centre-cropped): " +
+                "a picture, a seamless looping video, or a single-file three.js HTML page.",
+            required = mapOf(
+                "path" to Parameter(JsonType.STRING,
+                    "Path on this VM, e.g. workspace/room.mp4. PNG/JPEG/WebP up to 8 MiB, H.264 MP4 up to 24 MiB, or HTML up to 8 MiB."),
+            ),
+            timeoutMs = 180_000L,
+        ) { params ->
+            guard()
+            setScene(session, params.optString("path", ""), guard)
+        },
+        Command(
+            name = "display.clear_scene",
+            description = "Remove your scene from the Echo Show standby screen and show your official avatar in its round frame again.",
+        ) {
+            guard()
+            dir?.listFiles()?.filter { it.name.startsWith("background.") }?.forEach { it.delete() }
+            _background.value = RoomBackground()
+            JSONObject().put("scene", "avatar")
+        },
+        Command(
+            name = "scene.add_action",
+            description = "Save a short one-shot video you made on this VM (for example you jumping or waving, same camera as your scene loop) " +
+                "as a named action that scene.action can play on the Echo Show.",
+            required = mapOf(
+                "name" to Parameter(JsonType.STRING, "Action name: lowercase letters, digits, - or _, up to 32 characters."),
+                "path" to Parameter(JsonType.STRING, "H.264 MP4 on this VM, up to 24 MiB."),
+            ),
+            timeoutMs = 180_000L,
+        ) { params ->
+            guard()
+            addAction(session, params.optString("name", ""), params.optString("path", ""), guard)
+        },
+        Command(
+            name = "scene.action",
+            description = "Play a saved action clip once over your video scene, or send the action name to your three.js scene as a muse-action event.",
+            required = mapOf("name" to Parameter(JsonType.STRING, "Action name.")),
+        ) { params ->
+            guard()
+            val name = params.optString("name", "").lowercase()
+            if (!ACTION_NAME.matches(name)) throw CommandFailure("invalid_params", "Use a name of lowercase letters, digits, - or _")
+            val html = _background.value.kind == SceneKind.HTML && _background.value.file != null
+            val file = actionsDir().listFiles()?.firstOrNull { it.nameWithoutExtension == name }
+            if (!html && file == null) {
+                throw CommandFailure("not_found", "No action named $name. Saved: ${actionNames().joinToString().ifEmpty { "none" }}")
+            }
+            _cues.tryEmit(RoomCue.Act(name, if (html) null else file))
+            JSONObject().put("playing", name)
+        },
+        Command(
+            name = "scene.list",
+            description = "Report the current Echo Show scene kind and the saved action names.",
+        ) {
+            guard()
+            val bg = _background.value
+            JSONObject().put("scene", if (bg.file == null) "avatar" else bg.kind.name.lowercase())
+                .put("actions", org.json.JSONArray(actionNames()))
+        },
+        Command(
+            name = "scene.remove_action",
+            description = "Delete a saved action clip from the Echo Show.",
+            required = mapOf("name" to Parameter(JsonType.STRING, "Action name.")),
+        ) { params ->
+            guard()
+            val name = params.optString("name", "").lowercase()
+            val gone = actionsDir().listFiles()?.filter { it.nameWithoutExtension == name }?.map { it.delete() }?.any { it } == true
+            JSONObject().put("removed", gone)
+        },
+    )
+
+    private fun checkPath(raw: String): String {
+        val path = raw.trim().trimStart('/')
+        if (path.isEmpty() || path.split('/').any { it == ".." }) {
+            throw CommandFailure("bad_params", "Give a file path on this VM, e.g. workspace/room.mp4")
+        }
+        return path
+    }
+
+    private fun checkVideo(file: File): JSONObject {
+        val r = MediaMetadataRetriever()
+        try {
+            r.setDataSource(file.absolutePath)
+            val w = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull()
+            val h = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()
+            if (w == null || h == null) throw CommandFailure("not_video", "The file has no playable video track")
+            return JSONObject().put("width", w).put("height", h)
+        } catch (e: CommandFailure) {
+            file.delete(); throw e
+        } catch (_: Exception) {
+            file.delete(); throw CommandFailure("not_video", "Could not read the video")
+        } finally {
+            r.release()
+        }
+    }
+
+    private suspend fun addAction(session: LinkSession, rawName: String, raw: String, guard: () -> Unit): JSONObject {
+        val name = rawName.trim().lowercase()
+        if (!ACTION_NAME.matches(name)) throw CommandFailure("invalid_params", "Use a name of lowercase letters, digits, - or _")
+        val path = checkPath(raw)
+        val ext = path.substringAfterLast('.', "").lowercase()
+        if (ext !in VIDEO_EXT) throw CommandFailure("unsupported", "Actions are MP4 videos")
+        val d = actionsDir()
+        val existing = actionNames()
+        if (name !in existing && existing.size >= MAX_ACTIONS) throw CommandFailure("full", "Up to $MAX_ACTIONS actions; remove one first")
+        if (!downloading.tryLock()) throw CommandFailure("busy", "Another file is being downloaded")
+        try {
+            val bytes = download(session, path, MAX_VIDEO)
+            guard()
+            return withContext(Dispatchers.IO) {
+                val tmp = File(d, ".incoming.$ext")
+                tmp.writeBytes(bytes)
+                val info = checkVideo(tmp)
+                d.listFiles()?.filter { it.nameWithoutExtension == name }?.forEach { it.delete() }
+                if (!tmp.renameTo(File(d, "$name.$ext"))) { tmp.delete(); throw CommandFailure("failed", "Could not save the action") }
+                info.put("saved", name).put("bytes", bytes.size)
+            }
+        } finally {
+            downloading.unlock()
+        }
+    }
+
+    private suspend fun setScene(session: LinkSession, raw: String, guard: () -> Unit): JSONObject {
+        val path = checkPath(raw)
+        val ext = path.substringAfterLast('.', "").lowercase()
+        val kind = kindOf(ext) ?: throw CommandFailure("unsupported", "Use a PNG, JPEG or WebP picture, an MP4 video, or an HTML page")
+        val d = dir ?: throw CommandFailure("unavailable", "device unavailable")
+        if (!downloading.tryLock()) throw CommandFailure("busy", "Another file is being downloaded")
+        try {
+            val max = when (kind) { SceneKind.VIDEO -> MAX_VIDEO; SceneKind.HTML -> MAX_HTML; SceneKind.IMAGE -> MAX_IMAGE }
+            val bytes = download(session, path, max)
+            guard()
+            val info = withContext(Dispatchers.IO) {
+                val tmp = File(d, ".incoming.$ext")
+                tmp.writeBytes(bytes)
+                val info = when (kind) {
+                    SceneKind.VIDEO -> checkVideo(tmp)
+                    SceneKind.HTML -> JSONObject()
+                    SceneKind.IMAGE -> {
+                        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        BitmapFactory.decodeFile(tmp.absolutePath, o)
+                        if (o.outWidth <= 0 || o.outHeight <= 0) { tmp.delete(); throw CommandFailure("not_image", "Could not decode the picture") }
+                        JSONObject().put("width", o.outWidth).put("height", o.outHeight)
+                    }
+                }
+                d.listFiles()?.filter { it.name.startsWith("background.") }?.forEach { it.delete() }
+                val dest = File(d, "background.$ext")
+                if (!tmp.renameTo(dest)) { tmp.delete(); throw CommandFailure("failed", "Could not save the scene") }
+                _background.value = RoomBackground(dest, kind, dest.lastModified())
+                info
+            }
+            return info.put("shown", true).put("kind", kind.name.lowercase()).put("bytes", bytes.size)
+                .put("screen", "960x480, centre-cropped")
+        } finally {
+            downloading.unlock()
+        }
+    }
+
+    private suspend fun download(session: LinkSession, path: String, max: Int): ByteArray {
+        val out = ByteArrayOutputStream()
+        var total = -1L
+        val url = "/fs/raw/" + encode(path)
+        while (total < 0 || out.size() < total) {
+            val start = out.size()
+            val end = start + CHUNK - 1
+            val more = session.streamHttp(
+                method = "GET",
+                path = url,
+                headers = listOf(NoiseHeader("Range", "bytes=$start-$end")),
+                maxBufferBytes = CHUNK * 2,
+            ) { status, stream ->
+                when {
+                    status == 404 -> throw CommandFailure("not_found", "Check the file path on this VM")
+                    status == 416 && total == out.size().toLong() -> return@streamHttp false
+                    status != 200 && status != 206 -> throw CommandFailure("download_failed", "Download failed with HTTP $status")
+                }
+                if (status == 206) {
+                    val range = stream.responseHeaders.firstOrNull { it.key.equals("Content-Range", true) }?.value
+                    val m = range?.let { CONTENT_RANGE.matchEntire(it.trim()) }
+                        ?: throw CommandFailure("download_failed", "The VM sent an unexpected range")
+                    if (m.groupValues[1].toLong() != start.toLong()) throw CommandFailure("changed", "The file changed while downloading")
+                    total = m.groupValues[3].toLong()
+                } else if (start != 0) {
+                    throw CommandFailure("download_failed", "The VM does not support partial downloads")
+                }
+                if (total > max) throw CommandFailure("too_large", "The file is larger than ${max / (1024 * 1024)} MiB")
+                var got = 0
+                while (true) {
+                    val chunk = stream.readChunk() ?: break
+                    got += chunk.size
+                    if (out.size() + chunk.size > max) throw CommandFailure("too_large", "The file is too large")
+                    out.write(chunk)
+                }
+                if (status == 200) total = out.size().toLong()
+                got > 0
+            }
+            if (!more) break
+        }
+        if (out.size() == 0) throw CommandFailure("empty", "The file is empty")
+        return out.toByteArray()
+    }
+
+    private fun encode(path: String): String {
+        val sb = StringBuilder()
+        for (b in path.toByteArray(Charsets.UTF_8)) {
+            val c = b.toInt() and 0xFF
+            val ch = c.toChar()
+            if (ch.isLetterOrDigit() && c < 0x80 || ch in "-._~/") sb.append(ch) else sb.append("%%%02X".format(c))
+        }
+        return sb.toString()
+    }
+
+    const val GUIDE = """
+## Your scene on the screen
+The standby screen shows a scene you make yourself, full screen (960x480 landscape, centre-cropped), with a clock over the top left. During voice calls it stays behind the captions on the right. Until you make one, your official avatar shows in a round frame.
+- When the user asks for a room, a look or a mood, create it and call `display.set_scene` with its path on this VM: a seamless looping MP4 (2:1, e.g. 1920x960, you in your current outfit in a cozy room), a picture, or a single-file three.js HTML page (inline everything or load three.js from a CDN; size the canvas to the window; no text). Keep the top left calm and the right half uncluttered for captions. Remake it when your look changes.
+- HTML scenes receive `muse-state` events (detail.phase: idle, connecting, listening, thinking, speaking) and `muse-action` events (detail.name) on window, so animate yourself to match.
+- For video scenes, make short one-shot clips with the same camera that start and end like the loop, save them with `scene.add_action`, and play them with `scene.action` (e.g. "come here", a jump, a wave). `scene.list` shows them; `display.clear_scene` returns to the avatar.
+- Use actions naturally during calls, not on every reply."""
+}

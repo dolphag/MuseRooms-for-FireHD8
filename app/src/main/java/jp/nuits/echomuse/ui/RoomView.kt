@@ -1,0 +1,330 @@
+package jp.nuits.echomuse.ui
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.Outline
+import android.graphics.SurfaceTexture
+import android.graphics.drawable.GradientDrawable
+import android.media.MediaPlayer
+import android.view.Surface
+import android.view.TextureView
+import android.view.View
+import android.view.ViewOutlineProvider
+import android.widget.FrameLayout
+import android.widget.ImageView
+import java.io.File
+
+/**
+ * The standby scene, all of it made by Muse: a looping video (or a picture) of Muse in
+ * a room, centre-cropped to fill the panel, plus one-shot action clips Muse made that
+ * play over it and hand back to the loop. Until Muse has made a scene, the official
+ * idle clip plays in a round frame instead. One video decoder is used at a time.
+ */
+class RoomView(context: Context) : FrameLayout(context) {
+    private val video = TextureView(context)
+    private val picture = ImageView(context).apply {
+        scaleType = ImageView.ScaleType.CENTER_CROP
+        visibility = View.GONE
+    }
+    /** The last frame, held on top while the decoder switches clips, then faded away. */
+    private val freeze = ImageView(context).apply {
+        scaleType = ImageView.ScaleType.FIT_XY
+        visibility = View.GONE
+    }
+    private val circle = FrameLayout(context).apply {
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.WHITE)
+        }
+        outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) = outline.setOval(0, 0, view.width, view.height)
+        }
+        clipToOutline = true
+        visibility = View.GONE
+    }
+    /** A three.js (HTML) scene Muse wrote; created only when one is shown. */
+    private var web: android.webkit.WebView? = null
+    private var sceneIsHtml = false
+    private var lastPhase = ""
+    private val circleStill = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
+    private val circleVideo = TextureView(context).apply { isOpaque = false }
+
+    private var player: MediaPlayer? = null
+    private var playerFile: File? = null
+    private var playerTarget: TextureView? = null
+    private var active = false
+    private var inCall = false
+
+    private var scene: File? = null
+    private var sceneIsVideo = false
+    private var sceneStamp = 0L
+    private var idleClip: File? = null
+    private var action: File? = null
+
+    init {
+        setBackgroundColor(0xFF11172E.toInt())
+        addView(video, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(picture, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(freeze, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        circle.addView(circleStill, LayoutParams(364, 364).apply { leftMargin = 18; topMargin = 36 })
+        circle.addView(circleVideo, LayoutParams(364, 364).apply { leftMargin = 18; topMargin = 36 })
+        addView(circle, LayoutParams(400, 400))
+        placeCircle()
+        val listener = object : TextureView.SurfaceTextureListener {
+            override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) = refresh()
+            override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) = fitPlaying()
+            override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
+                stopPlayer()
+                return true
+            }
+            override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
+        }
+        video.surfaceTextureListener = listener
+        circleVideo.surfaceTextureListener = listener
+    }
+
+    val hasScene: Boolean get() = scene != null
+
+    // Nothing inside reacts to touch; a tap on the scene is the screen's "talk" gesture.
+    override fun onInterceptTouchEvent(ev: android.view.MotionEvent) = true
+
+    /** The scene Muse made (a picture or a video loop), or null to fall back to the round idle clip. */
+    fun setScene(file: File?, isVideo: Boolean, isHtml: Boolean = false) {
+        val stamp = file?.lastModified() ?: 0L
+        if (file == scene && isVideo == sceneIsVideo && isHtml == sceneIsHtml && stamp == sceneStamp) return
+        holdFrame()
+        scene = file
+        sceneIsVideo = isVideo
+        sceneIsHtml = isHtml
+        sceneStamp = stamp
+        action = null
+        stopPlayer()
+        if (file != null && isHtml) showHtml(file) else dropHtml()
+        if (file != null && !isVideo && !isHtml) {
+            val bitmap = try { BitmapFactory.decodeFile(file.absolutePath) } catch (_: Exception) { null }
+            picture.setImageBitmap(bitmap)
+        } else {
+            picture.setImageDrawable(null)
+        }
+        refresh()
+        if (file != null && !isVideo && !isHtml) releaseFreeze()
+    }
+
+    private fun showHtml(file: File) {
+        val w = web ?: android.webkit.WebView(context).also { v ->
+            v.setBackgroundColor(Color.TRANSPARENT)
+            v.isVerticalScrollBarEnabled = false
+            v.isHorizontalScrollBarEnabled = false
+            v.settings.apply {
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                mediaPlaybackRequiresUserGesture = false
+                // The page may read only itself; no device files, no bridges into the app.
+                allowFileAccess = true
+                allowContentAccess = false
+                @Suppress("DEPRECATION") allowFileAccessFromFileURLs = false
+                @Suppress("DEPRECATION") allowUniversalAccessFromFileURLs = false
+            }
+            v.webViewClient = object : android.webkit.WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: android.webkit.WebView, req: android.webkit.WebResourceRequest) = true
+                override fun onPageFinished(view: android.webkit.WebView, url: String) {
+                    releaseFreeze()
+                    if (lastPhase.isNotEmpty()) sendState(lastPhase, force = true)
+                }
+            }
+            v.isFocusable = false
+            addView(v, indexOfChild(freeze), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            web = v
+        }
+        w.visibility = View.VISIBLE
+        w.loadUrl("file://" + file.absolutePath + "?v=" + file.lastModified())
+        if (active) w.onResume() else w.onPause()
+    }
+
+    private fun dropHtml() {
+        val w = web ?: return
+        web = null
+        removeView(w)
+        w.destroy()
+    }
+
+    /** Tells an HTML scene what the conversation is doing. */
+    fun sendState(phase: String, force: Boolean = false) {
+        if (phase == lastPhase && !force) return
+        lastPhase = phase
+        web?.evaluateJavascript(
+            "window.dispatchEvent(new CustomEvent('muse-state',{detail:{phase:'$phase'}}))", null)
+    }
+
+    /** Passes an action name to an HTML scene; returns false when the scene is not HTML. */
+    fun sendAction(name: String): Boolean {
+        val w = web ?: return false
+        if (!name.matches(Regex("[a-z0-9_-]{1,32}"))) return false
+        w.evaluateJavascript(
+            "window.dispatchEvent(new CustomEvent('muse-action',{detail:{name:'$name'}}))", null)
+        return true
+    }
+
+    /** The official avatar media, used only until Muse has made a scene. */
+    fun setAvatar(still: Bitmap?, clip: File?) {
+        circleStill.setImageBitmap(still)
+        if (clip == idleClip) return
+        idleClip = clip
+        refresh()
+    }
+
+    fun setActive(on: Boolean) {
+        if (active == on) return
+        active = on
+        web?.let { if (on) it.onResume() else it.onPause() }
+        if (!on) {
+            action = null
+            stopPlayer()
+        }
+        refresh()
+    }
+
+    fun setCall(call: Boolean) {
+        if (inCall == call) return
+        inCall = call
+        circle.animate().alpha(0f).setDuration(180).withEndAction {
+            placeCircle()
+            circle.animate().alpha(1f).setDuration(320).start()
+        }.start()
+    }
+
+    /** Plays a one-shot action clip Muse made, then returns to the loop. */
+    fun playAction(file: File) {
+        if (!active || scene == null) return
+        holdFrame()
+        action = file
+        stopPlayer()
+        refresh()
+    }
+
+    private fun placeCircle() {
+        val lp = circle.layoutParams as LayoutParams
+        if (inCall) { lp.leftMargin = 40; lp.topMargin = 40 } else { lp.leftMargin = 520; lp.topMargin = 60 }
+        circle.layoutParams = lp
+    }
+
+    private fun refresh() {
+        val sceneShown = scene != null
+        circle.visibility = if (sceneShown) View.GONE else View.VISIBLE
+        picture.visibility = if (sceneShown && !sceneIsVideo && !sceneIsHtml && action == null) View.VISIBLE else View.GONE
+        video.visibility = if (sceneShown && (sceneIsVideo || action != null)) View.VISIBLE else View.INVISIBLE
+        if (!active) return
+        val loop = action == null
+        val file: File?
+        val target: TextureView?
+        when {
+            action != null -> { file = action; target = video }
+            sceneShown && sceneIsVideo -> { file = scene; target = video }
+            sceneShown -> { file = null; target = null }
+            else -> { file = idleClip; target = circleVideo }
+        }
+        if (file == playerFile && target == playerTarget && player != null) return
+        stopPlayer()
+        if (file == null || target == null) return
+        val texture = target.surfaceTexture ?: return
+        val mp = MediaPlayer()
+        player = mp
+        playerFile = file
+        playerTarget = target
+        try {
+            mp.setDataSource(file.absolutePath)
+            val surface = Surface(texture)
+            try { mp.setSurface(surface) } finally { surface.release() }
+            mp.setVolume(0f, 0f)
+            mp.isLooping = loop
+            mp.setOnVideoSizeChangedListener { p, w, h -> if (p === player) fit(target, w, h) }
+            mp.setOnInfoListener { p, what, _ ->
+                if (p === player && what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) releaseFreeze()
+                false
+            }
+            mp.setOnPreparedListener { if (it === player) it.start() }
+            mp.setOnCompletionListener { p ->
+                if (p === player && !loop) {
+                    holdFrame()
+                    action = null
+                    stopPlayer()
+                    refresh()
+                    if (!sceneIsVideo) releaseFreeze()
+                }
+            }
+            mp.setOnErrorListener { p, _, _ ->
+                if (p === player) {
+                    action = null
+                    stopPlayer()
+                    releaseFreeze()
+                }
+                true
+            }
+            mp.prepareAsync()
+        } catch (_: Exception) {
+            stopPlayer()
+            releaseFreeze()
+        }
+    }
+
+    /** Puts the current frame on top so a clip switch never flashes. */
+    private fun holdFrame() {
+        val frame = when {
+            player != null && playerTarget === video -> video.bitmap
+            picture.visibility == View.VISIBLE -> picture.drawable?.let { d ->
+                Bitmap.createBitmap(width.coerceAtLeast(1), height.coerceAtLeast(1), Bitmap.Config.ARGB_8888).also {
+                    picture.draw(android.graphics.Canvas(it))
+                }
+            }
+            else -> null
+        } ?: return
+        freeze.animate().cancel()
+        freeze.setImageBitmap(frame)
+        freeze.alpha = 1f
+        freeze.visibility = View.VISIBLE
+    }
+
+    private fun releaseFreeze() {
+        if (freeze.visibility != View.VISIBLE) return
+        freeze.animate().alpha(0f).setDuration(450).withEndAction {
+            freeze.visibility = View.GONE
+            freeze.setImageDrawable(null)
+        }.start()
+    }
+
+    private fun stopPlayer() {
+        val p = player
+        player = null
+        playerFile = null
+        playerTarget = null
+        p?.release()
+    }
+
+    private fun fitPlaying() {
+        val p = player ?: return
+        val t = playerTarget ?: return
+        fit(t, p.videoWidth, p.videoHeight)
+    }
+
+    /** The scene fills the panel (centre crop); the round idle clip fits inside its frame. */
+    private fun fit(view: TextureView, videoW: Int, videoH: Int) {
+        val vw = view.width.toFloat()
+        val vh = view.height.toFloat()
+        if (vw <= 0f || vh <= 0f || videoW <= 0 || videoH <= 0) return
+        val va = videoW.toFloat() / videoH
+        val wa = vw / vh
+        val m = Matrix()
+        val crop = view === video
+        val wider = va > wa
+        when {
+            crop && wider -> m.setScale(va / wa, 1f, vw / 2f, vh / 2f)
+            crop -> m.setScale(1f, wa / va, vw / 2f, vh / 2f)
+            wider -> m.setScale(1f, wa / va, vw / 2f, vh / 2f)
+            else -> m.setScale(va / wa, 1f, vw / 2f, vh / 2f)
+        }
+        view.setTransform(m)
+    }
+}
