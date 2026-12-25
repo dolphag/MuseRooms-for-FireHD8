@@ -373,6 +373,7 @@ class MainActivity : Activity() {
         resumed = true
         renderState(EchoMuseRuntime.state.value)
         applyImmersiveFullscreen()
+        jp.nuits.echomuse.kiosk.Kiosk.enter(this)
         EchoMuseRuntime.refreshPermissions()
         val permissions = EchoMuseRuntime.commandPermissions
         permissions.openSettings = ::openCommandSettings
@@ -866,6 +867,14 @@ class MainActivity : Activity() {
         place(label(getString(R.string.settings_title), 30, true).apply {
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
         }, 40, 28, 400, 54)
+        place(label(getString(R.string.settings_action_system_settings), 19, true).apply {
+            gravity = Gravity.CENTER
+            background = roundedBg(0x12FFFFFF, 24f, 0x2BFFFFFF, 1)
+            setOnClickListener {
+                overlay.visibility = View.GONE
+                jp.nuits.echomuse.kiosk.Kiosk.openSystemSettings(this@MainActivity)
+            }
+        }, 560, 31, 280, 48)
         place(roundButton(R.drawable.ic_close, getString(R.string.cd_close)) { overlay.visibility = View.GONE }, 866, 28, 54, 54)
         fun row(title: String, y: Int): LinearLayout {
             val line = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }

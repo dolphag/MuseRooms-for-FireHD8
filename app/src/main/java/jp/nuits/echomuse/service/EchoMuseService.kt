@@ -2736,6 +2736,18 @@ class AdminCommandReceiver : BroadcastReceiver() {
                 resultCode = 0
                 resultData = "OK: hangup"
             }
+            "jp.nuits.echomuse.ACTION_KIOSK_ON" -> {
+                resultData = jp.nuits.echomuse.kiosk.Kiosk.turnOn(context)
+                resultCode = if (resultData.startsWith("OK")) 0 else 1
+            }
+            "jp.nuits.echomuse.ACTION_KIOSK_OFF" -> {
+                resultData = jp.nuits.echomuse.kiosk.Kiosk.turnOff(context)
+                resultCode = if (resultData.startsWith("OK")) 0 else 1
+            }
+            "jp.nuits.echomuse.ACTION_KIOSK_REMOVE_OWNER" -> {
+                resultData = jp.nuits.echomuse.kiosk.Kiosk.removeOwner(context)
+                resultCode = if (resultData.startsWith("OK")) 0 else 1
+            }
             ACTION_TOGGLE_WAKEWORD -> {
                 val next = !EchoMuseRuntime.state.value.wakeWordEnabled
                 EchoMuseRuntime.setWakeWordEnabled(next)

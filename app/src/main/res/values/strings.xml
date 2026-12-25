@@ -115,6 +115,7 @@
     <string name="settings_action_repair">Re-pair</string>
     <string name="settings_row_token">SDK token</string>
     <string name="settings_action_change">Change</string>
+    <string name="settings_action_system_settings">Android settings</string>
     <string name="settings_chat_load_error">Load error</string>
     <string name="settings_token_registered">Registered</string>
     <string name="settings_token_unregistered">Not registered</string>
