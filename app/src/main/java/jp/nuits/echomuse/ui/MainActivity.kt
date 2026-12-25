@@ -85,6 +85,10 @@ import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.sin
 
+/**
+ * The call signal around the screen: a soft glow that is brightest at the outer edge and
+ * fades towards the inside. It fades in and out, and crossfades between signal colours.
+ */
 class PerimeterFrameView(context: android.content.Context) : View(context) {
     enum class SignalMode {
         OFF,
@@ -96,21 +100,27 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
         ERROR,
     }
 
-    private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-    }
-    private val sweepPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
-    }
+    private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val sweepPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val rect = RectF()
-    private val strokeWidthPx = dp(9f)
-    private var mode: SignalMode = SignalMode.OFF
-    private var dimFactor: Float = 1f
-    private var countdownEnd = 0L
-    private val border = Path()
-    private val remainingBorder = Path()
+    private val ring = Path()
+    private val segment = Path()
     private val measure = PathMeasure()
+    private val depthPx = dp(30f)
+    private val rings = 14
+    private var mode: SignalMode = SignalMode.OFF
+    private var dimFactor = 1f
+    private var countdownEnd = 0L
     private var phaseStartMs = System.currentTimeMillis()
+
+    // Fade state: level goes 0..1; colour blends from the previous signal to the current one.
+    private var level = 0f
+    private var levelFrom = 0f
+    private var levelTarget = 0f
+    private var levelStartMs = 0L
+    private var colorFrom = 0
+    private var colorTo = 0
+    private var colorStartMs = 0L
 
     fun setCountdown(seconds: Int) {
         if (seconds == 0 && countdownEnd == 0L) return
@@ -120,71 +130,119 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
     }
 
     fun setSignal(newMode: SignalMode, nightDim: Boolean) {
-        val changed = mode != newMode || dimFactor != (if (nightDim) 0.55f else 1f)
-        mode = newMode
-        dimFactor = if (nightDim) 0.55f else 1f
-        if (changed) {
-            phaseStartMs = System.currentTimeMillis()
-            invalidate()
+        val dim = if (nightDim) 0.55f else 1f
+        if (mode == newMode && dimFactor == dim) return
+        val now = System.currentTimeMillis()
+        if (mode != newMode) {
+            pulseFrom = currentPulse(now)
+            colorFrom = currentColor(now)
+            if (newMode != SignalMode.OFF) colorTo = colorOf(newMode)
+            if (mode == SignalMode.OFF) colorFrom = colorTo
+            colorStartMs = now
+            levelFrom = currentLevel(now)
+            levelTarget = if (newMode == SignalMode.OFF) 0f else 1f
+            levelStartMs = now
+            phaseStartMs = now
         }
+        mode = newMode
+        dimFactor = dim
+        invalidate()
+    }
+
+    private fun colorOf(m: SignalMode) = when (m) {
+        SignalMode.OFF -> colorTo
+        SignalMode.CONNECTING -> 0xFF38BDF8.toInt()
+        SignalMode.LISTENING -> 0xFF00D4FF.toInt()
+        SignalMode.THINKING -> 0xFFA78BFA.toInt()
+        SignalMode.SPEAKING -> 0xFF34D399.toInt()
+        SignalMode.WARNING -> 0xFFF59E0B.toInt()
+        SignalMode.ERROR -> 0xFFEF4444.toInt()
+    }
+
+    private fun currentLevel(now: Long): Float {
+        val dur = if (levelTarget > levelFrom) 450f else 650f
+        val t = ((now - levelStartMs) / dur).coerceIn(0f, 1f)
+        val e = t * t * (3 - 2 * t)
+        level = levelFrom + (levelTarget - levelFrom) * e
+        return level
+    }
+
+    private fun blend(now: Long): Float {
+        val t = ((now - colorStartMs) / COLOR_FADE_MS).coerceIn(0f, 1f)
+        return t * t * (3 - 2 * t)
+    }
+
+    private fun currentColor(now: Long): Int {
+        val t = blend(now)
+        fun mix(shift: Int) = (((colorFrom shr shift) and 0xFF) * (1 - t) + ((colorTo shr shift) and 0xFF) * t).toInt()
+        return (mix(16) shl 16) or (mix(8) shl 8) or mix(0)
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        if (mode == SignalMode.OFF) return
-
         val now = System.currentTimeMillis()
+        val lv = currentLevel(now)
+        val fading = lv != levelTarget || now - colorStartMs < COLOR_FADE_MS
+        if (lv <= 0.001f) return
         val t = (now - phaseStartMs) / 1000.0
-        val half = strokeWidthPx / 2f
-        rect.set(half, half, width - half, height - half)
-
-        val baseColor = when (mode) {
-            SignalMode.OFF -> return
-            SignalMode.CONNECTING -> 0xFF38BDF8.toInt()
-            SignalMode.LISTENING -> 0xFF00D4FF.toInt()
-            SignalMode.THINKING -> 0xFFA78BFA.toInt()
-            SignalMode.SPEAKING -> 0xFF34D399.toInt()
-            SignalMode.WARNING -> 0xFFF59E0B.toInt()
-            SignalMode.ERROR -> 0xFFEF4444.toInt()
+        val strength = currentPulse(now) * dimFactor * lv
+        val rgb = currentColor(now) and 0x00FFFFFF
+        val countdown = countdownEnd != 0L && mode == SignalMode.LISTENING
+        val fraction = if (countdown) ((countdownEnd - android.os.SystemClock.uptimeMillis()) / 5000f).coerceIn(0f, 1f) else 1f
+        val step = depthPx / rings
+        ringPaint.strokeWidth = step + 1f
+        for (i in 0 until rings) {
+            val inset = step * i + step / 2f
+            val falloff = (1f - i.toFloat() / rings).let { it * it }
+            rect.set(inset, inset, width - inset, height - inset)
+            ring.rewind()
+            ring.addRoundRect(rect, dp(12f), dp(12f), Path.Direction.CW)
+            if (countdown) {
+                // The used part of the countdown stays as a faint warm trace.
+                ringPaint.color = 0xFFD38A or ((70 * falloff * lv).toInt() shl 24)
+                canvas.drawPath(ring, ringPaint)
+                measure.setPath(ring, true)
+                segment.rewind()
+                measure.getSegment(0f, measure.length * fraction, segment, true)
+                ringPaint.color = 0xFFD38A or ((230 * falloff * lv).toInt() shl 24)
+                canvas.drawPath(segment, ringPaint)
+            } else {
+                ringPaint.color = rgb or ((235 * falloff * strength).toInt().coerceIn(0, 255) shl 24)
+                canvas.drawPath(ring, ringPaint)
+            }
         }
-
-        val pulse = when (mode) {
-            SignalMode.CONNECTING -> (0.45 + 0.55 * (0.5 + 0.5 * sin(t * 2 * PI / 1.4))).toFloat()
-            SignalMode.SPEAKING -> (0.65 + 0.35 * (0.5 + 0.5 * sin(t * 2 * PI / 0.9))).toFloat()
-            SignalMode.THINKING -> 0.55f
-            else -> 0.95f
-        }
-        val alpha = (255 * pulse * dimFactor).toInt().coerceIn(40, 255)
-        strokePaint.strokeWidth = strokeWidthPx
-        strokePaint.color = (baseColor and 0x00FFFFFF) or (alpha shl 24)
-        if (countdownEnd != 0L && mode == SignalMode.LISTENING) {
-            val fraction = ((countdownEnd - android.os.SystemClock.uptimeMillis()) / 5000f).coerceIn(0f, 1f)
-            border.rewind()
-            border.addRoundRect(rect, dp(10f), dp(10f), Path.Direction.CW)
-            measure.setPath(border, true)
-            remainingBorder.rewind()
-            measure.getSegment(0f, measure.length * fraction, remainingBorder, true)
-            strokePaint.color = 0x40FFD38A
-            canvas.drawPath(border, strokePaint)
-            strokePaint.color = 0xFFFFD38A.toInt()
-            canvas.drawPath(remainingBorder, strokePaint)
-            if (fraction > 0f) postInvalidateDelayed(33L)
-            return
-        }
-        canvas.drawRoundRect(rect, dp(10f), dp(10f), strokePaint)
-
-        if (mode == SignalMode.THINKING) {
+        if (mode == SignalMode.THINKING && !countdown) {
             val cycle = ((t % 1.2) / 1.2).toFloat()
             val pos = if (cycle < 0.5f) cycle * 2f else (1f - cycle) * 2f
             val bandW = width * 0.28f
             val left = pos * (width - bandW)
-            sweepPaint.color = (0xFFC4B5FD.toInt() and 0x00FFFFFF) or ((240 * dimFactor).toInt() shl 24)
-            canvas.drawRoundRect(left, 0f, left + bandW, strokeWidthPx * 1.15f, dp(4f), dp(4f), sweepPaint)
+            sweepPaint.shader = android.graphics.LinearGradient(0f, 0f, 0f, depthPx,
+                (0xC4B5FD or ((230 * dimFactor * lv).toInt() shl 24)), 0x00C4B5FD, android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawRoundRect(left, 0f, left + bandW, depthPx, dp(12f), dp(12f), sweepPaint)
+            sweepPaint.shader = null
         }
+        val animating = fading || countdown && fraction > 0f ||
+            mode == SignalMode.CONNECTING || mode == SignalMode.THINKING || mode == SignalMode.SPEAKING
+        if (animating) postInvalidateDelayed(33L)
+    }
 
-        if (mode == SignalMode.CONNECTING || mode == SignalMode.THINKING || mode == SignalMode.SPEAKING) {
-            postInvalidateDelayed(33L)
+    private var pulseFrom = 0.9f
+
+    /** A slow, gentle breathing per signal, blended from the previous one after a change. */
+    private fun currentPulse(now: Long): Float {
+        val t = (now - phaseStartMs) / 1000.0
+        val p = when (mode) {
+            SignalMode.CONNECTING -> (0.55 + 0.45 * (0.5 + 0.5 * sin(t * 2 * PI / 1.8))).toFloat()
+            SignalMode.SPEAKING -> (0.7 + 0.3 * (0.5 + 0.5 * sin(t * 2 * PI / 1.2))).toFloat()
+            SignalMode.THINKING -> 0.65f
+            else -> 0.9f
         }
+        val b = blend(now)
+        return pulseFrom + (p - pulseFrom) * b
+    }
+
+    private companion object {
+        const val COLOR_FADE_MS = 700f
     }
 
     private fun dp(v: Float): Float =
