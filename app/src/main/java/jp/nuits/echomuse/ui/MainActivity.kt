@@ -273,6 +273,33 @@ class MainActivity : Activity() {
     private lateinit var room: RoomView
     private val fadeTargets = HashMap<View, Boolean>()
     private var chromeDrift = 0
+    private lateinit var clockShade: View
+    private var compactClock: Boolean? = null
+
+    /** Over a scene Muse made, the clock gets small and sits on a soft shade; otherwise it is large. */
+    private fun applyClockStyle(compact: Boolean) {
+        if (compactClock == compact) return
+        compactClock = compact
+        fun TextView.at(x: Int, y: Int, w: Int, h: Int) {
+            layoutParams = (layoutParams as FrameLayout.LayoutParams).apply { leftMargin = x; topMargin = y; width = w; height = h }
+        }
+        if (compact) {
+            clockTextView.setTextSize(TypedValue.COMPLEX_UNIT_PX, 60f)
+            clockTextView.at(30, 16, 300, 70)
+            dateTextView.setTextSize(TypedValue.COMPLEX_UNIT_PX, 19f)
+            dateTextView.at(34, 84, 300, 28)
+            pinnedNoticeView.at(34, 116, 360, 50)
+            talk.at(34, 170, 400, 56)
+        } else {
+            clockTextView.setTextSize(TypedValue.COMPLEX_UNIT_PX, 128f)
+            clockTextView.at(40, 22, 520, 140)
+            dateTextView.setTextSize(TypedValue.COMPLEX_UNIT_PX, 26f)
+            dateTextView.at(48, 158, 500, 40)
+            pinnedNoticeView.at(48, 204, 520, 56)
+            talk.at(48, 262, 440, 64)
+        }
+        clockShade.visibility = if (compact) View.VISIBLE else View.GONE
+    }
     private lateinit var clockTextView: TextView
     private lateinit var dateTextView: TextView
     private lateinit var pinnedNoticeView: TextView
@@ -653,6 +680,17 @@ class MainActivity : Activity() {
     // The room (RoomView) sits behind this; standby only adds the clock and a few quiet controls.
     private fun buildStandbyLayout() = FrameLayout(this).apply {
         fun TextView.soften() = setShadowLayer(14f, 0f, 2f, 0x73000000)
+        clockShade = View(context).apply {
+            // Fades out from the top-left corner in every direction, so it never shows an edge.
+            background = GradientDrawable().apply {
+                gradientType = GradientDrawable.RADIAL_GRADIENT
+                setGradientCenter(0f, 0f)
+                gradientRadius = 330f
+                colors = intArrayOf(0x80000000.toInt(), 0x40000000, 0x00000000)
+            }
+            visibility = View.GONE
+        }
+        place(clockShade, 0, 0, 480, 300)
         clockTextView = label("", 128).apply {
             typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
             letterSpacing = -0.03f
@@ -1291,6 +1329,7 @@ class MainActivity : Activity() {
             standbyNightBtn.contentDescription = if (st.nightDimEnabled) getString(R.string.cd_normal_brightness) else getString(R.string.cd_night_mode)
         }
         pinnedNoticeView.text = st.pinnedNotice.ifEmpty { if (!st.linkConnected) st.linkStatusText else "" }
+        applyClockStyle(room.hasScene)
     }
 
     private fun renderCall(st: EchoMuseUiState) {

@@ -306,7 +306,7 @@ Standby shows a scene you make, full screen, with a clock and (in calls) caption
     const val BRIEF = """Make your home for the Echo Show standby screen.
 
 Screen
-- 960x480 landscape, full screen, centre-cropped. The device draws a clock over the top left and, during calls, captions over the right half: keep those areas calm.
+- 960x480 landscape, full screen. Frame the whole room in the centre, fully inside the frame with a comfortable margin on every side; do not leave space for anything else. The device lays a small clock and, during calls, captions over the scene on a soft shade.
 - No text, buttons or touch controls in the scene: a tap anywhere starts a call. A slow, gentle camera drift is welcome so the picture never sits still (it also prevents burn-in).
 
 Preferred form: one self-contained three.js HTML file
