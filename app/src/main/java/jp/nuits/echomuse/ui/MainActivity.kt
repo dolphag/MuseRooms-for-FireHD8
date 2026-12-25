@@ -551,8 +551,8 @@ class MainActivity : Activity() {
         updateClockText()
     }
 
-    private val mint = 0xFF9AF4E3.toInt()
-    private val ink = 0xFF072E36.toInt()
+    private val mint = 0xFFF5F5F5.toInt() // Muse accent (dark appearance)
+    private val ink = 0xFF141414.toInt()
 
     private fun label(value: String, size: Int, bold: Boolean = false) = TextView(this).apply {
         text = value
@@ -935,6 +935,8 @@ class MainActivity : Activity() {
             contentDescription = getString(R.string.cd_wake_listening)
             thumbTintList = android.content.res.ColorStateList(
                 arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(mint, Color.LTGRAY))
+            trackTintList = android.content.res.ColorStateList(
+                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(0x80F5F5F5.toInt(), 0x40FFFFFF))
             switchMinWidth = 70
             setOnClickListener { EchoMuseRuntime.setWakeWordEnabled(isChecked) }
         }
@@ -960,6 +962,28 @@ class MainActivity : Activity() {
         token.option(getString(R.string.settings_action_change)) {
             overlay.visibility = View.GONE
             showTokenInputDialog()
+        }
+        val autoDim = row(getString(R.string.settings_row_auto_dim), 466)
+        autoDimSwitch = android.widget.Switch(context).apply {
+            contentDescription = getString(R.string.settings_row_auto_dim)
+            thumbTintList = android.content.res.ColorStateList(
+                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(mint, Color.LTGRAY))
+            trackTintList = android.content.res.ColorStateList(
+                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(0x80F5F5F5.toInt(), 0x40FFFFFF))
+            switchMinWidth = 70
+            setOnClickListener {
+                displayPrefs.edit().putBoolean(PREF_AUTO_DIM_ENABLED, isChecked).apply()
+                lastInteractionMs = SystemClock.elapsedRealtime()
+                renderSettings(EchoMuseRuntime.state.value)
+            }
+        }
+        autoDim.addView(autoDimSwitch, 80, 60)
+        autoDimButtons = AUTO_DIM_CHOICES.associateWith { minutes ->
+            autoDim.option(getString(R.string.settings_minutes, minutes)) {
+                displayPrefs.edit().putInt(PREF_AUTO_DIM_MINUTES, minutes).apply()
+                lastInteractionMs = SystemClock.elapsedRealtime()
+                renderSettings(EchoMuseRuntime.state.value)
+            }
         }
     }
 
