@@ -274,6 +274,7 @@ class MainActivity : Activity() {
     private val fadeTargets = HashMap<View, Boolean>()
     private var chromeDrift = 0
     private lateinit var clockShade: View
+    private var lastScenePhase = ""
     private var compactClock: Boolean? = null
 
     /** Over a scene Muse made, the clock gets small and sits on a soft shade; otherwise it is large. */
@@ -1254,13 +1255,18 @@ class MainActivity : Activity() {
         val roomShown = stage != ScreenStage.SETUP && !showSuspended
         room.setActive(resumed && roomShown && !liveCall)
         room.setCall(stage == ScreenStage.CALL)
-        room.sendState(when (st.callPhase) {
+        val phase = when (st.callPhase) {
             CallPhase.IDLE -> "idle"
             CallPhase.CONNECTING, CallPhase.WAKING_VM -> "connecting"
             CallPhase.LISTENING -> "listening"
             CallPhase.THINKING -> "thinking"
             CallPhase.SPEAKING -> "speaking"
-        })
+        }
+        room.sendState(phase)
+        if (phase != lastScenePhase) {
+            lastScenePhase = phase
+            room.setStateLoop(if (phase == "idle") null else RoomControls.actionFile(phase))
+        }
         val assets = st.avatarAssets
         room.setAvatar(loadedStillBitmap, when (st.callPhase) {
             CallPhase.CONNECTING, CallPhase.WAKING_VM -> assets.wakingClip ?: assets.idleClip

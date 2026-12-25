@@ -72,6 +72,10 @@ object RoomControls {
         _background.value = if (file == null || kind == null) RoomBackground() else RoomBackground(file, kind, file.lastModified())
     }
 
+    /** A saved clip by name, e.g. the "listening" loop for the call state. */
+    fun actionFile(name: String): File? =
+        dir?.let { File(it, "actions") }?.listFiles()?.firstOrNull { it.nameWithoutExtension == name }
+
     private fun actionsDir() = dir?.let { File(it, "actions") } ?: throw CommandFailure("unavailable", "device unavailable")
     private fun actionNames() = actionsDir().listFiles()?.map { it.nameWithoutExtension }?.sorted() ?: emptyList()
 
@@ -306,25 +310,25 @@ Standby shows a scene you make, full screen, with a clock and (in calls) caption
     const val BRIEF = """Make your home for the Echo Show standby screen.
 
 Screen
-- 960x480 landscape, full screen. Frame the whole room in the centre, fully inside the frame with a comfortable margin on every side; do not leave space for anything else. The device lays a small clock and, during calls, captions over the scene on a soft shade.
-- No text, buttons or touch controls in the scene: a tap anywhere starts a call. A slow, gentle camera drift is welcome so the picture never sits still (it also prevents burn-in).
+- 960x480 landscape, full screen. Frame the whole scene in the centre with a comfortable margin; do not leave space for anything else. The device lays a small clock and, during calls, captions over it on a soft shade.
+- No text, buttons or captions in the scene: a tap anywhere starts a call.
 
-Preferred form: one self-contained three.js HTML file
-- Load three.js from a CDN or inline it; inline any other assets. Size the canvas to the window and handle resize.
-- An isometric miniature room with an OrthographicCamera. Careful furniture proportions, materials, light and shadow. It must not look like a cheap web game.
-- Quality comes first. There are no limits on polygons, geometry detail, lights, shadows, textures or resolution; ignore any earlier request to keep it low-poly or light.
-- You live in it and must be as cute as your avatar: soft, rounded and plush-like, with your face, proportions and current outfit faithfully modelled. Make the room just as cosy and detailed.
-- Animate yourself walking, working, resting and sleeping. When idle, live freely in the room; sleep in bed at night.
-- Light follows the local time: day and night outside the window, lamps inside in the evening. Show the weather outside if you can fetch it; skip it otherwise.
-- The device dispatches these events on window; react to them:
-  - muse-state, detail.phase: idle, connecting, listening, thinking, speaking (e.g. turn to the viewer when listening, think at the desk, talk when speaking).
-  - muse-action, detail.name: a request such as come (walk to the front), jump, wave, or any name you choose.
+Look
+- A simple, calm room: a few pieces of furniture, soft colours, gentle light. Nothing busy.
+- You are the star: large, near the centre, as cute as your avatar, in your current outfit.
+- Quality comes first; ignore any earlier request to keep things low-poly or light.
+
+Form: video made with your video generation
+- A seamless looping H.264 MP4, 2:1 (e.g. 1920x960), about 5-10 seconds, of you relaxing in the room. Show it with display.set_scene.
+- With the same camera and room, make short clips and save each with scene.add_action:
+  - listening, thinking, speaking: seamless loops the device plays automatically during calls, in that state.
+  - come (you walk up close), jump, wave, or any name you like: one-shot clips that start and end like the main loop; play them with scene.action when asked or to react.
+- Make every clip begin and end on a pose that matches the main loop, so switching is seamless.
 
 Other forms
-- A seamless looping H.264 MP4 (2:1, e.g. 1920x960) or a picture also works. For a video scene, make short one-shot clips with the same camera that start and end like the loop, save each with scene.add_action, and play them with scene.action.
+- A picture works too. A single-file three.js HTML page also works (it receives window events muse-state with detail.phase and muse-action with detail.name), but the device GPU is weak, so prefer video.
 
 Finish
-- Render a 960x480 screenshot and check it before showing; fix what you are not happy with.
-- Save the file in your workspace and call display.set_scene with its path.
-- Remake the scene when your look changes."""
+- Check a 960x480 frame before showing; fix what you are not happy with.
+- Remake the scene and clips when your look changes."""
 }

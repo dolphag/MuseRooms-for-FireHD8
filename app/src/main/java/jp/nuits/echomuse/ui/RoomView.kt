@@ -63,6 +63,8 @@ class RoomView(context: Context) : FrameLayout(context) {
     private var sceneStamp = 0L
     private var idleClip: File? = null
     private var action: File? = null
+    /** A loop Muse made for the current call state (listening, thinking, speaking). */
+    private var stateLoop: File? = null
 
     init {
         setBackgroundColor(0xFF11172E.toInt())
@@ -97,6 +99,7 @@ class RoomView(context: Context) : FrameLayout(context) {
         if (file == scene && isVideo == sceneIsVideo && isHtml == sceneIsHtml && stamp == sceneStamp) return
         holdFrame()
         scene = file
+        stateLoop = null
         sceneIsVideo = isVideo
         sceneIsHtml = isHtml
         sceneStamp = stamp
@@ -152,6 +155,22 @@ class RoomView(context: Context) : FrameLayout(context) {
     }
 
     /** Tells an HTML scene what the conversation is doing. */
+    /** Plays [file] in a loop instead of the main scene loop, or returns to the scene when null. */
+    fun setStateLoop(file: File?) {
+        if (file == stateLoop) return
+        if (scene == null || sceneIsHtml) {
+            stateLoop = null
+            return
+        }
+        holdFrame()
+        stateLoop = file
+        if (action == null) {
+            stopPlayer()
+            refresh()
+            if (file == null && !sceneIsVideo) releaseFreeze()
+        }
+    }
+
     fun sendState(phase: String, force: Boolean = false) {
         if (phase == lastPhase && !force) return
         lastPhase = phase
@@ -214,14 +233,16 @@ class RoomView(context: Context) : FrameLayout(context) {
     private fun refresh() {
         val sceneShown = scene != null
         circle.visibility = if (sceneShown) View.GONE else View.VISIBLE
-        picture.visibility = if (sceneShown && !sceneIsVideo && !sceneIsHtml && action == null) View.VISIBLE else View.GONE
-        video.visibility = if (sceneShown && (sceneIsVideo || action != null)) View.VISIBLE else View.INVISIBLE
+        val clip = action != null || stateLoop != null
+        picture.visibility = if (sceneShown && !sceneIsVideo && !sceneIsHtml && !clip) View.VISIBLE else View.GONE
+        video.visibility = if (sceneShown && (sceneIsVideo || clip)) View.VISIBLE else View.INVISIBLE
         if (!active) return
         val loop = action == null
         val file: File?
         val target: TextureView?
         when {
             action != null -> { file = action; target = video }
+            sceneShown && stateLoop != null -> { file = stateLoop; target = video }
             sceneShown && sceneIsVideo -> { file = scene; target = video }
             sceneShown -> { file = null; target = null }
             else -> { file = idleClip; target = circleVideo }
