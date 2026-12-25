@@ -312,7 +312,8 @@ Screen
 Preferred form: one self-contained three.js HTML file
 - Load three.js from a CDN or inline it; inline any other assets. Size the canvas to the window and handle resize.
 - An isometric miniature room with an OrthographicCamera. Careful furniture proportions, materials, light and shadow. It must not look like a cheap web game.
-- You live in it, looking like your current avatar, outfit included.
+- Quality comes first. There are no limits on polygons, geometry detail, lights, shadows, textures or resolution; ignore any earlier request to keep it low-poly or light.
+- You live in it and must be as cute as your avatar: soft, rounded and plush-like, with your face, proportions and current outfit faithfully modelled. Make the room just as cosy and detailed.
 - Animate yourself walking, working, resting and sleeping. When idle, live freely in the room; sleep in bed at night.
 - Light follows the local time: day and night outside the window, lamps inside in the evening. Show the weather outside if you can fetch it; skip it otherwise.
 - The device dispatches these events on window; react to them:
