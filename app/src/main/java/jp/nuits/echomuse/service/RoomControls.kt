@@ -291,10 +291,12 @@ object RoomControls {
     }
 
     const val GUIDE = """
-## Your scene on the screen
-The standby screen shows a scene you make yourself, full screen (960x480 landscape, centre-cropped), with a clock over the top left. During voice calls it stays behind the captions on the right. Until you make one, your official avatar shows in a round frame.
-- When the user asks for a room, a look or a mood, create it and call `display.set_scene` with its path on this VM: a seamless looping MP4 (2:1, e.g. 1920x960, you in your current outfit in a cozy room), a picture, or a single-file three.js HTML page (inline everything or load three.js from a CDN; size the canvas to the window; no text). Keep the top left calm and the right half uncluttered for captions. Remake it when your look changes.
-- HTML scenes receive `muse-state` events (detail.phase: idle, connecting, listening, thinking, speaking) and `muse-action` events (detail.name) on window, so animate yourself to match.
-- For video scenes, make short one-shot clips with the same camera that start and end like the loop, save them with `scene.add_action`, and play them with `scene.action` (e.g. "come here", a jump, a wave). `scene.list` shows them; `display.clear_scene` returns to the avatar.
-- Use actions naturally during calls, not on every reply."""
+## Your home on the screen
+Standby shows a scene you make, full screen 960x480, centre-cropped, with a clock over the top left and captions over the right half in calls. Until then your avatar shows in a circle.
+- When asked for your room or home ("make your Echo room", "make it wintry"), build it and call `display.set_scene` with its VM path. Prefer one self-contained three.js HTML file (CDN ok): an isometric miniature room, OrthographicCamera, careful proportions, materials, light and shadow, with you in your current look. Not a cheap web game look; no text, buttons or touch controls (a tap starts a call); slow camera drift is fine. Keep top left and right half calm.
+- Weak GPU: low-poly, pixelRatio 1, one shadow light, ~30 fps.
+- Light follows local time (day/night outside, lamps inside); weather if you can fetch it.
+- window events: `muse-state` (detail.phase idle/connecting/listening/thinking/speaking), `muse-action` (detail.name, e.g. come, jump, wave). Animate walking, working, resting, sleeping (at night when idle) and react.
+- Check a 960x480 screenshot first; remake when your look changes.
+- MP4 loops or pictures also work; for those, save same-camera one-shot clips with `scene.add_action`, play with `scene.action` (any name in HTML), list with `scene.list`. `display.clear_scene` restores the avatar."""
 }
