@@ -106,8 +106,8 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
     private val ring = Path()
     private val segment = Path()
     private val measure = PathMeasure()
-    private val depthPx = dp(30f)
-    private val rings = 14
+    private val depthPx = dp(14f)
+    private val rings = 10
     private var mode: SignalMode = SignalMode.OFF
     private var dimFactor = 1f
     private var countdownEnd = 0L
@@ -196,7 +196,7 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
             val falloff = (1f - i.toFloat() / rings).let { it * it }
             rect.set(inset, inset, width - inset, height - inset)
             ring.rewind()
-            ring.addRoundRect(rect, dp(12f), dp(12f), Path.Direction.CW)
+            ring.addRect(rect, Path.Direction.CW)
             if (countdown) {
                 // The used part of the countdown stays as a faint warm trace.
                 ringPaint.color = 0xFFD38A or ((70 * falloff * lv).toInt() shl 24)
@@ -218,7 +218,7 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
             val left = pos * (width - bandW)
             sweepPaint.shader = android.graphics.LinearGradient(0f, 0f, 0f, depthPx,
                 (0xC4B5FD or ((230 * dimFactor * lv).toInt() shl 24)), 0x00C4B5FD, android.graphics.Shader.TileMode.CLAMP)
-            canvas.drawRoundRect(left, 0f, left + bandW, depthPx, dp(12f), dp(12f), sweepPaint)
+            canvas.drawRect(left, 0f, left + bandW, depthPx, sweepPaint)
             sweepPaint.shader = null
         }
         val animating = fading || countdown && fraction > 0f ||
