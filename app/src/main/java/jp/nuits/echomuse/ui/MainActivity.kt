@@ -326,6 +326,10 @@ class MainActivity : Activity() {
     companion object {
         private val TIME_FMT = DateTimeFormatter.ofPattern("HH:mm")
         private const val REQ_PERMISSIONS = 2001
+        private val AUTO_DIM_CHOICES = listOf(5, 10, 30, 60)
+        private const val PREF_AUTO_DIM_ENABLED = "auto_dim_enabled"
+        private const val PREF_AUTO_DIM_MINUTES = "auto_dim_minutes"
+        private const val AUTO_DIM_DEFAULT_MINUTES = 10
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -348,6 +352,7 @@ class MainActivity : Activity() {
         clockJob = uiScope.launch {
             while (isActive) {
                 updateClockText()
+                autoDimTick()
                 walk.tick(standbyContainer.isShown && hasWindowFocus() && settingsOverlay.visibility != View.VISIBLE,
                     EchoMuseRuntime.state.value.nightDimEnabled)
                 delay(1000L)
@@ -529,7 +534,7 @@ class MainActivity : Activity() {
 
         perimeterView = PerimeterFrameView(this)
         dimScrimView = View(this).apply {
-            setBackgroundColor(0x66000000)
+            setBackgroundColor(0x33000000)
             visibility = View.GONE
             isClickable = false
         }
@@ -580,6 +585,21 @@ class MainActivity : Activity() {
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            lastInteractionMs = SystemClock.elapsedRealtime()
+            if (autoDimmed) {
+                // The touch that wakes the screen from auto night mode does nothing else.
+                restoreFromAutoDim()
+                swallowTouch = true
+                return true
+            }
+        }
+        if (swallowTouch) {
+            if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+                swallowTouch = false
+            }
+            return true
+        }
         if (event.actionMasked == MotionEvent.ACTION_DOWN) walk.touch(true)
         val handled = super.dispatchTouchEvent(event)
         if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
@@ -876,11 +896,19 @@ class MainActivity : Activity() {
             }
         }, 560, 31, 280, 48)
         place(roundButton(R.drawable.ic_close, getString(R.string.cd_close)) { overlay.visibility = View.GONE }, 866, 28, 54, 54)
+        // The rows scroll under the title bar; y below is measured from the top of the screen.
+        val bodyTop = 82
+        val body = FrameLayout(context)
+        val scroll = ScrollView(context).apply {
+            isVerticalScrollBarEnabled = true
+            addView(body, FrameLayout.LayoutParams(MATCH_PARENT, 530 - bodyTop + 16))
+        }
+        place(scroll, 0, bodyTop, 960, 480 - bodyTop)
         fun row(title: String, y: Int): LinearLayout {
             val line = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
             line.addView(label(title, 22).apply { gravity = Gravity.CENTER_VERTICAL }, LinearLayout.LayoutParams(0, 62, 1f))
-            place(line, 40, y, 880, 64)
-            if (y > 82) place(View(context).apply { setBackgroundColor(0x21FFFFFF) }, 40, y, 880, 1)
+            body.place(line, 40, y - bodyTop, 880, 64)
+            if (y > bodyTop) body.place(View(context).apply { setBackgroundColor(0x21FFFFFF) }, 40, y - bodyTop, 880, 1)
             return line
         }
         fun LinearLayout.option(name: String, action: () -> Unit): TextView {
@@ -1069,6 +1097,42 @@ class MainActivity : Activity() {
     }
 
     private var lastAppliedDimBrightness: Boolean? = null
+
+    // Auto night mode: dim after the standby screen has been idle for a while.
+    private lateinit var autoDimSwitch: android.widget.Switch
+    private lateinit var autoDimButtons: Map<Int, TextView>
+    private val displayPrefs by lazy { getSharedPreferences("display", MODE_PRIVATE) }
+    private var lastInteractionMs = SystemClock.elapsedRealtime()
+    private var autoDimmed = false
+    private var swallowTouch = false
+
+    private fun autoDimEnabled() = displayPrefs.getBoolean(PREF_AUTO_DIM_ENABLED, true)
+    private fun autoDimMinutes() = displayPrefs.getInt(PREF_AUTO_DIM_MINUTES, AUTO_DIM_DEFAULT_MINUTES)
+
+    /** Called every second: turns night mode on after the idle time, and back off on activity. */
+    private fun autoDimTick() {
+        val st = EchoMuseRuntime.state.value
+        val now = SystemClock.elapsedRealtime()
+        val idleStandby = st.effectiveStage == ScreenStage.STANDBY && st.callPhase == CallPhase.IDLE &&
+            settingsOverlay.visibility != View.VISIBLE
+        if (!idleStandby) {
+            lastInteractionMs = now
+            if (autoDimmed) restoreFromAutoDim()
+            return
+        }
+        if (!autoDimEnabled() || st.nightDimEnabled) return
+        if (now - lastInteractionMs >= autoDimMinutes() * 60_000L) {
+            autoDimmed = true
+            EchoMuseRuntime.toggleNightDim()
+        }
+    }
+
+    /** Leaves night mode only if auto-dim turned it on; a manual night mode is kept. */
+    private fun restoreFromAutoDim() {
+        autoDimmed = false
+        lastInteractionMs = SystemClock.elapsedRealtime()
+        if (EchoMuseRuntime.state.value.nightDimEnabled) EchoMuseRuntime.toggleNightDim()
+    }
     private var lastRenderedStage: ScreenStage? = null
 
     private fun renderState(st: EchoMuseUiState) {
@@ -1090,7 +1154,7 @@ class MainActivity : Activity() {
         if (lastAppliedDimBrightness != applyLowBrightness) {
             lastAppliedDimBrightness = applyLowBrightness
             val lp = window.attributes
-            lp.screenBrightness = if (applyLowBrightness) 0.02f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            lp.screenBrightness = if (applyLowBrightness) 0.10f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
             window.attributes = lp
         }
 
@@ -1345,6 +1409,13 @@ class MainActivity : Activity() {
         wakeSwitch.isChecked = st.wakeWordEnabled
         sensitivityButtons.forEach { (level, button) -> button.selectOption(level == st.wakeSensitivity) }
         modeButtons.forEachIndexed { i, button -> button.selectOption((i == 1) == st.videoCallEnabled) }
+        val dimOn = autoDimEnabled()
+        autoDimSwitch.isChecked = dimOn
+        autoDimButtons.forEach { (minutes, button) ->
+            button.selectOption(minutes == autoDimMinutes())
+            button.isEnabled = dimOn
+            button.alpha = if (dimOn) 1f else 0.4f
+        }
         tokenStatus.text = if (st.hasSdkToken) getString(R.string.settings_token_registered) else getString(R.string.settings_token_unregistered)
         pairStatus.text = st.bleName + " • " + if (st.isPaired) st.linkStatusText else getString(R.string.settings_pair_disconnected)
     }

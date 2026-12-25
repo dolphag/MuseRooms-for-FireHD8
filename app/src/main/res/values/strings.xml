@@ -116,6 +116,8 @@
     <string name="settings_row_token">SDK token</string>
     <string name="settings_action_change">Change</string>
     <string name="settings_action_system_settings">Android settings</string>
+    <string name="settings_row_auto_dim">Auto night mode</string>
+    <string name="settings_minutes">%1$d min</string>
     <string name="settings_chat_load_error">Load error</string>
     <string name="settings_token_registered">Registered</string>
     <string name="settings_token_unregistered">Not registered</string>
