@@ -321,7 +321,7 @@ Look
 Form: video made with your video generation
 - A seamless looping H.264 MP4, 2:1 (e.g. 1920x960), about 5-10 seconds, of you relaxing in the room. Show it with display.set_scene.
 - With the same camera and room, make short clips and save each with scene.add_action:
-  - listening, thinking, speaking: seamless loops the device plays automatically during calls, in that state.
+  - connecting (or waking), listening, thinking (or working), speaking: seamless loops the device plays automatically during calls, in that state.
   - come (you walk up close), jump, wave, or any name you like: one-shot clips that start and end like the main loop; play them with scene.action when asked or to react.
 - Make every clip begin and end on a pose that matches the main loop, so switching is seamless.
 

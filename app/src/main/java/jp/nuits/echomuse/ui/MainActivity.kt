@@ -1324,7 +1324,10 @@ class MainActivity : Activity() {
         room.sendState(phase)
         if (phase != lastScenePhase) {
             lastScenePhase = phase
-            room.setStateLoop(if (phase == "idle") null else RoomControls.actionFile(phase))
+            // Muse may name the clips after its avatar variants (waking, working) instead.
+            val alias = when (phase) { "connecting" -> "waking"; "thinking" -> "working"; else -> null }
+            room.setStateLoop(if (phase == "idle") null
+                else RoomControls.actionFile(phase) ?: alias?.let { RoomControls.actionFile(it) })
         }
         val assets = st.avatarAssets
         room.setAvatar(loadedStillBitmap, when (st.callPhase) {
