@@ -563,6 +563,10 @@ class MainActivity : Activity() {
         if (bold) typeface = Typeface.DEFAULT_BOLD
     }
 
+    /** The app name for headers, or "" when the build hides it (R.bool.show_header_title). */
+    private fun headerTitle(): String =
+        if (resources.getBoolean(R.bool.show_header_title)) getString(R.string.app_name) else ""
+
     private fun TextView.icon(id: Int, size: Int, color: Int = Color.WHITE) {
         val image = getDrawable(id)!!.mutate()
         image.setTint(color)
@@ -615,7 +619,7 @@ class MainActivity : Activity() {
             scaleType = ImageView.ScaleType.CENTER_CROP
         }, MATCH_PARENT, MATCH_PARENT)
         addView(View(context).apply { setBackgroundColor(0xB509152D.toInt()) }, MATCH_PARENT, MATCH_PARENT)
-        place(label(getString(R.string.app_name), 24, true).apply {
+        place(label(headerTitle(), 24, true).apply {
             icon(R.drawable.ic_wave, 34, mint)
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
             maxLines = 1
@@ -647,7 +651,7 @@ class MainActivity : Activity() {
         addView(panel, MATCH_PARENT, MATCH_PARENT)
         val brand = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
-            chatLabel = label(getString(R.string.app_name), 24, true).apply {
+            chatLabel = label(headerTitle(), 24, true).apply {
                 icon(R.drawable.ic_wave, 34, mint)
                 gravity = Gravity.START or Gravity.CENTER_VERTICAL
                 maxLines = 1
@@ -1216,7 +1220,7 @@ class MainActivity : Activity() {
 
     private fun renderStandby(st: EchoMuseUiState) {
         val label = when (val selected = st.chats?.selected) {
-            ChatTargets.MAIN -> getString(R.string.app_name)
+            ChatTargets.MAIN -> headerTitle()
             null -> getString(R.string.standby_chat_load_error)
             else -> selected
         }
