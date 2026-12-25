@@ -20,6 +20,9 @@ import kotlin.math.sin
 object EarconPlayer {
     private const val SAMPLE_RATE = RealtimeVoiceCall.SAMPLE_RATE
 
+    /** Playback volume of the res/raw earcon clips (0.0 to 1.0); the clips are mastered loud. */
+    private const val CLIP_VOLUME = 0.4f
+
     private data class ToneSpec(
         val freqHz: Double,
         val durationMs: Int,
@@ -112,7 +115,7 @@ object EarconPlayer {
 
     fun playWakeChime() {
         val clip = connectClip
-        if (clip != null) playPcmAsync(clip.pcm, clip.sampleRate) else playPcmAsync(wakeChimePcm)
+        if (clip != null) playPcmAsync(clip.pcm, clip.sampleRate, CLIP_VOLUME) else playPcmAsync(wakeChimePcm)
     }
 
     /** Silent when the connect earcon is used: it already played at the wake word. */
@@ -122,7 +125,7 @@ object EarconPlayer {
 
     fun playEndChime() {
         val clip = disconnectClip
-        if (clip != null) playPcmAsync(clip.pcm, clip.sampleRate) else playPcmAsync(endChimePcm)
+        if (clip != null) playPcmAsync(clip.pcm, clip.sampleRate, CLIP_VOLUME) else playPcmAsync(endChimePcm)
     }
 
     /** Length of the wake earcon, for muting the microphone while it plays. */
@@ -169,7 +172,7 @@ object EarconPlayer {
         return bytes
     }
 
-    private fun playPcmAsync(pcm: ByteArray, sampleRate: Int = SAMPLE_RATE) {
+    private fun playPcmAsync(pcm: ByteArray, sampleRate: Int = SAMPLE_RATE, volume: Float = 1f) {
         executor.execute {
             var track: AudioTrack? = null
             try {
@@ -191,6 +194,7 @@ object EarconPlayer {
                     .setTransferMode(AudioTrack.MODE_STATIC)
                     .build()
                 track.write(pcm, 0, pcm.size)
+                track.setVolume(volume)
                 track.play()
                 val durationMs = (pcm.size / 2L) * 1000L / sampleRate
                 Thread.sleep(durationMs + 90L)
