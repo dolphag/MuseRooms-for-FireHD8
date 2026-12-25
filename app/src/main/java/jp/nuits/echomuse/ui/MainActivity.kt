@@ -744,12 +744,13 @@ class MainActivity : Activity() {
             background = GradientDrawable().apply {
                 gradientType = GradientDrawable.RADIAL_GRADIENT
                 setGradientCenter(0f, 0f)
-                gradientRadius = 330f
+                gradientRadius = 320f
                 colors = intArrayOf(0x80000000.toInt(), 0x40000000, 0x00000000)
             }
             visibility = View.GONE
         }
-        place(clockShade, 0, 0, 480, 300)
+        // Larger than the gradient radius, so the shade has fully faded before the view ends.
+        place(clockShade, 0, 0, 360, 360)
         clockTextView = label("", 128).apply {
             typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
             letterSpacing = -0.03f
