@@ -405,6 +405,7 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
         synchronized(this) {
             if (appContext == null) {
                 appContext = ctx
+                EarconPlayer.loadClips(ctx)
                 val dir = File(ctx.filesDir, "musegadget")
                 storeDir = dir
                 store = GadgetStateStore(dir)
@@ -925,7 +926,7 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
         // is never transmitted to Muse as a user chat utterance.
         preRollBuffer.startCapture(
             includePreRoll = false,
-            muteUntilElapsedMs = SystemClock.elapsedRealtime() + WAKE_CHIME_MUTE_MS,
+            muteUntilElapsedMs = SystemClock.elapsedRealtime() + maxOf(WAKE_CHIME_MUTE_MS, EarconPlayer.wakeChimeDurationMs() + 70L),
         )
         detectorResetRequested.set(true)
         wakeDisplayAndBringToFront()

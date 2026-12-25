@@ -1,6 +1,7 @@
 package jp.nuits.echomuse.audio
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioRecord
@@ -60,9 +61,75 @@ object EarconPlayer {
         )
     }
 
-    fun playWakeChime() = playPcmAsync(wakeChimePcm)
-    fun playReadyChime() = playPcmAsync(readyChimePcm)
-    fun playEndChime() = playPcmAsync(endChimePcm)
+    /** A 16-bit mono PCM clip and its sample rate, loaded from a WAV in res/raw. */
+    private class Clip(val pcm: ByteArray, val sampleRate: Int)
+
+    @Volatile private var connectClip: Clip? = null
+    @Volatile private var disconnectClip: Clip? = null
+
+    /**
+     * Loads the earcons from res/raw (earcon_connect.wav, earcon_disconnect.wav) when present.
+     * Without them the synthesized chimes are used.
+     */
+    fun loadClips(context: Context) {
+        if (connectClip != null) return
+        connectClip = loadWav(context, "earcon_connect")
+        disconnectClip = loadWav(context, "earcon_disconnect")
+    }
+
+    private fun loadWav(context: Context, name: String): Clip? = try {
+        val id = context.resources.getIdentifier(name, "raw", context.packageName)
+        if (id == 0) null else context.resources.openRawResource(id).use { parseWav(it.readBytes()) }
+    } catch (_: Exception) {
+        null
+    }
+
+    /** Minimal RIFF/WAVE reader: 16-bit PCM, mono. Walks the chunks to find fmt and data. */
+    private fun parseWav(bytes: ByteArray): Clip? {
+        val bb = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        if (bytes.size < 12 || String(bytes, 0, 4) != "RIFF" || String(bytes, 8, 4) != "WAVE") return null
+        var pos = 12
+        var rate = 0
+        var channels = 0
+        var bits = 0
+        while (pos + 8 <= bytes.size) {
+            val id = String(bytes, pos, 4)
+            val size = bb.getInt(pos + 4)
+            val body = pos + 8
+            if (id == "fmt ") {
+                channels = bb.getShort(body + 2).toInt()
+                rate = bb.getInt(body + 4)
+                bits = bb.getShort(body + 14).toInt()
+            } else if (id == "data") {
+                if (channels != 1 || bits != 16 || rate <= 0) return null
+                val len = minOf(size, bytes.size - body)
+                return Clip(bytes.copyOfRange(body, body + len), rate)
+            }
+            pos = body + size + (size and 1)
+        }
+        return null
+    }
+
+    fun playWakeChime() {
+        val clip = connectClip
+        if (clip != null) playPcmAsync(clip.pcm, clip.sampleRate) else playPcmAsync(wakeChimePcm)
+    }
+
+    /** Silent when the connect earcon is used: it already played at the wake word. */
+    fun playReadyChime() {
+        if (connectClip == null) playPcmAsync(readyChimePcm)
+    }
+
+    fun playEndChime() {
+        val clip = disconnectClip
+        if (clip != null) playPcmAsync(clip.pcm, clip.sampleRate) else playPcmAsync(endChimePcm)
+    }
+
+    /** Length of the wake earcon, for muting the microphone while it plays. */
+    fun wakeChimeDurationMs(): Long {
+        val clip = connectClip ?: return 270L
+        return (clip.pcm.size / 2L) * 1000L / clip.sampleRate
+    }
 
     private fun synthesize(totalDurationMs: Int, tones: List<ToneSpec>): ByteArray {
         val totalSamples = (SAMPLE_RATE * totalDurationMs) / 1000
@@ -102,7 +169,7 @@ object EarconPlayer {
         return bytes
     }
 
-    private fun playPcmAsync(pcm: ByteArray) {
+    private fun playPcmAsync(pcm: ByteArray, sampleRate: Int = SAMPLE_RATE) {
         executor.execute {
             var track: AudioTrack? = null
             try {
@@ -116,7 +183,7 @@ object EarconPlayer {
                     .setAudioFormat(
                         AudioFormat.Builder()
                             .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                            .setSampleRate(SAMPLE_RATE)
+                            .setSampleRate(sampleRate)
                             .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                             .build()
                     )
@@ -125,7 +192,7 @@ object EarconPlayer {
                     .build()
                 track.write(pcm, 0, pcm.size)
                 track.play()
-                val durationMs = (pcm.size / 2L) * 1000L / SAMPLE_RATE
+                val durationMs = (pcm.size / 2L) * 1000L / sampleRate
                 Thread.sleep(durationMs + 90L)
             } catch (_: Exception) {
             } finally {
