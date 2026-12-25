@@ -318,7 +318,6 @@ Preferred form: one self-contained three.js HTML file
 - The device dispatches these events on window; react to them:
   - muse-state, detail.phase: idle, connecting, listening, thinking, speaking (e.g. turn to the viewer when listening, think at the desk, talk when speaking).
   - muse-action, detail.name: a request such as come (walk to the front), jump, wave, or any name you choose.
-- The GPU is weak (Mali-T720 class): keep it low-poly, renderer pixelRatio 1, a single shadow-casting light, about 30 fps.
 
 Other forms
 - A seamless looping H.264 MP4 (2:1, e.g. 1920x960) or a picture also works. For a video scene, make short one-shot clips with the same camera that start and end like the loop, save each with scene.add_action, and play them with scene.action.
