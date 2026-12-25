@@ -315,7 +315,7 @@ Screen
 
 Look
 - A simple, calm room: a few pieces of furniture, soft colours, gentle light. Nothing busy.
-- You are the star: large, near the centre, as cute as your avatar, in your current outfit.
+- You are the star: large, near the centre. Use your own Muse character exactly as in your official avatar and idle video (same face, body, fur and current outfit), with your avatar as the reference. Do not design or model a new character.
 - Quality comes first; ignore any earlier request to keep things low-poly or light.
 
 Form: video made with your video generation
