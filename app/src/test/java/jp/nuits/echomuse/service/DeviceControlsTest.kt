@@ -72,6 +72,7 @@ class DeviceControlsTest {
                 "scene.add_action",
                 "scene.action",
                 "scene.list",
+                "scene.brief",
                 "scene.remove_action",
             ),
             names,

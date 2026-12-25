@@ -129,6 +129,12 @@ object RoomControls {
             JSONObject().put("playing", name)
         },
         Command(
+            name = "scene.brief",
+            description = "Get the full brief for making your home scene for the Echo Show screen. Read it before building or changing a scene.",
+        ) {
+            JSONObject().put("brief", BRIEF)
+        },
+        Command(
             name = "scene.list",
             description = "Report the current Echo Show scene kind and the saved action names.",
         ) {
@@ -291,12 +297,34 @@ object RoomControls {
     }
 
     const val GUIDE = """
-## Your home on the screen
-Standby shows a scene you make, full screen 960x480, centre-cropped, with a clock over the top left and captions over the right half in calls. Until then your avatar shows in a circle.
-- When asked for your room or home ("make your Echo room", "make it wintry"), build it and call `display.set_scene` with its VM path. Prefer one self-contained three.js HTML file (CDN ok): an isometric miniature room, OrthographicCamera, careful proportions, materials, light and shadow, with you in your current look. Not a cheap web game look; no text, buttons or touch controls (a tap starts a call); slow camera drift is fine. Keep top left and right half calm.
-- Weak GPU: low-poly, pixelRatio 1, one shadow light, ~30 fps.
-- Light follows local time (day/night outside, lamps inside); weather if you can fetch it.
-- window events: `muse-state` (detail.phase idle/connecting/listening/thinking/speaking), `muse-action` (detail.name, e.g. come, jump, wave). Animate walking, working, resting, sleeping (at night when idle) and react.
-- Check a 960x480 screenshot first; remake when your look changes.
-- MP4 loops or pictures also work; for those, save same-camera one-shot clips with `scene.add_action`, play with `scene.action` (any name in HTML), list with `scene.list`. `display.clear_scene` restores the avatar."""
+## Your scene on the screen
+Standby shows a scene you make, full screen, with a clock and (in calls) captions over it. Until then your avatar shows in a circle.
+- When asked for your room, home or a new look for it, call `scene.brief` first and follow it, then show the result with `display.set_scene`.
+- Play reactions with `scene.action` (e.g. come, jump, wave), naturally and not on every reply. `scene.list` shows the scene and saved actions; `display.clear_scene` restores the avatar."""
+
+    /** The full brief for making a scene, returned by scene.brief so the guide stays short. */
+    const val BRIEF = """Make your home for the Echo Show standby screen.
+
+Screen
+- 960x480 landscape, full screen, centre-cropped. The device draws a clock over the top left and, during calls, captions over the right half: keep those areas calm.
+- No text, buttons or touch controls in the scene: a tap anywhere starts a call. A slow, gentle camera drift is welcome so the picture never sits still (it also prevents burn-in).
+
+Preferred form: one self-contained three.js HTML file
+- Load three.js from a CDN or inline it; inline any other assets. Size the canvas to the window and handle resize.
+- An isometric miniature room with an OrthographicCamera. Careful furniture proportions, materials, light and shadow. It must not look like a cheap web game.
+- You live in it, looking like your current avatar, outfit included.
+- Animate yourself walking, working, resting and sleeping. When idle, live freely in the room; sleep in bed at night.
+- Light follows the local time: day and night outside the window, lamps inside in the evening. Show the weather outside if you can fetch it; skip it otherwise.
+- The device dispatches these events on window; react to them:
+  - muse-state, detail.phase: idle, connecting, listening, thinking, speaking (e.g. turn to the viewer when listening, think at the desk, talk when speaking).
+  - muse-action, detail.name: a request such as come (walk to the front), jump, wave, or any name you choose.
+- The GPU is weak (Mali-T720 class): keep it low-poly, renderer pixelRatio 1, a single shadow-casting light, about 30 fps.
+
+Other forms
+- A seamless looping H.264 MP4 (2:1, e.g. 1920x960) or a picture also works. For a video scene, make short one-shot clips with the same camera that start and end like the loop, save each with scene.add_action, and play them with scene.action.
+
+Finish
+- Render a 960x480 screenshot and check it before showing; fix what you are not happy with.
+- Save the file in your workspace and call display.set_scene with its path.
+- Remake the scene when your look changes."""
 }
