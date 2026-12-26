@@ -148,6 +148,43 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
     private var colorTo = 0
     private var colorStartMs = 0L
 
+    private var flashRgb = 0
+    private var flashStart = 0L
+
+    /** A short glow in [rgb] round the edge on top of any signal: in quickly, held, then gone. */
+    fun flash(rgb: Int) {
+        flashRgb = rgb and 0x00FFFFFF
+        flashStart = android.os.SystemClock.uptimeMillis()
+        invalidate()
+    }
+
+    /** 0..1 for the flash now: 150 ms in, held to 900 ms, faded out by FLASH_MS. */
+    private fun flashLevel(): Float {
+        if (flashStart == 0L) return 0f
+        val t = android.os.SystemClock.uptimeMillis() - flashStart
+        return when {
+            t < 150L -> t / 150f
+            t < 900L -> 1f
+            t < FLASH_MS -> 1f - (t - 900L) / (FLASH_MS - 900f)
+            else -> { flashStart = 0L; 0f }
+        }
+    }
+
+    private fun drawFlash(canvas: Canvas, f: Float) {
+        val reach = depthPx * 1.6f
+        val step = reach / rings
+        ringPaint.strokeWidth = step + 1f
+        for (i in 0 until rings) {
+            val inset = step * i + step / 2f
+            val u = (i + 0.5f) / rings
+            val falloff = 0.8f * (1f - u).let { it * it * it }
+            rect.set(inset, inset, width - inset, height - inset)
+            ringPaint.color = flashRgb or ((255 * falloff * f).toInt().coerceIn(0, 255) shl 24)
+            canvas.drawRect(rect, ringPaint)
+        }
+        nextFrame(33L)
+    }
+
     fun setCountdown(seconds: Int) {
         if (seconds == 0 && countdownEnd == 0L) return
         if (seconds > 0 && countdownEnd != 0L) return
@@ -209,6 +246,8 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
         val now = System.currentTimeMillis()
         val lv = currentLevel(now)
         val fading = lv != levelTarget || now - colorStartMs < COLOR_FADE_MS
+        val flashing = flashLevel()
+        if (flashing > 0f) drawFlash(canvas, flashing)
         if (lv <= 0.001f) return
         val t = (now - phaseStartMs) / 1000.0
         val strength = currentPulse(now) * dimFactor * lv
@@ -286,6 +325,7 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
         const val COLOR_FADE_MS = 700f
         const val FRAME_IN_MS = 600f
         const val FRAME_OUT_MS = 700f
+        const val FLASH_MS = 1600L
     }
 
     private fun dp(v: Float): Float =
@@ -387,6 +427,7 @@ class MainActivity : Activity() {
     private var markPulse: android.animation.ValueAnimator? = null
 
     private var markShown = false
+    private var lastMuted: Boolean? = null
     private val markRecheck = Runnable { updateMuseMark(EchoMuseRuntime.state.value, markShown) }
 
     /**
@@ -2676,6 +2717,9 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         musePanel.fadeTo(museShown, ms = 360L)
         updateMuseMark(st, stage != ScreenStage.SETUP && !museShown && callWidgetShown == null)
         updateMicHint(st)
+        // The moment the mic goes off the edge glows red, like the device's own light, then clears.
+        if (st.hardwareMicMuted && lastMuted == false && stage != ScreenStage.SETUP) perimeterView.flash(MARK_MUTED)
+        lastMuted = st.hardwareMicMuted
         // Settings cover the whole screen; the scene need not decode underneath.
         room.setActive(resumed && roomShown && !liveCall && !museShown && settingsOverlay.visibility != View.VISIBLE)
         room.setCall(callShown)
