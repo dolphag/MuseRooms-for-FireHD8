@@ -1,0 +1,39 @@
+# Changelog
+
+All notable changes to this fork are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The app has not been released yet,
+so everything is under Unreleased. For every difference from
+[nuitsjp/echo-muse](https://github.com/nuitsjp/echo-muse), see
+[docs/ja/fork-changes.md](docs/ja/fork-changes.md) (Japanese).
+
+## [Unreleased]
+
+### Added
+
+- Kiosk mode for the Echo Show 5 1st generation (`checkers`) on LineageOS 18.1, with an overlay
+  that removes the system bars and a key layout for the top button.
+- Muse's room: the standby screen plays scenes Muse makes, day and night, with panoramas and
+  short clips for each call state. Generated video is used as is, never composited.
+- Widgets Muse makes and shows on standby and during calls, and daily notices that Muse rebuilds
+  at a set time.
+- Opening muse.ai full screen when the owner asks to see a space.
+- A call screen with captions on a frosted card, an edge glow that follows the voice, and a
+  hang-up button.
+- End words: saying only a goodbye ends the call.
+- The top button rests the screen; a long press mutes the mic. The screen also rests after idle time.
+- Talk only while a chosen phone is connected over Bluetooth (optional).
+- Settings grouped on one screen, opened from the Muse mark.
+- GitHub Actions CI, a lockfile for the actions, and Dependabot.
+
+### Changed
+
+- The Muse Gadget SDK comes from [ttsuru/muse-gadget-android](https://github.com/ttsuru/muse-gadget-android)
+  on JitPack (now v0.4.0), and the control link runs on its `GadgetService`.
+- Reconnects as soon as Wi-Fi returns, and never wakes a sleeping Muse VM from the link loop.
+- Crash reports are off by default; the previous owner's data is wiped when the pairing ends.
+- README in English for this fork; other documents in Japanese under `docs/ja/`.
+- Third-party notices moved to `docs/third-party-notices.md` and list only what this repository contains.
+
+### Removed
+
+- The standby motion from the original app, replaced by Muse's room.

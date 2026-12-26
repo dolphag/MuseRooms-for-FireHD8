@@ -73,6 +73,7 @@ After pairing, the standby screen appears. Say "Hey Muse" or tap the screen to t
 | [docs/ja/notices.md](docs/ja/notices.md) | Daily notices |
 | [docs/ja/top-button.md](docs/ja/top-button.md) | The top button |
 | [docs/ja/phone-gate.md](docs/ja/phone-gate.md) | Talking only while your phone is connected |
+| [CHANGELOG.md](CHANGELOG.md) | Changes in this fork, by release |
 | [docs/ja/fork-changes.md](docs/ja/fork-changes.md) | Every change from nuitsjp/echo-muse |
 | [docs/ja/sdk.md](docs/ja/sdk.md) | How the app takes in the SDK, and how to update it |
 | [docs/ja/muse-sdk-gaps.md](docs/ja/muse-sdk-gaps.md) | Where the app differs from the official SDK |

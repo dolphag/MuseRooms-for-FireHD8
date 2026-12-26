@@ -72,6 +72,7 @@ adb shell am start -n jp.nuits.echomuse/.ui.MainActivity
 | [notices.md](notices.md) | 毎日のお知らせ |
 | [top-button.md](top-button.md) | 上のボタン |
 | [phone-gate.md](phone-gate.md) | スマホがつながっている間だけ話す |
+| [CHANGELOG.md](../../CHANGELOG.md) | この fork の変更の履歴（英語） |
 | [fork-changes.md](fork-changes.md) | 本家からの変更の一覧 |
 | [sdk.md](sdk.md) | SDK の取り込み方と、バージョンの上げ方 |
 | [muse-sdk-gaps.md](muse-sdk-gaps.md) | このアプリが公式の SDK と違うところ |
