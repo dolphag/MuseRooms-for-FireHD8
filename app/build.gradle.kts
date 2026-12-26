@@ -2,7 +2,7 @@ plugins {
     id("com.android.application")
 }
 
-val museGadgetSdkVersion = "v0.3.0"
+val museGadgetSdkVersion = "v0.3.0-echo.1"
 
 android {
     namespace = "jp.nuits.echomuse"
@@ -45,8 +45,8 @@ android {
 dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
-    implementation("com.github.nuitsjp.muse-gadget-android:media-rtc:$museGadgetSdkVersion")
-    implementation("com.github.nuitsjp.muse-gadget-android:wakeword:$museGadgetSdkVersion")
+    implementation("com.github.ttsuru.muse-gadget-android:media-rtc:$museGadgetSdkVersion")
+    implementation("com.github.ttsuru.muse-gadget-android:wakeword:$museGadgetSdkVersion")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
