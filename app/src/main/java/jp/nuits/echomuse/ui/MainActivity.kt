@@ -2882,7 +2882,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
                 if (st.errorMessage == getString(R.string.error_wifi_disconnected)) R.string.standby_no_wifi else R.string.standby_no_link)
             // A link problem makes hasAvatar false; tapping would only reconnect, so say nothing yet.
             st.errorSeverity != ErrorSeverity.NONE -> ""
-            phoneAway -> getString(R.string.standby_phone_away, st.phoneName)
+            phoneAway -> getString(R.string.standby_phone_away)
             !hasAvatar -> getString(R.string.standby_action_tap_to_talk)
             else -> ""
         }
