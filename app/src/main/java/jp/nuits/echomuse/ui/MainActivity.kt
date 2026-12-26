@@ -1087,9 +1087,14 @@ class MainActivity : Activity() {
     // The call sits on top of the room: Muse stays at the left, and a soft gradient carries the captions.
     private fun buildCallLayout() = FrameLayout(this).apply {
         visibility = View.GONE
-        background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-            // A long, soft falloff: clear over Muse, deepening only behind the captions.
-            intArrayOf(0x000B1020, 0x000B1020, 0x1A0B1020, 0x730B1020, 0xB30B1020.toInt(), 0xC70B1020.toInt()))
+        // Clear over Muse (who stands left of x 460 in a call), deepening only behind the captions.
+        background = android.graphics.drawable.ShapeDrawable(android.graphics.drawable.shapes.RectShape()).apply {
+            shaderFactory = object : android.graphics.drawable.ShapeDrawable.ShaderFactory() {
+                override fun resize(w: Int, h: Int) = android.graphics.LinearGradient(0f, 0f, w.toFloat(), 0f,
+                    intArrayOf(0x000B1020, 0x000B1020, 0x2E0B1020, 0x8C0B1020.toInt(), 0xB30B1020.toInt(), 0xBF0B1020.toInt()),
+                    floatArrayOf(0f, 0.48f, 0.53f, 0.6f, 0.72f, 1f), android.graphics.Shader.TileMode.CLAMP)
+            }
+        }
         // Only Muse's mark, at the top left on Muse's side; the right column is all captions.
         callName = label("", 1).apply {
             icon(R.drawable.ic_wave, 44, MUSE_BLUE)
