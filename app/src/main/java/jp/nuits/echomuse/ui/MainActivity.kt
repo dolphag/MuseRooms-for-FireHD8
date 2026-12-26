@@ -178,7 +178,7 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
     }
 
     private fun currentLevel(now: Long): Float {
-        val dur = if (levelTarget > levelFrom) 450f else 650f
+        val dur = if (levelTarget > levelFrom) FRAME_IN_MS else FRAME_OUT_MS
         val t = ((now - levelStartMs) / dur).coerceIn(0f, 1f)
         val e = t * t * (3 - 2 * t)
         level = levelFrom + (levelTarget - levelFrom) * e
@@ -207,7 +207,9 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
         val rgb = currentColor(now) and 0x00FFFFFF
         val countdown = countdownEnd != 0L && mode == SignalMode.LISTENING
         val fraction = if (countdown) ((countdownEnd - android.os.SystemClock.uptimeMillis()) / 5000f).coerceIn(0f, 1f) else 1f
-        val step = depthPx / rings
+        // The frame slides in from the screen's edges as it comes and back out as it goes.
+        val reach = depthPx * lv
+        val step = reach / rings
         ringPaint.strokeWidth = step + 1f
         for (i in 0 until rings) {
             val inset = step * i + step / 2f
@@ -238,7 +240,7 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
             val left = pos * (width - bandW)
             sweepPaint.shader = sweepShader
             sweepPaint.alpha = (230 * dimFactor * lv).toInt().coerceIn(0, 255)
-            canvas.drawRect(left, 0f, left + bandW, depthPx, sweepPaint)
+            canvas.drawRect(left, 0f, left + bandW, reach, sweepPaint)
         }
         val animating = fading || countdown && fraction > 0f ||
             mode == SignalMode.CONNECTING || mode == SignalMode.THINKING || mode == SignalMode.SPEAKING
@@ -262,6 +264,8 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
 
     private companion object {
         const val COLOR_FADE_MS = 700f
+        const val FRAME_IN_MS = 600f
+        const val FRAME_OUT_MS = 700f
     }
 
     private fun dp(v: Float): Float =
@@ -612,6 +616,9 @@ class MainActivity : Activity() {
         private const val SIDE_LOOK_MS = 60_000L
         /** How far Muse moves left in a voice call: to the middle of the left pane (x 22-470). */
         private const val CALL_SHIFT_PX = 234f
+        /** The conversation card slides this far in from the right as a call starts. */
+        private const val CARD_SLIDE_PX = 140
+        private const val CARD_SLIDE_MS = 600L
         /** Room the Muse mark takes at the top left of the home screen. */
         private const val MARK_ROOM = 62
         /**
@@ -1419,6 +1426,31 @@ class MainActivity : Activity() {
         }
     }
 
+    private var cardShown = false
+
+    /**
+     * The conversation card slides in from the right as a call starts and back out as it ends,
+     * under the call layer's own fade. The card, its captions and buttons move as one.
+     */
+    private fun slideCallCard(show: Boolean) {
+        if (cardShown == show) return
+        cardShown = show
+        val parts = listOf<View>(callGlass, captionScrollView, callHeaderText, jumpLatestBtn, hangupBtn)
+        val shift = CARD_SLIDE_PX.toFloat()
+        for (v in parts) {
+            v.animate().cancel()
+            if (show) {
+                v.translationX = shift
+                v.animate().translationX(0f).setDuration(CARD_SLIDE_MS)
+                    .setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)).start()
+            } else {
+                v.animate().translationX(shift).setDuration(CARD_SLIDE_MS * 2 / 3)
+                    .setInterpolator(android.view.animation.AccelerateInterpolator(1.5f))
+                    .withEndAction { v.translationX = 0f }.start()
+            }
+        }
+    }
+
     // The call sits on top of the room: Muse stays at the left, and a soft gradient carries the captions.
     private fun buildCallLayout() = FrameLayout(this).apply {
         visibility = View.GONE
@@ -1984,7 +2016,8 @@ class MainActivity : Activity() {
         setSleepLook(sleepClip != null)
         suspendedPanel.fadeTo(showSuspended)
         standbyContainer.fadeTo(homeLook && !showSuspended, rise = 12f)
-        callContainer.fadeTo(callShown, ms = 520L)
+        slideCallCard(callShown)
+        callContainer.fadeTo(callShown, ms = CARD_SLIDE_MS)
         updateCallWidget(callShown && !st.videoCallEnabled)
         setupContainer.fadeTo(stage == ScreenStage.SETUP)
 
