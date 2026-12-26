@@ -432,6 +432,9 @@ class MainActivity : Activity() {
     private lateinit var widgetCard: FrameLayout
     private var widgetWeb: android.webkit.WebView? = null
     private lateinit var widgetImage: ImageView
+    private lateinit var stackDots: LinearLayout
+    /** The widget picked by flipping the stack, until the owner leaves it for a while. */
+    private var stackPick: String? = null
     private var widgetShown: Widget? = null
     private var museOpened = 0L
 
@@ -487,8 +490,9 @@ class MainActivity : Activity() {
         micState.at(600, 82, 320, 40)
 
         // A full-column widget takes the clock's place.
-        if (full) widgetCard.at(30, 90, WidgetControls.WIDTH, WidgetControls.FULL_HEIGHT)
-        else widgetCard.at(30, 170, WidgetControls.WIDTH, WidgetControls.HEIGHT)
+        // Bottom on the call card's bottom edge, so in a call the two line up without the widget moving.
+        if (full) widgetCard.at(WIDGET_X, WIDGET_BOTTOM - WidgetControls.FULL_HEIGHT, WidgetControls.WIDTH, WidgetControls.FULL_HEIGHT)
+        else widgetCard.at(WIDGET_X, WIDGET_BOTTOM - WidgetControls.HEIGHT, WidgetControls.WIDTH, WidgetControls.HEIGHT)
         val clockShown = if (full) View.INVISIBLE else View.VISIBLE
         clockTextView.visibility = clockShown
         dateTextView.visibility = clockShown
@@ -631,6 +635,9 @@ class MainActivity : Activity() {
         private const val GLASS_Y = 22
         private const val GLASS_W = 448
         private const val GLASS_H = 436
+        /** A widget mirrors the call card: as wide, 22 px from its edge, bottoms on one line. */
+        private const val WIDGET_X = 22
+        private const val WIDGET_BOTTOM = GLASS_Y + GLASS_H
         /** Muse's brand blue, as on muse.ai; it reads on bright and dark scenes alike. */
         private const val MUSE_BLUE = 0xFF1A6EF0.toInt()
         private val TIME_FMT = DateTimeFormatter.ofPattern("HH:mm")
@@ -1161,8 +1168,31 @@ class MainActivity : Activity() {
         }
         widgetImage = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         widgetCard.addView(widgetImage, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        place(widgetCard, 30, 170, WidgetControls.WIDTH, WidgetControls.HEIGHT)
-        widgetCard.elevation = 14f
+        place(widgetCard, WIDGET_X, WIDGET_BOTTOM - WidgetControls.HEIGHT, WidgetControls.WIDTH, WidgetControls.HEIGHT)
+        // No shadow: through a translucent page it shows as a dark rim. A thin light line frames the whole card.
+        widgetCard.foreground = roundedBg(Color.TRANSPARENT, 22f, 0x59FFFFFF, 2)
+        // Like a stack on iOS: a swipe up or down on the card flips to the next widget on that side.
+        val flips = android.view.GestureDetector(context, object : android.view.GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent) = true
+            // A plain tap still goes to the room, as before the stack.
+            override fun onSingleTapUp(e: MotionEvent): Boolean { onRoomTap(widgetCard.x + e.x); return true }
+            override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
+                if (kotlin.math.abs(vy) < 500f || kotlin.math.abs(vy) < kotlin.math.abs(vx)) return false
+                flipStack(if (vy < 0) 1 else -1)
+                return true
+            }
+        })
+        // Over the page: widgets have no buttons, so the card takes the touches for the stack.
+        widgetCard.addView(View(context).apply {
+            elevation = 1f
+            setOnTouchListener { _, ev -> flips.onTouchEvent(ev) }
+        }, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        stackDots = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+        }
+        place(stackDots, WIDGET_X + WidgetControls.WIDTH + 4, WIDGET_BOTTOM - WidgetControls.HEIGHT, 12, WidgetControls.HEIGHT)
         chatLabel = label("", 20, true).apply {
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
             maxLines = 1
@@ -1189,11 +1219,13 @@ class MainActivity : Activity() {
         val nowMs = System.currentTimeMillis()
         val now = java.time.LocalTime.now()
         if (sideLook != null && (!home || SystemClock.elapsedRealtime() - lastInteractionMs > SIDE_LOOK_MS)) sideLook = null
-        val due = when {
+        val base = when {
             !home -> null
             sideLook != null -> WidgetControls.forSide(sideLook == true, nowMs, now)
             else -> WidgetControls.current(nowMs, now)
         }
+        if (stackPick != null && SystemClock.elapsedRealtime() - lastInteractionMs > SIDE_LOOK_MS) stackPick = null
+        val due = base?.let { b -> stackPick?.let { p -> WidgetControls.stack(b.right).firstOrNull { it.name == p } } ?: b }
         val same = due?.name == widgetShown?.name && due?.stamp == widgetShown?.stamp
         if (!same) {
             widgetShown = due
@@ -1202,6 +1234,47 @@ class MainActivity : Activity() {
         }
         if (due != null) moveChrome(due.right, due.full) else if (!widgetCardShown) moveChrome(false, false)
         showWidgetCard(due != null)
+        updateStackDots(due)
+    }
+
+    /** Flips the shown widget to the next (1) or previous (-1) one on its side, with a short slide. */
+    private fun flipStack(dir: Int) {
+        val cur = widgetShown ?: return
+        val list = WidgetControls.stack(cur.right)
+        if (list.size < 2) return
+        val i = list.indexOfFirst { it.name == cur.name }.coerceAtLeast(0)
+        val next = list[(i + dir + list.size) % list.size]
+        stackPick = next.name
+        lastInteractionMs = SystemClock.elapsedRealtime()
+        val shift = 36f * dir
+        widgetCard.animate().cancel()
+        widgetCard.animate().translationY(-shift).alpha(0f).setDuration(150L)
+            .setInterpolator(android.view.animation.AccelerateInterpolator()).withEndAction {
+                updateWidget()
+                widgetCard.translationY = shift
+                widgetCard.animate().translationY(0f).alpha(1f).setDuration(280L)
+                    .setInterpolator(android.view.animation.DecelerateInterpolator(1.5f)).withEndAction(null).start()
+            }.start()
+    }
+
+    /** Small dots beside the card, one per widget on its side, when there is more than one. */
+    private fun updateStackDots(shown: Widget?) {
+        val list = shown?.let { WidgetControls.stack(it.right) } ?: emptyList()
+        if (list.size < 2) { stackDots.visibility = View.GONE; return }
+        val lp = widgetCard.layoutParams as FrameLayout.LayoutParams
+        (stackDots.layoutParams as FrameLayout.LayoutParams).apply {
+            leftMargin = lp.leftMargin + lp.width + 4; topMargin = lp.topMargin; height = lp.height
+        }.also { stackDots.layoutParams = it }
+        if (stackDots.childCount != list.size) {
+            stackDots.removeAllViews()
+            repeat(list.size) {
+                stackDots.addView(View(this).apply { background = roundedBg(Color.WHITE, 4f); elevation = 3f },
+                    LinearLayout.LayoutParams(8, 8).apply { setMargins(0, 5, 0, 5) })
+            }
+        }
+        val at = list.indexOfFirst { it.name == shown?.name }
+        for (k in 0 until stackDots.childCount) stackDots.getChildAt(k).alpha = if (k == at) 1f else 0.5f
+        stackDots.visibility = if (widgetCardShown) View.VISIBLE else View.GONE
     }
 
     private var widgetCardShown = false
@@ -1386,12 +1459,21 @@ class MainActivity : Activity() {
     }
 
     private fun updateCallWidget(inCall: Boolean) {
-        val due = if (inCall) WidgetControls.current(System.currentTimeMillis(), java.time.LocalTime.now()) else null
+        // The one flipped to in the stack, if any, so a call does not jump back to another widget.
+        val due = if (!inCall) null else WidgetControls.current(System.currentTimeMillis(), java.time.LocalTime.now())
+            ?.let { b -> stackPick?.let { p -> WidgetControls.stack(b.right).firstOrNull { it.name == p } } ?: b }
         val same = due?.name == callWidgetShown?.name && due?.stamp == callWidgetShown?.stamp
         if (same) return
         if ((due != null) != (callWidgetShown != null)) setCallWidgetLayout(due != null)
         callWidgetShown = due
         if (due != null) {
+            // Where and how big it is on standby, so it neither moves nor reflows as a call opens.
+            val h = if (due.full) WidgetControls.FULL_HEIGHT else WidgetControls.HEIGHT
+            callWidget.layoutParams = (callWidget.layoutParams as FrameLayout.LayoutParams).apply {
+                width = WidgetControls.WIDTH; height = h
+                leftMargin = WIDGET_X
+                topMargin = WIDGET_BOTTOM - h
+            }
             callWidgetWeb = bindWidget(callWidget, callWidgetImage, callWidgetWeb, due)
             callWidget.fadeTo(true, ms = 520L)
         } else {
@@ -1527,11 +1609,12 @@ class MainActivity : Activity() {
             visibility = View.GONE
             clipToOutline = true
             outlineProvider = object : ViewOutlineProvider() {
-                override fun getOutline(view: View, outline: Outline) = outline.setRoundRect(0, 0, view.width, view.height, 30f)
+                override fun getOutline(view: View, outline: Outline) = outline.setRoundRect(0, 0, view.width, view.height, 22f)
             }
         }
         callWidgetImage = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         callWidget.addView(callWidgetImage, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        callWidget.foreground = roundedBg(Color.TRANSPARENT, 22f, 0x59FFFFFF, 2)
         // The mirror of the conversation card about the centre line.
         place(callWidget, 960 - GLASS_X - GLASS_W, GLASS_Y, GLASS_W, GLASS_H)
         // Only Muse's mark, at the top left on Muse's side; the right column is all captions.

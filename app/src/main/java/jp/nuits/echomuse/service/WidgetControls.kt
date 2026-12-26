@@ -21,7 +21,7 @@ data class Widget(
     val name: String, val file: File, val html: Boolean, val from: LocalTime?, val to: LocalTime?, val stamp: Long,
     /** On the right of Muse, with the clock; else on the left. */
     val right: Boolean = false,
-    /** The whole side column (420x360, under the Muse mark) in place of the clock, else a card under it. */
+    /** The whole side column (448x360, under the Muse mark) in place of the clock, else a card under it. */
     val full: Boolean = false,
     /** A folder unpacked from a zip: [file] is its index.html, beside its scripts, styles and data. */
     val bundle: Boolean = false,
@@ -40,7 +40,7 @@ data class Widget(
  * One shows at a time, and Muse steps aside on the scene to make room for it.
  */
 object WidgetControls {
-    const val WIDTH = 420
+    const val WIDTH = 448
     const val HEIGHT = 280
     const val FULL_HEIGHT = 360
     private const val MAX_HTML = 2 * 1024 * 1024
@@ -179,6 +179,9 @@ object WidgetControls {
         return list.firstOrNull { it.scheduledAt(now) }
     }
 
+    /** The widgets on one side, a stack the owner flips through with a vertical swipe. */
+    fun stack(right: Boolean): List<Widget> = _widgets.value.filter { it.right == right }
+
     /**
      * The widget for one side, when the owner taps that side of the screen: the one asked
      * for or scheduled there now, else the one on that side saved last.
@@ -221,7 +224,7 @@ object WidgetControls {
                 "from" to Parameter(JsonType.STRING, "Daily start time, HH:MM (device local time)."),
                 "to" to Parameter(JsonType.STRING, "Daily end time, HH:MM; may be past midnight."),
                 "side" to Parameter(JsonType.STRING, "left (default) or right of you; the clock moves to the same side."),
-                "size" to Parameter(JsonType.STRING, "card (default, 420x280 under the clock) or full (420x360, the whole side column under the Muse mark; the clock is hidden)."),
+                "size" to Parameter(JsonType.STRING, "card (default, 448x280 under the clock) or full (448x360, the whole side column under the Muse mark; the clock is hidden)."),
             ),
             timeoutMs = 120_000L,
         ) { params ->
@@ -344,9 +347,48 @@ object WidgetControls {
 
     const val GUIDE = """
 ## Widgets on the screen
-Small panels you make, on the left or right of you (you pick); the scene slides so you stand beside one. The owner taps either side of you to see that side's widget; a tap on you starts a call.
-- A 420x280 card under the clock, or a 420x360 full column with no clock. A zip (index.html at the top, with its own JS, CSS, images and data.json), single-file HTML, or a picture. Pages run offline from the device: keep everything in the zip. Fill the whole card with your own background (the device rounds the corners and adds a soft shadow), large text readable from 2 m, no scrolling or buttons.
-- Make them for things worth a glance at a time of day (today's weather in the morning, the day's plan, a countdown); keep the content current by saving again. A soft, calm look that suits your scene.
-- For content that changes (news, weather), make the page read data.json, then refresh just the data with `widget.save_data`.
-- `widget.save` with a daily from/to window, or `widget.show` to show one now for a while; `widget.list`, `widget.hide`, `widget.remove`."""
+Small panels you make for the Echo Show home screen, on the left or right of you (you pick); the scene slides so you stand beside one. The owner taps either side of you to see that side's widget; a tap on you starts a call. In a call the widget stays the same size and place.
+
+### Size
+- card: 448x280 px, under the clock. full: 448x360 px, the whole column (no clock).
+- Design for exactly that box: no scrolling, no buttons, no hover. The owner reads it from about 2 m: body text 22 px or more, headings 28-36 px, at most about 6 short lines.
+- The device rounds the corners (22 px) and draws a thin light frame. Fill the whole box with your own background: solid, or translucent rgba (about .35-.6 alpha) so the room shows through. On translucent, keep text white with a soft text-shadow.
+
+### Formats
+- zip (best): index.html at the top, plus its own CSS, JS, images and data.json. Up to 4 MiB zipped, 12 MiB unzipped, 100 files.
+- single-file HTML, or a PNG/JPEG picture at 448x280 or 448x360.
+- Pages run offline from the device: no CDNs, web fonts or network fetches. Keep everything in the zip. Use the system sans-serif font.
+
+### Frame and data
+Make the zip the frame (layout and style) and keep the content in data.json. index.html reads it with fetch('data.json'). Later, refresh only the data with `widget.save_data` (name, data as a JSON object up to 256 KiB); the page reloads by itself. Render a calm placeholder if a field is missing.
+
+Template:
+```html
+<!doctype html><meta charset="utf-8">
+<style>
+html,body{margin:0;width:448px;height:280px;overflow:hidden}
+body{background:rgba(20,28,48,.5);color:#fff;font:22px/1.35 sans-serif;text-shadow:0 1px 3px rgba(0,0,0,.4)}
+h1{font-size:30px;margin:20px 24px 8px}
+ul{margin:0 24px;padding-left:1em}
+</style>
+<h1 id="t"></h1><ul id="l"></ul>
+<script>
+fetch('data.json').then(r=>r.json()).then(d=>{
+  t.textContent=d.title||'';
+  l.innerHTML=(d.items||[]).slice(0,5).map(x=>'<li>'+x+'</li>').join('');
+});
+</script>
+```
+data.json: {"title":"Today's news","items":["...","...","..."]}
+
+### Stack
+Widgets on the same side form a stack, like on iPhone: the owner swipes up or down on the card to flip through them, and dots beside the card show where they are. After a minute untouched it goes back to the usual one for the time of day. So several widgets per side are fine; give each one a clear job.
+
+### When it shows
+- `widget.save` with a daily from/to window (HH:mm) shows it at that time every day; without one it waits in the stack.
+- `widget.show` shows one now for some minutes; `widget.hide` ends that.
+- `widget.list`, `widget.remove`. For content rebuilt every day at a set time (morning news, weather), use a notice (`echomuse.guide` topic notices): it asks you then and you send fresh data with `widget.save_data`.
+
+### Good widgets
+Things worth a glance at a time of day: today's weather, the day's plan, a countdown, a short news digest, a word for the day. One idea per widget. A soft, calm look that suits your scene; no bright full-white backgrounds, no flashing or fast animation (slow fades are fine)."""
 }

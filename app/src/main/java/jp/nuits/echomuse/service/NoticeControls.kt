@@ -118,7 +118,7 @@ object NoticeControls {
                 "until" to Parameter(JsonType.STRING, "When to stop showing it, HH:MM; default three hours after time."),
                 "days" to Parameter(JsonType.STRING, "Days, e.g. mon,tue,wed,thu,fri; default every day."),
                 "side" to Parameter(JsonType.STRING, "left (default) or right."),
-                "size" to Parameter(JsonType.STRING, "card (default, 420x280) or full (420x360)."),
+                "size" to Parameter(JsonType.STRING, "card (default, 448x280) or full (448x360)."),
             ),
         ) { params ->
             guard()
