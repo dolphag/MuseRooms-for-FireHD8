@@ -410,7 +410,7 @@ Form: video made with your video generation
 - With the same camera, room, framing and 1440x480 size (no zooming in, no close-ups, no other places unless asked), make short clips and save each with scene.add_action:
   - connecting (or waking), listening, thinking (or working), speaking: seamless loops the device plays automatically during calls, in that state.
   - sleeping: a calm seamless loop of you asleep in the room, dimmer light. The device plays it while your VM is suspended, so make it now; you cannot run then.
-  - come (you walk up close), jump, wave, or any name you like: one-shot clips that start and end like the main loop; play them with scene.action when asked or to react.
+  - come (you walk up close), jump, wave, shopping, or any name you like: one-shot clips, inserted into the main loop. Each plays once, then the main loop comes back; they do not need to loop. Play them with scene.action when asked or to react.
 - Make every clip, loops included, begin and end on the main loop's own pose: the first and last frames look like a frame of the main loop (same place, size and pose, nothing extra in your hands). Bring props in and put them away inside the clip. The device switches with almost no blend, so a clip that starts in another pose shows a jump.
 
 Day and night
