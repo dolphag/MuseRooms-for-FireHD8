@@ -473,6 +473,7 @@ Form: video made with your video generation
   - walk, jump, wave, shopping, or any name you like: one-shot clips, inserted into the main loop. Each plays once, then the main loop comes back; they do not need to loop. Play them with scene.action when asked or to react.
 - When you walk or move about, the camera follows you: the room slides past behind you while you stay in the centre (x 720) at the same size. Never walk off-centre, toward the camera or out of frame. For example, walk a few steps to the left (the room slides right), turn, and walk back, so by the last frame the room is back where the main loop shows it.
 - Every clip really moves (breathing, blinking, small gestures at least); a still picture saved as a video is refused.
+- Use the generated video as it comes out: never cut yourself out and paste onto a background, never composite, overlay or stitch layers, and never fake motion by moving or scaling a still. Generate you and the room together in one shot, in every scene and clip; compositing looks wrong on this screen.
 - Make every clip, loops included, begin and end on the main loop's own pose: the first and last frames look like a frame of the main loop (same place, size and pose, nothing extra in your hands). Bring props in and put them away inside the clip. The device switches with almost no blend, so a clip that starts in another pose shows a jump.
 
 Day and night (a later round, when asked)
