@@ -393,7 +393,7 @@ How the screen works
 
 Where things go (x, y in the 1440x480 panorama)
 - You: centre x 720, within x 550-890, head within x 620-820, fully in frame top to bottom.
-- Framing, the same in every scene and clip: a full-body shot, head to feet. A small gap above your head, about one tenth of the height (y about 50); your feet on the floor a little above the bottom edge, about one tenth up (y about 430). You fill about four fifths of the height. Not lower or smaller (a big empty wall above you looks wrong), and never cropped: head, ears and feet always in frame.
+- Framing, the same in every scene and clip: a full-body shot, head to feet. A small gap above your head, about one tenth of the height (y about 50); your feet on the floor a little above the bottom edge, about one tenth up (y about 430). You fill about four fifths of the height. Not lower or smaller (a big empty wall above you looks wrong), and never cropped: head, ears and feet always in frame. In a move that rises (a jump, a stretch) stay the same size: make the move smaller rather than shrinking yourself; coming closer to the top for a moment is fine as long as nothing is cut.
 - Home (shows x 240-1200): Muse mark x 268-324, y 24-80; clock x 332-632, y 10-130.
 - Left widget (shows x 10-970): mark x 38-94 and clock x 102-402, y 10-130, with a 420x280 card at x 40-460, y 170-450; or a 420x360 full panel at x 40-460, y 90-450 with no clock.
 - Right widget (shows x 470-1430): the same mirrored: card x 980-1400, y 170-450, clock x 1100-1400, y 10-130, or full panel x 980-1400, y 90-450. Mark x 498-554, y 24-80.
