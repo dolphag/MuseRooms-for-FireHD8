@@ -51,16 +51,15 @@ import jp.nuits.muse.audio.AndroidSoundPlayer
 import jp.nuits.muse.audio.SoundPlayer
 import jp.nuits.muse.audio.soundPlayCommand
 import jp.nuits.muse.ble.AndroidBlePairingServer
-import jp.nuits.muse.protocol.AuthRejectionGate
 import jp.nuits.muse.protocol.sendChat
 import jp.nuits.muse.protocol.AvatarAssets
 import jp.nuits.muse.protocol.AvatarSync
 import jp.nuits.muse.protocol.CallSilenceTimer
 import jp.nuits.muse.protocol.Command
 import jp.nuits.muse.protocol.CommandFailure
-import jp.nuits.muse.protocol.CommandSlots
 import jp.nuits.muse.protocol.DeviceDescription
 import jp.nuits.muse.protocol.GadgetIdentity
+import jp.nuits.muse.protocol.GadgetService
 import jp.nuits.muse.protocol.GadgetStateStore
 import jp.nuits.muse.protocol.JsonType
 import jp.nuits.muse.protocol.LinkOutcome
@@ -73,6 +72,9 @@ import jp.nuits.muse.protocol.Parameter
 import jp.nuits.muse.protocol.RealtimeVoiceCall
 import jp.nuits.muse.protocol.SavedPairing
 import jp.nuits.muse.protocol.ServerHosts
+import jp.nuits.muse.protocol.ServiceEvent
+import jp.nuits.muse.protocol.ServicePolicy
+import jp.nuits.muse.protocol.WaitReason
 import jp.nuits.muse.protocol.sendEndCall
 import jp.nuits.muse.rtc.RealtimeVideoCall
 import jp.nuits.muse.video.AndroidH264SurfaceDecoder
@@ -112,7 +114,6 @@ object EchoMuseRuntime {
     private var storeDir: File? = null
     private val soundPlayerLock = Any()
     private val soundInterruptions = AtomicLong()
-    private val commandSlots = CommandSlots()
     private var soundPlayer: SoundPlayer? = null
     internal var soundPlayerFactory: () -> SoundPlayer = ::AndroidSoundPlayer
     private var bleServer: AndroidBlePairingServer? = null
@@ -171,29 +172,15 @@ object EchoMuseRuntime {
         }
     }
 
-    @Volatile private var linkLoopJob: Job? = null
-    /** restartLinkLoop and ensureLinkLoop run from Main and IO; one at a time, or two loops can start. */
-    private val linkLoopLock = Any()
     /**
-     * The link loop that sits in a retry wait, if any; only then does a returning network cut the
-     * wait short. Kept per loop: a cancelled old loop must not clear the mark the new one set.
+     * The SDK's connection service (refresh, VM lookup, control link, reconnects), with this app's
+     * policy: let a sleeping VM rest, honour vm_state SUSPENDED, and wait while offline.
      */
-    @Volatile private var backingOffJob: Job? = null
-
-    private val linkBackingOff: Boolean get() = backingOffJob.let { it != null && it === linkLoopJob }
-
-    private suspend fun backOff(ms: Long) {
-        val me = currentCoroutineContext()[Job]
-        backingOffJob = me
-        try { delay(ms) } finally { if (backingOffJob === me) backingOffJob = null }
-    }
-    private var linkStopDeferred: CompletableDeferred<Unit>? = null
+    @Volatile private var gadgetService: GadgetService? = null
+    private var gadgetServiceJob: Job? = null
     private val activeControlLink = AtomicReference<OwnedControlSession?>(null)
     @Volatile
-    private var activeLinkOwnerKey: String = ""
-    @Volatile
     private var avatarSyncOwnerKey: String = ""
-    private var tokenRotateJob: Job? = null
 
     private val callLock = Any()
     private var nextCallGen: Long = 0L
@@ -222,8 +209,6 @@ object EchoMuseRuntime {
     private const val READY_CHIME_MUTE_MS = 190L
     private const val PENDING_END_CALL_TTL_MS = 10 * 60_000L
     // Each check is a request to the VM; the avatar also syncs after every call.
-    private const val ASLEEP_POLL_MIN_MS = 15_000L
-    private const val ASLEEP_POLL_MAX_MS = 2 * 60_000L
     private const val AVATAR_SYNC_INTERVAL_MS = 5 * 60_000L
     private const val CALL_AVATAR_SYNC_INTERVAL_MS = 30_000L
 
@@ -404,8 +389,9 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
             networkKickPending = false
             return
         }
-        // Mid-handshake the loop is already trying; restarting it would only throw that away.
-        if (linkLoopJob?.isActive == true && !linkBackingOff) {
+        // Mid-handshake the service is already trying; only a wait is cut short.
+        val service = gadgetService
+        if (service == null || !service.isWaiting) {
             networkKickPending = false
             return
         }
@@ -414,10 +400,8 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         lastNetworkKick = now
         networkKickPending = false
         Log.i(TAG, "Network is up; reconnecting now")
-        scope.launch(Dispatchers.Main) {
-            clearWifiWarning()
-            restartLinkLoop()
-        }
+        clearWifiWarning()
+        service.retryNow()
     }
 
     /** Clears only the Wi-Fi warning: a pending call end must keep saying why the wake word is paused. */
@@ -455,15 +439,12 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         initialState: EchoMuseUiState? = null,
     ) {
         closeSoundPlayer()
-        linkStopDeferred?.complete(Unit)
-        linkLoopJob?.cancel()
-        linkLoopJob = null
+        stopGadgetService()
         avatarSyncJob?.cancel()
         avatarSyncJob = null
         links.clearPrewarmedVoiceLink(clearVmCache = true)
         pendingEndCalls.clear()
         activeControlLink.set(null)
-        activeLinkOwnerKey = ""
         avatarSyncOwnerKey = ""
         activeCallOwnerKey = ""
         store = testStore
@@ -703,7 +684,8 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
 
     private fun evictStaleOwnerResources(newOwnerKey: String) {
         pendingEndCalls.retainOwner(newOwnerKey)
-        if (newOwnerKey.isEmpty() || (activeLinkOwnerKey.isNotEmpty() && activeLinkOwnerKey != newOwnerKey)) {
+        val linkOwner = activeControlLink.get()?.ownerKey.orEmpty()
+        if (newOwnerKey.isEmpty() || (linkOwner.isNotEmpty() && linkOwner != newOwnerKey)) {
             closeSoundPlayer()
         }
         if (newOwnerKey.isEmpty() || (avatarSyncOwnerKey.isNotEmpty() && avatarSyncOwnerKey != newOwnerKey)) {
@@ -743,10 +725,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         }
         refreshStateFromDisk()
         if (store?.matchesPairing(ownerKey) != true) return
-        val alreadyConnected = hasLiveControlSession(ownerKey)
-        if (!alreadyConnected && (activeLinkOwnerKey != ownerKey || linkLoopJob?.isActive != true)) {
-            restartLinkLoop(forOwnerKey = ownerKey, clearVmCache = links.cachedVmTarget?.ownerKey != ownerKey)
-        }
+        if (!hasLiveControlSession(ownerKey)) connectNewOwner(ownerKey)
     }
 
     internal fun handlePairingCompleted(
@@ -778,10 +757,14 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
             }
         }
         if (!st.matchesPairing(ownerKey)) return
-        val alreadyConnected = hasLiveControlSession(ownerKey)
-        if (!alreadyConnected && (activeLinkOwnerKey != ownerKey || linkLoopJob?.isActive != true)) {
-            restartLinkLoop(forOwnerKey = ownerKey, clearVmCache = links.cachedVmTarget?.ownerKey != ownerKey)
-        }
+        if (!hasLiveControlSession(ownerKey)) connectNewOwner(ownerKey)
+    }
+
+    /** A new pairing: the service sees it within a second; cut any wait so it connects now. */
+    private fun connectNewOwner(ownerKey: String) {
+        links.clearPrewarmedVoiceLink(clearVmCache = links.cachedVmTarget?.ownerKey != ownerKey)
+        ensureGadgetService()
+        gadgetService?.retryNow()
     }
 
     fun reconnectNow() {
@@ -791,7 +774,21 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
             if (pendingEndCalls.paused && it.errorMessage == endWarningText) it
             else it.copy(errorSeverity = ErrorSeverity.NONE, errorMessage = "")
         }
-        restartLinkLoop()
+        reconnectLink()
+    }
+
+    /** Drops the control link (if any) and connects again without waiting. */
+    private fun reconnectLink() {
+        links.clearPrewarmedVoiceLink(clearVmCache = false)
+        activeControlLink.set(null)
+        _state.update { s ->
+            if (s.isPaired && s.linkConnected) s.copy(
+                linkConnected = false,
+                linkStatusText = sf(R.string.status_reconnecting, "%1\$s reconnecting…", s.museName),
+            ) else s
+        }
+        ensureGadgetService()
+        gadgetService?.reconnect()
     }
 
     private var previewStream: Job? = null
@@ -1413,7 +1410,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                     if (!restarted && (link == null || link.ownerKey != ownerKey || !link.session.isReadyAndOpen)) {
                         restarted = true
                         Log.i(TAG, "Reconnecting to send the pending call end")
-                        restartLinkLoop()
+                        reconnectLink()
                     } else {
                         flushPendingEndCalls(ownerKey)
                     }
@@ -1453,8 +1450,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
     }
 
     private fun ensureBackgroundLoops() {
-        ensureLinkLoop()
-        ensureTokenRotationLoop()
+        ensureGadgetService()
         ensureAvatarSyncLoop()
         ensureNoticeLoop()
         if (_state.value.hasMicPermission) {
@@ -1492,7 +1488,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
             if (sleeping != null) {
                 Log.i(TAG, "Waking the VM for notice ${n.name}")
                 runCatching { st.wake(pairing, sleeping) }
-                restartLinkLoop(pairing.pairingId)
+                gadgetService?.retryNow()
             }
         }
         val until = SystemClock.elapsedRealtime() + 4 * 60_000L
@@ -1561,31 +1557,6 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                 }
             }
         }
-    }
-
-    private fun restartLinkLoop(forOwnerKey: String = store?.loadPairing()?.pairingId ?: "", clearVmCache: Boolean = false) =
-        synchronized(linkLoopLock) { restartLinkLoopLocked(forOwnerKey, clearVmCache) }
-
-    private fun restartLinkLoopLocked(forOwnerKey: String, clearVmCache: Boolean) {
-        links.clearPrewarmedVoiceLink(clearVmCache = clearVmCache)
-        val oldStop = linkStopDeferred
-        linkStopDeferred = null
-        oldStop?.complete(Unit)
-        linkLoopJob?.cancel()
-        linkLoopJob = null
-        activeControlLink.set(null)
-        _state.update { s ->
-            if (s.isPaired && s.linkConnected) {
-                s.copy(
-                    linkConnected = false,
-                    linkStatusText = sf(R.string.status_reconnecting, "%1\$s reconnecting…", s.museName),
-                )
-            } else {
-                s
-            }
-        }
-        activeLinkOwnerKey = forOwnerKey
-        ensureLinkLoop()
     }
 
     internal fun handleControlRegistered(
@@ -1667,176 +1638,114 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         triggerAvatarSync()
     }
 
-    private fun ensureLinkLoop(): Unit = synchronized(linkLoopLock) { ensureLinkLoopLocked() }
-
-    private fun ensureLinkLoopLocked() {
+    private fun ensureGadgetService() {
         if (appContext == null) return
-        if (linkLoopJob?.isActive == true) return
-        linkLoopJob = scope.launch {
-            var backoffMs = 2000L
-            // While the VM sleeps the device only looks now and then; it never wakes the VM itself.
-            var asleepMs = ASLEEP_POLL_MIN_MS
-            val authGate = AuthRejectionGate()
-            while (isActive) {
-                val st = store
-                val pairing = st?.loadPairing()
-                if (st == null || pairing == null) {
-                    activeLinkOwnerKey = ""
-                    _state.update { it.copy(linkConnected = false, linkStatusText = s(R.string.status_unpaired, "Unpaired")) }
-                    delay(3000L)
-                    continue
-                }
-                val ownerKey = pairing.pairingId
-                activeLinkOwnerKey = ownerKey
-                if (!isNetworkOnline()) {
-                    if (st.matchesPairing(ownerKey)) {
-                        _state.update {
-                            it.copy(
-                                linkConnected = false,
-                                linkStatusText = s(R.string.status_wifi_disconnected, "Wi-Fi disconnected"),
-                                errorSeverity = ErrorSeverity.NETWORK_WARNING,
-                                errorMessage = s(R.string.error_wifi_disconnected, "Wi-Fi is disconnected"),
-                            )
-                        }
-                    }
-                    delay(4000L)
-                    continue
-                }
-                // Online again: the Wi-Fi words must not outlive the outage, whatever happens next.
+        val st = store ?: return
+        synchronized(this) {
+            if (gadgetServiceJob?.isActive == true) return
+            val service = GadgetService(
+                st,
+                // The service fills in each pairing's node id.
+                buildDeviceDescription(nodeId = ""),
+                commands = { owner -> buildDeviceCommands(this, owner.pairingId, runtimeSoundPlayer) },
+                onEvent = ::onServiceEvent,
+                policy = ServicePolicy(
+                    // The VM is left to sleep; a call or a due notice wakes it on purpose.
+                    wakeUnreachableVm = false,
+                    skipSuspendedVm = true,
+                    isNetworkAvailable = ::isNetworkOnline,
+                ),
+                onCommandEvent = CallDiagnostics::record,
+                // Crash reports stay off: none are recorded or sent unless the owner opts in.
+            )
+            gadgetService = service
+            gadgetServiceJob = scope.launch { service.run() }
+        }
+    }
+
+    private fun stopGadgetService() = synchronized(this) {
+        gadgetService?.stop()
+        gadgetServiceJob?.cancel()
+        gadgetService = null
+        gadgetServiceJob = null
+    }
+
+    /** Turns the service's events into screen state. Runs on the service's thread. */
+    private fun onServiceEvent(event: ServiceEvent) {
+        val st = store ?: return
+        val owner = st.loadPairing()?.pairingId.orEmpty()
+        when (event) {
+            is ServiceEvent.Waiting -> onServiceWaiting(event.reason)
+            is ServiceEvent.VmChosen -> {
                 clearWifiWarning()
-
-                val apiRoot = ServerHosts.apiRoot(pairing.apiUrlV2)
-                val (vms, status) = MuseApi.fetchVmsWithStatus(pairing.accessToken, apiRoot)
-                if (!isActive || !st.matchesPairing(ownerKey)) continue
-                if (authGate.onFetchStatus(ownerKey, status)) {
-                    val rotResult = rotateDeviceTokenWithStatus(pairing)
-                    val waitMs = authGate.delayAfterRefreshMs(ownerKey, rotResult.first, rotResult.second)
-                    if (isActive && waitMs > 0L && st.matchesPairing(ownerKey)) {
-                        _state.update {
-                            it.copy(
-                                linkConnected = false,
-                                linkStatusText = s(R.string.status_waiting_auth_refresh, "Waiting to refresh auth"),
-                                errorSeverity = ErrorSeverity.NETWORK_WARNING,
-                                errorMessage = if (rotResult.first) {
-                                    s(R.string.error_token_rejected_retry, "Token rejected by server. Retrying shortly.")
-                                } else {
-                                    s(R.string.error_token_refresh_temp, "Temporary token refresh failure. Retrying.")
-                                },
-                            )
-                        }
-                        delay(waitMs)
-                    }
-                    continue
+                _state.update { s ->
+                    val seen = s.observeVm(owner, event.vmId, event.suspended)
+                    if (event.suspended && st.matchesPairing(owner)) seen.copy(linkConnected = false) else seen
                 }
-                val chosen = MuseApi.selectVm(vms, pairing.preferredVmId)
-                val vmId = chosen?.let { MuseApi.vmSessionId(it) } ?: ""
-                if (chosen == null || vmId.isEmpty()) {
-                    if (st.matchesPairing(ownerKey)) {
-                        _state.update { it.copy(linkConnected = false, linkStatusText = s(R.string.status_waiting_vm, "Waiting for VM")) }
-                    }
-                    backOff(backoffMs)
-                    backoffMs = (backoffMs * 2).coerceAtMost(60_000L)
-                    continue
-                }
-
-                _state.update { it.observeVm(ownerKey, vmId, chosen.suspended) }
-                if (chosen.suspended) {
-                    // The owner resumes it from muse.ai or another device; a call wakes it on purpose.
-                    _state.update { if (st.matchesPairing(ownerKey)) it.copy(linkConnected = false) else it }
-                    delay(asleepMs)
-                    asleepMs = (asleepMs * 2).coerceAtMost(ASLEEP_POLL_MAX_MS)
-                    continue
-                }
-                asleepMs = ASLEEP_POLL_MIN_MS
-                val stopDef = CompletableDeferred<Unit>()
-                linkStopDeferred = stopDef
-                val noiseHost = ServerHosts.noiseHost(pairing.noiseHost)
-                val sessionStartMs = SystemClock.elapsedRealtime()
-                val sessionSeq = nextControlSessionSeq.incrementAndGet()
-                lateinit var session: LinkSession
-                session = LinkSession(
-                    noiseHost = noiseHost,
-                    vmId = vmId,
-                    vmAuthToken = chosen.vmAuthToken,
-                    device = buildDeviceDescription(pairing.nodeId),
-                    registerDevice = true,
-                    commandSlots = commandSlots,
-                    onCommandEvent = CallDiagnostics::record,
-                    ownerGuard = { st.matchesPairing(ownerKey) },
-                    onRegistered = { resolvedMuseName ->
-                        CallDiagnostics.record("control", "registered")
-                        handleControlRegistered(
-                            ownerKey = ownerKey,
-                            pairingUsername = pairing.username,
-                            vmId = vmId,
-                            vmAuthToken = chosen.vmAuthToken,
-                            noiseHost = noiseHost,
-                            session = session,
-                            resolvedMuseName = resolvedMuseName,
-                            sessionSeq = sessionSeq,
-                        )
-                    },
-                    commands = { buildDeviceCommands(this, ownerKey, runtimeSoundPlayer) },
-                    // Crash reports stay off: none are recorded or sent unless the owner opts in.
+            }
+            is ServiceEvent.Registered -> {
+                val connection = event.connection ?: return
+                CallDiagnostics.record("control", "registered")
+                handleControlRegistered(
+                    ownerKey = connection.pairing.pairingId,
+                    pairingUsername = connection.pairing.username,
+                    vmId = connection.vmId,
+                    vmAuthToken = connection.vm.vmAuthToken,
+                    noiseHost = connection.noiseHost,
+                    session = connection.session,
+                    resolvedMuseName = event.museName,
                 )
-
-                val outcome = runControlSession(ownerKey, session, stopDef)
-                if (!isActive) break
-                if (!st.matchesPairing(ownerKey)) continue
-
-                when (outcome) {
-                    LinkOutcome.UNPAIRED -> {
-                        if (st.unpairIfOwner(ownerKey)) {
-                            handleAuthUnpaired("remote_unpair", s(R.string.error_remote_unpaired, "Unpaired from Muse"))
-                        }
-                    }
-                    LinkOutcome.UNREACHABLE -> {
-                        // Most often the VM went to sleep; let it rest instead of waking it.
-                        // A returning network may cut this wait short too.
-                        backOff(asleepMs)
-                        asleepMs = (asleepMs * 2).coerceAtMost(ASLEEP_POLL_MAX_MS)
-                    }
-                    LinkOutcome.STOPPED -> delay(500L)
-                    else -> {
-                        val livedMs = SystemClock.elapsedRealtime() - sessionStartMs
-                        backoffMs = if (livedMs >= 30_000L) 1500L else (backoffMs * 2).coerceAtMost(60_000L)
-                        backOff(backoffMs)
-                    }
-                }
             }
+            is ServiceEvent.Disconnected -> onControlLinkClosed(owner, event.outcome)
+            is ServiceEvent.TokenRefused ->
+                handleAuthUnpaired("refresh_rejected", s(R.string.error_device_token_rejected, "Device token rejected. Please pair again."))
+            ServiceEvent.Unpaired -> if (_state.value.isPaired && st.loadPairing() == null) {
+                handleAuthUnpaired("remote_unpair", s(R.string.error_remote_unpaired, "Unpaired from Muse"))
+            }
+            is ServiceEvent.CommandsOmitted -> Log.w(TAG, "Commands left out of the registration: ${event.names}")
+            ServiceEvent.SdkTokenChanged -> Log.w(TAG, "The SDK token changed since pairing; pair again if Muse refuses")
+            is ServiceEvent.Connecting -> Unit
         }
     }
 
-    private fun ensureTokenRotationLoop() {
-        if (tokenRotateJob?.isActive == true) return
-        tokenRotateJob = scope.launch {
-            while (isActive) {
-                delay(60_000L)
-                val pairing = store?.loadPairing() ?: continue
-                val ageSec = (System.currentTimeMillis() / 1000L) - pairing.accessTokenSavedAt
-                if (ageSec >= 3 * 3600L && isNetworkOnline()) {
-                    rotateDeviceTokenWithStatus(pairing)
-                }
+    private fun onServiceWaiting(reason: WaitReason) {
+        when (reason) {
+            WaitReason.OFFLINE -> _state.update {
+                if (!it.isPaired) it else it.copy(
+                    linkConnected = false,
+                    linkStatusText = s(R.string.status_wifi_disconnected, "Wi-Fi disconnected"),
+                    errorSeverity = ErrorSeverity.NETWORK_WARNING,
+                    errorMessage = s(R.string.error_wifi_disconnected, "Wi-Fi is disconnected"),
+                )
             }
+            WaitReason.TOKEN -> _state.update {
+                if (!it.isPaired) it else it.copy(
+                    linkConnected = false,
+                    linkStatusText = s(R.string.status_waiting_auth_refresh, "Waiting to refresh auth"),
+                    errorSeverity = ErrorSeverity.NETWORK_WARNING,
+                    errorMessage = s(R.string.error_token_refresh_temp, "Temporary token refresh failure. Retrying."),
+                )
+            }
+            WaitReason.NO_VM -> _state.update {
+                if (!it.isPaired) it else it.copy(linkConnected = false, linkStatusText = s(R.string.status_waiting_vm, "Waiting for VM"))
+            }
+            WaitReason.UNPAIRED -> _state.update {
+                if (it.isPaired) it else it.copy(linkConnected = false, linkStatusText = s(R.string.status_unpaired, "Unpaired"))
+            }
+            WaitReason.RETRY, WaitReason.VM_RESTING -> Unit
         }
     }
 
-    internal suspend fun runControlSession(
-        ownerKey: String,
-        session: LinkSession,
-        stopDef: CompletableDeferred<Unit>,
-    ): LinkOutcome {
-        val st = store
-        val outcome = try {
-            session.run(stopDef)
-        } finally {
-            closeSoundPlayer()
-            activeControlLink.updateAndGet { cur ->
-                if (cur != null && (cur.session === session || !cur.session.isReadyAndOpen)) null else cur
-            }
+    /** The control link ended: drop what belonged to it and say the device is reconnecting. */
+    private fun onControlLinkClosed(ownerKey: String, outcome: LinkOutcome) {
+        closeSoundPlayer()
+        activeControlLink.updateAndGet { cur -> if (cur != null && !cur.session.isReadyAndOpen) null else cur }
+        if (outcome == LinkOutcome.UNPAIRED) {
+            // The service already marked and removed the pairing.
+            handleAuthUnpaired("remote_unpair", s(R.string.error_remote_unpaired, "Unpaired from Muse"))
+            return
         }
-        if (!currentCoroutineContext().isActive) return outcome
-        if (st != null && !st.matchesPairing(ownerKey)) return outcome
+        if (outcome == LinkOutcome.STOPPED || store?.matchesPairing(ownerKey) != true) return
         _state.update { s ->
             if (hasLiveControlSession(ownerKey)) s
             else s.copy(
@@ -1848,7 +1757,6 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                 },
             )
         }
-        return outcome
     }
 
     internal fun handleAuthUnpaired(hangupReason: String, message: String) {
@@ -1857,7 +1765,6 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         if (!stillPaired) {
             stopBlePairing()
             closeSoundPlayer()
-            linkStopDeferred?.complete(Unit)
             activeControlLink.set(null)
             val baseDir = storeDir ?: appContext?.let { File(it.filesDir, "musegadget") }
             if (st != null) {
