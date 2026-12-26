@@ -1,1 +1,0 @@
--keep class jp.nuits.muse.wakeword.MuseWakeWordNative { native <methods>; }
