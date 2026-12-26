@@ -493,11 +493,16 @@ class MainActivity : Activity() {
         // Bottom on the call card's bottom edge, so in a call the two line up without the widget moving.
         if (full) widgetCard.at(WIDGET_X, WIDGET_BOTTOM - WidgetControls.FULL_HEIGHT, WidgetControls.WIDTH, WidgetControls.FULL_HEIGHT)
         else widgetCard.at(WIDGET_X, WIDGET_BOTTOM - WidgetControls.HEIGHT, WidgetControls.WIDTH, WidgetControls.HEIGHT)
-        val clockShown = if (full) View.INVISIBLE else View.VISIBLE
+        applyClockVisibility()
+        if (!compact) setChromeInk(dark = false)
+    }
+
+    /** The clock steps aside for a full widget, and for the talk card where Muse stands under it. */
+    private fun applyClockVisibility() {
+        val clockShown = if (chromeFull || talkLook) View.INVISIBLE else View.VISIBLE
         clockTextView.visibility = clockShown
         dateTextView.visibility = clockShown
         pinnedNoticeView.visibility = clockShown
-        if (!compact) setChromeInk(dark = false)
     }
 
     /** Moves the chrome to the other side with a quick fade out and back in. */
@@ -911,6 +916,27 @@ class MainActivity : Activity() {
             }
         }
         room.onTap = { x -> onRoomTap(x) }
+        // On the home screen a drag rests in one of three places: centre, or beside a side's widgets.
+        room.snapStops = {
+            val st = EchoMuseRuntime.state.value
+            // Elsewhere (a call, muse.ai) the scene springs back to where it rests.
+            if (st.effectiveStage != ScreenStage.STANDBY || musePanel.isOpen) listOf(room.restShift)
+            else buildList {
+                if (WidgetControls.stack(false).isNotEmpty()) add(WIDGET_SHIFT_PX)
+                add(0f)
+                add(-CALL_SHIFT_PX) // the talk card, where a call's captions go
+            }
+        }
+        room.onSnap = snap@{ to ->
+            if (EchoMuseRuntime.state.value.effectiveStage != ScreenStage.STANDBY || musePanel.isOpen) return@snap
+            lastInteractionMs = SystemClock.elapsedRealtime()
+            sideLook = if (to > 0f) false else null
+            centreLook = to == 0f
+            setTalkLook(to < 0f)
+            stackPick = null
+            updateWidget()
+        }
+        room.onDrag = { on -> if (!on || EchoMuseRuntime.state.value.effectiveStage == ScreenStage.STANDBY) hideHomeForDrag(on) }
         rootFrame.addView(room, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
 
         standbyContainer = buildStandbyLayout()
@@ -1192,6 +1218,31 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             visibility = View.GONE
         }
+        // The talk card: where a call's captions sit, with the last conversation and a tap to talk.
+        talkCard = FrameLayout(context).apply {
+            visibility = View.GONE
+            background = roundedBg(0x8C1B1F2A.toInt(), 22f)
+            foreground = roundedBg(Color.TRANSPARENT, 22f, 0x59FFFFFF, 2)
+            setOnClickListener {
+                val st = EchoMuseRuntime.state.value
+                if (st.effectiveStage == ScreenStage.STANDBY && st.errorSeverity == ErrorSeverity.NONE && !st.hardwareMicMuted) {
+                    callEngaged = true // straight to the captions, as after a tap in a call
+                    EchoMuseRuntime.startVoiceCall()
+                }
+            }
+        }
+        talkText = label("", 22).apply {
+            gravity = Gravity.BOTTOM or Gravity.START
+            setLineSpacing(0f, 1.25f)
+            ellipsize = TextUtils.TruncateAt.START
+            setTextColor(Color.WHITE)
+        }
+        talkCard.addView(talkText, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT).apply { setMargins(24, 24, 24, 76) })
+        talkCard.addView(label(getString(R.string.talk_card_hint), 19, true).apply {
+            gravity = Gravity.CENTER_VERTICAL or Gravity.START
+            setTextColor(0xD9FFFFFF.toInt())
+        }, FrameLayout.LayoutParams(MATCH_PARENT, 52, Gravity.BOTTOM).apply { setMargins(24, 0, 24, 14) })
+        place(talkCard, GLASS_X, GLASS_Y, GLASS_W, GLASS_H)
         place(stackDots, WIDGET_X + WidgetControls.WIDTH + 4, WIDGET_BOTTOM - WidgetControls.HEIGHT, 12, WidgetControls.HEIGHT)
         chatLabel = label("", 20, true).apply {
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
@@ -1219,8 +1270,11 @@ class MainActivity : Activity() {
         val nowMs = System.currentTimeMillis()
         val now = java.time.LocalTime.now()
         if (sideLook != null && (!home || SystemClock.elapsedRealtime() - lastInteractionMs > SIDE_LOOK_MS)) sideLook = null
+        if (centreLook && (!home || SystemClock.elapsedRealtime() - lastInteractionMs > SIDE_LOOK_MS)) centreLook = false
+        if (talkLook && (!home || SystemClock.elapsedRealtime() - lastInteractionMs > SIDE_LOOK_MS)) setTalkLook(false)
         val base = when {
             !home -> null
+            centreLook || talkLook -> null
             sideLook != null -> WidgetControls.forSide(sideLook == true, nowMs, now)
             else -> WidgetControls.current(nowMs, now)
         }
@@ -1280,6 +1334,54 @@ class MainActivity : Activity() {
     private var widgetCardShown = false
     /** The side the owner tapped to look at (true: right), or null for the usual view. */
     private var sideLook: Boolean? = null
+    /** The owner dragged Muse back to the centre: no widget, even one scheduled now, for a while. */
+    private var centreLook = false
+    /** The owner slid Muse left to the talk card: the last conversation, and a tap talks. */
+    private var talkLook = false
+    /** The last conversation's captions, kept in memory only, for the talk card. */
+    private var lastTalk = ""
+    private lateinit var talkCard: FrameLayout
+    private lateinit var talkText: TextView
+
+    private fun setTalkLook(on: Boolean) {
+        if (talkLook == on) return
+        talkLook = on
+        if (on) {
+            talkText.text = if (lastTalk.isBlank()) getString(R.string.talk_card_empty) else emphasiseLatest(lastTalk)
+            talkCard.translationX = 60f
+            talkCard.alpha = 0f
+            talkCard.visibility = View.VISIBLE
+            talkCard.animate().translationX(0f).alpha(1f).setDuration(520L).setStartDelay(120L)
+                .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).withEndAction(null).start()
+        } else {
+            talkCard.animate().translationX(60f).alpha(0f).setDuration(320L).setStartDelay(0L)
+                .withEndAction { talkCard.visibility = View.GONE }.start()
+        }
+        applyClockVisibility()
+        renderState(EchoMuseRuntime.state.value)
+    }
+    private var homeDragging = false
+
+    /** While the owner drags the scene, the clock and the widget step aside; they come back once it rests. */
+    private fun hideHomeForDrag(on: Boolean) {
+        homeDragging = on
+        val views = listOf(clockTextView, dateTextView, pinnedNoticeView, chatLabel, micState, widgetCard, stackDots)
+        views.forEach { it.animate().cancel() }
+        if (on) {
+            views.forEach { it.animate().alpha(0f).setDuration(160L).setStartDelay(0L).withEndAction(null).start() }
+            return
+        }
+        // After the slide settles; a side change moves the clock on its own fade.
+        clockTextView.postDelayed({
+            if (homeDragging) return@postDelayed
+            if (!chromeMoving && !talkLook) listOf(clockTextView, dateTextView, pinnedNoticeView, chatLabel, micState)
+                .forEach { it.animate().alpha(1f).setDuration(420L).setStartDelay(0L).start() }
+            if (widgetCardShown) {
+                widgetCard.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(420L).setStartDelay(0L).withEndAction(null).start()
+                stackDots.animate().alpha(1f).setDuration(420L).start()
+            }
+        }, 520L)
+    }
 
     /**
      * Blurs the part of the scene behind the card: a tiny copy of the frame scaled back up
@@ -1333,11 +1435,20 @@ class MainActivity : Activity() {
             return
         }
         val right = x > r
+        // The right is the talk card unless a right widget is up; a tap on the other side leaves it.
+        if (talkLook || (right && WidgetControls.forSide(true, System.currentTimeMillis(), java.time.LocalTime.now()) == null)) {
+            sideLook = null
+            centreLook = talkLook
+            setTalkLook(!talkLook && right)
+            updateWidget()
+            return
+        }
         sideLook = when {
             sideLook == right -> null // a second tap on the same side brings the view back
             WidgetControls.forSide(right, System.currentTimeMillis(), java.time.LocalTime.now()) != null -> right
             else -> sideLook
         }
+        if (sideLook != null) centreLook = false
         updateWidget()
     }
 
@@ -1397,6 +1508,13 @@ class MainActivity : Activity() {
                 // A zip widget's files are served from its folder under https://widget.local/.
                 override fun shouldInterceptRequest(view: android.webkit.WebView, req: android.webkit.WebResourceRequest) =
                     (view.tag as? java.io.File)?.let { widgetFile(it, req.url) }
+                // A page that cannot load (its files gone) shows nothing rather than the browser's error page.
+                override fun onReceivedHttpError(view: android.webkit.WebView, req: android.webkit.WebResourceRequest, res: android.webkit.WebResourceResponse) {
+                    if (req.isForMainFrame) dropBrokenWidget(view)
+                }
+                override fun onReceivedError(view: android.webkit.WebView, req: android.webkit.WebResourceRequest, err: android.webkit.WebResourceError) {
+                    if (req.isForMainFrame) dropBrokenWidget(view)
+                }
             }
             card.addView(v, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         }
@@ -1412,6 +1530,13 @@ class MainActivity : Activity() {
         web.visibility = View.VISIBLE
         image.setImageDrawable(null)
         return web
+    }
+
+    private fun dropBrokenWidget(view: android.webkit.WebView) {
+        view.tag = null
+        view.visibility = View.INVISIBLE
+        view.post { view.loadUrl("about:blank") }
+        WidgetControls.refresh()
     }
 
     /**
@@ -2203,6 +2328,7 @@ class MainActivity : Activity() {
         // in a call, right of a widget on the home screen. RoomControls.BRIEF tells Muse these zones.
         room.setRestShift(when {
             callShown && !st.videoCallEnabled -> -CALL_SHIFT_PX
+            talkLook && !callShown -> -CALL_SHIFT_PX
             widgetShown != null -> if (widgetShown?.right == true) -WIDGET_SHIFT_PX else WIDGET_SHIFT_PX
             else -> 0f
         })
@@ -2333,6 +2459,7 @@ class MainActivity : Activity() {
         stageVisualizer.visibility = if (visualize) View.VISIBLE else View.GONE
         if (visualize) stageVisualizer.updateState(st.callPhase, EchoMuseRuntime.state.value.micRms)
         val transcript = st.transcriptText
+        if (transcript.isNotBlank()) lastTalk = transcript.takeLast(1500)
         if (transcript != lastRenderedTranscript) {
             lastRenderedTranscript = transcript
             captionTextView.text = emphasiseLatest(transcript)

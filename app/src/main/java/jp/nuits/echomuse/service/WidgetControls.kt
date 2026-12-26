@@ -70,6 +70,9 @@ object WidgetControls {
         reload()
     }
 
+    /** Reads the folder again, e.g. when a widget's files went missing under the screen. */
+    fun refresh() = reload()
+
     private fun reload() {
         val d = dir ?: return
         _widgets.value = d.listFiles()?.filter { !it.name.startsWith(".") }?.mapNotNull { f ->
@@ -223,7 +226,7 @@ object WidgetControls {
             optional = mapOf(
                 "from" to Parameter(JsonType.STRING, "Daily start time, HH:MM (device local time)."),
                 "to" to Parameter(JsonType.STRING, "Daily end time, HH:MM; may be past midnight."),
-                "side" to Parameter(JsonType.STRING, "left (default) or right of you; the clock moves to the same side."),
+                "side" to Parameter(JsonType.STRING, "left (default; the owner swipes there) or right of you (shows only in its from/to window, since the right is the talk card); the clock moves to the same side."),
                 "size" to Parameter(JsonType.STRING, "card (default, 448x280 under the clock) or full (448x360, the whole side column under the Muse mark; the clock is hidden)."),
             ),
             timeoutMs = 120_000L,
@@ -347,7 +350,7 @@ object WidgetControls {
 
     const val GUIDE = """
 ## Widgets on the screen
-Small panels you make for the Echo Show home screen, on the left or right of you (you pick); the scene slides so you stand beside one. The owner taps either side of you to see that side's widget; a tap on you starts a call. In a call the widget stays the same size and place.
+Small panels you make for the Echo Show home screen. The home screen rests in three places: left (the widgets), centre (just you) and right (the last conversation, a tap to talk); the owner swipes sideways to move, and a tap on you starts a call. Put widgets on the left (the default); one on the right shows only in its from/to window. In a call the widget stays the same size and place.
 
 ### Size
 - card: 448x280 px, under the clock. full: 448x360 px, the whole column (no clock).
@@ -382,7 +385,7 @@ fetch('data.json').then(r=>r.json()).then(d=>{
 data.json: {"title":"Today's news","items":["...","...","..."]}
 
 ### Stack
-Widgets on the same side form a stack, like on iPhone: the owner swipes up or down on the card to flip through them, and dots beside the card show where they are. After a minute untouched it goes back to the usual one for the time of day. So several widgets per side are fine; give each one a clear job.
+Widgets on the same side form a stack, like on iPhone: the owner swipes up or down on the card to flip through them, and dots beside the card show where they are. After a minute untouched it goes back to the usual one for the time of day. So several widgets on the left are fine; give each one a clear job.
 
 ### When it shows
 - `widget.save` with a daily from/to window (HH:mm) shows it at that time every day; without one it waits in the stack.

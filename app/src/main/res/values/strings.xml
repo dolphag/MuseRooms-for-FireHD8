@@ -166,4 +166,6 @@
     <string name="setup_step3_start">Start Smart Display ▶</string>
     <string name="setup_step3_help_title">How to use</string>
     <string name="setup_step3_help_body">• Say \"Hey Muse\" or tap \"Tap to talk\" on the standby screen to start a live voice conversation.\n• Say \"Goodbye\" or tap \"End\" at the bottom right to return to the clock.</string>
+    <string name="talk_card_empty">Talk to Muse.</string>
+    <string name="talk_card_hint">Tap to talk</string>
 </resources>

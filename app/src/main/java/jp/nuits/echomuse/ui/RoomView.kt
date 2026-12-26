@@ -109,6 +109,8 @@ class RoomView(context: Context) : FrameLayout(context) {
     /** Where the scene rests: centred, or moved over to make room for a widget. */
     private var restPan = 0f
     private var panAnim: android.animation.ValueAnimator? = null
+    /** Where the scene rests now (see [setRestShift]). */
+    val restShift: Float get() = restPan
     private var downX = 0f
     private var downPan = 0f
     private var dragging = false
@@ -133,16 +135,36 @@ class RoomView(context: Context) : FrameLayout(context) {
             android.view.MotionEvent.ACTION_MOVE -> {
                 velocity?.addMovement(ev)
                 val dx = ev.x - downX
-                if (!dragging && kotlin.math.abs(dx) > slop && panRange() > 0f) dragging = true
+                if (!dragging && kotlin.math.abs(dx) > slop && (panRange() > 0f || snapStops?.invoke() != null)) {
+                    dragging = true
+                    onDrag?.invoke(true)
+                }
                 if (dragging) setPan((downPan + dx).coerceIn(-panLimit(), panLimit()))
             }
             android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
                 val v = velocity?.let { it.addMovement(ev); it.computeCurrentVelocity(1000); it.xVelocity } ?: 0f
                 velocity?.recycle(); velocity = null
-                if (dragging) {
+                val stops = if (dragging) snapStops?.invoke() else null
+                if (dragging && stops != null) {
+                    // Like pages: one swipe moves one place over, in the direction of the drag,
+                    // once it goes a little way or is flicked; otherwise it springs back.
+                    val sorted = stops.sorted()
+                    val from = sorted.indices.minByOrNull { kotlin.math.abs(sorted[it] - downPan) } ?: 0
+                    val dx = pan - downPan
+                    val step = when {
+                        dx > width * 0.06f || v > 700f -> 1
+                        dx < -width * 0.06f || v < -700f -> -1
+                        else -> 0
+                    }
+                    val to = sorted[(from + step).coerceIn(0, sorted.lastIndex)]
+                    animatePan(to, 600L)
+                    onSnap?.invoke(to)
+                    onDrag?.invoke(false)
+                } else if (dragging) {
                     // A flick carries on a little and eases to a stop.
                     animatePan((pan + v * 0.25f).coerceIn(-panLimit(), panLimit()), 700L)
                     postDelayed(backToRest, 25_000L)
+                    onDrag?.invoke(false)
                 } else if (ev.actionMasked == android.view.MotionEvent.ACTION_UP) {
                     onTap?.invoke(ev.x) ?: performClick()
                 }
@@ -151,6 +173,13 @@ class RoomView(context: Context) : FrameLayout(context) {
         }
         return true
     }
+
+    /** The offsets a drag may come to rest at, or null to look around freely. */
+    var snapStops: (() -> List<Float>?)? = null
+    /** Called with the offset a drag snapped to. */
+    var onSnap: ((Float) -> Unit)? = null
+    /** Called when a sideways drag starts (true) and ends (false). */
+    var onDrag: ((Boolean) -> Unit)? = null
 
     /** A tap at x on the panel; without it a tap is a plain click. */
     var onTap: ((Float) -> Unit)? = null
@@ -401,6 +430,11 @@ class RoomView(context: Context) : FrameLayout(context) {
         player = mp
         playerFile = file
         playerTarget = target
+        playerLoops = loop
+        // Loop to loop (idle, listening, speaking): the clips share Muse's main pose and timing,
+        // so the new one picks up where the old one was instead of starting over from frame one.
+        val carry = if (loop && carryPosMs > 0 && android.os.SystemClock.uptimeMillis() - carryAt < 1_000L) carryPosMs else -1
+        carryPosMs = -1
         try {
             mp.setDataSource(file.absolutePath)
             val surface = Surface(texture)
@@ -418,7 +452,12 @@ class RoomView(context: Context) : FrameLayout(context) {
                 }
                 false
             }
-            mp.setOnPreparedListener { if (it === player) it.start() }
+            mp.setOnPreparedListener {
+                if (it !== player) return@setOnPreparedListener
+                val d = it.duration
+                if (carry > 0 && d > 0) it.seekTo((carry % d).toLong(), MediaPlayer.SEEK_CLOSEST)
+                it.start()
+            }
             mp.setOnCompletionListener { p ->
                 if (p === player && !loop) {
                     holdFrame()
@@ -541,8 +580,17 @@ class RoomView(context: Context) : FrameLayout(context) {
         }.start()
     }
 
+    /** Where the last loop was when it stopped, so the next loop carries on from there. */
+    private var carryPosMs = -1
+    private var carryAt = 0L
+    private var playerLoops = false
+
     private fun stopPlayer() {
         val p = player
+        if (p != null && playerLoops) {
+            carryPosMs = runCatching { if (p.isPlaying) p.currentPosition else -1 }.getOrDefault(-1)
+            carryAt = android.os.SystemClock.uptimeMillis()
+        } else if (p != null) carryPosMs = -1
         player = null
         playerFile = null
         playerTarget = null
