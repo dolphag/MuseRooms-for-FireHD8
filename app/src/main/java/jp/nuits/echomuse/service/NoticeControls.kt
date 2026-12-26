@@ -99,7 +99,8 @@ object NoticeControls {
     fun message(n: Notice): String =
         "[Echo Show scheduled notice \"${n.name}\"] ${n.request}\n" +
             "Make it now and save it with widget.save: name \"${n.name}\", side ${n.side}, size ${n.size}, " +
-            "from ${n.at}, to ${n.until}. Keep it short and readable from 2 m. " +
+            "from ${n.at}, to ${n.until}. If it is already a zip widget that reads data.json, just send new data with widget.save_data. " +
+            "Keep it short and readable from 2 m. " +
             "This is an automatic request from the Echo Show; no reply in this chat is needed."
 
     fun commands(guard: () -> Unit): List<Command> = listOf(

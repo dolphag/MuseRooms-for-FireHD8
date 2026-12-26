@@ -76,6 +76,7 @@ class DeviceControlsTest {
                 "scene.brief",
                 "scene.remove_action",
                 "widget.save",
+                "widget.save_data",
                 "widget.show",
                 "widget.hide",
                 "widget.list",

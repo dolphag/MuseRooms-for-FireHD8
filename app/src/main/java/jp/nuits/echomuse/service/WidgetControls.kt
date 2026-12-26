@@ -23,6 +23,8 @@ data class Widget(
     val right: Boolean = false,
     /** The whole side column (420x360, under the Muse mark) in place of the clock, else a card under it. */
     val full: Boolean = false,
+    /** A folder unpacked from a zip: [file] is its index.html, beside its scripts, styles and data. */
+    val bundle: Boolean = false,
 ) {
     /** Whether the daily window holds [now]; a window may run past midnight. */
     fun scheduledAt(now: LocalTime): Boolean {
@@ -48,6 +50,11 @@ object WidgetControls {
     private val NAME = Regex("[a-z0-9_-]{1,32}")
     private val HTML_EXT = setOf("html", "htm")
     private val IMAGE_EXT = setOf("png", "jpg", "jpeg", "webp")
+    private const val MAX_ZIP = 4 * 1024 * 1024
+    private const val MAX_UNZIPPED = 12L * 1024 * 1024
+    private const val MAX_ENTRIES = 100
+    private const val MAX_DATA = 256 * 1024
+    const val DATA_FILE = "data.json"
 
     private val _widgets = MutableStateFlow<List<Widget>>(emptyList())
     val widgets: StateFlow<List<Widget>> = _widgets
@@ -65,12 +72,101 @@ object WidgetControls {
 
     private fun reload() {
         val d = dir ?: return
-        _widgets.value = d.listFiles()?.filter { !it.name.startsWith(".") && it.extension.lowercase() in HTML_EXT + IMAGE_EXT }?.mapNotNull { f ->
-            val meta = File(d, f.nameWithoutExtension + ".json").takeIf { it.exists() }?.let { runCatching { JSONObject(it.readText()) }.getOrNull() }
-            Widget(f.nameWithoutExtension, f, f.extension.lowercase() in HTML_EXT,
-                meta?.optString("from")?.let(::parseTime), meta?.optString("to")?.let(::parseTime), f.lastModified(),
-                meta?.optString("side") == "right", meta?.optString("size") == "full")
+        _widgets.value = d.listFiles()?.filter { !it.name.startsWith(".") }?.mapNotNull { f ->
+            val bundle = f.isDirectory
+            val name = if (bundle) f.name else f.nameWithoutExtension
+            val page = if (bundle) File(f, "index.html").takeIf { it.isFile } ?: return@mapNotNull null
+                else f.takeIf { it.extension.lowercase() in HTML_EXT + IMAGE_EXT } ?: return@mapNotNull null
+            val meta = File(d, "$name.json").takeIf { it.exists() }?.let { runCatching { JSONObject(it.readText()) }.getOrNull() }
+            // A new data.json changes the stamp too, so the screen reloads the page.
+            val stamp = if (bundle) maxOf(page.lastModified(), File(f, DATA_FILE).lastModified()) else page.lastModified()
+            Widget(name, page, bundle || page.extension.lowercase() in HTML_EXT,
+                meta?.optString("from")?.let(::parseTime), meta?.optString("to")?.let(::parseTime), stamp,
+                meta?.optString("side") == "right", meta?.optString("size") == "full", bundle)
         }?.sortedBy { it.name } ?: emptyList()
+    }
+
+    /** Removes every saved form of a widget: a single file, an unpacked folder, or both. */
+    private fun deleteWidget(d: File, name: String, keepMeta: Boolean): Boolean =
+        d.listFiles()?.filter { (it.isDirectory && it.name == name) || (it.isFile && it.nameWithoutExtension == name && (!keepMeta || it.extension != "json")) }
+            ?.map { it.deleteRecursively() }?.any { it } == true
+
+    /**
+     * Unpacks a widget zip into a fresh hidden folder in [d]. Refuses paths that climb out, too
+     * many files or too many bytes, and a zip without index.html; a zip of one folder is
+     * unpacked from inside that folder.
+     */
+    internal fun unpack(zip: File, d: File): File {
+        val out = File(d, ".incoming-dir-${System.nanoTime()}")
+        val root = out.canonicalFile
+        try {
+            var count = 0
+            var total = 0L
+            java.util.zip.ZipInputStream(zip.inputStream().buffered()).use { zin ->
+                while (true) {
+                    val e = zin.nextEntry ?: break
+                    if (++count > MAX_ENTRIES) throw CommandFailure("too_many_files", "Up to $MAX_ENTRIES files in a widget zip")
+                    val target = File(root, e.name).canonicalFile
+                    if (!target.path.startsWith(root.path + File.separator)) throw CommandFailure("invalid_zip", "A path in the zip leaves its folder")
+                    if (e.isDirectory) { target.mkdirs(); continue }
+                    target.parentFile?.mkdirs()
+                    target.outputStream().use { o ->
+                        val buf = ByteArray(16 * 1024)
+                        while (true) {
+                            val n = zin.read(buf)
+                            if (n < 0) break
+                            total += n
+                            if (total > MAX_UNZIPPED) throw CommandFailure("too_large", "The widget unpacks to more than ${MAX_UNZIPPED / (1024 * 1024)} MiB")
+                            o.write(buf, 0, n)
+                        }
+                    }
+                }
+            }
+            if (!File(root, "index.html").isFile) {
+                val only = root.listFiles()?.singleOrNull()?.takeIf { it.isDirectory && File(it, "index.html").isFile }
+                    ?: throw CommandFailure("no_index", "The zip needs an index.html at its top")
+                val lifted = File(d, ".incoming-dir-${System.nanoTime()}")
+                if (!only.renameTo(lifted)) throw CommandFailure("failed", "Could not unpack the widget")
+                root.deleteRecursively()
+                return lifted
+            }
+            return root
+        } catch (e: CommandFailure) {
+            out.deleteRecursively(); throw e
+        } catch (e: java.util.zip.ZipException) {
+            out.deleteRecursively(); throw CommandFailure("invalid_zip", "Could not read the zip")
+        } catch (e: Exception) {
+            out.deleteRecursively(); throw CommandFailure("failed", "Could not unpack the widget")
+        }
+    }
+
+    /** Replaces data.json in a zip widget; the screen reloads the page if it is up. */
+    private suspend fun saveData(session: LinkSession, params: JSONObject, guard: () -> Unit): JSONObject {
+        val name = checkName(params.optString("name", ""))
+        val path = RoomControls.checkPath(params.optString("path", ""))
+        if (!path.lowercase().endsWith(".json")) throw CommandFailure("unsupported", "Data is a .json file")
+        val d = dir ?: throw CommandFailure("unavailable", "device unavailable")
+        val folder = File(d, name)
+        if (_widgets.value.none { it.name == name && it.bundle } || !folder.isDirectory) {
+            throw CommandFailure("not_found", "No zip widget named $name; data goes into a widget saved from a zip")
+        }
+        val got = RoomControls.fetch(session, path, MAX_DATA, d, "json")
+        val tmp = got.file
+        withContext(Dispatchers.IO) {
+            try {
+                guard()
+                val text = tmp.readText()
+                val t = text.trimStart()
+                if (t.startsWith("[")) JSONArray(text) else JSONObject(text)
+            } catch (e: CommandFailure) {
+                tmp.delete(); throw e
+            } catch (e: Throwable) {
+                tmp.delete(); throw CommandFailure("invalid_json", "The data is not valid JSON")
+            }
+            if (!tmp.renameTo(File(folder, DATA_FILE))) { tmp.delete(); throw CommandFailure("failed", "Could not save the data") }
+        }
+        reload()
+        return JSONObject().put("saved", "$name/$DATA_FILE").put("bytes", got.size)
     }
 
     /** The widget to show at [nowMs]: one Muse just asked for, else the first whose window is open. */
@@ -114,11 +210,12 @@ object WidgetControls {
         Command(
             name = "widget.save",
             description = "Save a small widget you made on this VM for the Echo Show standby screen, where it sits under the clock " +
-                "(${WIDTH}x$HEIGHT px card, or ${WIDTH}x$FULL_HEIGHT px full column; single-file HTML up to 2 MiB, or a PNG/JPEG/WebP picture). " +
+                "(${WIDTH}x$HEIGHT px card, or ${WIDTH}x$FULL_HEIGHT px full column): a zip with index.html at its top and its scripts, styles, images and data.json beside it (up to 4 MiB), " +
+                "a single-file HTML page up to 2 MiB, or a PNG/JPEG/WebP picture. " +
                 "Give a daily window to show it then, or none and show it with widget.show. Saving the same name again updates it.",
             required = mapOf(
                 "name" to Parameter(JsonType.STRING, "Widget name: lowercase letters, digits, - or _, up to 32 characters."),
-                "path" to Parameter(JsonType.STRING, "File path on this VM, e.g. workspace/widgets/weather.html."),
+                "path" to Parameter(JsonType.STRING, "File path on this VM, e.g. workspace/widgets/news.zip or workspace/widgets/weather.html."),
             ),
             optional = mapOf(
                 "from" to Parameter(JsonType.STRING, "Daily start time, HH:MM (device local time)."),
@@ -130,6 +227,19 @@ object WidgetControls {
         ) { params ->
             guard()
             save(session, params, guard)
+        },
+        Command(
+            name = "widget.save_data",
+            description = "Replace data.json in a widget saved from a zip, without sending the zip again (JSON up to 256 KiB). " +
+                "The page reads it with fetch('data.json'); it reloads on screen when the data changes.",
+            required = mapOf(
+                "name" to Parameter(JsonType.STRING, "Name of a widget saved from a zip."),
+                "path" to Parameter(JsonType.STRING, "JSON file path on this VM, e.g. workspace/widgets/news-data.json."),
+            ),
+            timeoutMs = 60_000L,
+        ) { params ->
+            guard()
+            saveData(session, params, guard)
         },
         Command(
             name = "widget.show",
@@ -160,7 +270,7 @@ object WidgetControls {
             guard()
             val now = LocalTime.now()
             JSONObject().put("size", "${WIDTH}x$HEIGHT").put("widgets", JSONArray(_widgets.value.map {
-                JSONObject().put("name", it.name).put("kind", if (it.html) "html" else "image").put("side", if (it.right) "right" else "left").put("size", if (it.full) "full" else "card")
+                JSONObject().put("name", it.name).put("kind", if (it.bundle) "zip" else if (it.html) "html" else "image").put("side", if (it.right) "right" else "left").put("size", if (it.full) "full" else "card")
                     .put("from", it.from?.toString() ?: JSONObject.NULL).put("to", it.to?.toString() ?: JSONObject.NULL)
             })).put("showing", current(System.currentTimeMillis(), now)?.name ?: JSONObject.NULL)
         },
@@ -171,7 +281,7 @@ object WidgetControls {
         ) { params ->
             guard()
             val name = checkName(params.optString("name", ""))
-            val gone = dir?.listFiles()?.filter { it.nameWithoutExtension == name }?.map { it.delete() }?.any { it } == true
+            val gone = dir?.let { deleteWidget(it, name, keepMeta = false) } == true
             if (_shown.value?.name == name) _shown.value = null
             reload()
             JSONObject().put("removed", gone)
@@ -182,8 +292,9 @@ object WidgetControls {
         val name = checkName(params.optString("name", ""))
         val path = RoomControls.checkPath(params.optString("path", ""))
         val ext = path.substringAfterLast('.', "").lowercase()
+        val zip = ext == "zip"
         val html = ext in HTML_EXT
-        if (!html && ext !in IMAGE_EXT) throw CommandFailure("unsupported", "Use an HTML page or a PNG, JPEG or WebP picture")
+        if (!zip && !html && ext !in IMAGE_EXT) throw CommandFailure("unsupported", "Use a zip with index.html, an HTML page, or a PNG, JPEG or WebP picture")
         val fromRaw = params.optString("from", "")
         val toRaw = params.optString("to", "")
         val from = parseTime(fromRaw)
@@ -200,20 +311,27 @@ object WidgetControls {
         if (_widgets.value.none { it.name == name } && _widgets.value.size >= MAX_WIDGETS) {
             throw CommandFailure("full", "Up to $MAX_WIDGETS widgets; remove one first")
         }
-        val got = RoomControls.fetch(session, path, if (html) MAX_HTML else MAX_IMAGE, d, ext)
+        val got = RoomControls.fetch(session, path, if (zip) MAX_ZIP else if (html) MAX_HTML else MAX_IMAGE, d, ext)
         val tmp = got.file
         val info = withContext(Dispatchers.IO) {
             try { guard() } catch (e: Throwable) { tmp.delete(); throw e }
             val info = JSONObject()
-            if (!html) {
+            if (zip) {
+                val folder = try { unpack(tmp, d) } finally { tmp.delete() }
+                deleteWidget(d, name, keepMeta = true)
+                if (!folder.renameTo(File(d, name))) { folder.deleteRecursively(); throw CommandFailure("failed", "Could not save the widget") }
+                info.put("kind", "zip").put("files", File(d, name).walkTopDown().count { it.isFile })
+            } else if (!html) {
                 val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeFile(tmp.absolutePath, o)
                 if (o.outWidth <= 0 || o.outHeight <= 0) { tmp.delete(); throw CommandFailure("not_image", "Could not decode the picture") }
                 info.put("width", o.outWidth).put("height", o.outHeight)
                 if (o.outWidth * h != o.outHeight * WIDTH) info.put("note", "Not ${WIDTH}x$h in shape; it is cropped to fit")
             }
-            d.listFiles()?.filter { it.nameWithoutExtension == name }?.forEach { it.delete() }
-            if (!tmp.renameTo(File(d, "$name.$ext"))) { tmp.delete(); throw CommandFailure("failed", "Could not save the widget") }
+            if (!zip) {
+                deleteWidget(d, name, keepMeta = true)
+                if (!tmp.renameTo(File(d, "$name.$ext"))) { tmp.delete(); throw CommandFailure("failed", "Could not save the widget") }
+            }
             val meta = JSONObject().put("side", side).put("size", size)
             if (from != null && to != null) meta.put("from", from.toString()).put("to", to.toString())
             File(d, "$name.json").writeText(meta.toString())
@@ -227,7 +345,8 @@ object WidgetControls {
     const val GUIDE = """
 ## Widgets on the screen
 Small panels you make, on the left or right of you (you pick); the scene slides so you stand beside one. The owner taps either side of you to see that side's widget; a tap on you starts a call.
-- A 420x280 card under the clock, or a 420x360 full column with no clock. Single-file HTML or a picture. Fill the whole card with your own background (the device rounds the corners and adds a soft shadow), large text readable from 2 m, no scrolling or buttons.
+- A 420x280 card under the clock, or a 420x360 full column with no clock. A zip (index.html at the top, with its own JS, CSS, images and data.json), single-file HTML, or a picture. Pages run offline from the device: keep everything in the zip. Fill the whole card with your own background (the device rounds the corners and adds a soft shadow), large text readable from 2 m, no scrolling or buttons.
 - Make them for things worth a glance at a time of day (today's weather in the morning, the day's plan, a countdown); keep the content current by saving again. A soft, calm look that suits your scene.
+- For content that changes (news, weather), make the page read data.json, then refresh just the data with `widget.save_data`.
 - `widget.save` with a daily from/to window, or `widget.show` to show one now for a while; `widget.list`, `widget.hide`, `widget.remove`."""
 }

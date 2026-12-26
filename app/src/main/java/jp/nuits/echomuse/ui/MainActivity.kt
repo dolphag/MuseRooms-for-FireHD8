@@ -1321,15 +1321,51 @@ class MainActivity : Activity() {
             v.settings.allowContentAccess = false
             v.webViewClient = object : android.webkit.WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: android.webkit.WebView, req: android.webkit.WebResourceRequest) = true
+                // A zip widget's files are served from its folder under https://widget.local/.
+                override fun shouldInterceptRequest(view: android.webkit.WebView, req: android.webkit.WebResourceRequest) =
+                    (view.tag as? java.io.File)?.let { widgetFile(it, req.url) }
             }
             card.addView(v, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         }
         image.tag = null
-        val html = runCatching { w.file.readText() }.getOrDefault("")
-        web.loadDataWithBaseURL("https://widget.local/", html, "text/html", "utf-8", null)
+        if (w.bundle) {
+            web.tag = w.file.parentFile
+            web.loadUrl("https://widget.local/index.html")
+        } else {
+            web.tag = null
+            val html = runCatching { w.file.readText() }.getOrDefault("")
+            web.loadDataWithBaseURL("https://widget.local/", html, "text/html", "utf-8", null)
+        }
         web.visibility = View.VISIBLE
         image.setImageDrawable(null)
         return web
+    }
+
+    /**
+     * One file of a zip widget for its page, or null to leave the request alone (other hosts).
+     * Paths that climb out of the folder, and missing files, get a 404.
+     */
+    private fun widgetFile(root: java.io.File, url: android.net.Uri): android.webkit.WebResourceResponse? {
+        if (url.host != "widget.local") return null
+        val base = root.canonicalFile
+        val rel = (url.path ?: "/").trimStart('/').ifEmpty { "index.html" }
+        val f = java.io.File(base, rel).canonicalFile
+        if (!f.path.startsWith(base.path + java.io.File.separator) || !f.isFile) {
+            return android.webkit.WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, java.io.ByteArrayInputStream(ByteArray(0)))
+        }
+        val ext = f.extension.lowercase()
+        val mime = when (ext) {
+            "js", "mjs" -> "text/javascript"
+            "json" -> "application/json"
+            "css" -> "text/css"
+            "html", "htm" -> "text/html"
+            "svg" -> "image/svg+xml"
+            else -> android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "application/octet-stream"
+        }
+        val text = mime.startsWith("text/") || mime == "application/json" || mime == "image/svg+xml"
+        // No caching: data.json changes under the same name.
+        return android.webkit.WebResourceResponse(mime, if (text) "utf-8" else null, 200, "OK",
+            mapOf("Cache-Control" to "no-store"), f.inputStream())
     }
 
     // In a call, a widget Muse shows takes the left pane, the twin of the conversation card.
