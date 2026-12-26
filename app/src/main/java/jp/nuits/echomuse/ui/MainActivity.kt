@@ -382,7 +382,7 @@ class MainActivity : Activity() {
         museMark.animate().cancel()
         when (state) {
             "online" -> {
-                museMark.setImageBitmap(markBitmap(MUSE_BLUE, false))
+                museMark.setImageBitmap(markBitmap(MUSE_BLUE, true))
                 museMark.animate().alpha(1f).setDuration(600L).start()
             }
             "suspended" -> {
@@ -390,8 +390,9 @@ class MainActivity : Activity() {
                 museMark.animate().alpha(1f).setDuration(600L).start()
             }
             else -> {
-                museMark.setImageBitmap(markBitmap(Color.WHITE, true))
-                markPulse = android.animation.ValueAnimator.ofFloat(0.22f, 0.6f).apply {
+                // Grey, not white: it must read on a light room as well as a dark one.
+                museMark.setImageBitmap(markBitmap(0xFF8E949C.toInt(), true))
+                markPulse = android.animation.ValueAnimator.ofFloat(0.45f, 0.9f).apply {
                     duration = 1600L
                     repeatMode = android.animation.ValueAnimator.REVERSE
                     repeatCount = android.animation.ValueAnimator.INFINITE
@@ -420,7 +421,7 @@ class MainActivity : Activity() {
             val offset = IntArray(2)
             val halo = inner.extractAlpha(blur, offset)
             canvas.drawBitmap(halo, 6f + offset[0], 7f + offset[1],
-                android.graphics.Paint().apply { this.color = 0x52000000 })
+                android.graphics.Paint().apply { this.color = 0x73000000 })
             halo.recycle()
         }
         canvas.drawBitmap(inner, 6f, 6f, null)
@@ -475,14 +476,12 @@ class MainActivity : Activity() {
             dateTextView.setTextSize(TypedValue.COMPLEX_UNIT_PX, 19f)
             dateTextView.at(34 + inset, 84, 300, 28)
             pinnedNoticeView.at(34 + inset, 116, 360, 50)
-            talk.at(34, 170, 400, 56)
         } else {
             clockTextView.setTextSize(TypedValue.COMPLEX_UNIT_PX, 128f)
             clockTextView.at(40 + inset, 22, 520, 140)
             dateTextView.setTextSize(TypedValue.COMPLEX_UNIT_PX, 26f)
             dateTextView.at(48 + inset, 158, 500, 40)
             pinnedNoticeView.at(48 + inset, 204, 520, 56)
-            talk.at(48, 262, 440, 64)
         }
         chatLabel.at(470, 28, 250, 54)
         micState.at(600, 82, 320, 40)
@@ -1143,11 +1142,15 @@ class MainActivity : Activity() {
             soften()
         }
         place(pinnedNoticeView, 48, 204, 520, 56)
-        talk = label("", 21, true).apply {
-            maxLines = 2
+        talk = label("", 19, true).apply {
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            maxWidth = 520
             visibility = View.GONE
         }
-        place(talk, 48, 262, 440, 64)
+        // At the bottom centre, away from the clock; only as wide as its words.
+        addView(talk, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, 52,
+            Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM).apply { bottomMargin = 28 })
         // A widget Muse made sits under the small clock; Muse moves over on the scene to make room.
         widgetCard = FrameLayout(context).apply {
             visibility = View.GONE
@@ -2127,16 +2130,18 @@ class MainActivity : Activity() {
         // Tapping Muse starts a call, so the pill only appears when something needs attention.
         val notice = when {
             st.errorSeverity == ErrorSeverity.AUTH_REQUIRED -> st.errorMessage.ifEmpty { getString(R.string.standby_action_repair) }
-            st.errorSeverity == ErrorSeverity.NETWORK_WARNING -> getString(R.string.standby_action_reconnect)
+            // The device sends a pending call end again on its own; no button for that.
+            st.errorSeverity == ErrorSeverity.NETWORK_WARNING &&
+                st.errorMessage != getString(R.string.error_end_call_pending) -> getString(R.string.standby_action_reconnect)
             blocked -> getString(R.string.standby_action_unmute_top)
             !hasAvatar -> getString(R.string.standby_action_tap_to_talk)
             else -> ""
         }
         if (talk.text != notice) {
             talk.text = notice
-            talk.setPadding(28, 0, 28, 0)
+            talk.setPadding(24, 0, 24, 0)
             val calm = blocked
-            talk.background = roundedBg(if (calm) 0x33000000 else mint, 32f, if (calm) 0x40FFFFFF else 0, if (calm) 1 else 0)
+            talk.background = roundedBg(if (calm) 0x33000000 else mint, 26f, if (calm) 0x40FFFFFF else 0, if (calm) 1 else 0)
             talk.setTextColor(if (calm) Color.WHITE else ink)
             if (!hasAvatar && st.errorSeverity == ErrorSeverity.NONE && !blocked) talk.icon(R.drawable.ic_mic, 28, ink)
             else talk.setCompoundDrawables(null, null, null, null)

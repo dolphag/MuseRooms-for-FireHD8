@@ -888,6 +888,7 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
             "suspended" -> _state.update { it.copy(suspendedVmId = "preview") }
             // For a look at the offline mark; the next link event or a restart puts the real state back.
             "offline" -> _state.update { it.copy(linkConnected = false) }
+            "warning" -> _state.update { it.copy(errorSeverity = ErrorSeverity.NETWORK_WARNING, errorMessage = "preview") }
             "unsuspended" -> _state.update { if (it.suspendedVmId == "preview") it.copy(suspendedVmId = null) else it }
             "conversation" -> _state.update {
                 it.copy(
@@ -1438,6 +1439,7 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
             } catch (_: CancellationException) {
             } catch (e: Exception) {
                 CallDiagnostics.record("call", "failed")
+                Log.w(TAG, "Call failed: ${e.javaClass.simpleName}: ${e.message}")
                 if (isCallGenActive(callGen)) {
                     _state.update {
                         if (it.showsEndWarning()) it else it.copy(
@@ -1658,6 +1660,25 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
         if (autoFlush) {
             scope.launch {
                 flushPendingEndCalls(ownerKey)
+                // Keep trying on its own: the failed call often took the control link down with
+                // it, and the end is only sent over a ready link. Reconnect once if it stays down.
+                var restarted = false
+                var waitMs = 4_000L
+                val until = SystemClock.elapsedRealtime() + PENDING_END_CALL_TTL_MS
+                while (SystemClock.elapsedRealtime() < until) {
+                    val pending = synchronized(pendingEndCallsLock) { pendingEndCalls.any { it.ownerKey == ownerKey } }
+                    if (!pending) break
+                    delay(waitMs)
+                    val link = activeControlLink.get()
+                    if (!restarted && (link == null || link.ownerKey != ownerKey || !link.session.isReadyAndOpen)) {
+                        restarted = true
+                        Log.i(TAG, "Reconnecting to send the pending call end")
+                        restartLinkLoop()
+                    } else {
+                        flushPendingEndCalls(ownerKey)
+                    }
+                    waitMs = (waitMs * 2).coerceAtMost(30_000L)
+                }
             }
         }
     }
