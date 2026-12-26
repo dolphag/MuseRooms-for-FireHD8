@@ -149,6 +149,8 @@ data class EchoMuseUiState(
     val wakeSensitivity: WakeSensitivity = WakeSensitivity.DEFAULT,
     val wakeListeningActive: Boolean = false,
     val hardwareMicMuted: Boolean = false,
+    /** Muted with the red light turned off (a short press while muted): the owner wants it quiet. */
+    val micMuteQuiet: Boolean = false,
     /** Resting: the screen sleeps, with Muse's sleeping clip. */
     val resting: Boolean = false,
     /** Resting after idle time still hears the wake word; resting from the top button does not. */
@@ -2801,6 +2803,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                         // light (and the switch's state file) off but leaves the mic cut, so it counts as
                         // muted when either the switch says so or the samples are pure zero (0.6 s).
                         val hwMuted = MicGate.muted(nowElapsed) == true || zeroFrames >= 15
+                        val muteQuiet = hwMuted && MicGate.muted(nowElapsed) == false
 
                         val callActive = isCallActive
                         if (callActive) {
@@ -2842,12 +2845,14 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                         }
 
                         val cur = _state.value
-                        if (woke || cur.wakeListeningActive != shouldDetect || cur.hardwareMicMuted != hwMuted) {
+                        if (woke || cur.wakeListeningActive != shouldDetect || cur.hardwareMicMuted != hwMuted ||
+                            cur.micMuteQuiet != muteQuiet) {
                             val score = if (woke) detector.takePeakScore() else 0f
                             _state.update { s ->
                                 s.copy(
                                     wakeListeningActive = shouldDetect,
                                     hardwareMicMuted = hwMuted,
+                                    micMuteQuiet = muteQuiet,
                                     lastWakeScore = if (score > 0f) score else s.lastWakeScore,
                                 )
                             }

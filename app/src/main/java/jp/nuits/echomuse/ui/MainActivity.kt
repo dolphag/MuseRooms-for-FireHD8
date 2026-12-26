@@ -444,6 +444,7 @@ class MainActivity : Activity() {
         val state = when {
             st.suspendedVmId != null -> "suspended"
             !st.linkConnected -> "offline"
+            st.hardwareMicMuted && st.micMuteQuiet -> "muted-quiet"
             st.hardwareMicMuted -> "muted"
             st.resting -> "resting"
             busy && shown -> "working"
@@ -500,8 +501,13 @@ class MainActivity : Activity() {
                 }
             }
             "muted" -> {
-                museMark.setImageBitmap(markBitmap(MARK_MUTED, true).also { slash(it) })
+                museMark.setImageBitmap(markBitmap(MARK_MUTED, true).also { slash(it, MARK_MUTED) })
                 museMark.animate().alpha(1f).setDuration(300L).start()
+            }
+            "muted-quiet" -> {
+                // The red light is off on purpose; the mark says it quietly.
+                museMark.setImageBitmap(markBitmap(MARK_QUIET, true).also { slash(it, MARK_QUIET) })
+                museMark.animate().alpha(0.8f).setDuration(300L).start()
             }
             "resting" -> {
                 museMark.setImageBitmap(markBitmap(Color.WHITE, true))
@@ -571,7 +577,7 @@ class MainActivity : Activity() {
     }
 
     /** A muted mark: a diagonal stroke across it, cut clear of the mark so it reads. */
-    private fun slash(out: Bitmap) {
+    private fun slash(out: Bitmap, color: Int) {
         val c = Canvas(out)
         val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             style = android.graphics.Paint.Style.STROKE
@@ -582,7 +588,7 @@ class MainActivity : Activity() {
         c.drawLine(12f, 10f, 46f, 46f, p)
         p.xfermode = null
         p.strokeWidth = 4.5f
-        p.color = MARK_MUTED
+        p.color = color
         p.setShadowLayer(3f, 0f, 1f, 0x73000000)
         c.drawLine(12f, 10f, 46f, 46f, p)
     }
@@ -858,6 +864,8 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         private const val MARK_SWEEP_MS = 1500L
         /** The mark while the mic is off, the same warm red as the device's light. */
         private const val MARK_MUTED = 0xFFFF5A5F.toInt()
+        /** The mark while muted with the device's light turned off: grey, like the offline mark. */
+        private const val MARK_QUIET = 0xFF8E949C.toInt()
         /** The top button: a press shorter than this rests; longer is the hardware's mute. */
         private const val REST_PRESS_MS = 800L
         /** How long Wi-Fi must stay away before the home screen says so in words. */
@@ -1364,10 +1372,9 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
                 val short = event.eventTime - restKeyDown < REST_PRESS_MS
                 android.util.Log.i("EchoMuseRest", "top button held ${event.eventTime - restKeyDown} ms (muted at press: $restKeyMuted)")
                 restKeyDown = 0L
-                // While muted, a short press only turns the light off; the mic stays cut until a long
-                // press, so say so where the button is.
+                // A short press while muted turns the device's red light off and keeps the mic cut, on
+                // purpose, so nothing pops up; the hint shows when talking is tried.
                 if (short && !restKeyMuted) toggleRest()
-                else if (short) flashMicHint()
             }
             return true
         }
