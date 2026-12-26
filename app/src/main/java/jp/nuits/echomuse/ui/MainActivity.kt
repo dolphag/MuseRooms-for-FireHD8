@@ -614,14 +614,17 @@ class MainActivity : Activity() {
         private const val WIDGET_SHIFT_PX = 230f
         /** How long a side the owner tapped stays in view untouched. */
         private const val SIDE_LOOK_MS = 60_000L
-        /** How far Muse moves left in a voice call, clear of the captions on the right. */
-        private const val CALL_SHIFT_PX = 230f
+        /** How far Muse moves left in a voice call: to the middle of the left pane (x 22-470). */
+        private const val CALL_SHIFT_PX = 234f
         /** Room the Muse mark takes at the top left of the home screen. */
         private const val MARK_ROOM = 62
-        /** The frosted card behind the conversation, on the right half. */
-        private const val GLASS_X = 492
+        /**
+         * The frosted card behind the conversation: the right of two equal panes, 22 px from the
+         * outer edges with a 20 px gap on the centre line, so the call reads balanced.
+         */
+        private const val GLASS_X = 490
         private const val GLASS_Y = 22
-        private const val GLASS_W = 446
+        private const val GLASS_W = 448
         private const val GLASS_H = 436
         /** Muse's brand blue, as on muse.ai; it reads on bright and dark scenes alike. */
         private const val MUSE_BLUE = 0xFF1A6EF0.toInt()
@@ -1465,7 +1468,7 @@ class MainActivity : Activity() {
             alpha = 0.62f
             letterSpacing = 0.02f
         }
-        place(callHeaderText, 518, 414, 330, 32)
+        place(callHeaderText, 516, 414, 330, 32)
         captionScrollView = ScrollView(context).apply {
             setPadding(0, 18, 0, 6)
             clipToPadding = false
@@ -1502,7 +1505,7 @@ class MainActivity : Activity() {
             addView(captionTextView, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
         // The card's full height for words now that the hang-up button sits beside Muse.
-        place(captionScrollView, 516, 40, 398, 372)  // 24 px in from both sides of the card
+        place(captionScrollView, GLASS_X + 24, 40, GLASS_W - 48, 372)  // 24 px in from both sides of the card
         jumpLatestBtn = TextView(context).apply {
             text = getString(R.string.call_jump_latest)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
@@ -1541,7 +1544,7 @@ class MainActivity : Activity() {
             setOnClickListener { EchoMuseRuntime.hangupCall() }
         }
         // At Muse's lower right, in the gap before the captions, so the card holds only words.
-        place(hangup, 420, 388, 60, 60)
+        place(hangup, 404, 388, 60, 60)
     }
 
     private fun buildSetupLayout() = FrameLayout(this).apply {
