@@ -71,6 +71,7 @@ import jp.nuits.echomuse.service.EchoMuseRuntime
 import jp.nuits.echomuse.service.EchoMuseService
 import jp.nuits.echomuse.service.EchoMuseUiState
 import jp.nuits.echomuse.service.RoomControls
+import jp.nuits.echomuse.service.SpaceControls
 import jp.nuits.echomuse.service.RoomCue
 import jp.nuits.echomuse.service.SceneKind
 import jp.nuits.echomuse.service.ErrorSeverity
@@ -325,6 +326,8 @@ class MainActivity : Activity() {
     private lateinit var callContainer: FrameLayout
     private lateinit var setupContainer: FrameLayout
     private lateinit var settingsOverlay: FrameLayout
+    private lateinit var musePanel: MuseWebPanel
+    private var museOpened = 0L
 
     private lateinit var micState: TextView
     private lateinit var talk: TextView
@@ -457,6 +460,7 @@ class MainActivity : Activity() {
     private var lastRenderedTranscript = ""
 
     companion object {
+        private const val MUSE_IDLE_CLOSE_MS = 15 * 60_000L
         private val TIME_FMT = DateTimeFormatter.ofPattern("HH:mm")
         private const val REQ_PERMISSIONS = 2001
         private val AUTO_DIM_CHOICES = listOf(5, 10, 30, 60)
@@ -485,6 +489,19 @@ class MainActivity : Activity() {
         uiScope.launch {
             RoomControls.background.collect { bg ->
                 room.setScene(bg.file, bg.kind == SceneKind.VIDEO, bg.kind == SceneKind.HTML)
+                renderState(EchoMuseRuntime.state.value)
+            }
+        }
+        uiScope.launch {
+            SpaceControls.open.collect { req ->
+                lastInteractionMs = SystemClock.elapsedRealtime()
+                if (autoDimmed) restoreFromAutoDim()
+                if (req != null) {
+                    musePanel.open(req.url)
+                    museOpened = req.stamp
+                } else {
+                    musePanel.release()
+                }
                 renderState(EchoMuseRuntime.state.value)
             }
         }
@@ -599,6 +616,10 @@ class MainActivity : Activity() {
             settingsOverlay.visibility = View.GONE
             return
         }
+        if (::musePanel.isInitialized && musePanel.visibility == View.VISIBLE) {
+            if (!musePanel.back()) SpaceControls.close()
+            return
+        }
         val st = EchoMuseRuntime.state.value
         when (st.effectiveStage) {
             ScreenStage.CALL -> {
@@ -701,6 +722,8 @@ class MainActivity : Activity() {
         rootFrame.addView(callContainer, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         rootFrame.addView(setupContainer, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         rootFrame.addView(suspendedPanel, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        musePanel = MuseWebPanel(this) { SpaceControls.close() }.apply { visibility = View.GONE }
+        rootFrame.addView(musePanel, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         rootFrame.addView(settingsOverlay, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         rootFrame.addView(perimeterView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         rootFrame.addView(dimScrimView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
@@ -1284,6 +1307,10 @@ class MainActivity : Activity() {
     private fun autoDimTick() {
         val st = EchoMuseRuntime.state.value
         val now = SystemClock.elapsedRealtime()
+        // muse.ai left open with nobody touching it closes after a while, back to the home screen.
+        if (musePanel.isOpen && st.callPhase == CallPhase.IDLE && now - lastInteractionMs >= MUSE_IDLE_CLOSE_MS) {
+            SpaceControls.close()
+        }
         val idleStandby = st.effectiveStage == ScreenStage.STANDBY && st.callPhase == CallPhase.IDLE &&
             settingsOverlay.visibility != View.VISIBLE
         if (!idleStandby) {
@@ -1352,7 +1379,10 @@ class MainActivity : Activity() {
         // Live H.264 and avatar clips share the hardware decoder, so the room steps aside for live video.
         val liveCall = stage == ScreenStage.CALL && st.videoCallEnabled
         val roomShown = stage != ScreenStage.SETUP && !showSuspended
-        room.setActive(resumed && roomShown && !liveCall)
+        // muse.ai covers everything but the call edge; the room pauses underneath.
+        val museShown = musePanel.isOpen && roomShown
+        musePanel.fadeTo(museShown, ms = 360L)
+        room.setActive(resumed && roomShown && !liveCall && !museShown)
         room.setCall(stage == ScreenStage.CALL)
         val phase = when (st.callPhase) {
             CallPhase.IDLE -> "idle"

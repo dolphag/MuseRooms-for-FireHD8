@@ -74,6 +74,8 @@ class DeviceControlsTest {
                 "scene.list",
                 "scene.brief",
                 "scene.remove_action",
+                "display.open_muse",
+                "display.close_muse",
             ),
             names,
         )
