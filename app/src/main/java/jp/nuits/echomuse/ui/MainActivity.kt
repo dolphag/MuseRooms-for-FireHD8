@@ -441,17 +441,14 @@ class MainActivity : Activity() {
     /** Over a scene Muse made, the clock gets small; otherwise it is large. */
     private var chromeRight = false
     private var chromeFull = false
-    private var chromeMiddle = false
 
     /**
      * Lays out the home screen chrome. With [right] the whole of it mirrors: clock, date and
      * widget on the right, the buttons on the left, so a widget can sit on either side of Muse.
      */
-    private fun applyClockStyle(compact: Boolean, right: Boolean = chromeRight, full: Boolean = chromeFull,
-                                middle: Boolean = chromeMiddle) {
-        if (compactClock == compact && chromeRight == right && chromeFull == full && chromeMiddle == middle) return
+    private fun applyClockStyle(compact: Boolean, right: Boolean = chromeRight, full: Boolean = chromeFull) {
+        if (compactClock == compact && chromeRight == right && chromeFull == full) return
         compactClock = compact
-        chromeMiddle = middle
         chromeRight = right
         chromeFull = full
         fun View.at(x: Int, y: Int, w: Int, h: Int) {
@@ -468,15 +465,7 @@ class MainActivity : Activity() {
         micState.gravity = trail or Gravity.CENTER_VERTICAL
         // The Muse mark always holds the top left, so on the left the clock starts after it.
         val inset = if (right) 0 else MARK_ROOM
-        if (compact && middle) {
-            // Nothing else on screen: the clock sits at the left, centred top to bottom, beside Muse.
-            clockTextView.setTextSize(TypedValue.COMPLEX_UNIT_PX, 72f)
-            clockTextView.at(40, 182, 300, 84)
-            dateTextView.setTextSize(TypedValue.COMPLEX_UNIT_PX, 20f)
-            dateTextView.at(45, 268, 300, 28)
-            pinnedNoticeView.at(45, 302, 300, 50)
-            talk.at(34, 170, 400, 56)
-        } else if (compact) {
+        if (compact) {
             clockTextView.setTextSize(TypedValue.COMPLEX_UNIT_PX, 60f)
             clockTextView.at(30 + inset, 16, 300, 70)
             dateTextView.setTextSize(TypedValue.COMPLEX_UNIT_PX, 19f)
@@ -505,19 +494,19 @@ class MainActivity : Activity() {
     }
 
     /** Moves the chrome to the other side with a quick fade out and back in. */
-    private fun moveChrome(right: Boolean, full: Boolean, middle: Boolean = chromeMiddle) {
-        if (chromeRight == right && chromeFull == full && chromeMiddle == middle) return
+    private fun moveChrome(right: Boolean, full: Boolean) {
+        if (chromeRight == right && chromeFull == full) return
         if (chromeMoving) return
         chromeMoving = true
         val views = listOf(clockTextView, dateTextView, pinnedNoticeView, chatLabel, micState)
-        views.forEach { it.animate().cancel(); it.animate().alpha(0f).setDuration(220L).start() }
+        // Out where it was, then in where it goes: never a slide across the scene.
+        views.forEach { it.animate().cancel(); it.animate().alpha(0f).setDuration(320L).start() }
         clockTextView.postDelayed({
             chromeMoving = false
             // Read the wish again: a widget may have come or gone during the fade.
-            val wantMiddle = room.hasScene && widgetShown == null
-            applyClockStyle(compactClock ?: true, widgetShown?.right ?: right, widgetShown?.full ?: full, wantMiddle)
-            views.forEach { it.animate().alpha(1f).setDuration(420L).start() }
-        }, 230L)
+            applyClockStyle(compactClock ?: true, widgetShown?.right ?: right, widgetShown?.full ?: full)
+            views.forEach { it.animate().alpha(1f).setDuration(480L).start() }
+        }, 360L)
     }
     private var chromeMoving = false
 
@@ -535,7 +524,6 @@ class MainActivity : Activity() {
         if (System.currentTimeMillis() / 1000 % 3 != 0L) return
         // Read the scene where the clock stands now.
         val luma = when {
-            chromeMiddle -> room.cornerLuma(30, 170, 360, 360)
             chromeRight -> room.cornerLuma(580, 0, 960, 180)
             else -> room.cornerLuma()
         } ?: return setChromeInk(dark = false)
@@ -1208,19 +1196,24 @@ class MainActivity : Activity() {
      * Blurs the part of the scene behind the card: a tiny copy of the frame scaled back up
      * (bilinear) reads as frosted glass, and costs next to nothing once a second.
      */
+    private var glassKey: Any? = null
+
     private fun refreshGlass() {
+        // A still scene that has not moved gives the same glass; only video needs a new look.
+        val key = room.lookKey
+        if (key != null && key == glassKey && callGlassImage.drawable != null) return
         val small = room.snapshot(96, 48) ?: return
+        glassKey = key
         val x = GLASS_X * 96 / 960
         val y = GLASS_Y * 48 / 480
         val w = (GLASS_W * 96 / 960).coerceAtMost(96 - x)
         val h = (GLASS_H * 48 / 480).coerceAtMost(48 - y)
         val part = Bitmap.createBitmap(small, x, y, w, h)
-        // Twice down and up for a softer blur without blocks.
+        // Down to a few pixels; the FIT_XY image view scales it back up with bilinear smoothing.
         val tiny = Bitmap.createScaledBitmap(part, (w / 3).coerceAtLeast(2), (h / 3).coerceAtLeast(2), true)
-        val soft = Bitmap.createScaledBitmap(tiny, w * 2, h * 2, true)
-        callGlassImage.setImageBitmap(soft)
-        if (part !== small) small.recycle()
-        tiny.recycle()
+        callGlassImage.setImageBitmap(tiny)
+        if (part !== small) part.recycle()
+        small.recycle()
     }
 
     /** The microphone is off while Muse speaks, so a tap on the screen is how to cut in. */
@@ -1269,10 +1262,12 @@ class MainActivity : Activity() {
             widgetCard.scaleX = 0.94f
             widgetCard.scaleY = 0.94f
             widgetCard.visibility = View.VISIBLE
+            // When the clock is moving out of the way, the card waits until it has faded.
             widgetCard.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(620L)
+                .setStartDelay(if (chromeMoving) 360L else 0L)
                 .setInterpolator(android.view.animation.PathInterpolator(0.2f, 0.9f, 0.25f, 1f)).withEndAction(null).start()
         } else {
-            widgetCard.animate().alpha(0f).scaleX(0.96f).scaleY(0.96f).setDuration(380L)
+            widgetCard.animate().alpha(0f).scaleX(0.96f).scaleY(0.96f).setDuration(380L).setStartDelay(0L)
                 .setInterpolator(android.view.animation.PathInterpolator(0.4f, 0f, 1f, 1f))
                 .withEndAction {
                     widgetCard.visibility = View.GONE
@@ -2095,9 +2090,7 @@ class MainActivity : Activity() {
         }
         // Connection state shows on the Muse mark, so the notice line is only for real notices.
         if (pinnedNoticeView.text.toString() != st.pinnedNotice) pinnedNoticeView.text = st.pinnedNotice
-        val middle = room.hasScene && widgetShown == null
-        if (compactClock != null && middle != chromeMiddle) moveChrome(chromeRight, chromeFull, middle)
-        else if (!chromeMoving) applyClockStyle(room.hasScene || widgetShown != null, chromeRight)
+        if (!chromeMoving) applyClockStyle(room.hasScene || widgetShown != null, chromeRight)
     }
 
     private fun renderCall(st: EchoMuseUiState) {

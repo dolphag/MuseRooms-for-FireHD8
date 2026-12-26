@@ -462,6 +462,10 @@ class RoomView(context: Context) : FrameLayout(context) {
     }
 
     /** The scene as shown, shrunk to [w]x[h] (for a frosted backdrop), or null without a scene frame. */
+    /** Changes whenever a snapshot of the scene could look different; a still picture holds it. */
+    val lookKey: Any?
+        get() = if (player != null && playerTarget === video) null else Pair(picture.drawable, pan)
+
     fun snapshot(w: Int, h: Int): Bitmap? = when {
         player != null && playerTarget === video && width > 0 -> video.getBitmap(w, h)?.let { raw ->
             // getBitmap ignores the view's transform; apply it (scale and pan) at this size.

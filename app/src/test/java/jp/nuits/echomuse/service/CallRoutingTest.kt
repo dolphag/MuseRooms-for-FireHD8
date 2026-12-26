@@ -27,7 +27,7 @@ class CallRoutingTest {
         val buffer = PreRollFrameBuffer()
         buffer.pushFrame(byteArrayOf(4, 5), 0)
         buffer.startCapture(includePreRoll = false)
-        val wake = CallInput(buffer) { true }
+        val wake = CallInput(buffer, kotlinx.coroutines.channels.Channel()) { true }
         assertTrue(wake.realtime)
         assertNull(wake.wakePreRollBytes)
         assertEquals(0, wake.backlogBytes())
@@ -36,7 +36,7 @@ class CallRoutingTest {
         assertEquals(pcm.size, wake.backlogBytes())
         assertArrayEquals(pcm, wake.nextFrame())
         assertEquals(0, wake.backlogBytes())
-        assertNull(CallInput(buffer) { false }.nextFrame())
+        assertNull(CallInput(buffer, kotlinx.coroutines.channels.Channel()) { false }.nextFrame())
     }
 
     @Test fun commandDiagnosticsExcludeArbitraryNamesAndValues() {

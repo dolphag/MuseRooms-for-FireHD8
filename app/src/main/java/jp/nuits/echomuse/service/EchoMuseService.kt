@@ -189,6 +189,7 @@ data class EchoMuseUiState(
 
 internal class CallInput(
     private val buffer: PreRollFrameBuffer,
+    private val ready: kotlinx.coroutines.channels.ReceiveChannel<Unit>,
     private val active: () -> Boolean,
 ) : VoicePcmSource {
     override val realtime = true
@@ -197,9 +198,10 @@ internal class CallInput(
     override fun backlogBytes() = buffer.backlogBytes()
 
     override suspend fun nextFrame(): ByteArray? {
+        // Sleep until the mic loop says a frame arrived (every 40 ms), not on a 10 ms poll.
         while (active()) {
             buffer.pollTriggeredFrame()?.let { return it }
-            delay(10L)
+            kotlinx.coroutines.withTimeoutOrNull(80L) { ready.receive() }
         }
         return null
     }
@@ -213,6 +215,8 @@ object EchoMuseRuntime {
     }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + runtimeExceptionHandler)
     private val _state = MutableStateFlow(EchoMuseUiState())
+    /** Pinged by the mic loop after each frame; a call's input waits on it. */
+    private val frameReady = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
     val state: StateFlow<EchoMuseUiState> = _state.asStateFlow()
     internal val commandPermissions = CommandPermissions()
 
@@ -1159,7 +1163,7 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
                     track = createdTrack
                 }
 
-                val pcmSource = CallInput(preRollBuffer) { isCallGenActive(callGen) }
+                val pcmSource = CallInput(preRollBuffer, frameReady) { isCallGenActive(callGen) }
 
                 val silenceTimer = CallSilenceTimer { seconds ->
                     if (isCallGenActive(callGen)) {
@@ -2607,6 +2611,7 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
                             val pcmBytes = AndroidMic24kCapture.shortsToLittleEndianBytes(frameShorts, readTotal)
                             try {
                                 preRollBuffer.pushFrame(pcmBytes, nowElapsed)
+                                frameReady.trySend(Unit)
                             } catch (_: WakeWordBacklogException) {
                                 hangupCall("input_overflow")
                                 _state.update {
