@@ -435,11 +435,7 @@ class MainActivity : Activity() {
         micState.at(600, 82, 320, 40)
         standbyNightBtn.at(800, 28, 54, 54)
         standbyGear.at(866, 28, 54, 54)
-        if (right) {
-            // Mirrored, the buttons sit just after the Muse mark instead of on top of it.
-            (standbyGear.layoutParams as FrameLayout.LayoutParams).leftMargin = 30 + MARK_ROOM
-            (standbyNightBtn.layoutParams as FrameLayout.LayoutParams).leftMargin = 96 + MARK_ROOM
-        }
+
         // A full-column widget takes the clock's place.
         if (full) widgetCard.at(30, 90, WidgetControls.WIDTH, WidgetControls.FULL_HEIGHT)
         else widgetCard.at(30, 170, WidgetControls.WIDTH, WidgetControls.HEIGHT)
@@ -852,6 +848,13 @@ class MainActivity : Activity() {
             setPadding(6, 6, 6, 6)
         }
         rootFrame.addView(museMark, FrameLayout.LayoutParams(56, 56).apply { leftMargin = 28; topMargin = 24 })
+        museMark.contentDescription = getString(R.string.cd_settings)
+        museMark.setOnClickListener {
+            if (EchoMuseRuntime.state.value.effectiveStage == ScreenStage.CALL) return@setOnClickListener
+            lastInteractionMs = SystemClock.elapsedRealtime()
+            renderSettings(EchoMuseRuntime.state.value)
+            settingsOverlay.visibility = View.VISIBLE
+        }
         rootFrame.addView(settingsOverlay, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         rootFrame.addView(perimeterView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         rootFrame.addView(dimScrimView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
@@ -923,10 +926,6 @@ class MainActivity : Activity() {
             scaleType = ImageView.ScaleType.CENTER_CROP
         }, MATCH_PARENT, MATCH_PARENT)
         addView(View(context).apply { setBackgroundColor(0xC209152D.toInt()) }, MATCH_PARENT, MATCH_PARENT)
-        place(roundButton(R.drawable.ic_gear, getString(R.string.cd_settings)) {
-            renderSettings(EchoMuseRuntime.state.value)
-            settingsOverlay.visibility = View.VISIBLE
-        }, 866, 24, 54, 54)
         // A calm status page: one clear line and a short hint; the mark at top left shows the state.
         place(label(getString(R.string.suspended_title), 34, true).apply { letterSpacing = 0.01f }, 0, 186, 960, 50)
         place(label(getString(R.string.suspended_hint), 20).apply { alpha = 0.65f }, 0, 244, 960, 32)
@@ -980,7 +979,9 @@ class MainActivity : Activity() {
         place(chatLabel, 470, 28, 250, 54)
         micState = label("", 17, true).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
         place(micState, 600, 82, 320, 40)
+        // Night mode turns on by itself after a while untouched; the scene has its own day and night.
         standbyNightBtn = roundButton(R.drawable.ic_moon, getString(R.string.cd_night_mode)) { EchoMuseRuntime.toggleNightDim() }
+            .apply { visibility = View.GONE }
         place(standbyNightBtn, 800, 28, 54, 54)
         val gear = roundButton(R.drawable.ic_gear, getString(R.string.cd_settings)) {
             renderSettings(EchoMuseRuntime.state.value)
@@ -988,6 +989,8 @@ class MainActivity : Activity() {
         }
         place(gear, 866, 28, 54, 54)
         standbyGear = gear
+        // Settings open from the Muse mark at top left, so the home screen has no buttons.
+        gear.visibility = View.GONE
     }
 
     /**
