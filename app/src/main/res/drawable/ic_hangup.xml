@@ -1,0 +1,8 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <!-- A solid handset lying down, as on a phone's end-call button; centred on its visual middle. -->
+    <group android:translateY="-0.5">
+        <path android:fillColor="#ffffff"
+            android:pathData="M3 13.6C3 11 7 9.2 12 9.2S21 11 21 13.6V14.6C21 15.3 20.4 15.8 19.7 15.7L16.9 15.2C16.3 15.1 15.9 14.6 15.9 14V12.9C14.7 12.5 13.4 12.3 12 12.3S9.3 12.5 8.1 12.9V14C8.1 14.6 7.7 15.1 7.1 15.2L4.3 15.7C3.6 15.8 3 15.3 3 14.6Z" />
+    </group>
+</vector>

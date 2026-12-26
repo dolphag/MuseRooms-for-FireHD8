@@ -113,6 +113,13 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
 
     private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val sweepPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val sweepShader by lazy {
+        android.graphics.LinearGradient(0f, 0f, 0f, depthPx, 0xFFC4B5FD.toInt(), 0x00C4B5FD,
+            android.graphics.Shader.TileMode.CLAMP)
+    }
+    // One pending redraw at a time: each outside invalidate() used to start another chain.
+    private val frameTick = Runnable { invalidate() }
+    private fun nextFrame(ms: Long) { removeCallbacks(frameTick); postDelayed(frameTick, ms) }
     private val rect = RectF()
     private val ring = Path()
     private val segment = Path()
@@ -229,14 +236,13 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
             val pos = if (cycle < 0.5f) cycle * 2f else (1f - cycle) * 2f
             val bandW = width * 0.28f
             val left = pos * (width - bandW)
-            sweepPaint.shader = android.graphics.LinearGradient(0f, 0f, 0f, depthPx,
-                (0xC4B5FD or ((230 * dimFactor * lv).toInt() shl 24)), 0x00C4B5FD, android.graphics.Shader.TileMode.CLAMP)
+            sweepPaint.shader = sweepShader
+            sweepPaint.alpha = (230 * dimFactor * lv).toInt().coerceIn(0, 255)
             canvas.drawRect(left, 0f, left + bandW, depthPx, sweepPaint)
-            sweepPaint.shader = null
         }
         val animating = fading || countdown && fraction > 0f ||
             mode == SignalMode.CONNECTING || mode == SignalMode.THINKING || mode == SignalMode.SPEAKING
-        if (animating) postInvalidateDelayed(33L)
+        if (animating) nextFrame(33L)
     }
 
     private var pulseFrom = 0.9f
@@ -263,6 +269,9 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
 }
 
 class StageVisualizerView(context: android.content.Context) : View(context) {
+    // One pending redraw at a time: each outside invalidate() used to start another chain.
+    private val frameTick = Runnable { invalidate() }
+    private fun nextFrame(ms: Long) { removeCallbacks(frameTick); postDelayed(frameTick, ms) }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private var phase: CallPhase = CallPhase.LISTENING
     private var smoothedLevel = 0.15f
@@ -296,7 +305,7 @@ class StageVisualizerView(context: android.content.Context) : View(context) {
                     canvas.drawRoundRect(x, cy - h / 2f, x + barW, cy + h / 2f, barW / 2f, barW / 2f, paint)
                     x += barW + gap
                 }
-                postInvalidateDelayed(40L)
+                nextFrame(40L)
             }
             CallPhase.THINKING -> {
                 val r = dp(12f)
@@ -308,14 +317,14 @@ class StageVisualizerView(context: android.content.Context) : View(context) {
                     val radius = r * (0.8f + 0.3f * pulse)
                     canvas.drawCircle(cx + i * gap, cy, radius, paint)
                 }
-                postInvalidateDelayed(40L)
+                nextFrame(40L)
             }
             else -> {
                 val r = dp(24f)
                 val pulse = (0.45 + 0.55 * (0.5 + 0.5 * sin(t * 4.0))).toFloat()
                 paint.color = (0xFF38BDF8.toInt() and 0x00FFFFFF) or ((220 * pulse).toInt() shl 24)
                 canvas.drawCircle(cx, cy, r * (0.85f + 0.2f * pulse), paint)
-                postInvalidateDelayed(40L)
+                nextFrame(40L)
             }
         }
     }
@@ -689,7 +698,8 @@ class MainActivity : Activity() {
                 updateWidget()
                 if (System.currentTimeMillis() / 1000 % 30 == 0L) RoomControls.refreshTime()
                 if (callEngaged) refreshGlass()
-                delay(1000L)
+                // Wake on the next whole second, so the clock never runs late and the % checks hit.
+                delay(1000L - System.currentTimeMillis() % 1000L)
             }
         }
     }
@@ -783,7 +793,7 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         if (::settingsOverlay.isInitialized && settingsOverlay.visibility == View.VISIBLE) {
-            settingsOverlay.visibility = View.GONE
+            setSettingsShown(false)
             return
         }
         if (::musePanel.isInitialized && musePanel.visibility == View.VISIBLE) {
@@ -819,7 +829,17 @@ class MainActivity : Activity() {
         room.setActive(false)
     }
 
+    private fun setSettingsShown(shown: Boolean) {
+        settingsOverlay.visibility = if (shown) View.VISIBLE else View.GONE
+        renderState(EchoMuseRuntime.state.value)
+    }
+
     override fun onDestroy() {
+        markPulse?.cancel()
+        markPulse = null
+        widgetWeb?.destroy()
+        widgetWeb = null
+        musePanel.release()
         room.setActive(false)
         EchoMuseRuntime.attachVideoSurface(null)
         callLiveSurface?.release()
@@ -911,7 +931,7 @@ class MainActivity : Activity() {
             if (EchoMuseRuntime.state.value.effectiveStage == ScreenStage.CALL) return@setOnClickListener
             lastInteractionMs = SystemClock.elapsedRealtime()
             renderSettings(EchoMuseRuntime.state.value)
-            settingsOverlay.visibility = View.VISIBLE
+            setSettingsShown(true)
         }
         rootFrame.addView(settingsOverlay, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         rootFrame.addView(perimeterView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
@@ -1142,7 +1162,7 @@ class MainActivity : Activity() {
         place(standbyNightBtn, 800, 28, 54, 54)
         val gear = roundButton(R.drawable.ic_gear, getString(R.string.cd_settings)) {
             renderSettings(EchoMuseRuntime.state.value)
-            settingsOverlay.visibility = View.VISIBLE
+            setSettingsShown(true)
         }
         place(gear, 866, 28, 54, 54)
         standbyGear = gear
@@ -1252,7 +1272,12 @@ class MainActivity : Activity() {
         } else {
             widgetCard.animate().alpha(0f).scaleX(0.96f).scaleY(0.96f).setDuration(380L)
                 .setInterpolator(android.view.animation.PathInterpolator(0.4f, 0f, 1f, 1f))
-                .withEndAction { widgetCard.visibility = View.GONE }.start()
+                .withEndAction {
+                    widgetCard.visibility = View.GONE
+                    // A hidden page would keep its timers and renderer (tens of MB) alive; drop it.
+                    widgetWeb?.let { widgetCard.removeView(it); it.destroy() }
+                    widgetWeb = null
+                }.start()
         }
     }
 
@@ -1448,12 +1473,18 @@ class MainActivity : Activity() {
             // Older lines fade out at the top instead of being cut off mid-sentence.
             isVerticalFadingEdgeEnabled = true
             setFadingEdgeLength(72)
+            // Only a real drag counts as reading back; a tap leaves the captions following along.
+            val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+            var downY = 0f
             setOnTouchListener { _, ev ->
-                if (ev.action == MotionEvent.ACTION_MOVE || ev.action == MotionEvent.ACTION_DOWN) {
-                    captionGlide?.cancel()
-                    userScrolledUp = true
-                    jumpLatestBtn.visibility = View.VISIBLE
-                    scheduleAutoScrollResume()
+                when (ev.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> downY = ev.y
+                    MotionEvent.ACTION_MOVE -> if (kotlin.math.abs(ev.y - downY) > slop) {
+                        captionGlide?.cancel()
+                        userScrolledUp = true
+                        jumpLatestBtn.visibility = View.VISIBLE
+                        scheduleAutoScrollResume()
+                    }
                 }
                 false
             }
@@ -1471,7 +1502,7 @@ class MainActivity : Activity() {
             addView(captionTextView, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
         // The card's full height for words now that the hang-up button sits beside Muse.
-        place(captionScrollView, 516, 40, 404, 372)
+        place(captionScrollView, 516, 40, 398, 372)  // 24 px in from both sides of the card
         jumpLatestBtn = TextView(context).apply {
             text = getString(R.string.call_jump_latest)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
@@ -1505,8 +1536,8 @@ class MainActivity : Activity() {
                 setColor(0xD9F2555A.toInt())
             }
             contentDescription = getString(R.string.call_hangup)
-            val handset = getDrawable(R.drawable.ic_phone)!!.mutate().apply { setTint(Color.WHITE) }
-            foreground = android.graphics.drawable.InsetDrawable(handset, 16)
+            val handset = getDrawable(R.drawable.ic_hangup)!!.mutate().apply { setTint(Color.WHITE) }
+            foreground = android.graphics.drawable.InsetDrawable(handset, 9)
             setOnClickListener { EchoMuseRuntime.hangupCall() }
         }
         // At Muse's lower right, in the gap before the captions, so the card holds only words.
@@ -1866,7 +1897,7 @@ class MainActivity : Activity() {
             lastRenderedStage = stage
             applyImmersiveFullscreen()
             if (stage == ScreenStage.CALL) {
-                settingsOverlay.visibility = View.GONE
+                settingsOverlay.visibility = View.GONE  // inside renderState: no re-render
                 userScrolledUp = false
                 jumpLatestBtn.visibility = View.GONE
                 lastLiveVideoW = 0
@@ -1912,7 +1943,8 @@ class MainActivity : Activity() {
         val museShown = musePanel.isOpen && roomShown
         musePanel.fadeTo(museShown, ms = 360L)
         updateMuseMark(st, stage != ScreenStage.SETUP && !museShown)
-        room.setActive(resumed && roomShown && !liveCall && !museShown)
+        // Settings cover the whole screen; the scene need not decode underneath.
+        room.setActive(resumed && roomShown && !liveCall && !museShown && settingsOverlay.visibility != View.VISIBLE)
         room.setCall(callShown)
         // The panorama slides so Muse stands clear of what is on screen: left of the captions
         // in a call, right of a widget on the home screen. RoomControls.BRIEF tells Muse these zones.

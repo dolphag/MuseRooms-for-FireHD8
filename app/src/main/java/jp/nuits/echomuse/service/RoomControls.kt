@@ -43,6 +43,7 @@ object RoomControls {
     private const val MAX_VIDEO = 24 * 1024 * 1024
     private const val MAX_HTML = 8 * 1024 * 1024
     private const val MAX_ACTIONS = 16
+    private const val FREE_MARGIN = 32L * 1024 * 1024
     private val IMAGE_EXT = setOf("png", "jpg", "jpeg", "webp")
     private val VIDEO_EXT = setOf("mp4", "m4v", "webm", "3gp")
     private val HTML_EXT = setOf("html", "htm")
@@ -96,7 +97,7 @@ object RoomControls {
 
     /** A saved clip by name, e.g. the "listening" loop for the call state. */
     fun actionFile(name: String): File? {
-        val files = dir?.let { File(it, "actions") }?.listFiles() ?: return null
+        val files = dir?.let { File(it, "actions") }?.listFiles()?.filterNot { it.name.startsWith(".") } ?: return null
         if (isNight()) files.firstOrNull { it.nameWithoutExtension == "$name-night" }?.let { return it }
         return files.firstOrNull { it.nameWithoutExtension == name }
     }
@@ -109,7 +110,7 @@ object RoomControls {
     }
 
     private fun actionsDir() = dir?.let { File(it, "actions") } ?: throw CommandFailure("unavailable", "device unavailable")
-    private fun actionNames() = actionsDir().listFiles()?.map { it.nameWithoutExtension }?.sorted() ?: emptyList()
+    private fun actionNames() = actionsDir().listFiles()?.filterNot { it.name.startsWith(".") }?.map { it.nameWithoutExtension }?.sorted() ?: emptyList()
 
     /** Commands for the scene; [guard] throws when the link no longer belongs to the pairing. */
     fun commands(session: LinkSession, guard: () -> Unit): List<Command> = listOf(
@@ -244,8 +245,7 @@ object RoomControls {
             val bytes = download(session, path, MAX_VIDEO)
             guard()
             return withContext(Dispatchers.IO) {
-                val tmp = File(d, ".incoming.$ext")
-                tmp.writeBytes(bytes)
+                val tmp = incomingFile(d, ext, bytes)
                 val info = checkVideo(tmp)
                 d.listFiles()?.filter { it.nameWithoutExtension == name }?.forEach { it.delete() }
                 if (!tmp.renameTo(File(d, "$name.$ext"))) { tmp.delete(); throw CommandFailure("failed", "Could not save the action") }
@@ -268,8 +268,7 @@ object RoomControls {
             val bytes = download(session, path, max)
             guard()
             val info = withContext(Dispatchers.IO) {
-                val tmp = File(d, ".incoming.$ext")
-                tmp.writeBytes(bytes)
+                val tmp = incomingFile(d, ext, bytes)
                 val info = when (kind) {
                     SceneKind.VIDEO -> checkVideo(tmp)
                     SceneKind.HTML -> JSONObject()
@@ -292,6 +291,18 @@ object RoomControls {
         } finally {
             downloading.unlock()
         }
+    }
+
+    /**
+     * Writes downloaded bytes to a fresh hidden temp file in [d], after clearing leftovers from a
+     * failed earlier save and checking there is room. Listings skip hidden files.
+     */
+    internal fun incomingFile(d: File, ext: String, bytes: ByteArray): File {
+        d.listFiles()?.filter { it.name.startsWith(".incoming") }?.forEach { it.delete() }
+        if (d.usableSpace < bytes.size + FREE_MARGIN) throw CommandFailure("no_space", "The device is low on storage")
+        val tmp = File(d, ".incoming-${System.nanoTime()}.$ext")
+        try { tmp.writeBytes(bytes) } catch (e: Exception) { tmp.delete(); throw CommandFailure("failed", "Could not save the file") }
+        return tmp
     }
 
     /** Downloads a file from the VM for another feature, one download at a time. */
@@ -323,7 +334,10 @@ object RoomControls {
                     val m = range?.let { CONTENT_RANGE.matchEntire(it.trim()) }
                         ?: throw CommandFailure("download_failed", "The VM sent an unexpected range")
                     if (m.groupValues[1].toLong() != start.toLong()) throw CommandFailure("changed", "The file changed while downloading")
-                    total = m.groupValues[3].toLong()
+                    val size = m.groupValues[3].toLong()
+                    // A different size mid-way means the VM rewrote the file; never mix old and new bytes.
+                    if (total >= 0 && size != total) throw CommandFailure("changed", "The file changed while downloading")
+                    total = size
                 } else if (start != 0) {
                     throw CommandFailure("download_failed", "The VM does not support partial downloads")
                 }
@@ -341,6 +355,8 @@ object RoomControls {
             if (!more) break
         }
         if (out.size() == 0) throw CommandFailure("empty", "The file is empty")
+        // An empty partial reply ends the loop early; a cut-off file must not be saved as complete.
+        if (total >= 0 && out.size().toLong() != total) throw CommandFailure("download_failed", "The download ended early; try again")
         return out.toByteArray()
     }
 

@@ -70,10 +70,16 @@ object Kiosk {
         }
     }
 
+    // Each policy call rewrites device_policies.xml; once per process is enough on resume.
+    @Volatile private var appliedOnResume = false
+
     /** Called from MainActivity.onResume: enters lock task when the kiosk is on. */
     fun enter(activity: Activity) {
         if (!isDeviceOwner(activity) || !isEnabled(activity)) return
-        applyPolicies(activity)
+        if (!appliedOnResume) {
+            applyPolicies(activity)
+            appliedOnResume = true
+        }
         val am = activity.getSystemService(ActivityManager::class.java) ?: return
         if (am.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE) return
         try {

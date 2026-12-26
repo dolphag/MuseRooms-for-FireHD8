@@ -285,15 +285,18 @@ class RoomView(context: Context) : FrameLayout(context) {
 
     /** Tells an HTML scene what the conversation is doing. */
     /** Plays [file] in a loop instead of the main scene loop, or returns to the scene when null. */
+    private var errorBackoffMs = 1_000L
+
     fun setStateLoop(file: File?) {
         if (file == stateLoop) return
         if (scene == null || sceneIsHtml) {
             stateLoop = null
             return
         }
-        holdFrame()
         stateLoop = file
+        // While a one-shot action plays, the new loop starts when it ends; freezing now would cover it.
         if (action == null) {
+            holdFrame()
             stopPlayer()
             refresh()
             if (file == null && !sceneIsVideo) releaseFreeze()
@@ -392,7 +395,10 @@ class RoomView(context: Context) : FrameLayout(context) {
             mp.isLooping = loop
             mp.setOnVideoSizeChangedListener { p, w, h -> if (p === player) fit(target, w, h) }
             mp.setOnInfoListener { p, what, _ ->
-                if (p === player && what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) releaseFreeze()
+                if (p === player && what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
+                    releaseFreeze()
+                    errorBackoffMs = 1_000L
+                }
                 false
             }
             mp.setOnPreparedListener { if (it === player) it.start() }
@@ -410,6 +416,9 @@ class RoomView(context: Context) : FrameLayout(context) {
                     action = null
                     stopPlayer()
                     releaseFreeze()
+                    // A media server restart must not leave the kiosk blank: try again, waiting longer each time.
+                    errorBackoffMs = (errorBackoffMs * 2).coerceIn(2_000L, 60_000L)
+                    postDelayed({ if (player == null) refresh() }, errorBackoffMs)
                 }
                 true
             }

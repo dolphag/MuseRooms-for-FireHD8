@@ -65,7 +65,7 @@ object WidgetControls {
 
     private fun reload() {
         val d = dir ?: return
-        _widgets.value = d.listFiles()?.filter { it.extension.lowercase() in HTML_EXT + IMAGE_EXT }?.mapNotNull { f ->
+        _widgets.value = d.listFiles()?.filter { !it.name.startsWith(".") && it.extension.lowercase() in HTML_EXT + IMAGE_EXT }?.mapNotNull { f ->
             val meta = File(d, f.nameWithoutExtension + ".json").takeIf { it.exists() }?.let { runCatching { JSONObject(it.readText()) }.getOrNull() }
             Widget(f.nameWithoutExtension, f, f.extension.lowercase() in HTML_EXT,
                 meta?.optString("from")?.let(::parseTime), meta?.optString("to")?.let(::parseTime), f.lastModified(),
@@ -203,8 +203,7 @@ object WidgetControls {
         val bytes = RoomControls.fetch(session, path, if (html) MAX_HTML else MAX_IMAGE)
         guard()
         val info = withContext(Dispatchers.IO) {
-            val tmp = File(d, ".incoming.$ext")
-            tmp.writeBytes(bytes)
+            val tmp = RoomControls.incomingFile(d, ext, bytes)
             val info = JSONObject()
             if (!html) {
                 val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
