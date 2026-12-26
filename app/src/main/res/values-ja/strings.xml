@@ -104,6 +104,13 @@
 
     <string name="settings_title">設定</string>
     <string name="settings_row_chat">会話先</string>
+    <string name="settings_row_phone">話せるのはスマホがあるとき</string>
+    <string name="settings_phone_none">使わない</string>
+    <string name="settings_phone_connected">%1$s（つながっています）</string>
+    <string name="settings_phone_away">%1$s（つながっていません）</string>
+    <string name="dialog_phone_title">このスマホが Bluetooth でつながっている間だけ話せます</string>
+    <string name="dialog_phone_bluetooth_settings">Bluetooth の設定</string>
+    <string name="standby_phone_away">話すには %1$s を Bluetooth でつないでください</string>
     <string name="settings_row_call_mode">通話モード</string>
     <string name="settings_mode_voice">音声</string>
     <string name="settings_mode_video">映像</string>

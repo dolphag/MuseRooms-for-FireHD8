@@ -14,6 +14,7 @@ Echo Muse は、Amazon Echo Show 5 を Muse のスマートディスプレイに
 - **ウィジェット**：Muse が作って待機画面に出す、小さなパネルです（[widgets.md](widgets.md)）。
 - **お知らせ**：毎朝のニュースのまとめのように、決まった時刻に Muse が作り直すウィジェットです（[notices.md](notices.md)）。
 - **上のボタン**：本体の上のマイクのボタンを短く押すと、画面が休みます（[top-button.md](top-button.md)）。
+- **スマホがあるときだけ話す**：決めたスマホが Bluetooth でつながっている間だけ、会話を始められるようにできます（[phone-gate.md](phone-gate.md)）。
 - **キオスク**：システムのバーを消し、設定を1つの画面にまとめました。しばらく使わないと休み、Wi-Fi が戻るとすぐつなぎ直します。
 - **SDK**：Muse Gadget SDK は [ttsuru/muse-gadget-android](https://github.com/ttsuru/muse-gadget-android) を使います。公式の SDK の動きと名前に合わせた、単体の fork です。接続はその `GadgetService` に任せています。
 
@@ -69,6 +70,7 @@ adb shell am start -n jp.nuits.echomuse/.ui.MainActivity
 | [widgets.md](widgets.md) | ウィジェット |
 | [notices.md](notices.md) | 毎日のお知らせ |
 | [top-button.md](top-button.md) | 上のボタン |
+| [phone-gate.md](phone-gate.md) | スマホがつながっている間だけ話す |
 | [sdk.md](sdk.md) | SDK の取り込み方と、バージョンの上げ方 |
 | [muse-sdk-gaps.md](muse-sdk-gaps.md) | このアプリが公式の SDK と違うところ |
 | [muse-protocol-scope.md](../muse-protocol-scope.md) | アプリが使う SDK の機能と、端末のコマンドに要る権限（本家の文書、英語） |

@@ -344,6 +344,10 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         }
         refreshStateFromDisk()
         callPrefs()?.getInt("silence_length", 1)?.let { v -> _state.update { it.copy(silenceLength = v) } }
+        if (phoneWatcher == null) {
+            phoneWatcher = PhoneWatcher(ctx, ::onPhoneConnection).also { it.start() }
+            applyPhone(callPrefs()?.getString("phone_address", null), callPrefs()?.getString("phone_name", null))
+        }
         ensureBackgroundLoops()
     }
 
@@ -582,6 +586,40 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         val v = length.coerceIn(0, 2)
         callPrefs()?.edit()?.putInt("silence_length", v)?.apply()
         _state.update { it.copy(silenceLength = v) }
+    }
+
+    private val phoneGate = PhoneGate()
+    private var phoneWatcher: PhoneWatcher? = null
+
+    fun phoneAddress(): String? = synchronized(phoneGate) { phoneGate.address }
+
+    /** Devices bonded to the Echo Show, for the "talk only while this phone is connected" choice. */
+    fun bondedPhones(): List<BondedPhone> = phoneWatcher?.bonded().orEmpty()
+
+    /** Talk only while [phone] is connected over Bluetooth; null talks at any time. */
+    fun setPhone(phone: BondedPhone?) {
+        callPrefs()?.edit()?.apply {
+            if (phone == null) remove("phone_address").remove("phone_name")
+            else putString("phone_address", phone.address).putString("phone_name", phone.name)
+        }?.apply()
+        applyPhone(phone?.address, phone?.name)
+    }
+
+    private fun applyPhone(address: String?, name: String?) {
+        val connected = address != null && phoneWatcher?.isConnected(address) == true
+        synchronized(phoneGate) { phoneGate.choose(address, connected) }
+        _state.update { it.copy(phoneName = if (address == null) "" else name ?: address, phoneConnected = connected) }
+    }
+
+    internal fun onPhoneConnection(address: String?, connected: Boolean) {
+        val away = synchronized(phoneGate) {
+            if (address == null) phoneGate.onBluetoothOff() else phoneGate.onConnection(address, connected)
+        }
+        _state.update { it.copy(phoneConnected = synchronized(phoneGate) { phoneGate.connected }) }
+        if (away) {
+            Log.i(TAG, "phone disconnected; talk is off until it connects again")
+            hangupCall("phone_away")
+        }
     }
 
     fun setResting(on: Boolean, listens: Boolean = false) {
@@ -892,6 +930,8 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
     fun startVoiceCall(threadId: String? = null, wakeGeneration: Long? = null): Boolean {
         if (threadId != null && threadId.isBlank()) return false
         if (_state.value.suspendedVmId != null) return false
+        // The owner's phone is away: nobody may start a conversation until it connects again.
+        if (synchronized(phoneGate) { phoneGate.blocksTalk }) return false
         val nowElapsed = SystemClock.elapsedRealtime()
         if (nowElapsed < _state.value.postHangupGuardUntilElapsedMs) {
             return false

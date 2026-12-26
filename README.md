@@ -14,6 +14,7 @@ No prebuilt APKs are distributed. Build it yourself and install it on your own d
 - **Widgets**: small panels Muse makes and shows on the standby screen ([docs/ja/widgets.md](docs/ja/widgets.md)).
 - **Notices**: widgets Muse rebuilds at a set time every day, such as a morning news summary ([docs/ja/notices.md](docs/ja/notices.md)).
 - **Top button**: the microphone button on top rests the screen with a short press ([docs/ja/top-button.md](docs/ja/top-button.md)).
+- **Talk only with your phone**: an optional setting lets calls start only while a chosen phone is connected over Bluetooth ([docs/ja/phone-gate.md](docs/ja/phone-gate.md)).
 - **Kiosk**: no system bars, settings grouped on one screen, automatic rest after idle time, and quick reconnection when Wi-Fi returns.
 - **SDK**: the Muse Gadget SDK comes from [ttsuru/muse-gadget-android](https://github.com/ttsuru/muse-gadget-android), a stand-alone fork that follows the official SDK's behaviour and names. The connection runs on its `GadgetService`.
 
@@ -70,6 +71,7 @@ After pairing, the standby screen appears. Say "Hey Muse" or tap the screen to t
 | [docs/ja/widgets.md](docs/ja/widgets.md) | Widgets |
 | [docs/ja/notices.md](docs/ja/notices.md) | Daily notices |
 | [docs/ja/top-button.md](docs/ja/top-button.md) | The top button |
+| [docs/ja/phone-gate.md](docs/ja/phone-gate.md) | Talking only while your phone is connected |
 | [docs/ja/sdk.md](docs/ja/sdk.md) | How the app takes in the SDK, and how to update it |
 | [docs/ja/muse-sdk-gaps.md](docs/ja/muse-sdk-gaps.md) | Where the app differs from the official SDK |
 | [docs/muse-protocol-scope.md](docs/muse-protocol-scope.md) | The SDK features the app uses, and the permissions behind device commands (from the original repository) |

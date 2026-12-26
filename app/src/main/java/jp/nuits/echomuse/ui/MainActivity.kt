@@ -810,6 +810,7 @@ class MainActivity : Activity() {
     private lateinit var pairStatus: TextView
     private lateinit var wakeSwitch: android.widget.Switch
     private lateinit var chatButton: TextView
+    private lateinit var phoneButton: TextView
     private lateinit var chatLabel: TextView
     private var chatDialog: AlertDialog? = null
     private lateinit var modeButtons: List<TextView>
@@ -2415,6 +2416,12 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
         }
+        // Talk only while the owner's phone is connected over Bluetooth.
+        phoneButton = row(getString(R.string.settings_row_phone)).option("") { showPhonePicker() }.apply {
+            maxWidth = 520
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
 
         section(getString(R.string.settings_section_screen))
         // Off or a number of idle minutes before Muse goes to sleep.
@@ -2475,6 +2482,25 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
                 applyChat(state.pairedOwnerKey, keys[index])
             }
             .setNeutralButton(getString(R.string.dialog_chat_new_button)) { _, _ -> showNewChat(state.pairedOwnerKey) }
+            .setNegativeButton(getString(R.string.dialog_cancel), null)
+            .showChatDialog()
+    }
+
+    private fun showPhonePicker() {
+        val phones = EchoMuseRuntime.bondedPhones()
+        val current = EchoMuseRuntime.phoneAddress()
+        val labels = (listOf(getString(R.string.settings_phone_none)) + phones.map { it.name }).toTypedArray()
+        val checked = phones.indexOfFirst { it.address.equals(current, ignoreCase = true) } + 1
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle(getString(R.string.dialog_phone_title))
+            .setSingleChoiceItems(labels, checked) { dialog, index ->
+                dialog.dismiss()
+                EchoMuseRuntime.setPhone(phones.getOrNull(index - 1))
+            }
+            // Pair a phone first in the Bluetooth settings; it then shows in this list.
+            .setNeutralButton(getString(R.string.dialog_phone_bluetooth_settings)) { _, _ ->
+                startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+            }
             .setNegativeButton(getString(R.string.dialog_cancel), null)
             .showChatDialog()
     }
@@ -2846,6 +2872,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         val hasAvatar = st.errorSeverity == ErrorSeverity.NONE && st.avatarAssets.hasAnyMedia
         // Tapping Muse starts a call, so the pill only appears when something needs attention.
         val outage = offlineLong(st)
+        val phoneAway = st.phoneName.isNotEmpty() && !st.phoneConnected
         val notice = when {
             st.errorSeverity == ErrorSeverity.AUTH_REQUIRED -> st.errorMessage.ifEmpty { getString(R.string.standby_action_repair) }
             // The device sends a pending call end again on its own; no button for that.
@@ -2855,16 +2882,17 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
                 if (st.errorMessage == getString(R.string.error_wifi_disconnected)) R.string.standby_no_wifi else R.string.standby_no_link)
             // A link problem makes hasAvatar false; tapping would only reconnect, so say nothing yet.
             st.errorSeverity != ErrorSeverity.NONE -> ""
+            phoneAway -> getString(R.string.standby_phone_away, st.phoneName)
             !hasAvatar -> getString(R.string.standby_action_tap_to_talk)
             else -> ""
         }
         if (talk.text != notice) {
             talk.text = notice
             talk.setPadding(24, 0, 24, 0)
-            val calm = blocked
+            val calm = blocked || phoneAway
             talk.background = roundedBg(if (calm) 0x33000000 else mint, 26f, if (calm) 0x40FFFFFF else 0, if (calm) 1 else 0)
             talk.setTextColor(if (calm) Color.WHITE else ink)
-            if (!hasAvatar && st.errorSeverity == ErrorSeverity.NONE && !blocked) talk.icon(R.drawable.ic_mic, 28, ink)
+            if (!hasAvatar && st.errorSeverity == ErrorSeverity.NONE && !blocked && !phoneAway) talk.icon(R.drawable.ic_mic, 28, ink)
             else talk.setCompoundDrawables(null, null, null, null)
         }
         talk.fadeTo(notice.isNotEmpty(), rise = 8f)
@@ -2872,6 +2900,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             when {
                 st.errorSeverity == ErrorSeverity.AUTH_REQUIRED -> EchoMuseRuntime.openSetupStep(2)
                 outage || st.errorSeverity == ErrorSeverity.NETWORK_WARNING -> EchoMuseRuntime.reconnectNow()
+                phoneAway -> Unit
                 else -> if (!blocked) EchoMuseRuntime.startVoiceCall() else flashMicHint()
             }
         }
@@ -3024,6 +3053,11 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             else -> selectedChat + "  ▾"
         }
         chatButton.isEnabled = st.isPaired && st.chats != null
+        phoneButton.text = when {
+            st.phoneName.isEmpty() -> getString(R.string.settings_phone_none)
+            st.phoneConnected -> getString(R.string.settings_phone_connected, st.phoneName)
+            else -> getString(R.string.settings_phone_away, st.phoneName)
+        } + "  ▾"
         wakeSwitch.isChecked = st.wakeWordEnabled
         sensitivityButtons.forEach { (level, button) -> button.selectOption(level == st.wakeSensitivity) }
         modeButtons.forEachIndexed { i, button -> button.selectOption((i == 1) == st.videoCallEnabled) }

@@ -105,6 +105,13 @@
 
     <string name="settings_title">Settings</string>
     <string name="settings_row_chat">Chat destination</string>
+    <string name="settings_row_phone">Talk only with phone</string>
+    <string name="settings_phone_none">Not used</string>
+    <string name="settings_phone_connected">%1$s (connected)</string>
+    <string name="settings_phone_away">%1$s (not connected)</string>
+    <string name="dialog_phone_title">Talk only while this phone is connected over Bluetooth</string>
+    <string name="dialog_phone_bluetooth_settings">Bluetooth settings</string>
+    <string name="standby_phone_away">Connect %1$s over Bluetooth to talk</string>
     <string name="settings_row_call_mode">Call mode</string>
     <string name="settings_mode_voice">Voice</string>
     <string name="settings_mode_video">Video</string>
