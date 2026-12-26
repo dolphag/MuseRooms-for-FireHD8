@@ -451,6 +451,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                 WidgetControls.load(ctx)
                 WidgetControls.inCall = { _state.value.callPhase != CallPhase.IDLE }
                 NoticeControls.load(ctx)
+                watchNetwork(ctx)
                 val dir = File(ctx.filesDir, "musegadget")
                 storeDir = dir
                 store = GadgetStateStore(dir)
@@ -458,6 +459,30 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         }
         refreshStateFromDisk()
         ensureBackgroundLoops()
+    }
+
+    private var lastNetworkKick = 0L
+
+    /**
+     * When Wi-Fi comes (back), connect at once instead of waiting out the link loop's
+     * backoff, which can be a minute or more; nobody should have to press reconnect.
+     */
+    private fun watchNetwork(ctx: Context) {
+        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+        runCatching {
+            cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+                override fun onCapabilitiesChanged(network: android.net.Network, caps: NetworkCapabilities) {
+                    if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) return
+                    val st = _state.value
+                    if (!st.isPaired || st.linkConnected || st.callPhase != CallPhase.IDLE) return
+                    val now = SystemClock.elapsedRealtime()
+                    if (now - lastNetworkKick < 10_000L) return
+                    lastNetworkKick = now
+                    Log.i(TAG, "Network is up; reconnecting now")
+                    scope.launch(Dispatchers.Main) { reconnectNow() }
+                }
+            })
+        }.onFailure { Log.w(TAG, "No network callback", it) }
     }
 
     internal fun onConfigurationChanged() = refreshStateFromDisk()

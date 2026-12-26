@@ -819,6 +819,8 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         private const val MARK_MUTED = 0xFFFF5A5F.toInt()
         /** The top button: a press shorter than this rests; longer is the hardware's mute. */
         private const val REST_PRESS_MS = 800L
+        /** How long Wi-Fi must stay away before the home screen says so in words. */
+        private const val OFFLINE_WORDS_MS = 120_000L
         /** Where the top (mic) button sits above the screen, in screen x. */
         private const val MIC_BUTTON_X = 740
         private const val MIC_HINT_W = 260
@@ -2718,6 +2720,21 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         if (settingsOverlay.visibility == View.VISIBLE) renderSettings(st)
     }
 
+    private var offlineSince = 0L
+    private val offlineTick = Runnable { renderState(EchoMuseRuntime.state.value) }
+
+    private fun offlineLong(st: EchoMuseUiState): Boolean {
+        val wifiGone = st.errorSeverity == ErrorSeverity.NETWORK_WARNING &&
+            st.errorMessage == getString(R.string.error_wifi_disconnected)
+        val now = SystemClock.elapsedRealtime()
+        if (!wifiGone) { offlineSince = 0L; talk.removeCallbacks(offlineTick); return false }
+        if (offlineSince == 0L) {
+            offlineSince = now
+            talk.postDelayed(offlineTick, OFFLINE_WORDS_MS + 50L)
+        }
+        return now - offlineSince >= OFFLINE_WORDS_MS
+    }
+
     private fun renderStandby(st: EchoMuseUiState) {
         val label = when (val selected = st.chats?.selected) {
             ChatTargets.MAIN -> headerTitle()
@@ -2732,8 +2749,9 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         val notice = when {
             st.errorSeverity == ErrorSeverity.AUTH_REQUIRED -> st.errorMessage.ifEmpty { getString(R.string.standby_action_repair) }
             // The device sends a pending call end again on its own; no button for that.
-            st.errorSeverity == ErrorSeverity.NETWORK_WARNING &&
-                st.errorMessage != getString(R.string.error_end_call_pending) -> getString(R.string.standby_action_reconnect)
+            // It reconnects by itself (at once when Wi-Fi returns); the grey mark says it is offline.
+            // Words only when Wi-Fi has stayed away a good while.
+            offlineLong(st) -> getString(R.string.standby_no_wifi)
             !hasAvatar -> getString(R.string.standby_action_tap_to_talk)
             else -> ""
         }

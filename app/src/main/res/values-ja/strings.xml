@@ -168,4 +168,5 @@
     <string name="talk_card_empty">Muse と話しましょう。</string>
     <string name="talk_card_hint">タップして話す</string>
     <string name="mic_hint_press">押してマイクON</string>
+    <string name="standby_no_wifi">Wi-Fi に接続できません</string>
 </resources>
