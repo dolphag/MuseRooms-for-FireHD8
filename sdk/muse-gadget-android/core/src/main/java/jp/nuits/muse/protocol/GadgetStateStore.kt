@@ -198,9 +198,21 @@ class GadgetStateStore(internal val dir: File) {
     /** A failed or cancelled setup leaves this file untouched until a new pairing commits. */
     fun hasUnreadablePairing(): Boolean = synchronized(lock) { pairingFile.isFile && loadPairing() == null }
 
+    // The pairing is read on every encrypted send; keep the parsed copy until this store writes the file.
+    private var pairingCache: SavedPairing? = null
+    private var pairingCached = false
+
     fun loadPairing(): SavedPairing? = synchronized(lock) {
-        val obj = readJson(pairingFile) ?: return null
-        SavedPairing.fromJson(obj)
+        if (pairingCached) return pairingCache
+        val loaded = readJson(pairingFile)?.let { SavedPairing.fromJson(it) }
+        pairingCache = loaded
+        pairingCached = true
+        loaded
+    }
+
+    private fun forgetPairingCache() {
+        pairingCached = false
+        pairingCache = null
     }
 
     fun saveNewPairing(record: SavedPairing) = synchronized(lock) {
@@ -208,6 +220,7 @@ class GadgetStateStore(internal val dir: File) {
         heldFile.delete()
         crashReports.clear()
         rotationFile.delete()
+        forgetPairingCache()
         writeAtomic(pairingFile, record.toJson().toString(2))
     }
 
@@ -215,6 +228,7 @@ class GadgetStateStore(internal val dir: File) {
         heldFile.delete()
         crashReports.clear()
         rotationFile.delete()
+        forgetPairingCache()
         pairingFile.delete()
     }
 
@@ -262,6 +276,7 @@ class GadgetStateStore(internal val dir: File) {
                     refreshToken = cleanRefresh,
                     accessTokenSavedAt = System.currentTimeMillis() / 1000L,
                 )
+                forgetPairingCache()
                 try {
                     writeFile(pairingFile, updated.toJson().toString(2))
                 } catch (_: Exception) {

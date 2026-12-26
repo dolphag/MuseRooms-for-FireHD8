@@ -348,8 +348,9 @@ object EchoMuseRuntime {
     private const val WAKE_CHIME_MUTE_MS = 340L
     private const val READY_CHIME_MUTE_MS = 190L
     private const val PENDING_END_CALL_TTL_MS = 10 * 60_000L
-    private const val AVATAR_SYNC_INTERVAL_MS = 10_000L
-    private const val CALL_AVATAR_SYNC_INTERVAL_MS = 2_000L
+    // Each check is a request to the VM; the avatar also syncs after every call.
+    private const val AVATAR_SYNC_INTERVAL_MS = 5 * 60_000L
+    private const val CALL_AVATAR_SYNC_INTERVAL_MS = 30_000L
 
     private val prewarmLock = Any()
     @Volatile
@@ -389,7 +390,7 @@ object EchoMuseRuntime {
     private fun isCallGenActive(gen: Long): Boolean =
         gen != 0L && activeCallGen == gen
 
-    private fun deviceGuide(firstMsg: String): String = """# Amazon Echo Show 5 (2nd Gen)
+    private fun deviceGuide(firstMsg: String): String = """# Amazon Echo Show 5 (1st Gen)
 
 A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x480 touchscreen, dual-microphone array, speaker, and local Hey Muse wake-word detection.
 
@@ -501,7 +502,7 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
                 PackageManager.PERMISSION_GRANTED
         } ?: _state.value.hasMicPermission
         val masked = if (!token.isNullOrBlank() && token.length >= 16) {
-            "${token.take(9)}••••${token.takeLast(4)}"
+            "mgst_••••${token.takeLast(4)}"
         } else {
             ""
         }
@@ -956,6 +957,8 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
         CallDiagnostics.record("call", if (fromWakeWord) "wake" else "manual")
         // Discard pre-wake audio so the spoken "Hey Muse" wake phrase (and local wake chime)
         // is never transmitted to Muse as a user chat utterance.
+        // A hang-up racing the previous start can leave capture on with no call; clear it first.
+        preRollBuffer.reset()
         preRollBuffer.startCapture(
             includePreRoll = false,
             muteUntilElapsedMs = SystemClock.elapsedRealtime() + maxOf(WAKE_CHIME_MUTE_MS, EarconPlayer.wakeChimeDurationMs() + 70L),
@@ -2237,7 +2240,7 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
             displayName = "Echo Show 5",
             version = MuseApi.APP_VERSION,
             modelId = "echo-show-5-cronos",
-            modelName = "Amazon Echo Show 5 2nd Gen",
+            modelName = "Amazon Echo Show 5 1st Gen",
             guide = deviceGuide(s(R.string.chat_first_message, ChatTargets.FIRST_MESSAGE)),
         )
 

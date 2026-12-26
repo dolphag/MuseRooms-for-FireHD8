@@ -7,7 +7,12 @@ import android.app.AlertDialog
 import android.app.KeyguardManager
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.media.AudioManager
+import android.view.KeyEvent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -64,6 +69,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import jp.nuits.echomuse.service.CallPhase
@@ -591,6 +598,8 @@ class MainActivity : Activity() {
     companion object {
         private const val SUSPENDED_TIP_MS = 5_000L
         private const val CAPTION_GLIDE_MS = 420L
+        private const val VOLUME_HUD_W = 300
+        private const val VOLUME_HUD_MS = 1_600L
         private const val MUSE_IDLE_CLOSE_MS = 15 * 60_000L
         /** How far Muse moves right on the scene while a widget shows. */
         private const val WIDGET_SHIFT_PX = 230f
@@ -627,9 +636,18 @@ class MainActivity : Activity() {
         window.decorView.post { applyImmersiveFullscreen() }
         requestRuntimePermissionsIfNeeded()
 
+        // The mic level changes 25 times a second in a call; only the visualizer needs it,
+        // so the rest of the screen renders only when something else changes.
         uiScope.launch {
-            EchoMuseRuntime.state.collect { st ->
+            EchoMuseRuntime.state.map { it.copy(micRms = 0) }.distinctUntilChanged().collect { st ->
                 renderState(st)
+            }
+        }
+        uiScope.launch {
+            EchoMuseRuntime.state.map { it.micRms }.distinctUntilChanged().collect { rms ->
+                if (stageVisualizer.visibility == View.VISIBLE) {
+                    stageVisualizer.updateState(EchoMuseRuntime.state.value.callPhase, rms)
+                }
             }
         }
         uiScope.launch {
@@ -692,6 +710,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         resumed = true
+        registerReceiver(volumeChanged, IntentFilter("android.media.VOLUME_CHANGED_ACTION"))
         renderState(EchoMuseRuntime.state.value)
         applyImmersiveFullscreen()
         jp.nuits.echomuse.kiosk.Kiosk.enter(this)
@@ -793,6 +812,7 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        runCatching { unregisterReceiver(volumeChanged) }
         EchoMuseRuntime.commandPermissions.openSettings = null
         resumed = false
         super.onPause()
@@ -882,6 +902,10 @@ class MainActivity : Activity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
         rootFrame.addView(museMark, FrameLayout.LayoutParams(56, 56).apply { leftMargin = 28; topMargin = 24 })
+        volumeHud = buildVolumeHud()
+        rootFrame.addView(volumeHud, FrameLayout.LayoutParams(VOLUME_HUD_W, 48).apply {
+            leftMargin = (960 - VOLUME_HUD_W) / 2; topMargin = 20
+        })
         museMark.contentDescription = getString(R.string.cd_settings)
         museMark.setOnClickListener {
             if (EchoMuseRuntime.state.value.effectiveStage == ScreenStage.CALL) return@setOnClickListener
@@ -932,6 +956,64 @@ class MainActivity : Activity() {
         setPadding(14, 0, 14, 0)
         contentDescription = description
         setOnClickListener { action() }
+    }
+
+    // Our own volume display: the hardware keys change the media volume without Android's panel.
+    private lateinit var volumeHud: FrameLayout
+    private lateinit var volumeFill: View
+    private val hideVolumeHud = Runnable { volumeHud.animate().alpha(0f).setDuration(360L).start() }
+    private val volumeChanged = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1) == AudioManager.STREAM_MUSIC) showVolumeHud()
+        }
+    }
+
+    private fun buildVolumeHud() = FrameLayout(this).apply {
+        alpha = 0f
+        background = roundedBg(0xD11C1F26.toInt(), 24f, 0x1FFFFFFF, 1)
+        elevation = 12f
+        addView(ImageView(context).apply {
+            setImageResource(R.drawable.ic_volume)
+            alpha = 0.92f
+        }, FrameLayout.LayoutParams(26, 26).apply { leftMargin = 18; topMargin = 11 })
+        val trackW = VOLUME_HUD_W - 62 - 22
+        addView(View(context).apply { background = roundedBg(0x38FFFFFF, 3f, 0, 0) },
+            FrameLayout.LayoutParams(trackW, 6).apply { leftMargin = 62; topMargin = 21 })
+        volumeFill = View(context).apply { background = roundedBg(0xFFFFFFFF.toInt(), 3f, 0, 0) }
+        addView(volumeFill, FrameLayout.LayoutParams(0, 6).apply { leftMargin = 62; topMargin = 21 })
+    }
+
+    private fun showVolumeHud() {
+        val audio = getSystemService(AudioManager::class.java) ?: return
+        val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        val level = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+        val trackW = VOLUME_HUD_W - 62 - 22
+        val target = trackW * level / max
+        val lp = volumeFill.layoutParams as FrameLayout.LayoutParams
+        if (volumeHud.alpha < 0.05f) {
+            lp.width = target
+            volumeFill.layoutParams = lp
+        } else {
+            android.animation.ValueAnimator.ofInt(lp.width, target).apply {
+                duration = 160L
+                addUpdateListener { lp.width = it.animatedValue as Int; volumeFill.layoutParams = lp }
+                start()
+            }
+        }
+        volumeHud.removeCallbacks(hideVolumeHud)
+        volumeHud.animate().alpha(1f).setDuration(200L).start()
+        volumeHud.postDelayed(hideVolumeHud, VOLUME_HUD_MS)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val up = event.keyCode == KeyEvent.KEYCODE_VOLUME_UP
+        if (!up && event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN) return super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            getSystemService(AudioManager::class.java)?.adjustStreamVolume(AudioManager.STREAM_MUSIC,
+                if (up) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER, 0)
+            showVolumeHud()
+        }
+        return true
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
@@ -1382,7 +1464,10 @@ class MainActivity : Activity() {
                 letterSpacing = 0.01f
                 setTextColor(0xFFFFFFFF.toInt())
                 setShadowLayer(12f, 0f, 1f, 0x40000000)
+                // Like Siri: the newest words sit at the bottom and the conversation grows upward.
+                gravity = Gravity.BOTTOM or Gravity.START
             }
+            isFillViewport = true
             addView(captionTextView, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
         // The card's full height for words now that the hang-up button sits beside Muse.
@@ -1958,7 +2043,7 @@ class MainActivity : Activity() {
         callAvatarImage.visibility = if (still) View.VISIBLE else View.GONE
         val visualize = !inRoom && !live && !still
         stageVisualizer.visibility = if (visualize) View.VISIBLE else View.GONE
-        if (visualize) stageVisualizer.updateState(st.callPhase, st.micRms)
+        if (visualize) stageVisualizer.updateState(st.callPhase, EchoMuseRuntime.state.value.micRms)
         val transcript = st.transcriptText
         if (transcript != lastRenderedTranscript) {
             lastRenderedTranscript = transcript
