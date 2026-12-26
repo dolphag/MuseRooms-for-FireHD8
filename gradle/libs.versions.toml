@@ -1,0 +1,21 @@
+# Versions of everything the app depends on, in one place.
+# To update the Muse gadget SDK, change museGadget to a newer tag of
+# https://github.com/ttsuru/muse-gadget-android (JitPack builds it on first use).
+
+[versions]
+androidGradlePlugin = "9.5.3"
+museGadget = "v0.3.0-echo.2"
+coroutines = "1.11.0"
+junit = "4.13.2"
+json = "20240303"
+
+[libraries]
+muse-gadget-mediartc = { module = "com.github.ttsuru.muse-gadget-android:media-rtc", version.ref = "museGadget" }
+muse-gadget-wakeword = { module = "com.github.ttsuru.muse-gadget-android:wakeword", version.ref = "museGadget" }
+coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
+coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
+junit = { module = "junit:junit", version.ref = "junit" }
+json = { module = "org.json:json", version.ref = "json" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "androidGradlePlugin" }

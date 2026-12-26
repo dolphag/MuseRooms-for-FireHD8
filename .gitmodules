@@ -1,4 +1,0 @@
-[submodule "sdk/muse-gadget-android"]
-	path = sdk/muse-gadget-android
-	url = https://github.com/ttsuru/muse-gadget-android
-	branch = echo-muse

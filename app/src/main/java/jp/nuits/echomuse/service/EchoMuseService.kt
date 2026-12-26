@@ -1671,7 +1671,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
     }
 
     /** Turns the service's events into screen state. Runs on the service's thread. */
-    private fun onServiceEvent(event: ServiceEvent) {
+    internal fun onServiceEvent(event: ServiceEvent) {
         val st = store ?: return
         val owner = st.loadPairing()?.pairingId.orEmpty()
         when (event) {
