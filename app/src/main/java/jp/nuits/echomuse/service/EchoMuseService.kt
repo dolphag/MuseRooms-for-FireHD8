@@ -490,7 +490,12 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                     if (now - lastNetworkKick < 10_000L) return
                     lastNetworkKick = now
                     Log.i(TAG, "Network is up; reconnecting now")
-                    scope.launch(Dispatchers.Main) { reconnectNow() }
+                    scope.launch(Dispatchers.Main) {
+                        // Clear only the Wi-Fi warning: a pending call end must keep saying why the wake word is paused.
+                        val wifi = s(R.string.error_wifi_disconnected, "Wi-Fi is disconnected")
+                        _state.update { if (it.errorMessage == wifi) it.copy(errorSeverity = ErrorSeverity.NONE, errorMessage = "") else it }
+                        restartLinkLoop()
+                    }
                 }
             })
         }.onFailure { Log.w(TAG, "No network callback", it) }

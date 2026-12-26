@@ -2816,7 +2816,8 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
 
     private fun offlineLong(st: EchoMuseUiState): Boolean {
         // Any link problem (no Wi-Fi, or Wi-Fi up but Muse out of reach) that has lasted a while.
-        val linkDown = st.errorSeverity == ErrorSeverity.NETWORK_WARNING
+        // Other warnings (a call end not yet confirmed, a full input buffer) leave the link up.
+        val linkDown = st.errorSeverity == ErrorSeverity.NETWORK_WARNING && !st.linkConnected
         val now = SystemClock.elapsedRealtime()
         if (!linkDown) { offlineSince = 0L; talk.removeCallbacks(offlineTick); return false }
         if (offlineSince == 0L) {

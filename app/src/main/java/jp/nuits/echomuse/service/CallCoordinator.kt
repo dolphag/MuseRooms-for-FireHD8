@@ -141,7 +141,9 @@ internal class CallTranscript(private val now: () -> Long = { android.os.SystemC
     /** The reply being spoken now, for the silence timer. */
     var lastReply = ""
         private set
-    val hasUserLine: Boolean get() = lines.any { it.user }
+    /** Whether the user has said anything this call; trimming old captions does not undo it. */
+    var hasUserLine = false
+        private set
 
     fun update(id: String?, text: String, final: Boolean): String {
         val key = id?.let { "id:$it" } ?: "anonymous:$anonymous"
@@ -153,6 +155,7 @@ internal class CallTranscript(private val now: () -> Long = { android.os.SystemC
     }
 
     fun addUser(id: String?, text: String): String {
+        hasUserLine = true
         val said = Line(true, "user:$id", text, now())
         // Muse often starts answering before the words it heard arrive; then they belong above that reply.
         val last = lines.lastOrNull()
