@@ -1,6 +1,8 @@
 # 使っている muse-gadget-android
 
-Muse のガジェット SDK は、[nuitsjp/muse-gadget-android](https://github.com/nuitsjp/muse-gadget-android) を fork した [ttsuru/muse-gadget-android](https://github.com/ttsuru/muse-gadget-android) の `echo-muse` ブランチを使っています（MIT ライセンス）。このブランチは v0.2.0（commit ae3e6b4）から作り、直したところをその上にコミットしています。
+Muse のガジェット SDK は、[nuitsjp/muse-gadget-android](https://github.com/nuitsjp/muse-gadget-android) を fork した [ttsuru/muse-gadget-android](https://github.com/ttsuru/muse-gadget-android) の `echo-muse` ブランチを使っています（MIT ライセンス）。このブランチは、本家の v0.3.0 候補（[PR #2](https://github.com/nuitsjp/muse-gadget-android/pull/2)、ブランチ `sdk-release/v0.3.0`、commit 6f72bfc）から作り、直したところをその上にコミットしています。PR #2 は本家ではまだマージされていません。
+
+v0.2.0 の上に直しを載せていた前の版は、fork のタグ `echo-muse-v0.2.0` に残しています。
 
 `sdk/muse-gadget-android/` に git submodule として置いています。`settings.gradle.kts` の `includeBuild` で、JitPack の `com.github.nuitsjp.muse-gadget-android` の代わりに、このソースからビルドしたものを使うようにしています。
 
@@ -18,7 +20,7 @@ git submodule update --init
 
 ## 手を入れたところ
 
-`echo-muse` ブランチで、v0.2.0 に次の 3 つのコミットを足しています。
+`echo-muse` ブランチで、v0.3.0 候補に次のコミットを足しています。
 
 ### ユーザーの発話の字幕（必要な変更）
 
@@ -39,6 +41,20 @@ v0.2.0 では、音声通話の中で届く `conversation.item.input_audio_trans
 `media-rtc/.../CallSilenceTimer.kt`
 
 会話中に無音が続いて切れるまでの時間（最初の言葉まで、話したあと、Muse が質問したあと）を、外から渡せるようにしました。設定画面の「無音で終了するまで」で使っています。何も渡さなければ、元と同じ 7 秒・15 秒・30 秒です。
+
+### 映像通話の DNS の問い合わせ（v0.3.0 候補のレビューで見つけた直し）
+
+`media-rtc/.../RtcVideoCall.kt`
+
+v0.3.0 候補は、映像通話の接続で DNS の問い合わせを取り消すとき、問い合わせているスレッドに中断の印を付けます。そのスレッドがほかの処理と共有のスレッドだったので、印が残って次の処理（ファイルの書き込みなど）を失敗させるおそれがありました。問い合わせを使い捨てのスレッドで走らせるようにしました。
+
+### ペアリング情報のキャッシュの扱い
+
+v0.3.0 候補では、ペアリング情報を読むたびに `rejected.json`（Muse に解除されたペアリングの印）も確かめるようになりました。キャッシュは、確かめた結果が「有効」のときだけ持ち、どちらかのファイルが書き換わったら（大きさか更新時刻が変わったら）読み直します。
+
+## テスト
+
+SDK のテストは、`sdk/muse-gadget-android/` で `../../gradlew -p . test --continue` で走らせます。139 件のうち `ApiReachabilityTest.directTriesLaterAddressesAndReportsClosedPortsAndDnsSeparately` だけは macOS では失敗します。127.0.0.2 が使えず、接続が断られる代わりに時間切れになるためです。
 
 ## SDK を直すとき
 
