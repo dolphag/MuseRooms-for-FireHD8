@@ -149,6 +149,8 @@ data class EchoMuseUiState(
     val wakeSensitivity: WakeSensitivity = WakeSensitivity.DEFAULT,
     val wakeListeningActive: Boolean = false,
     val hardwareMicMuted: Boolean = false,
+    /** Resting from the top button: the screen sleeps and the wake word is not heard. */
+    val resting: Boolean = false,
     val micRms: Int = 0,
     val lastWakeScore: Float = 0f,
     val callPhase: CallPhase = CallPhase.IDLE,
@@ -617,6 +619,12 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         if (step == null && _state.value.pairingWindowOpen) {
             stopBlePairing()
         }
+    }
+
+    fun setResting(on: Boolean) {
+        if (_state.value.resting == on) return
+        _state.update { it.copy(resting = on) }
+        detectorResetRequested.set(true)
     }
 
     fun setWakeWordEnabled(enabled: Boolean) {
@@ -2788,6 +2796,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                             curState.suspendedVmId == null &&
                             curState.isPaired &&
                             curState.effectiveStage == ScreenStage.STANDBY &&
+                            !curState.resting &&
                             !hwMuted
 
                         var woke = false

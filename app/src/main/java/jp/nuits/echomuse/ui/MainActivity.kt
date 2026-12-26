@@ -365,6 +365,8 @@ class MainActivity : Activity() {
     private var commandBanner: TextView? = null
     private lateinit var perimeterView: PerimeterFrameView
     private lateinit var dimScrimView: View
+    /** Over the room while resting: dims it right down, or a little over a sleeping clip. */
+    private lateinit var restShade: View
 
     private lateinit var standbyContainer: FrameLayout
     private lateinit var suspendedPanel: FrameLayout
@@ -401,6 +403,8 @@ class MainActivity : Activity() {
         val state = when {
             st.suspendedVmId != null -> "suspended"
             !st.linkConnected -> "offline"
+            st.hardwareMicMuted -> "muted"
+            st.resting -> "resting"
             busy && shown -> "working"
             st.callPhase == CallPhase.LISTENING && shown -> "listening"
             else -> "online"
@@ -453,6 +457,14 @@ class MainActivity : Activity() {
                     }
                     start()
                 }
+            }
+            "muted" -> {
+                museMark.setImageBitmap(markBitmap(MARK_MUTED, true).also { slash(it) })
+                museMark.animate().alpha(1f).setDuration(300L).start()
+            }
+            "resting" -> {
+                museMark.setImageBitmap(markBitmap(Color.WHITE, true))
+                museMark.animate().alpha(0.45f).setDuration(600L).start()
             }
             "suspended" -> {
                 museMark.setImageBitmap(markBitmap(Color.WHITE, true))
@@ -515,6 +527,23 @@ class MainActivity : Activity() {
             xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_IN)
         })
         canvas.drawBitmap(markFill, 6f, 6f, null)
+    }
+
+    /** A muted mark: a diagonal stroke across it, cut clear of the mark so it reads. */
+    private fun slash(out: Bitmap) {
+        val c = Canvas(out)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE
+            strokeCap = android.graphics.Paint.Cap.ROUND
+            strokeWidth = 9f
+            xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
+        }
+        c.drawLine(12f, 10f, 46f, 46f, p)
+        p.xfermode = null
+        p.strokeWidth = 4.5f
+        p.color = MARK_MUTED
+        p.setShadowLayer(3f, 0f, 1f, 0x73000000)
+        c.drawLine(12f, 10f, 46f, 46f, p)
     }
 
     private fun blend(a: Int, b: Int, w: Float): Int {
@@ -786,6 +815,14 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         /** The light end of the working sweep on the mark. */
         private const val MARK_GLOW = 0xFF9BE3FF.toInt()
         private const val MARK_SWEEP_MS = 1500L
+        /** The mark while the mic is off, the same warm red as the device's light. */
+        private const val MARK_MUTED = 0xFFFF5A5F.toInt()
+        /** The top button: a press shorter than this rests; longer is the hardware's mute. */
+        private const val REST_PRESS_MS = 800L
+        /** Where the top (mic) button sits above the screen, in screen x. */
+        private const val MIC_BUTTON_X = 740
+        private const val MIC_HINT_W = 260
+        private val MIC_HINT_BG = 0xE61C1F26.toInt()
         private val TIME_FMT = DateTimeFormatter.ofPattern("HH:mm")
         private const val REQ_PERMISSIONS = 2001
         private val AUTO_DIM_CHOICES = listOf(5, 10, 30, 60)
@@ -1056,6 +1093,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
                     !st.hardwareMicMuted) {
                     EchoMuseRuntime.startVoiceCall()
                 }
+                if (st.effectiveStage == ScreenStage.STANDBY && st.hardwareMicMuted) flashMicHint()
             }
         }
         room.onTap = { x -> onRoomTap(x) }
@@ -1100,6 +1138,8 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             isClickable = false
         }
 
+        restShade = View(this).apply { visibility = View.GONE }
+        rootFrame.addView(restShade, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         rootFrame.addView(standbyContainer, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         rootFrame.addView(callContainer, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         // Over the call layer, not in it: the way out shows from the moment a call starts,
@@ -1115,6 +1155,11 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
         rootFrame.addView(museMark, FrameLayout.LayoutParams(56, 56).apply { leftMargin = 28; topMargin = 24 })
+        micHint = buildMicHint()
+        // Centred under the button: the pill is up to MIC_HINT_W wide.
+        rootFrame.addView(micHint, FrameLayout.LayoutParams(MIC_HINT_W, 46).apply {
+            leftMargin = MIC_BUTTON_X - MIC_HINT_W / 2; topMargin = 2
+        })
         volumeHud = buildVolumeHud()
         rootFrame.addView(volumeHud, FrameLayout.LayoutParams(VOLUME_HUD_W, 48).apply {
             leftMargin = (960 - VOLUME_HUD_W) / 2; topMargin = 20
@@ -1181,6 +1226,50 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         }
     }
 
+    /**
+     * Points at the device's top (mic) button, like a hardware-button hint on a tablet: shown
+     * only when talking is wanted and the mic is off. A small pill under the top edge with a
+     * notch pointing up at the button.
+     */
+    private lateinit var micHint: LinearLayout
+    private var micHintUntil = 0L
+    private val micHintTick = Runnable { updateMicHint(EchoMuseRuntime.state.value) }
+
+    private fun buildMicHint() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
+        alpha = 0f
+        visibility = View.GONE
+        addView(ImageView(context).apply {
+            setImageBitmap(Bitmap.createBitmap(18, 9, Bitmap.Config.ARGB_8888).also { b ->
+                val path = Path().apply { moveTo(0f, 9f); lineTo(9f, 0f); lineTo(18f, 9f); close() }
+                Canvas(b).drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = MIC_HINT_BG })
+            })
+        }, LinearLayout.LayoutParams(18, 9))
+        addView(label(getString(R.string.mic_hint_press), 17, true).apply {
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            background = roundedBg(MIC_HINT_BG, 17f, 0, 0)
+            setPadding(18, 0, 18, 0)
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, 34))
+    }
+
+    private fun flashMicHint() {
+        micHintUntil = SystemClock.uptimeMillis() + 3_000L
+        updateMicHint(EchoMuseRuntime.state.value)
+    }
+
+    private fun updateMicHint(st: EchoMuseUiState) {
+        if (!::micHint.isInitialized) return
+        val now = SystemClock.uptimeMillis()
+        val inCall = st.effectiveStage == ScreenStage.CALL && st.callPhase != CallPhase.IDLE
+        val show = st.hardwareMicMuted && (inCall || now < micHintUntil)
+        micHint.removeCallbacks(micHintTick)
+        if (show && !inCall) micHint.postDelayed(micHintTick, micHintUntil - now + 20L)
+        if (!st.hardwareMicMuted) micHintUntil = 0L
+        micHint.fadeTo(show, ms = 300L)
+    }
+
     private fun buildVolumeHud() = FrameLayout(this).apply {
         alpha = 0f
         background = roundedBg(0xD11C1F26.toInt(), 24f, 0x1FFFFFFF, 1)
@@ -1218,7 +1307,24 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         volumeHud.postDelayed(hideVolumeHud, VOLUME_HUD_MS)
     }
 
+    private var restKeyDown = 0L
+    private var restKeyMuted = false
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // The top (mic) button, remapped from POWER to F12 by the device's gating.kl. Holding it
+        // mutes the mic in hardware; a short press while the mic is on rests or wakes the screen.
+        if (event.keyCode == KeyEvent.KEYCODE_F12) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                restKeyDown = event.eventTime
+                restKeyMuted = EchoMuseRuntime.state.value.hardwareMicMuted
+            } else if (event.action == KeyEvent.ACTION_UP && restKeyDown != 0L) {
+                val short = event.eventTime - restKeyDown < REST_PRESS_MS
+                restKeyDown = 0L
+                // While muted, a short press is the hardware turning the mic back on.
+                if (short && !restKeyMuted) toggleRest()
+            }
+            return true
+        }
         val up = event.keyCode == KeyEvent.KEYCODE_VOLUME_UP
         if (!up && event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN) return super.dispatchKeyEvent(event)
         if (event.action == KeyEvent.ACTION_DOWN) {
@@ -1229,7 +1335,20 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         return true
     }
 
+    private fun toggleRest() {
+        val st = EchoMuseRuntime.state.value
+        if (st.resting) EchoMuseRuntime.setResting(false)
+        else if (st.effectiveStage == ScreenStage.STANDBY && st.callPhase == CallPhase.IDLE) EchoMuseRuntime.setResting(true)
+    }
+
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN && EchoMuseRuntime.state.value.resting) {
+            // A touch while resting only wakes the screen.
+            EchoMuseRuntime.setResting(false)
+            lastInteractionMs = SystemClock.elapsedRealtime()
+            swallowTouch = true
+            return true
+        }
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             lastInteractionMs = SystemClock.elapsedRealtime()
             if (autoDimmed) {
@@ -1378,6 +1497,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
                     callEngaged = true // straight to the captions, as after a tap in a call
                     EchoMuseRuntime.startVoiceCall()
                 }
+                if (st.effectiveStage == ScreenStage.STANDBY && st.hardwareMicMuted) flashMicHint()
             }
         }
         talkText = label("", 22).apply {
@@ -2501,7 +2621,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
                 lastLiveVideoH = 0
             }
         }
-        val applyLowBrightness = st.nightDimEnabled && stage != ScreenStage.CALL
+        val applyLowBrightness = (st.nightDimEnabled || st.resting && stage == ScreenStage.STANDBY) && stage != ScreenStage.CALL
         dimScrimView.visibility = if (applyLowBrightness) View.VISIBLE else View.GONE
         if (lastAppliedDimBrightness != applyLowBrightness) {
             lastAppliedDimBrightness = applyLowBrightness
@@ -2524,11 +2644,15 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         perimeterView.setCountdown(if (sig == PerimeterFrameView.SignalMode.LISTENING) st.hangupSeconds else 0)
 
         val showSuspended = stage == ScreenStage.STANDBY && st.suspendedVmId != null
+        val resting = stage == ScreenStage.STANDBY && st.resting && !showSuspended
         // Muse may leave a "sleeping" loop for this; the VM cannot make one while it sleeps.
-        val sleepClip = if (showSuspended) RoomControls.actionFile("sleeping") else null
+        val sleepClip = if (showSuspended || resting) RoomControls.actionFile("sleeping") else null
         setSleepLook(sleepClip != null)
         suspendedPanel.fadeTo(showSuspended)
-        standbyContainer.fadeTo(homeLook && !showSuspended, rise = 12f)
+        // Resting without a sleeping clip: the room stays, dimmed right down.
+        restShade.fadeTo(resting, ms = 600L)
+        restShade.setBackgroundColor(if (sleepClip != null) 0x59000000 else 0xB3000000.toInt())
+        standbyContainer.fadeTo(homeLook && !showSuspended && !resting, rise = 12f)
         slideCallCard(callShown)
         hangupBtn.fadeTo(stage == ScreenStage.CALL && st.callPhase != CallPhase.IDLE, ms = CARD_SLIDE_MS)
         callContainer.fadeTo(callShown, ms = CARD_SLIDE_MS)
@@ -2543,12 +2667,14 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         val museShown = musePanel.isOpen && roomShown
         musePanel.fadeTo(museShown, ms = 360L)
         updateMuseMark(st, stage != ScreenStage.SETUP && !museShown && callWidgetShown == null)
+        updateMicHint(st)
         // Settings cover the whole screen; the scene need not decode underneath.
         room.setActive(resumed && roomShown && !liveCall && !museShown && settingsOverlay.visibility != View.VISIBLE)
         room.setCall(callShown)
         // The panorama slides so Muse stands clear of what is on screen: left of the captions
         // in a call, right of a widget on the home screen. RoomControls.BRIEF tells Muse these zones.
         room.setRestShift(when {
+            resting -> 0f
             callShown && !st.videoCallEnabled -> -CALL_SHIFT_PX
             talkLook && !callShown -> -CALL_SHIFT_PX
             widgetShown != null -> if (widgetShown?.right == true) -WIDGET_SHIFT_PX else WIDGET_SHIFT_PX
@@ -2608,7 +2734,6 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             // The device sends a pending call end again on its own; no button for that.
             st.errorSeverity == ErrorSeverity.NETWORK_WARNING &&
                 st.errorMessage != getString(R.string.error_end_call_pending) -> getString(R.string.standby_action_reconnect)
-            blocked -> getString(R.string.standby_action_unmute_top)
             !hasAvatar -> getString(R.string.standby_action_tap_to_talk)
             else -> ""
         }
@@ -2626,7 +2751,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             when (st.errorSeverity) {
                 ErrorSeverity.AUTH_REQUIRED -> EchoMuseRuntime.openSetupStep(2)
                 ErrorSeverity.NETWORK_WARNING -> EchoMuseRuntime.reconnectNow()
-                else -> if (!blocked) EchoMuseRuntime.startVoiceCall()
+                else -> if (!blocked) EchoMuseRuntime.startVoiceCall() else flashMicHint()
             }
         }
         talk.setOnLongClickListener(if (st.errorSeverity == ErrorSeverity.NETWORK_WARNING) View.OnLongClickListener {
@@ -2635,11 +2760,11 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         } else null)
         if (micState.tag != muted) {
             micState.tag = muted
-            micState.text = if (muted) getString(R.string.standby_mic_off) else ""
+            // The Muse mark and the device's red light say it; no words on screen.
+            micState.text = ""
             micState.contentDescription = if (muted) getString(R.string.cd_mic_off) else getString(R.string.cd_mic_on)
             micState.setTextColor(0xFFFF949A.toInt())
-            if (muted) micState.icon(R.drawable.ic_muted, 25, 0xFFFF949A.toInt())
-            else micState.setCompoundDrawables(null, null, null, null)
+            micState.setCompoundDrawables(null, null, null, null)
         }
         // Connection state shows on the Muse mark, so the notice line is only for real notices.
         if (pinnedNoticeView.text.toString() != st.pinnedNotice) pinnedNoticeView.text = st.pinnedNotice
