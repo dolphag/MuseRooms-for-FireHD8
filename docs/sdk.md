@@ -52,9 +52,33 @@ v0.3.0 候補は、映像通話の接続で DNS の問い合わせを取り消�
 
 v0.3.0 候補では、ペアリング情報を読むたびに `rejected.json`（Muse に解除されたペアリングの印）も確かめるようになりました。キャッシュは、確かめた結果が「有効」のときだけ持ち、どちらかのファイルが書き換わったら（大きさか更新時刻が変わったら）読み直します。
 
+### Meta 公式の仕様に合わせた直し
+
+[muse-sdk-gaps.md](muse-sdk-gaps.md) で見つけた違いのうち、SDK で直せるものを直しました。
+
+- **コマンド**（`core/.../Commands.kt`）
+  - 知らないコマンドには、`unsupported` ではなく公式の `unknown_skill` を返す。
+  - コマンドが自分で取り消したときは、決まりにない `cancelled` ではなく `failed` を返す。
+  - 公式の結果コードを `CommandCodes` にまとめた。アプリの `CommandFailure` のコードは、短い小文字の語（32 文字まで）でなければ作れない。
+  - `device.skills` に、登録したコマンドの一覧（`{"v":1,"skills":[…]}`）で答える。`device.guide` と同じく、同時 4 件の枠の外ですぐ返す。
+  - `Command.followsSkillRules` で、名前 48 バイト・説明 300 バイトの決まりに合うかがわかる。合わなくても登録はする（公式の Linux 版も止めない）。
+- **リンク**（`core/.../LinkSession.kt`）
+  - 暗号の準備ができたあとのテキストのフレームは、接続を閉じずに無視する。準備の間に来たら失敗にする。
+  - 128 KiB を超えるメッセージが来たら閉じる。
+  - 登録の返事より前に届いたコマンドも実行する。
+- **クラッシュ報告**（`core/.../CrashReports.kt`）。どれも、使うと決めたアプリだけが使う。
+  - `fault.cause` を、公式どおり表示できる ASCII の 47 文字に、`version` を 31 文字に収める。
+  - 一つの処理にまとめられないサービス向けに、`startRun()` / `Run.close()` / `Run.fail()` と、捕まえられなかった例外を記録する `installUncaughtHandler()` を足した。
+- **持ち主のデータ**（`core/.../GadgetStateStore.kt`）
+  - `GadgetStateStore(dir, ownerData, onOwnerGone)` で、持ち主のものとして消すファイルやフォルダを渡せる。
+  - 解除、Muse からの拒否、トークンの失効、新しいペアリングで消える。公式の Linux 版が、前の持ち主のファイルを残さないのに合わせた。
+- **音の遅れ**（`media-rtc/.../AndroidAudioEngine.kt`）
+  - `AndroidPcm24kTrack` と `AndroidMic24kCapture` が、Android の音声の時刻情報（`AudioTimestamp`）から遅れを測って報告する。
+  - 測れないあいだは 0 を使う。決まった値を使いたいときは、`fixedOutputLatencyMs` / `fixedInputLatencyMs` で渡す。
+
 ## テスト
 
-SDK のテストは、`sdk/muse-gadget-android/` で `../../gradlew -p . test --continue` で走らせます。139 件のうち `ApiReachabilityTest.directTriesLaterAddressesAndReportsClosedPortsAndDnsSeparately` だけは macOS では失敗します。127.0.0.2 が使えず、接続が断られる代わりに時間切れになるためです。
+SDK のテストは、`sdk/muse-gadget-android/` で `../../gradlew -p . test --continue` で走らせます（155 件）。macOS では 127.0.0.2 に届かないので、`ApiReachabilityTest` はその組み合わせだけ飛ばします。
 
 ## SDK を直すとき
 

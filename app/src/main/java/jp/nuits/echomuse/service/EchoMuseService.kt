@@ -304,6 +304,16 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         "muse_web" to SpaceControls.GUIDE,
     )
 
+    /** Reloads the owner's things after the store wiped them, and drops the pinned notes. */
+    private fun forgetOwnerData(ctx: Context) {
+        pinnedPrefs()?.edit()?.clear()?.apply()
+        RoomControls.load(ctx)
+        WidgetControls.load(ctx)
+        WidgetControls.hideShown()
+        NoticeControls.load(ctx)
+        _state.update { it.copy(pinnedNotice = "") }
+    }
+
     /** The note display.card pinned, kept per owner so a restart or reboot does not drop it. */
     private fun pinnedPrefs() = appContext?.getSharedPreferences("pinned_notice", Context.MODE_PRIVATE)
 
@@ -336,7 +346,15 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                 }
                 val dir = File(ctx.filesDir, "musegadget")
                 storeDir = dir
-                store = GadgetStateStore(dir)
+                // What Muse made for this owner goes when the pairing does, so the next owner never sees it.
+                // Device settings (display, calls, kiosk) stay with the device.
+                store = GadgetStateStore(
+                    dir,
+                    ownerData = listOf(
+                        File(ctx.filesDir, "room"), File(ctx.filesDir, "widgets"), File(ctx.filesDir, "notices.json"),
+                    ),
+                    onOwnerGone = { scope.launch { forgetOwnerData(ctx) } },
+                )
             }
         }
         refreshStateFromDisk()
@@ -1759,7 +1777,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                         )
                     },
                     commands = { buildDeviceCommands(this, ownerKey, runtimeSoundPlayer) },
-                    crashReports = st.crashReports,
+                    // Crash reports stay off: none are recorded or sent unless the owner opts in.
                 )
 
                 val outcome = runControlSession(ownerKey, session, stopDef)

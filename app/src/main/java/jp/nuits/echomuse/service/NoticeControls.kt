@@ -106,9 +106,9 @@ object NoticeControls {
     fun commands(guard: () -> Unit): List<Command> = listOf(
         Command(
             name = "notice.schedule",
-            description = "Ask the Echo Show to remind you every day (or on some days) to make a widget, for example a morning news summary. " +
-                "${LEAD_MINUTES} minutes before the time, the device sends you the request in a chat of its own, waking your VM if it sleeps; " +
-                "you then make the widget and save it with widget.save. Saving again with the same name replaces it.",
+            description = "Have the Echo Show ask you every day (or on some days) to make a widget, e.g. a morning news summary. " +
+                "${LEAD_MINUTES} minutes before the time it sends the request in its own chat, waking your VM; " +
+                "make the widget and save it with widget.save. Same name replaces it.",
             required = mapOf(
                 "name" to Parameter(JsonType.STRING, "Notice name, also the widget's name: lowercase letters, digits, - or _, up to 32 characters."),
                 "time" to Parameter(JsonType.STRING, "When the widget should be on screen, HH:MM device local time."),

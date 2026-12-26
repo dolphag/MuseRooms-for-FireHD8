@@ -223,10 +223,9 @@ object WidgetControls {
     fun commands(session: LinkSession, guard: () -> Unit): List<Command> = listOf(
         Command(
             name = "widget.save",
-            description = "Save a small widget you made on this VM for the Echo Show standby screen, where it sits under the clock " +
-                "(${WIDTH}x$HEIGHT px card, or ${WIDTH}x$FULL_HEIGHT px full column): a zip with index.html at its top and its scripts, styles, images and data.json beside it (up to 4 MiB), " +
-                "a single-file HTML page up to 2 MiB, or a PNG/JPEG/WebP picture. " +
-                "Give a daily window to show it then, or none and show it with widget.show. Saving the same name again updates it.",
+            description = "Save a widget you made on this VM for the standby screen, under the clock " +
+                "(${WIDTH}x$HEIGHT card or ${WIDTH}x$FULL_HEIGHT column): a zip with index.html at its top (up to 4 MiB), " +
+                "one HTML file (2 MiB) or a PNG/JPEG/WebP. Give a daily window, or show it with widget.show. Same name updates it.",
             required = mapOf(
                 "name" to Parameter(JsonType.STRING, "Widget name: lowercase letters, digits, - or _, up to 32 characters."),
                 "path" to Parameter(JsonType.STRING, "File path on this VM, e.g. workspace/widgets/news.zip or workspace/widgets/weather.html."),

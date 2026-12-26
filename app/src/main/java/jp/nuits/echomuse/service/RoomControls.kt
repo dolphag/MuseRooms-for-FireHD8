@@ -186,7 +186,9 @@ object RoomControls {
         },
         Command(
             name = "scene.action",
-            description = "Play a saved one-shot action clip once, then the main loop comes back by itself. It never loops and there is nothing to stop; to repeat it, call again after it ends (the result says how long it runs). The state loops (connecting, listening, thinking, speaking, sleeping) play by themselves with the call state: do not call this for them. With a three.js scene, sends the name as a muse-action event instead.",
+            description = "Play a saved one-shot action clip once; the main loop then comes back by itself. It never loops and needs no stop; " +
+                "the result says how long it runs. Not for the state loops (listening, thinking, speaking...), which follow the call. " +
+                "With a three.js scene, sends a muse-action event instead.",
             required = mapOf("name" to Parameter(JsonType.STRING, "Action name.")),
         ) { params ->
             guard()
