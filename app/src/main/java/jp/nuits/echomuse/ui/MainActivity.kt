@@ -607,7 +607,9 @@ class MainActivity : Activity() {
     companion object {
         private const val SUSPENDED_TIP_MS = 5_000L
         /** How quickly the captions catch up with a new line (about 90% in 2.3 of these). */
-        private const val CAPTION_FOLLOW_TAU_MS = 120f
+        private const val CAPTION_FOLLOW_TAU_MS = 90f
+        /** Height of the soft fades at the top and bottom of the captions. */
+        private const val CAPTION_FADE_PX = 36
         private const val VOLUME_HUD_W = 300
         private const val VOLUME_HUD_MS = 1_600L
         private const val MUSE_IDLE_CLOSE_MS = 15 * 60_000L
@@ -1562,7 +1564,12 @@ class MainActivity : Activity() {
             letterSpacing = 0.02f
         }
         place(callHeaderText, 516, 414, 330, 32)
-        captionScrollView = ScrollView(context).apply {
+        // The fades are always on (not only when there is more to scroll), so a line coming in
+        // from below or leaving at the top is never cut by a hard edge.
+        captionScrollView = object : ScrollView(context) {
+            override fun getBottomFadingEdgeStrength() = 1f
+            override fun getTopFadingEdgeStrength() = if (scrollY > 0) 1f else 0f
+        }.apply {
             setPadding(0, 18, 0, 6)
             clipToPadding = false
             isVerticalScrollBarEnabled = false
@@ -1593,19 +1600,23 @@ class MainActivity : Activity() {
                 gravity = Gravity.START
             }
             addView(captionTextView, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            // Soft top and bottom edges: a new line fades in from below and old lines fade away
+            // at the top, never cut through the middle of the letters.
+            isVerticalFadingEdgeEnabled = true
+            setFadingEdgeLength(CAPTION_FADE_PX)
             // Like Siri: the newest words sit at the bottom and the conversation grows upward.
             // A blank space one card tall above the words lets even the first line sit at the
             // bottom by scrolling, so every new line moves up the same smooth way.
             addOnLayoutChangeListener { v, _, top, _, bottom, _, oldTop, _, oldBottom ->
                 val h = bottom - top
                 if (h != oldBottom - oldTop && captionTextView.paddingTop != h) {
-                    captionTextView.setPadding(0, h, 0, 0)
+                    captionTextView.setPadding(0, h, 0, CAPTION_FADE_PX)  // the last line rests above the fade
                     v.post { (v as ScrollView).scrollTo(0, captionBottom()) }
                 }
             }
         }
         // The card's full height for words now that the hang-up button sits beside Muse.
-        place(captionScrollView, GLASS_X + 24, 40, GLASS_W - 48, 330)  // 24 px in from both sides; ends above the hang-up button
+        place(captionScrollView, GLASS_X + 24, 40, GLASS_W - 48, 330 + CAPTION_FADE_PX)  // 24 px in from both sides; ends above the hang-up button
         jumpLatestBtn = TextView(context).apply {
             text = getString(R.string.call_jump_latest)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
