@@ -1,8 +1,8 @@
-# muse-gadget-android の写し
+# 同梱している muse-gadget-android
 
-`sdk/muse-gadget-android/` に、[nuitsjp/muse-gadget-android](https://github.com/nuitsjp/muse-gadget-android) の v0.2.0（commit ae3e6b4、MIT ライセンス）を写して使っています。本来は JitPack から読み込むものですが、直したいところがあったので写しました。
+`sdk/muse-gadget-android/` に、[nuitsjp/muse-gadget-android](https://github.com/nuitsjp/muse-gadget-android) の v0.2.0（commit ae3e6b4、MIT ライセンス）のソースを同梱しています。本来は JitPack から読み込むものですが、直したいところがあったので、ソースごとリポジトリに入れました。
 
-`settings.gradle.kts` の `includeBuild` で、JitPack の `com.github.nuitsjp.muse-gadget-android` の代わりにこの写しを使うようにしています。
+`settings.gradle.kts` の `includeBuild` で、JitPack の `com.github.nuitsjp.muse-gadget-android` の代わりに、同梱したソースからビルドしたものを使うようにしています。
 
 ## 手を入れたところ
 
@@ -24,7 +24,7 @@ v0.2.0 では、音声通話の中で届く `conversation.item.input_audio_trans
 
 ## 元に戻すには
 
-本家に字幕のイベントが入れば、写しをやめて JitPack から読み込む形に戻せます。
+本家に字幕のイベントが入れば、同梱をやめて JitPack から読み込む形に戻せます。
 
 1. `settings.gradle.kts` の `includeBuild` の部分を消す
 2. `sdk/` を消す
