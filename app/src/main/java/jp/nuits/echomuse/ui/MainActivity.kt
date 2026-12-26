@@ -2014,6 +2014,7 @@ class MainActivity : Activity() {
      * something to show (Muse thinking or speaking, captions, video) or the owner taps.
      */
     private var callEngaged = false
+    private var callTurned = false
 
     private fun renderState(st: EchoMuseUiState) {
         val stage = st.effectiveStage
@@ -2094,8 +2095,15 @@ class MainActivity : Activity() {
             CallPhase.SPEAKING -> "speaking"
         }
         room.sendState(phase)
-        if (phase != lastScenePhase) {
-            lastScenePhase = phase
+        // Opening the call keeps the loop that is already playing: switching to a listening clip
+        // that looks the same restarted Muse from its first frame. The state clips take over once
+        // Muse first thinks or speaks.
+        if (!callShown) callTurned = false
+        else if (phase == "thinking" || phase == "speaking") callTurned = true
+        val loopPhase = if (!callTurned && (phase == "connecting" || phase == "listening")) "idle" else phase
+        if (loopPhase != lastScenePhase) {
+            val phase = loopPhase
+            lastScenePhase = loopPhase
             // Muse may name the clips after its avatar variants (waking, working) instead.
             val alias = when (phase) { "connecting" -> "waking"; "thinking" -> "working"; else -> null }
             room.setStateLoop(if (phase == "idle") null

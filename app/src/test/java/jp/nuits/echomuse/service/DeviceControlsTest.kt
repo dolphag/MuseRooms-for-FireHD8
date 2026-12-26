@@ -58,6 +58,7 @@ class DeviceControlsTest {
             setOf(
                 "chat.create", "chat.list", "chat.switch", "chat.current",
                 "sound.play",
+                "echomuse.guide",
                 "echomuse.health",
                 "display.card",
                 "audio.set_volume",
@@ -79,6 +80,9 @@ class DeviceControlsTest {
                 "widget.hide",
                 "widget.list",
                 "widget.remove",
+                "notice.schedule",
+                "notice.list",
+                "notice.remove",
                 "display.open_muse",
                 "display.close_muse",
             ),

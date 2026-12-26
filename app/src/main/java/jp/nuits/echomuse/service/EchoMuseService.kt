@@ -411,7 +411,22 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
 - Supports `sound.play` to play an MP3 file stored on this VM (up to 512 KiB and 30 seconds).
 - Use `audio.set_volume` for media volume and `display.set_brightness` for system brightness. Both take an integer percent (0-100).
 - Use `media.play`, `media.pause`, `media.next`, `media.previous`, and `media.now_playing` for the active Android media player. Use pause for stop requests. These commands cannot launch a player.
-- On permission_required, explain the requested access and ask the user to allow it and return to Echo Muse. On permission_pending, wait for the user. Do not repeat the command or claim success. The device retries once on return and displays the result locally.""" + RoomControls.GUIDE + WidgetControls.GUIDE + SpaceControls.GUIDE
+- On permission_required, explain the requested access and ask the user to allow it and return to Echo Muse. On permission_pending, wait for the user. Do not repeat the command or claim success. The device retries once on return and displays the result locally.
+
+## More features
+Each has its own guide; read it with `echomuse.guide` before you first use the feature.
+- scene: your home on the standby screen, a video scene with clips (`display.set_scene`, `scene.*`).
+- widgets: small panels beside you on the screen (`widget.*`).
+- notices: a widget made fresh at the same time each day, like morning news (`notice.*`).
+- muse_web: muse.ai on the screen on request (`display.open_muse`)."""
+
+    /** The detailed guides behind the index in [deviceGuide], read with echomuse.guide. */
+    private val FEATURE_GUIDES = mapOf(
+        "scene" to RoomControls.GUIDE,
+        "widgets" to WidgetControls.GUIDE,
+        "notices" to NoticeControls.GUIDE,
+        "muse_web" to SpaceControls.GUIDE,
+    )
 
     fun initialize(context: Context) {
         val ctx = context.applicationContext
@@ -421,6 +436,7 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
                 EarconPlayer.loadClips(ctx)
                 RoomControls.load(ctx)
                 WidgetControls.load(ctx)
+                NoticeControls.load(ctx)
                 val dir = File(ctx.filesDir, "musegadget")
                 storeDir = dir
                 store = GadgetStateStore(dir)
@@ -1755,8 +1771,65 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
         ensureLinkLoop()
         ensureTokenRotationLoop()
         ensureAvatarSyncLoop()
+        ensureNoticeLoop()
         if (_state.value.hasMicPermission) {
             ensureAudioLoop()
+        }
+    }
+
+    private var noticeLoopJob: Job? = null
+
+    fun sendNoticeNow(n: NoticeControls.Notice) { scope.launch { sendNotice(n) } }
+
+    /** Checks twice a minute for scheduled notices that are due and sends them to Muse. */
+    private fun ensureNoticeLoop() {
+        if (noticeLoopJob?.isActive == true) return
+        noticeLoopJob = scope.launch {
+            while (isActive) {
+                if (state.value.isPaired) {
+                    for (n in NoticeControls.takeDue(java.time.LocalDateTime.now())) launch { sendNotice(n) }
+                }
+                delay(30_000L)
+            }
+        }
+    }
+
+    /**
+     * Sends a due notice to Muse in the device's own chat. A sleeping VM is woken for it (the one
+     * exception to never waking it), and the control link is given a few minutes to come up.
+     */
+    private suspend fun sendNotice(n: NoticeControls.Notice) {
+        val st = store ?: return
+        val pairing = st.loadPairing() ?: return
+        fun readyLink() = activeControlLink.get()?.takeIf { it.ownerKey == pairing.pairingId && it.session.isReadyAndOpen }
+        if (readyLink() == null) {
+            val sleeping = state.value.suspendedVmId
+            if (sleeping != null) {
+                Log.i(TAG, "Waking the VM for notice ${n.name}")
+                runCatching { st.wake(pairing, sleeping) }
+                restartLinkLoop(pairing.pairingId)
+            }
+        }
+        val until = SystemClock.elapsedRealtime() + 4 * 60_000L
+        var link = readyLink()
+        while (link == null && SystemClock.elapsedRealtime() < until) {
+            delay(3_000L)
+            link = readyLink()
+        }
+        if (link == null) {
+            Log.w(TAG, "Notice ${n.name} not sent: no link to Muse")
+            return
+        }
+        val chat = NoticeControls.chat()
+        try {
+            link.session.sendChat(NoticeControls.message(n), sessionId = chat)
+            Log.i(TAG, "Notice ${n.name} sent")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // A chat id the server no longer knows (or never made) is dropped; the next send makes a new one.
+            Log.w(TAG, "Notice ${n.name} not sent: ${e.javaClass.simpleName}: ${e.message}")
+            NoticeControls.resetChat()
         }
     }
 
@@ -2439,6 +2512,15 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
         return listOf(
             session.soundPlayCommand(player),
             Command(
+                name = "echomuse.guide",
+                description = "Read the detailed guide for one Echo Show feature: scene, widgets, notices or muse_web.",
+                required = mapOf("topic" to Parameter(JsonType.STRING, "scene, widgets, notices or muse_web.")),
+            ) { params ->
+                val topic = params.optString("topic", "").trim().lowercase()
+                val text = FEATURE_GUIDES[topic] ?: throw CommandFailure("invalid_params", "topic is one of ${FEATURE_GUIDES.keys.joinToString()}")
+                JSONObject().put("topic", topic).put("guide", text.trim())
+            },
+            Command(
                 name = "echomuse.health",
                 description = "Report muse-gadget-android sdk_version, uptime, JVM memory usage, and Hey Muse wake-word status on Echo Show 5.",
             ) { params -> invokeGuarded("echomuse.health", params) },
@@ -2462,6 +2544,8 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
         ) + chatCommands(session, ownerKey) + RoomControls.commands(session) {
             if (store?.matchesPairing(ownerKey) != true) throw CommandFailure("unpaired", "unpaired")
         } + WidgetControls.commands(session) {
+            if (store?.matchesPairing(ownerKey) != true) throw CommandFailure("unpaired", "unpaired")
+        } + NoticeControls.commands {
             if (store?.matchesPairing(ownerKey) != true) throw CommandFailure("unpaired", "unpaired")
         } + SpaceControls.commands {
             if (store?.matchesPairing(ownerKey) != true) throw CommandFailure("unpaired", "unpaired")
@@ -2887,6 +2971,12 @@ class AdminCommandReceiver : BroadcastReceiver() {
                 // adb check without Muse: --es name <widget> [--ei minutes N]; 0 minutes hides it.
                 resultData = WidgetControls.showLocally(intent.getStringExtra("name") ?: "", intent.getIntExtra("minutes", 10))
                 resultCode = if (resultData.startsWith("OK")) 0 else 1
+            }
+            "jp.nuits.echomuse.ACTION_SEND_NOTICE" -> {
+                // adb check without waiting for the time: --es name <notice>.
+                val n = NoticeControls.forTest(intent.getStringExtra("name") ?: "")
+                if (n == null) { resultData = "ERROR: no such notice"; resultCode = 1 }
+                else { EchoMuseRuntime.sendNoticeNow(n); resultData = "OK: sending ${n.name}"; resultCode = 0 }
             }
             "jp.nuits.echomuse.ACTION_OPEN_MUSE" -> {
                 // adb check without Muse: --es url <muse.ai path>, or --ez close true.

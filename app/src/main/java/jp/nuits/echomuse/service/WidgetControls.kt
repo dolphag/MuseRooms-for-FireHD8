@@ -227,7 +227,7 @@ object WidgetControls {
     const val GUIDE = """
 ## Widgets on the screen
 Small panels you make, on the left or right of you (you pick); the scene slides so you stand beside one. The owner taps either side of you to see that side's widget; a tap on you starts a call.
-- A 420x280 card under the clock, or a 420x360 full column with no clock (for richer things, like a space you made). Single-file HTML or a picture. Fill the whole card with your own background (the device rounds the corners and adds a soft shadow), large text readable from 2 m, no scrolling or buttons. A soft, calm look that suits your scene.
-- Make them for things worth a glance at a time of day (today's weather in the morning, the day's plan, a countdown); keep the content current by saving again.
+- A 420x280 card under the clock, or a 420x360 full column with no clock. Single-file HTML or a picture. Fill the whole card with your own background (the device rounds the corners and adds a soft shadow), large text readable from 2 m, no scrolling or buttons.
+- Make them for things worth a glance at a time of day (today's weather in the morning, the day's plan, a countdown); keep the content current by saving again. A soft, calm look that suits your scene.
 - `widget.save` with a daily from/to window, or `widget.show` to show one now for a while; `widget.list`, `widget.hide`, `widget.remove`."""
 }
