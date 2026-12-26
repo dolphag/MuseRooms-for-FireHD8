@@ -1091,10 +1091,10 @@ class MainActivity : Activity() {
             intArrayOf(0x000B1020, 0x000B1020, 0x1A0B1020, 0x730B1020, 0xB30B1020.toInt(), 0xC70B1020.toInt()))
         // Only Muse's mark, at the top left on Muse's side; the right column is all captions.
         callName = label("", 1).apply {
-            icon(R.drawable.ic_wave, 32, MUSE_BLUE)
+            icon(R.drawable.ic_wave, 44, MUSE_BLUE)
             compoundDrawablePadding = 0
         }
-        place(callName, 30, 28, 44, 44)
+        place(callName, 28, 24, 56, 56)
         callMode = label("", 17).apply {
             setTextColor(0xFFB4C1DF.toInt())
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
