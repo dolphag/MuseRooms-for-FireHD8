@@ -1362,9 +1362,12 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
                 restKeyMuted = EchoMuseRuntime.state.value.hardwareMicMuted
             } else if (event.action == KeyEvent.ACTION_UP && restKeyDown != 0L) {
                 val short = event.eventTime - restKeyDown < REST_PRESS_MS
+                android.util.Log.i("EchoMuseRest", "top button held ${event.eventTime - restKeyDown} ms (muted at press: $restKeyMuted)")
                 restKeyDown = 0L
-                // While muted, a short press is the hardware turning the mic back on.
+                // While muted, a short press only turns the light off; the mic stays cut until a long
+                // press, so say so where the button is.
                 if (short && !restKeyMuted) toggleRest()
+                else if (short) flashMicHint()
             }
             return true
         }

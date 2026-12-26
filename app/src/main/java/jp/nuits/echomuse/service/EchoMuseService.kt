@@ -464,6 +464,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
     }
 
     private var lastNetworkKick = 0L
+    private var micLogAt = 0L
 
     /**
      * When Wi-Fi comes (back), connect at once instead of waiting out the link loop's
@@ -2787,20 +2788,19 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                         val nowElapsed = SystemClock.elapsedRealtime()
                         if (AndroidMic24kCapture.isPureDigitalSilence(frameShorts, readTotal)) {
                             zeroFrames = (zeroFrames + 1).coerceAtMost(1000)
+                            if (zeroFrames == 15) Log.i(TAG, "Mic went silent (gate=${MicGate.muted(nowElapsed)})")
                         } else {
+                            if (zeroFrames >= 15) Log.i(TAG, "Mic has sound again (gate=${MicGate.muted(nowElapsed)})")
                             zeroFrames = 0
                         }
-                        // The device's own mute switch says it directly where it can be read; otherwise
-                        // the hardware privacy gate shows as pure-zero samples (15 frames is 0.6 s).
-                        val gate = MicGate.muted(nowElapsed)
-                        val hwMuted = gate ?: (zeroFrames >= 15)
-                        if (gate == false && _state.value.hardwareMicMuted && !isCallActive) {
-                            // Unmuted: the open recording can go on handing out silence, so open it afresh.
-                            _state.update { it.copy(hardwareMicMuted = false) }
-                            Log.i(TAG, "Mic unmuted; reopening the recording")
-                            restartAudioLoop()
-                            continue
+                        if (nowElapsed - micLogAt > 60_000L) {
+                            micLogAt = nowElapsed
+                            Log.i(TAG, "Mic level rms=${AndroidMic24kCapture.shortRms(frameShorts, readTotal)} zeroFrames=$zeroFrames gate=${MicGate.muted(nowElapsed)}")
                         }
+                        // Only a long press really switches the mic. A short press while muted turns the
+                        // light (and the switch's state file) off but leaves the mic cut, so it counts as
+                        // muted when either the switch says so or the samples are pure zero (0.6 s).
+                        val hwMuted = MicGate.muted(nowElapsed) == true || zeroFrames >= 15
 
                         val callActive = isCallActive
                         if (callActive) {
@@ -2901,7 +2901,9 @@ internal object MicGate {
     fun muted(now: Long): Boolean? {
         if (now - checkedAt < 300L) return last
         checkedAt = now
-        last = runCatching { file.readText().trim() == "1" }.getOrNull()
+        val next = runCatching { file.readText().trim() == "1" }.getOrNull()
+        if (next != last && last != null) android.util.Log.i("EchoMuse", "Mic switch state now ${if (next == true) "muted" else "on"}")
+        last = next
         return last
     }
 }
