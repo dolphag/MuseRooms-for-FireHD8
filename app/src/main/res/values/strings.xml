@@ -108,7 +108,7 @@
     <string name="settings_mode_voice">Voice</string>
     <string name="settings_mode_video">Video</string>
     <string name="settings_row_wake">Start a conversation with \"Hey Muse\"</string>
-    <string name="settings_row_sensitivity">Hey Muse sensitivity</string>
+    <string name="settings_row_sensitivity">Voice response sensitivity</string>
     <string name="settings_sensitivity_low">Low</string>
     <string name="settings_sensitivity_default">Normal</string>
     <string name="settings_sensitivity_high">High</string>

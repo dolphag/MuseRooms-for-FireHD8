@@ -107,7 +107,7 @@
     <string name="settings_mode_voice">音声</string>
     <string name="settings_mode_video">映像</string>
     <string name="settings_row_wake">「Hey Muse」で会話を開始</string>
-    <string name="settings_row_sensitivity">Hey Muse の感度</string>
+    <string name="settings_row_sensitivity">音声反応の感度</string>
     <string name="settings_sensitivity_low">低</string>
     <string name="settings_sensitivity_default">標準</string>
     <string name="settings_sensitivity_high">高</string>

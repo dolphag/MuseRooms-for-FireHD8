@@ -29,6 +29,58 @@ class RoomView(context: Context) : FrameLayout(context) {
         const val CHARACTER_HALF = 170f
         /** Blend when a clip starts or ends: short enough that two poses never show at once. */
         const val CLIP_SWAP_MS = 140L
+        /** How often the watchdog checks that the clip is still moving. */
+        const val WATCH_MS = 3_000L
+        const val TAG = "EchoMuseRoom"
+    }
+
+    private var lastPos = -1
+    private var stuckTicks = 0
+    private var freezeSince = 0L
+
+    // Sometimes the decoder stops handing out frames without an error and Muse stands still.
+    // Every few seconds, check that playback moves on; if it has not for two checks, start it again.
+    private val watchdog = object : Runnable {
+        override fun run() {
+            postDelayed(this, WATCH_MS)
+            if (!active) { lastPos = -1; stuckTicks = 0; return }
+            val now = android.os.SystemClock.uptimeMillis()
+            if (freeze.visibility == View.VISIBLE) {
+                if (freezeSince == 0L) freezeSince = now
+                else if (now - freezeSince > 6_000L && player != null) {
+                    android.util.Log.w(TAG, "Held frame stayed up; letting the clip show")
+                    releaseFreeze(CLIP_SWAP_MS)
+                }
+            } else freezeSince = 0L
+            val p = player
+            if (p == null) {
+                if (wantsPlayer()) { android.util.Log.w(TAG, "No player while a clip should play; starting it"); refresh() }
+                lastPos = -1; stuckTicks = 0; return
+            }
+            val pos = runCatching { if (p.isPlaying) p.currentPosition else -2 }.getOrDefault(-2)
+            if (pos == -2 || pos == lastPos) stuckTicks++ else stuckTicks = 0
+            lastPos = pos
+            if (stuckTicks >= 2) {
+                android.util.Log.w(TAG, "Clip stopped moving at ${pos}ms (${playerFile?.name}); restarting it")
+                stuckTicks = 0; lastPos = -1
+                stopPlayer()
+                refresh()
+            }
+        }
+    }
+
+    private fun wantsPlayer(): Boolean =
+        action != null || (scene != null && (stateLoop != null || sceneIsVideo)) || (scene == null && idleClip != null)
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        removeCallbacks(watchdog)
+        postDelayed(watchdog, WATCH_MS)
+    }
+
+    override fun onDetachedFromWindow() {
+        removeCallbacks(watchdog)
+        super.onDetachedFromWindow()
     }
 
     // Not opaque: a scene moved over shows the room's edge colour behind it, not black.
@@ -467,8 +519,9 @@ class RoomView(context: Context) : FrameLayout(context) {
                     if (!sceneIsVideo) releaseFreeze(CLIP_SWAP_MS)
                 }
             }
-            mp.setOnErrorListener { p, _, _ ->
+            mp.setOnErrorListener { p, what, extra ->
                 if (p === player) {
+                    android.util.Log.w(TAG, "Clip error $what/$extra (${file.name}); retrying")
                     action = null
                     stopPlayer()
                     releaseFreeze()
