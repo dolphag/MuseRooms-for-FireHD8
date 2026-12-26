@@ -90,7 +90,7 @@ object RoomControls {
     fun commands(session: LinkSession, guard: () -> Unit): List<Command> = listOf(
         Command(
             name = "display.set_scene",
-            description = "Show a scene you made on this VM on the Echo Show standby screen (panel 960x480; scenes are 1920x480 panoramas that pan): " +
+            description = "Show a scene you made on this VM on the Echo Show standby screen (panel 960x480; scenes are 1440x480 panoramas that pan): " +
                 "a picture, a seamless looping video, or a single-file three.js HTML page.",
             required = mapOf(
                 "path" to Parameter(JsonType.STRING,
@@ -174,10 +174,10 @@ object RoomControls {
         return path
     }
 
-    /** Scenes and clips are 1920x480 panoramas (4:1), so they can pan; a little rounding is allowed. */
+    /** Scenes and clips are 1440x480 panoramas (3:1), so they can pan; a little rounding is allowed. */
     private fun checkWide(w: Int, h: Int) {
-        if (kotlin.math.abs(w.toFloat() / h - 4f) > 0.04f) {
-            throw CommandFailure("wrong_size", "This is ${w}x$h. Scenes and clips must be 1920x480 (4:1): remake it as a wide panorama, see scene.brief")
+        if (kotlin.math.abs(w.toFloat() / h - 3f) > 0.03f) {
+            throw CommandFailure("wrong_size", "This is ${w}x$h. Scenes and clips must be 1440x480 (3:1): remake it as a wide panorama, see scene.brief")
         }
     }
 
@@ -332,15 +332,15 @@ Standby shows a scene you make, full screen, with a clock and (in calls) caption
     const val BRIEF = """Make your home for the Echo Show standby screen.
 
 Screen
-- The panel is 960x480. Every scene and clip is exactly 1920x480 (4:1), twice the panel's width; other sizes are refused.
+- The panel is 960x480. Every scene and clip is exactly 1440x480 (3:1), one and a half times the panel's width; other sizes are refused.
 - One wide panorama: you in the centre, and the room and background continue seamlessly to the left and right, the same room, floor, walls and light all the way across, with no borders, blank areas or repeated copies. The panel shows the middle 960 px; the owner drags sideways to look around, and the view moves over to make room for widgets.
 - The middle 960 px must look complete on its own: you whole, with a comfortable margin. Give both sides something gentle to see (a window, a shelf, a plant).
 
-Where things go (x, y in the 1920x480 panorama; the panel shows a 960 px slice of it)
-- Stand at the centre, x 960, within about x 790-1130 and fully in frame top to bottom.
-- Home screen (shows x 480-1440): the clock covers x 510-810, y 10-130; two buttons cover x 1270-1410, y 20-90.
-- With a widget (shows x 290-1250, you appear right of centre): the clock covers x 320-620, y 10-130, the 360x270 card covers x 320-680, y 186-456, and the buttons x 1080-1220, y 20-90. Keep that area calm and open (floor, wall, a low piece of furniture) so you and the card sit side by side.
-- In a call (shows x 720-1680, you appear on the left): captions cover x 1204-1640, the full height, over a dark shade.
+Where things go (x, y in the 1440x480 panorama; the panel shows a 960 px slice of it)
+- Stand at the centre, x 720, within about x 550-890 and fully in frame top to bottom.
+- Home screen (shows x 240-1200): the clock covers x 270-570, y 10-130; two buttons cover x 1030-1170, y 20-90.
+- With a widget (shows x 50-1010, you appear right of centre): the clock covers x 80-380, y 10-130, the 360x270 card covers x 80-440, y 186-456, and the buttons x 840-980, y 20-90. Keep that area calm and open (floor, wall, a low piece of furniture) so you and the card sit side by side.
+- In a call (shows x 480-1440, you appear on the left): captions cover x 964-1400, the full height, over a dark shade.
 - Keep your face and anything important out of these areas; the room itself may run behind them. The device lays a small clock at top left and, during calls, captions over the scene.
 - No text, buttons or captions in the scene: a tap anywhere starts a call.
 
@@ -350,16 +350,16 @@ Look
 - Quality comes first; ignore any earlier request to keep things low-poly or light.
 
 Form: video made with your video generation
-- A seamless looping H.264 MP4, exactly 1920x480, about 5-10 seconds, of you relaxing in the room. Show it with display.set_scene.
-- With the same camera, room and 1920x480 size, make short clips and save each with scene.add_action:
+- A seamless looping H.264 MP4, exactly 1440x480, about 5-10 seconds, of you relaxing in the room. Show it with display.set_scene.
+- With the same camera, room and 1440x480 size, make short clips and save each with scene.add_action:
   - connecting (or waking), listening, thinking (or working), speaking: seamless loops the device plays automatically during calls, in that state.
   - come (you walk up close), jump, wave, or any name you like: one-shot clips that start and end like the main loop; play them with scene.action when asked or to react.
 - Make every clip begin and end on a pose that matches the main loop, so switching is seamless.
 
 Other forms
-- A 1920x480 picture works too. A single-file three.js HTML page also works (it receives window events muse-state with detail.phase and muse-action with detail.name), but the device GPU is weak, so prefer video.
+- A 1440x480 picture works too. A single-file three.js HTML page also works (it receives window events muse-state with detail.phase and muse-action with detail.name), but the device GPU is weak, so prefer video.
 
 Finish
-- Check a full 1920x480 frame and its middle 960x480 before showing; fix what you are not happy with.
+- Check a full 1440x480 frame and its middle 960x480 before showing; fix what you are not happy with.
 - Remake the scene and clips when your look changes."""
 }

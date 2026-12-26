@@ -94,7 +94,7 @@ class RoomView(context: Context) : FrameLayout(context) {
     // and a sideways drag looks around a scene wider than the panel.
     override fun onInterceptTouchEvent(ev: android.view.MotionEvent) = true
 
-    /** Width over height of what fills the panel; scenes are 4:1 panoramas, so they pan. */
+    /** Width over height of what fills the panel; scenes are 3:1 panoramas, so they pan. */
     private var contentAspect = 2f
     /** Sideways offset of the scene in px; positive shows more of its left side. */
     private var pan = 0f
