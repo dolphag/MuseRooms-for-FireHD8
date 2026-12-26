@@ -21,7 +21,7 @@ data class Widget(
     val name: String, val file: File, val html: Boolean, val from: LocalTime?, val to: LocalTime?, val stamp: Long,
     /** On the right of Muse, with the clock; else on the left. */
     val right: Boolean = false,
-    /** The whole side column (420x420) in place of the clock, else a card under it. */
+    /** The whole side column (420x360, under the Muse mark) in place of the clock, else a card under it. */
     val full: Boolean = false,
 ) {
     /** Whether the daily window holds [now]; a window may run past midnight. */
@@ -40,7 +40,7 @@ data class Widget(
 object WidgetControls {
     const val WIDTH = 420
     const val HEIGHT = 280
-    const val FULL_HEIGHT = 420
+    const val FULL_HEIGHT = 360
     private const val MAX_HTML = 2 * 1024 * 1024
     private const val MAX_IMAGE = 4 * 1024 * 1024
     private const val MAX_WIDGETS = 12
@@ -124,7 +124,7 @@ object WidgetControls {
                 "from" to Parameter(JsonType.STRING, "Daily start time, HH:MM (device local time)."),
                 "to" to Parameter(JsonType.STRING, "Daily end time, HH:MM; may be past midnight."),
                 "side" to Parameter(JsonType.STRING, "left (default) or right of you; the clock moves to the same side."),
-                "size" to Parameter(JsonType.STRING, "card (default, 420x280 under the clock) or full (420x420, the whole side column; the clock is hidden)."),
+                "size" to Parameter(JsonType.STRING, "card (default, 420x280 under the clock) or full (420x360, the whole side column under the Muse mark; the clock is hidden)."),
             ),
             timeoutMs = 120_000L,
         ) { params ->
@@ -228,7 +228,7 @@ object WidgetControls {
     const val GUIDE = """
 ## Widgets on the screen
 Small panels you make, on the left or right of you (you pick); the scene slides so you stand beside one. The owner taps either side of you to see that side's widget; a tap on you starts a call.
-- A 420x280 card under the clock, or a 420x420 full column with no clock (for richer things, like a space you made). Single-file HTML or a picture. Fill the whole card with your own background (the device rounds the corners and adds a soft shadow), large text readable from 2 m, no scrolling or buttons. A soft, calm look that suits your scene.
+- A 420x280 card under the clock, or a 420x360 full column with no clock (for richer things, like a space you made). Single-file HTML or a picture. Fill the whole card with your own background (the device rounds the corners and adds a soft shadow), large text readable from 2 m, no scrolling or buttons. A soft, calm look that suits your scene.
 - Make them for things worth a glance at a time of day (today's weather in the morning, the day's plan, a countdown); keep the content current by saving again.
 - `widget.save` with a daily from/to window, or `widget.show` to show one now for a while; `widget.list`, `widget.hide`, `widget.remove`."""
 }

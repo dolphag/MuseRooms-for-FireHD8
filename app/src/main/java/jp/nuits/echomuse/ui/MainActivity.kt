@@ -332,6 +332,48 @@ class MainActivity : Activity() {
     private lateinit var settingsOverlay: FrameLayout
     private lateinit var musePanel: MuseWebPanel
     private lateinit var callGlass: FrameLayout
+    private lateinit var museMark: ImageView
+    private var markState = ""
+    private var markPulse: android.animation.ValueAnimator? = null
+
+    /**
+     * Online: Muse blue. Offline or reconnecting: faint white, breathing slowly while it
+     * tries. Suspended: faint white, still. Hidden in setup and over muse.ai.
+     */
+    private fun updateMuseMark(st: EchoMuseUiState, shown: Boolean) {
+        museMark.visibility = if (shown) View.VISIBLE else View.GONE
+        val state = when {
+            st.suspendedVmId != null -> "suspended"
+            st.linkConnected -> "online"
+            else -> "offline"
+        }
+        if (state == markState) return
+        markState = state
+        markPulse?.cancel()
+        markPulse = null
+        museMark.animate().cancel()
+        when (state) {
+            "online" -> {
+                museMark.drawable.setTint(MUSE_BLUE)
+                museMark.animate().alpha(1f).setDuration(600L).start()
+            }
+            "suspended" -> {
+                museMark.drawable.setTint(Color.WHITE)
+                museMark.animate().alpha(0.4f).setDuration(600L).start()
+            }
+            else -> {
+                museMark.drawable.setTint(Color.WHITE)
+                markPulse = android.animation.ValueAnimator.ofFloat(0.22f, 0.6f).apply {
+                    duration = 1600L
+                    repeatMode = android.animation.ValueAnimator.REVERSE
+                    repeatCount = android.animation.ValueAnimator.INFINITE
+                    interpolator = android.view.animation.AccelerateDecelerateInterpolator()
+                    addUpdateListener { museMark.alpha = it.animatedValue as Float }
+                    start()
+                }
+            }
+        }
+    }
     private lateinit var callGlassImage: ImageView
     private lateinit var widgetCard: FrameLayout
     private var widgetWeb: android.webkit.WebView? = null
@@ -372,27 +414,34 @@ class MainActivity : Activity() {
         pinnedNoticeView.gravity = lead or Gravity.TOP
         chatLabel.gravity = trail or Gravity.CENTER_VERTICAL
         micState.gravity = trail or Gravity.CENTER_VERTICAL
+        // The Muse mark always holds the top left, so on the left the clock starts after it.
+        val inset = if (right) 0 else MARK_ROOM
         if (compact) {
             clockTextView.setTextSize(TypedValue.COMPLEX_UNIT_PX, 60f)
-            clockTextView.at(30, 16, 300, 70)
+            clockTextView.at(30 + inset, 16, 300, 70)
             dateTextView.setTextSize(TypedValue.COMPLEX_UNIT_PX, 19f)
-            dateTextView.at(34, 84, 300, 28)
-            pinnedNoticeView.at(34, 116, 360, 50)
+            dateTextView.at(34 + inset, 84, 300, 28)
+            pinnedNoticeView.at(34 + inset, 116, 360, 50)
             talk.at(34, 170, 400, 56)
         } else {
             clockTextView.setTextSize(TypedValue.COMPLEX_UNIT_PX, 128f)
-            clockTextView.at(40, 22, 520, 140)
+            clockTextView.at(40 + inset, 22, 520, 140)
             dateTextView.setTextSize(TypedValue.COMPLEX_UNIT_PX, 26f)
-            dateTextView.at(48, 158, 500, 40)
-            pinnedNoticeView.at(48, 204, 520, 56)
+            dateTextView.at(48 + inset, 158, 500, 40)
+            pinnedNoticeView.at(48 + inset, 204, 520, 56)
             talk.at(48, 262, 440, 64)
         }
         chatLabel.at(470, 28, 250, 54)
         micState.at(600, 82, 320, 40)
         standbyNightBtn.at(800, 28, 54, 54)
         standbyGear.at(866, 28, 54, 54)
+        if (right) {
+            // Mirrored, the buttons sit just after the Muse mark instead of on top of it.
+            (standbyGear.layoutParams as FrameLayout.LayoutParams).leftMargin = 30 + MARK_ROOM
+            (standbyNightBtn.layoutParams as FrameLayout.LayoutParams).leftMargin = 96 + MARK_ROOM
+        }
         // A full-column widget takes the clock's place.
-        if (full) widgetCard.at(30, 30, WidgetControls.WIDTH, WidgetControls.FULL_HEIGHT)
+        if (full) widgetCard.at(30, 90, WidgetControls.WIDTH, WidgetControls.FULL_HEIGHT)
         else widgetCard.at(30, 170, WidgetControls.WIDTH, WidgetControls.HEIGHT)
         val clockShown = if (full) View.INVISIBLE else View.VISIBLE
         clockTextView.visibility = clockShown
@@ -518,6 +567,8 @@ class MainActivity : Activity() {
         private const val SIDE_LOOK_MS = 60_000L
         /** How far Muse moves left in a voice call, clear of the captions on the right. */
         private const val CALL_SHIFT_PX = 230f
+        /** Room the Muse mark takes at the top left of the home screen. */
+        private const val MARK_ROOM = 62
         /** The frosted card behind the conversation, on the right half. */
         private const val GLASS_X = 492
         private const val GLASS_Y = 22
@@ -794,6 +845,13 @@ class MainActivity : Activity() {
         rootFrame.addView(suspendedPanel, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         musePanel = MuseWebPanel(this) { SpaceControls.close() }.apply { visibility = View.GONE }
         rootFrame.addView(musePanel, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        // Muse's mark, top left on every screen; its colour tells online, offline or suspended.
+        museMark = ImageView(this).apply {
+            setImageDrawable(getDrawable(R.drawable.ic_wave)!!.mutate())
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(6, 6, 6, 6)
+        }
+        rootFrame.addView(museMark, FrameLayout.LayoutParams(56, 56).apply { leftMargin = 28; topMargin = 24 })
         rootFrame.addView(settingsOverlay, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         rootFrame.addView(perimeterView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         rootFrame.addView(dimScrimView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
@@ -869,19 +927,9 @@ class MainActivity : Activity() {
             renderSettings(EchoMuseRuntime.state.value)
             settingsOverlay.visibility = View.VISIBLE
         }, 866, 24, 54, 54)
-        // A calm status page: a faint white Muse mark, one clear line, then the details in quieter type.
-        place(ImageView(context).apply {
-            setImageDrawable(getDrawable(R.drawable.ic_wave)!!.mutate().apply { setTint(Color.WHITE) })
-            alpha = 0.42f
-            scaleType = ImageView.ScaleType.FIT_CENTER
-        }, 452, 84, 56, 56)
-        place(label(getString(R.string.suspended_title), 34, true).apply { letterSpacing = 0.01f }, 0, 158, 960, 50)
-        place(label(getString(R.string.suspended_subtitle), 20).apply { alpha = 0.72f }, 0, 214, 960, 32)
-        place(label("muse.ai", 30, true).apply {
-            background = roundedBg(0x1FFFFFFF, 30f, 0x33FFFFFF, 1)
-            letterSpacing = 0.02f
-        }, 370, 272, 220, 60)
-        place(label(getString(R.string.suspended_footer), 16).apply { alpha = 0.5f }, 0, 398, 960, 28)
+        // A calm status page: one clear line and a short hint; the mark at top left shows the state.
+        place(label(getString(R.string.suspended_title), 34, true).apply { letterSpacing = 0.01f }, 0, 186, 960, 50)
+        place(label(getString(R.string.suspended_hint), 20).apply { alpha = 0.65f }, 0, 244, 960, 32)
     }
 
     // The room (RoomView) sits behind this; standby only adds the clock and a few quiet controls.
@@ -1143,10 +1191,7 @@ class MainActivity : Activity() {
         }
         place(callGlass, GLASS_X, GLASS_Y, GLASS_W, GLASS_H)
         // Only Muse's mark, at the top left on Muse's side; the right column is all captions.
-        callName = label("", 1).apply {
-            icon(R.drawable.ic_wave, 44, MUSE_BLUE)
-            compoundDrawablePadding = 0
-        }
+        callName = label("", 1).apply { visibility = View.GONE }
         place(callName, 28, 24, 56, 56)
         callMode = label("", 17).apply {
             setTextColor(0xFFB4C1DF.toInt())
@@ -1658,6 +1703,7 @@ class MainActivity : Activity() {
         // muse.ai covers everything but the call edge; the room pauses underneath.
         val museShown = musePanel.isOpen && roomShown
         musePanel.fadeTo(museShown, ms = 360L)
+        updateMuseMark(st, stage != ScreenStage.SETUP && !museShown)
         room.setActive(resumed && roomShown && !liveCall && !museShown)
         room.setCall(callShown)
         // The panorama slides so Muse stands clear of what is on screen: left of the captions
@@ -1749,7 +1795,8 @@ class MainActivity : Activity() {
             standbyNightBtn.icon(if (st.nightDimEnabled) R.drawable.ic_sun else R.drawable.ic_moon, 26, chromeInkColor)
             standbyNightBtn.contentDescription = if (st.nightDimEnabled) getString(R.string.cd_normal_brightness) else getString(R.string.cd_night_mode)
         }
-        pinnedNoticeView.text = st.pinnedNotice.ifEmpty { if (!st.linkConnected) st.linkStatusText else "" }
+        // Connection state shows on the Muse mark, so the notice line is only for real notices.
+        pinnedNoticeView.text = st.pinnedNotice
         applyClockStyle(room.hasScene || widgetShown != null, chromeRight)
     }
 

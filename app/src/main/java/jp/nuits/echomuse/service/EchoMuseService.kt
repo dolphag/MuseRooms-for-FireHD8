@@ -853,6 +853,8 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
                 )
             }
             "suspended" -> _state.update { it.copy(suspendedVmId = "preview") }
+            // For a look at the offline mark; the next link event or a restart puts the real state back.
+            "offline" -> _state.update { it.copy(linkConnected = false) }
             "unsuspended" -> _state.update { if (it.suspendedVmId == "preview") it.copy(suspendedVmId = null) else it }
             "speaking-long" -> _state.update {
                 it.copy(

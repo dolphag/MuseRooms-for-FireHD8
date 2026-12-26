@@ -378,9 +378,9 @@ How the screen works
 Where things go (x, y in the 1440x480 panorama)
 - You: centre x 720, within x 550-890, head within x 620-820, fully in frame top to bottom.
 - Balance: leave clear headroom above you, at least 50 px (y 0-50 empty above your head and ears), and a little floor below your feet. You fill about 65-75% of the height (310-360 px tall). Your head and ears must never touch or cross the top edge.
-- Home (shows x 240-1200): clock x 270-570, y 10-130; buttons x 1030-1170, y 20-90.
-- Left widget (shows x 10-970): clock x 40-340, y 10-130, with a 420x280 card at x 40-460, y 170-450; or a 420x420 full panel at x 40-460, y 30-450 with no clock. Buttons x 800-940, y 20-90.
-- Right widget (shows x 470-1430): the same mirrored: card x 980-1400, y 170-450, clock x 1100-1400, y 10-130, or full panel x 980-1400, y 30-450. Buttons x 500-640, y 20-90.
+- Home (shows x 240-1200): Muse mark x 268-324, y 24-80; clock x 332-632, y 10-130; buttons x 1030-1170, y 20-90.
+- Left widget (shows x 10-970): mark x 38-94 and clock x 102-402, y 10-130, with a 420x280 card at x 40-460, y 170-450; or a 420x360 full panel at x 40-460, y 90-450 with no clock. Buttons x 800-940, y 20-90.
+- Right widget (shows x 470-1430): the same mirrored: card x 980-1400, y 170-450, clock x 1100-1400, y 10-130, or full panel x 980-1400, y 90-450. Buttons x 500-640, y 20-90.
 - Call (shows x 470-1430): the conversation sits on a frosted card at x 962-1408, y 22-458, where a right widget would be.
 - Keep your face and anything important out of these areas; the room itself runs on behind them, so keep the floor and walls there calm and open.
 
