@@ -411,7 +411,6 @@ class MainActivity : Activity() {
     }
 
     private var darkInk = false
-    private var callIconDark: Boolean? = null
     private var inkAnim: android.animation.ValueAnimator? = null
 
     /**
@@ -420,18 +419,7 @@ class MainActivity : Activity() {
      * lock screen. Re-read every few seconds, with a margin so it does not flicker.
      */
     private fun updateChromeInk() {
-        if (callEngaged) {
-            // In a call the mark at top left sits on the scene: dark on a bright scene, else white.
-            if (System.currentTimeMillis() / 1000 % 3 == 0L || callIconDark == null) {
-                val dark = (room.cornerLuma() ?: 0f) > 0.56f
-                if (dark != callIconDark) {
-                    callIconDark = dark
-                    callName.compoundDrawables[0]?.setTint(if (dark) 0xFF262A33.toInt() else Color.WHITE)
-                }
-            }
-            return
-        }
-        callIconDark = null
+        if (callEngaged) return
         if (compactClock != true || standbyContainer.visibility != View.VISIBLE) return
         if (System.currentTimeMillis() / 1000 % 3 != 0L) return
         val luma = room.cornerLuma() ?: return setChromeInk(dark = false)
@@ -528,6 +516,8 @@ class MainActivity : Activity() {
         private const val SIDE_LOOK_MS = 60_000L
         /** How far Muse moves left in a voice call, clear of the captions on the right. */
         private const val CALL_SHIFT_PX = 200f
+        /** Muse's brand blue, as on muse.ai; it reads on bright and dark scenes alike. */
+        private const val MUSE_BLUE = 0xFF1A6EF0.toInt()
         private val TIME_FMT = DateTimeFormatter.ofPattern("HH:mm")
         private const val REQ_PERMISSIONS = 2001
         private val AUTO_DIM_CHOICES = listOf(5, 10, 30, 60)
@@ -1101,8 +1091,7 @@ class MainActivity : Activity() {
             intArrayOf(0x000B1020, 0x000B1020, 0x1A0B1020, 0x730B1020, 0xB30B1020.toInt(), 0xC70B1020.toInt()))
         // Only Muse's mark, at the top left on Muse's side; the right column is all captions.
         callName = label("", 1).apply {
-            alpha = 0.85f
-            icon(R.drawable.ic_wave, 30, mint)
+            icon(R.drawable.ic_wave, 32, MUSE_BLUE)
             compoundDrawablePadding = 0
         }
         place(callName, 30, 28, 44, 44)
@@ -1227,18 +1216,17 @@ class MainActivity : Activity() {
         place(bargeInBtn, 510, 386, 170, 60)
         // Hang up: a round red button with only the handset, as on a phone.
         val hangup = TextView(context).apply {
-            // Quiet until needed: a glass disc with a hint of red, not a solid red button.
+            // Clearly the way out without shouting: a clean coral red, slightly translucent.
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(0x38FF453A)
-                setStroke(1, 0x4DFF6B60)
+                setColor(0xD9F2555A.toInt())
             }
             contentDescription = getString(R.string.call_hangup)
-            val handset = getDrawable(R.drawable.ic_phone)!!.mutate().apply { setTint(0xFFFF8A80.toInt()) }
-            foreground = android.graphics.drawable.InsetDrawable(handset, 15)
+            val handset = getDrawable(R.drawable.ic_phone)!!.mutate().apply { setTint(Color.WHITE) }
+            foreground = android.graphics.drawable.InsetDrawable(handset, 16)
             setOnClickListener { EchoMuseRuntime.hangupCall() }
         }
-        place(hangup, 874, 390, 56, 56)
+        place(hangup, 870, 386, 60, 60)
     }
 
     private fun buildSetupLayout() = FrameLayout(this).apply {
