@@ -606,7 +606,8 @@ class MainActivity : Activity() {
 
     companion object {
         private const val SUSPENDED_TIP_MS = 5_000L
-        private const val CAPTION_GLIDE_MS = 420L
+        /** How quickly the captions catch up with a new line (about 90% in 2.3 of these). */
+        private const val CAPTION_FOLLOW_TAU_MS = 120f
         private const val VOLUME_HUD_W = 300
         private const val VOLUME_HUD_MS = 1_600L
         private const val MUSE_IDLE_CLOSE_MS = 15 * 60_000L
@@ -1575,7 +1576,6 @@ class MainActivity : Activity() {
                 when (ev.actionMasked) {
                     MotionEvent.ACTION_DOWN -> downY = ev.y
                     MotionEvent.ACTION_MOVE -> if (kotlin.math.abs(ev.y - downY) > slop) {
-                        captionGlide?.cancel()
                         userScrolledUp = true
                         jumpLatestBtn.visibility = View.VISIBLE
                         scheduleAutoScrollResume()
@@ -1590,11 +1590,19 @@ class MainActivity : Activity() {
                 letterSpacing = 0.01f
                 setTextColor(0xFFFFFFFF.toInt())
                 setShadowLayer(12f, 0f, 1f, 0x40000000)
-                // Like Siri: the newest words sit at the bottom and the conversation grows upward.
-                gravity = Gravity.BOTTOM or Gravity.START
+                gravity = Gravity.START
             }
-            isFillViewport = true
             addView(captionTextView, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            // Like Siri: the newest words sit at the bottom and the conversation grows upward.
+            // A blank space one card tall above the words lets even the first line sit at the
+            // bottom by scrolling, so every new line moves up the same smooth way.
+            addOnLayoutChangeListener { v, _, top, _, bottom, _, oldTop, _, oldBottom ->
+                val h = bottom - top
+                if (h != oldBottom - oldTop && captionTextView.paddingTop != h) {
+                    captionTextView.setPadding(0, h, 0, 0)
+                    v.post { (v as ScrollView).scrollTo(0, captionBottom()) }
+                }
+            }
         }
         // The card's full height for words now that the hang-up button sits beside Muse.
         place(captionScrollView, GLASS_X + 24, 40, GLASS_W - 48, 330)  // 24 px in from both sides; ends above the hang-up button
@@ -1892,23 +1900,45 @@ class MainActivity : Activity() {
         }
     }
 
-    private var captionGlide: android.animation.ValueAnimator? = null
-    private val captionEase = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
+    private var followLastMs = 0L
 
-    /** Slides the captions up to the newest line, so each new line rises into place. */
-    private fun glideToLatest() {
-        val child = captionScrollView.getChildAt(0) ?: return
-        val bottom = (child.height + captionScrollView.paddingTop + captionScrollView.paddingBottom -
-            captionScrollView.height).coerceAtLeast(0)
-        val from = captionScrollView.scrollY
-        if (bottom == from) return
-        captionGlide?.cancel()
-        captionGlide = android.animation.ValueAnimator.ofInt(from, bottom).apply {
-            duration = CAPTION_GLIDE_MS
-            interpolator = captionEase
-            addUpdateListener { captionScrollView.scrollTo(0, it.animatedValue as Int) }
-            start()
+    /**
+     * Eases the captions toward their newest line, frame by frame. Words arrive in many small
+     * pieces; restarting an animation for each one moved the text in jerky steps, while this
+     * follower simply keeps going toward the latest end and settles there.
+     */
+    private val captionFollow = object : Runnable {
+        override fun run() {
+            if (userScrolledUp) return
+            val target = captionBottom()
+            val y = captionScrollView.scrollY
+            val d = target - y
+            if (kotlin.math.abs(d) <= 1) {
+                captionScrollView.scrollTo(0, target)
+                followLastMs = 0L
+                return
+            }
+            val now = SystemClock.uptimeMillis()
+            val dt = if (followLastMs == 0L) 16L else (now - followLastMs).coerceIn(1L, 64L)
+            followLastMs = now
+            val k = 1f - kotlin.math.exp(-dt / CAPTION_FOLLOW_TAU_MS)
+            var step = (d * k).toInt()
+            if (step == 0) step = if (d > 0) 1 else -1
+            captionScrollView.scrollTo(0, y + step)
+            captionScrollView.postOnAnimation(this)
         }
+    }
+
+    private fun captionBottom(): Int {
+        val child = captionScrollView.getChildAt(0) ?: return 0
+        return (child.height + captionScrollView.paddingTop + captionScrollView.paddingBottom -
+            captionScrollView.height).coerceAtLeast(0)
+    }
+
+    private fun glideToLatest() {
+        captionScrollView.removeCallbacks(captionFollow)
+        followLastMs = 0L
+        captionScrollView.postOnAnimation(captionFollow)
     }
 
     private fun scheduleAutoScrollResume() {

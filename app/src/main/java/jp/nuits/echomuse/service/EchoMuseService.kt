@@ -841,8 +841,28 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
         restartLinkLoop()
     }
 
+    private var previewStream: Job? = null
+
     fun applyUiPreview(mode: String) {
+        previewStream?.cancel()
         when (mode) {
+            "streaming" -> {
+                // Words arrive a few characters at a time, as in a real reply, to check the captions move.
+                val user = "${USER_LINE}今日の予定を教えて\n\n"
+                val reply = "おはようございます。今日の東京は晴れで、最高気温は14度です。10時から設計レビュー、" +
+                    "午後は資料の見直しがあります。夕方から少し冷えるので、上着があると安心です。" +
+                    "ほかに確かめたいことはありますか？"
+                _state.update { it.copy(callPhase = CallPhase.SPEAKING, transcriptText = user) }
+                previewStream = scope.launch {
+                    var i = 0
+                    while (i < reply.length) {
+                        i = (i + 3).coerceAtMost(reply.length)
+                        val text = user + reply.substring(0, i)
+                        _state.update { it.copy(transcriptText = text) }
+                        delay(90L)
+                    }
+                }
+            }
             "standby" -> {
                 hangupCall("ui_preview")
                 _state.update {

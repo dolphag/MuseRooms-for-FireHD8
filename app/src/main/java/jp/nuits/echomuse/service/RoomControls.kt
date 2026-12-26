@@ -43,6 +43,8 @@ object RoomControls {
     private const val MAX_HTML = 8 * 1024 * 1024
     private const val MAX_ACTIONS = 16
     private const val FREE_MARGIN = 32L * 1024 * 1024
+    /** Below this average change between frames a clip counts as a still picture. */
+    private const val STILL_DIFF = 0.4
     private val IMAGE_EXT = setOf("png", "jpg", "jpeg", "webp")
     private val VIDEO_EXT = setOf("mp4", "m4v", "webm", "3gp")
     private val HTML_EXT = setOf("html", "htm")
@@ -235,6 +237,7 @@ object RoomControls {
             val h = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()
             if (w == null || h == null) throw CommandFailure("not_video", "The file has no playable video track")
             checkWide(w, h)
+            checkMoves(r)
             return JSONObject().put("width", w).put("height", h)
         } catch (e: CommandFailure) {
             file.delete(); throw e
@@ -243,6 +246,35 @@ object RoomControls {
         } finally {
             r.release()
         }
+    }
+
+    /**
+     * Refuses a still picture saved as a video: compares small frames from a fifth, half and
+     * four fifths of the way through. A clip that never moves looks frozen on the screen.
+     */
+    private fun checkMoves(r: MediaMetadataRetriever) {
+        val ms = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: return
+        if (ms < 500) return
+        val frames = listOf(0.2, 0.5, 0.8).mapNotNull { f ->
+            r.getScaledFrameAtTime((ms * 1000 * f).toLong(), MediaMetadataRetriever.OPTION_CLOSEST, 96, 32)?.let { b ->
+                IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height); b.recycle() }
+            }
+        }
+        if (frames.size < 2) return
+        val most = frames.zipWithNext { a, b -> meanLumaDiff(a, b) }.maxOrNull() ?: return
+        if (most < STILL_DIFF) throw CommandFailure("still",
+            "This video does not move: it is a still picture. Make a clip where you really move (see scene.brief)")
+    }
+
+    /** Average brightness difference of two same-size frames, 0-255. */
+    internal fun meanLumaDiff(a: IntArray, b: IntArray): Double {
+        if (a.isEmpty() || a.size != b.size) return 255.0
+        var sum = 0L
+        for (i in a.indices) {
+            fun luma(c: Int) = (((c shr 16) and 0xFF) * 77 + ((c shr 8) and 0xFF) * 150 + (c and 0xFF) * 29) shr 8
+            sum += kotlin.math.abs(luma(a[i]) - luma(b[i]))
+        }
+        return sum.toDouble() / a.size
     }
 
     private suspend fun addAction(session: LinkSession, rawName: String, raw: String, guard: () -> Unit): JSONObject {
@@ -439,6 +471,7 @@ Form: video made with your video generation
   - sleeping: a calm seamless loop of you asleep in the room, dimmer light. The device plays it while your VM is suspended, so make it now; you cannot run then.
   - walk, jump, wave, shopping, or any name you like: one-shot clips, inserted into the main loop. Each plays once, then the main loop comes back; they do not need to loop. Play them with scene.action when asked or to react.
 - When you walk or move about, the camera follows you: the room slides past behind you while you stay in the centre (x 720) at the same size. Never walk off-centre, toward the camera or out of frame. For example, walk a few steps to the left (the room slides right), turn, and walk back, so by the last frame the room is back where the main loop shows it.
+- Every clip really moves (breathing, blinking, small gestures at least); a still picture saved as a video is refused.
 - Make every clip, loops included, begin and end on the main loop's own pose: the first and last frames look like a frame of the main loop (same place, size and pose, nothing extra in your hands). Bring props in and put them away inside the clip. The device switches with almost no blend, so a clip that starts in another pose shows a jump.
 
 Day and night
