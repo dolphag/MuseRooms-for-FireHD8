@@ -96,9 +96,24 @@ object RoomControls {
 
     /** A saved clip by name, e.g. the "listening" loop for the call state. */
     fun actionFile(name: String): File? {
-        val files = dir?.let { File(it, "actions") }?.listFiles()?.filterNot { it.name.startsWith(".") } ?: return null
+        val files = actionFiles() ?: return null
         if (isNight()) files.firstOrNull { it.nameWithoutExtension == "$name-night" }?.let { return it }
         return files.firstOrNull { it.nameWithoutExtension == name }
+    }
+
+    @Volatile private var actionCache: Pair<Long, List<File>>? = null
+
+    /**
+     * The saved clips, listed again only when the folder changes (its time moves on every save,
+     * rename or delete): the screen asks on every render during a call.
+     */
+    private fun actionFiles(): List<File>? {
+        val d = dir?.let { File(it, "actions") } ?: return null
+        val stamp = d.lastModified()
+        actionCache?.let { (at, files) -> if (at == stamp && stamp != 0L) return files }
+        val files = d.listFiles()?.filterNot { it.name.startsWith(".") } ?: return null
+        actionCache = stamp to files
+        return files
     }
 
     /** Plays a saved action from an adb broadcast, for checking the screen without Muse. */
