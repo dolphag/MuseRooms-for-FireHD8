@@ -116,7 +116,7 @@
     <string name="settings_row_token">SDKトークン</string>
     <string name="settings_action_change">変更</string>
     <string name="settings_action_system_settings">Android の設定</string>
-    <string name="settings_row_auto_dim">自動で夜間モード</string>
+    <string name="settings_row_auto_dim">自動で休む</string>
     <string name="settings_minutes">%1$d分</string>
     <string name="settings_chat_load_error">読み込みエラー</string>
     <string name="settings_token_registered">登録済み</string>

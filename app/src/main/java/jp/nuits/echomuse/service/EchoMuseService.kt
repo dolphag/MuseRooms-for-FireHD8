@@ -149,8 +149,10 @@ data class EchoMuseUiState(
     val wakeSensitivity: WakeSensitivity = WakeSensitivity.DEFAULT,
     val wakeListeningActive: Boolean = false,
     val hardwareMicMuted: Boolean = false,
-    /** Resting from the top button: the screen sleeps and the wake word is not heard. */
+    /** Resting: the screen sleeps, with Muse's sleeping clip. */
     val resting: Boolean = false,
+    /** Resting after idle time still hears the wake word; resting from the top button does not. */
+    val restListens: Boolean = false,
     val micRms: Int = 0,
     val lastWakeScore: Float = 0f,
     val callPhase: CallPhase = CallPhase.IDLE,
@@ -646,9 +648,10 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         }
     }
 
-    fun setResting(on: Boolean) {
-        if (_state.value.resting == on) return
-        _state.update { it.copy(resting = on) }
+    fun setResting(on: Boolean, listens: Boolean = false) {
+        val cur = _state.value
+        if (cur.resting == on && (!on || cur.restListens == listens)) return
+        _state.update { it.copy(resting = on, restListens = on && listens) }
         detectorResetRequested.set(true)
     }
 
@@ -2821,7 +2824,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                             curState.suspendedVmId == null &&
                             curState.isPaired &&
                             curState.effectiveStage == ScreenStage.STANDBY &&
-                            !curState.resting &&
+                            !(curState.resting && !curState.restListens) &&
                             !hwMuted
 
                         var woke = false
