@@ -38,9 +38,9 @@ object VoiceLevel {
 
     /** Passes PCM through to [sink], noting each chunk's loudness on the way. */
     class Tap(private val sink: VoicePcmSink) : VoicePcmSink by sink {
-        override fun writePcm(pcm: ByteArray): Int {
+        override fun write(pcm: ByteArray): Int {
             val ahead = runCatching { sink.queuedBytes }.getOrDefault(0)
-            val queued = sink.writePcm(pcm)
+            val queued = sink.write(pcm)
             var sum = 0.0
             var n = 0
             var i = 0
@@ -55,9 +55,9 @@ object VoiceLevel {
             return queued
         }
 
-        override fun flushPcm(): Int {
+        override fun flush(): Int {
             clear()
-            return sink.flushPcm()
+            return sink.flush()
         }
     }
 }

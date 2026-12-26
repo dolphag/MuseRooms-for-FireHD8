@@ -4,7 +4,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
-import jp.nuits.muse.protocol.RealtimeVoiceCall
+import jp.nuits.muse.protocol.VoiceCall
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.Executors
@@ -15,7 +15,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 object EarconPlayer {
-    private const val SAMPLE_RATE = RealtimeVoiceCall.SAMPLE_RATE
+    private const val SAMPLE_RATE = VoiceCall.SAMPLE_RATE
 
     /** Playback volume of the res/raw earcon clips (0.0 to 1.0); the clips are mastered loud. */
     private const val CLIP_VOLUME = 0.4f

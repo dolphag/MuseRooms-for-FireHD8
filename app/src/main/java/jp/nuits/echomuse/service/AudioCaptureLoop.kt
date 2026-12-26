@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import jp.nuits.muse.audio.AndroidMic24kCapture
-import jp.nuits.muse.protocol.RealtimeVoiceCall
+import jp.nuits.muse.protocol.VoiceCall
 import jp.nuits.muse.wakeword.PreRollFrameBuffer
 import jp.nuits.muse.wakeword.WakeWordBacklogException
 import jp.nuits.muse.wakeword.WakeWordDetector
@@ -99,9 +99,9 @@ internal class AudioCaptureLoop(
                     detector = WakeWordDetector(sensitivity)
                     record = AndroidMic24kCapture()
 
-                    val frameShorts = ShortArray(RealtimeVoiceCall.FRAME_SAMPLES)
+                    val frameShorts = ShortArray(VoiceCall.FRAME_SAMPLES)
                     var silentSamples = 0
-                    val muteSamples = RealtimeVoiceCall.SAMPLE_RATE * 600 / 1000
+                    val muteSamples = VoiceCall.SAMPLE_RATE * 600 / 1000
                     var micLogAt = 0L
                     var detectorGeneration = wakeCalls.generation
 
@@ -159,7 +159,7 @@ internal class AudioCaptureLoop(
                             val readTotal = pcmBytes.size / 2
                             ByteBuffer.wrap(pcmBytes).order(ByteOrder.LITTLE_ENDIAN)
                                 .asShortBuffer().get(frameShorts, 0, readTotal)
-                            woke = detector.feed24k(frameShorts, readTotal)
+                            woke = detector.feed(frameShorts, readTotal)
                         }
 
                         val cur = _state.value

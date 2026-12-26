@@ -69,14 +69,14 @@ import jp.nuits.muse.protocol.MuseVmEntry
 import jp.nuits.muse.protocol.EndCallResult
 import jp.nuits.muse.protocol.RealtimeCall
 import jp.nuits.muse.protocol.Parameter
-import jp.nuits.muse.protocol.RealtimeVoiceCall
+import jp.nuits.muse.protocol.VoiceCall
 import jp.nuits.muse.protocol.SavedPairing
 import jp.nuits.muse.protocol.ServerHosts
 import jp.nuits.muse.protocol.ServiceEvent
 import jp.nuits.muse.protocol.ServicePolicy
 import jp.nuits.muse.protocol.WaitReason
 import jp.nuits.muse.protocol.sendEndCall
-import jp.nuits.muse.rtc.RealtimeVideoCall
+import jp.nuits.muse.rtc.VideoCall
 import jp.nuits.muse.video.AndroidH264SurfaceDecoder
 import jp.nuits.muse.wakeword.PreRollFrameBuffer
 import jp.nuits.muse.wakeword.WakeSensitivity
@@ -425,7 +425,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
     fun attachVideoSurface(surface: Surface?) {
         h264Decoder.attachSurface(surface)
         if (surface != null) {
-            (currentCall as? RealtimeVideoCall)?.requestKeyframe()
+            (currentCall as? VideoCall)?.requestKeyframe()
         }
     }
 
@@ -1153,7 +1153,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                         check(chats?.vmId == session.vmId) { "Call aborted because chat destination Muse changed" }
                     }
                     val call: RealtimeCall = if (useVideoCall) {
-                        RealtimeVideoCall(
+                        VideoCall(
                             session = session,
                             deviceId = pairing.nodeId,
                             videoSink = h264Decoder,
@@ -1165,7 +1165,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                             onEvent = events::onVideo,
                         )
                     } else {
-                        RealtimeVoiceCall(
+                        VoiceCall(
                             session = session,
                             deviceId = pairing.nodeId,
                             threadId = destination,

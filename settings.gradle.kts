@@ -22,7 +22,7 @@ rootProject.name = "echo-muse"
 // The Muse gadget SDK comes from JitPack (version in gradle/libs.versions.toml).
 // To build against a local checkout instead, for example while changing the SDK, put
 //   museGadgetSdkDir=../muse-gadget-android
-// in local.properties, or pass -PmuseGadgetSdkDir=<path>. See docs/sdk.md.
+// in local.properties, or pass -PmuseGadgetSdkDir=<path>. See docs/ja/sdk.md.
 val localProperties = java.util.Properties().apply {
     file("local.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
 }
