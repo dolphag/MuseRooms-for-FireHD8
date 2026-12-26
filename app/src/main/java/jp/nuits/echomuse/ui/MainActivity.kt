@@ -699,6 +699,7 @@ class MainActivity : Activity() {
                 driftChrome()
                 updateChromeInk()
                 updateWidget()
+                updateCallWidget(callEngaged && EchoMuseRuntime.state.value.let { it.effectiveStage == ScreenStage.CALL && !it.videoCallEnabled })
                 if (System.currentTimeMillis() / 1000 % 30 == 0L) RoomControls.refreshTime()
                 if (callEngaged) refreshGlass()
                 // Wake on the next whole second, so the clock never runs late and the % checks hit.
@@ -1284,30 +1285,61 @@ class MainActivity : Activity() {
         }
     }
 
-    @android.annotation.SuppressLint("SetJavaScriptEnabled")
     private fun loadWidget(w: Widget) {
-        if (w.html) {
-            val web = widgetWeb ?: android.webkit.WebView(this).also { v ->
-                v.setBackgroundColor(Color.TRANSPARENT)
-                v.isVerticalScrollBarEnabled = false
-                v.isHorizontalScrollBarEnabled = false
-                v.settings.javaScriptEnabled = true
-                v.settings.domStorageEnabled = true
-                v.settings.allowFileAccess = false
-                v.settings.allowContentAccess = false
-                v.webViewClient = object : android.webkit.WebViewClient() {
-                    override fun shouldOverrideUrlLoading(view: android.webkit.WebView, req: android.webkit.WebResourceRequest) = true
-                }
-                widgetCard.addView(v, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-                widgetWeb = v
+        widgetWeb = bindWidget(widgetCard, widgetImage, widgetWeb, w)
+    }
+
+    /** Shows [w] in [card]: HTML in a WebView made on first use (returned), a picture in [image]. */
+    @android.annotation.SuppressLint("SetJavaScriptEnabled")
+    private fun bindWidget(card: FrameLayout, image: ImageView, existing: android.webkit.WebView?, w: Widget): android.webkit.WebView? {
+        if (!w.html) {
+            existing?.let { it.loadUrl("about:blank"); it.visibility = View.GONE }
+            image.setImageBitmap(runCatching { BitmapFactory.decodeFile(w.file.absolutePath) }.getOrNull())
+            return existing
+        }
+        val web = existing ?: android.webkit.WebView(this).also { v ->
+            v.setBackgroundColor(Color.TRANSPARENT)
+            v.isVerticalScrollBarEnabled = false
+            v.isHorizontalScrollBarEnabled = false
+            v.settings.javaScriptEnabled = true
+            v.settings.domStorageEnabled = true
+            v.settings.allowFileAccess = false
+            v.settings.allowContentAccess = false
+            v.webViewClient = object : android.webkit.WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: android.webkit.WebView, req: android.webkit.WebResourceRequest) = true
             }
-            val html = runCatching { w.file.readText() }.getOrDefault("")
-            web.loadDataWithBaseURL("https://widget.local/", html, "text/html", "utf-8", null)
-            web.visibility = View.VISIBLE
-            widgetImage.setImageDrawable(null)
+            card.addView(v, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        }
+        val html = runCatching { w.file.readText() }.getOrDefault("")
+        web.loadDataWithBaseURL("https://widget.local/", html, "text/html", "utf-8", null)
+        web.visibility = View.VISIBLE
+        image.setImageDrawable(null)
+        return web
+    }
+
+    // In a call, a widget Muse shows takes the left pane, the twin of the conversation card.
+    private lateinit var callWidget: FrameLayout
+    private lateinit var callWidgetImage: ImageView
+    private var callWidgetWeb: android.webkit.WebView? = null
+    private var callWidgetShown: Widget? = null
+
+    private fun updateCallWidget(inCall: Boolean) {
+        val due = if (inCall) WidgetControls.current(System.currentTimeMillis(), java.time.LocalTime.now()) else null
+        val same = due?.name == callWidgetShown?.name && due?.stamp == callWidgetShown?.stamp
+        if (same) return
+        callWidgetShown = due
+        if (due != null) {
+            callWidgetWeb = bindWidget(callWidget, callWidgetImage, callWidgetWeb, due)
+            callWidget.fadeTo(true, ms = 520L)
         } else {
-            widgetWeb?.let { it.loadUrl("about:blank"); it.visibility = View.GONE }
-            widgetImage.setImageBitmap(runCatching { BitmapFactory.decodeFile(w.file.absolutePath) }.getOrNull())
+            callWidget.fadeTo(false, ms = 360L)
+            callWidget.postDelayed({
+                if (callWidgetShown == null) {
+                    callWidgetWeb?.let { callWidget.removeView(it); it.destroy() }
+                    callWidgetWeb = null
+                    callWidgetImage.setImageDrawable(null)
+                }
+            }, 420L)
         }
     }
 
@@ -1398,6 +1430,17 @@ class MainActivity : Activity() {
             }, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         }
         place(callGlass, GLASS_X, GLASS_Y, GLASS_W, GLASS_H)
+        callWidget = FrameLayout(context).apply {
+            visibility = View.GONE
+            clipToOutline = true
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) = outline.setRoundRect(0, 0, view.width, view.height, 30f)
+            }
+        }
+        callWidgetImage = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+        callWidget.addView(callWidgetImage, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        // The mirror of the conversation card about the centre line.
+        place(callWidget, 960 - GLASS_X - GLASS_W, GLASS_Y, GLASS_W, GLASS_H)
         // Only Muse's mark, at the top left on Muse's side; the right column is all captions.
         callName = label("", 1).apply { visibility = View.GONE }
         place(callName, 28, 24, 56, 56)
@@ -1936,6 +1979,7 @@ class MainActivity : Activity() {
         suspendedPanel.fadeTo(showSuspended)
         standbyContainer.fadeTo(homeLook && !showSuspended, rise = 12f)
         callContainer.fadeTo(callShown, ms = 520L)
+        updateCallWidget(callShown && !st.videoCallEnabled)
         setupContainer.fadeTo(stage == ScreenStage.SETUP)
 
         ensureStillBitmapLoaded(st.avatarAssets)
