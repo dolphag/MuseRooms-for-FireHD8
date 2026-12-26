@@ -428,6 +428,17 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         "muse_web" to SpaceControls.GUIDE,
     )
 
+    /** The note display.card pinned, kept per owner so a restart or reboot does not drop it. */
+    private fun pinnedPrefs() = appContext?.getSharedPreferences("pinned_notice", Context.MODE_PRIVATE)
+
+    private fun savedPinned(ownerKey: String?): String =
+        ownerKey?.takeIf { it.isNotEmpty() }?.let { pinnedPrefs()?.getString(it, null) } ?: ""
+
+    private fun savePinned(ownerKey: String, text: String) {
+        if (ownerKey.isEmpty()) return
+        pinnedPrefs()?.edit()?.apply { if (text.isEmpty()) remove(ownerKey) else putString(ownerKey, text) }?.apply()
+    }
+
     fun initialize(context: Context) {
         val ctx = context.applicationContext
         synchronized(this) {
@@ -567,7 +578,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                 } else {
                     prev.avatarAssets
                 },
-                pinnedNotice = if (sameOwner) prev.pinnedNotice else "",
+                pinnedNotice = if (sameOwner) prev.pinnedNotice else savedPinned(ownerKey),
                 transcriptText = if (sameOwner) prev.transcriptText else "",
                 linkStatusText = if (pairing == null) {
                     s(R.string.status_unpaired, "Unpaired")
@@ -933,6 +944,8 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                     micRms = 1100,
                 )
             }
+            "pinned" -> _state.update { it.copy(pinnedNotice = "📰 朝のニュース 12/27(日) 晴れ 7℃/-3℃。朝は冷え込みます。年末の交通情報と、今日の主な出来事をまとめました。") }
+            "unpin" -> _state.update { it.copy(pinnedNotice = savedPinned(it.pairedOwnerKey)) }
             "countdown" -> _state.update {
                 it.copy(callPhase = CallPhase.LISTENING, transcriptText = "", micRms = 0, hangupSeconds = 5)
             }
@@ -2119,7 +2132,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                     } else {
                         diskAvatar
                     },
-                    pinnedNotice = if (sameOwner) prev.pinnedNotice else "",
+                    pinnedNotice = if (sameOwner) prev.pinnedNotice else savedPinned(ownerKey),
                     transcriptText = if (sameOwner) prev.transcriptText else "",
                     errorSeverity = ErrorSeverity.NONE,
                     errorMessage = "",
@@ -2536,7 +2549,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
             ) { params -> invokeGuarded("echomuse.health", params) },
             Command(
                 name = "display.card",
-                description = "Show or clear a short text note on the Echo Show 5 ambient standby display.",
+                description = "Pin or clear a short text note on the Echo Show 5 home screen. It shows as a memo card at the front of the left widget stack until cleared. For richer or daily content (news, weather), make a widget and a notice instead (echomuse.guide topics widgets, notices).",
                 required = mapOf(
                     "text" to Parameter(JsonType.STRING, "Note text to pin on screen, or empty string to clear."),
                 ),
@@ -2663,6 +2676,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                         prev.copy(pinnedNotice = text)
                     }
                 }
+                if (accepted) savePinned(_state.value.pairedOwnerKey, text)
                 if (!accepted) {
                     throw CommandFailure("unpaired", "unpaired")
                 } else {

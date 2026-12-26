@@ -482,7 +482,7 @@ class MainActivity : Activity() {
             clockTextView.at(30 + inset, 16, 300, 70)
             dateTextView.setTextSize(TypedValue.COMPLEX_UNIT_PX, 19f)
             dateTextView.at(34 + inset, 84, 300, 28)
-            pinnedNoticeView.at(34 + inset, 116, 360, 50)
+            // In the widget column, right above where a card widget's top edge sits.
         } else {
             clockTextView.setTextSize(TypedValue.COMPLEX_UNIT_PX, 128f)
             clockTextView.at(40 + inset, 22, 520, 140)
@@ -506,7 +506,8 @@ class MainActivity : Activity() {
         val clockShown = if (chromeFull || talkLook) View.INVISIBLE else View.VISIBLE
         clockTextView.visibility = clockShown
         dateTextView.visibility = clockShown
-        pinnedNoticeView.visibility = clockShown
+        // The pinned note shows as the memo card in the widget stack instead.
+        pinnedNoticeView.visibility = View.GONE
     }
 
     /** Moves the chrome to the other side with a quick fade out and back in. */
@@ -629,6 +630,19 @@ class MainActivity : Activity() {
         private const val WIDGET_SHIFT_PX = 230f
         /** How long a side the owner tapped stays in view untouched. */
         private const val SIDE_LOOK_MS = 60_000L
+        private const val MEMO_NAME = "memo"
+        private val MEMO_PAGE = """<!doctype html><meta charset="utf-8">
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden}
+body{background:rgba(20,28,48,.5);color:#fff;font-family:sans-serif;text-shadow:0 1px 3px rgba(0,0,0,.4);
+  display:flex;align-items:center;box-sizing:border-box;padding:22px 26px}
+#t{font-size:30px;line-height:1.45;word-break:break-word}
+</style>
+<div id="t">{{TEXT}}</div>
+<script>
+var t=document.getElementById('t'),s=30;
+while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=s+'px';}
+</script>"""
         /** How long a call waits before opening the card, for an end word to close it first. */
         private const val ENGAGE_DELAY_MS = 800L
         /** How far Muse moves left in a voice call: to the middle of the left pane (x 22-470). */
@@ -928,7 +942,7 @@ class MainActivity : Activity() {
             // Elsewhere (a call, muse.ai) the scene springs back to where it rests.
             if (st.effectiveStage != ScreenStage.STANDBY || musePanel.isOpen) listOf(room.restShift)
             else buildList {
-                if (WidgetControls.stack(false).isNotEmpty()) add(WIDGET_SHIFT_PX)
+                if (stackFor(false).isNotEmpty()) add(WIDGET_SHIFT_PX)
                 add(0f)
                 add(-CALL_SHIFT_PX) // the talk card, where a call's captions go
             }
@@ -1174,8 +1188,9 @@ class MainActivity : Activity() {
             soften()
         }
         place(dateTextView, 48, 158, 500, 40)
-        pinnedNoticeView = label("", 19).apply {
+        pinnedNoticeView = label("", 20).apply {
             gravity = Gravity.START or Gravity.TOP
+            setLineSpacing(0f, 1.1f)
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
             soften()
@@ -1281,11 +1296,11 @@ class MainActivity : Activity() {
         val base = when {
             !home -> null
             centreLook || talkLook -> null
-            sideLook != null -> WidgetControls.forSide(sideLook == true, nowMs, now)
-            else -> WidgetControls.current(nowMs, now)
+            sideLook != null -> WidgetControls.forSide(sideLook == true, nowMs, now) ?: memoWidget().takeIf { sideLook == false }
+            else -> WidgetControls.current(nowMs, now) ?: memoWidget()
         }
         if (stackPick != null && SystemClock.elapsedRealtime() - lastInteractionMs > SIDE_LOOK_MS) stackPick = null
-        val due = base?.let { b -> stackPick?.let { p -> WidgetControls.stack(b.right).firstOrNull { it.name == p } } ?: b }
+        val due = base?.let { b -> stackPick?.let { p -> stackFor(b.right).firstOrNull { it.name == p } } ?: b }
         val same = due?.name == widgetShown?.name && due?.stamp == widgetShown?.stamp
         if (!same) {
             widgetShown = due
@@ -1295,12 +1310,36 @@ class MainActivity : Activity() {
         if (due != null) moveChrome(due.right, due.full) else if (!widgetCardShown) moveChrome(false, false)
         showWidgetCard(due != null)
         updateStackDots(due)
+        applyClockVisibility()
+    }
+
+    /** One side's stack; on the left the memo card (display.card's note) comes first. */
+    private fun stackFor(right: Boolean): List<Widget> =
+        if (right) WidgetControls.stack(true) else listOfNotNull(memoWidget()) + WidgetControls.stack(false)
+
+    private var memoText = ""
+    private var memoCache: Widget? = null
+
+    /**
+     * The note Muse pinned with display.card, as a card in the widget stack: a small page
+     * written to the cache, in the widgets' translucent style, its text shrunk to fit.
+     */
+    private fun memoWidget(): Widget? {
+        val text = EchoMuseRuntime.state.value.pinnedNotice.trim()
+        if (text.isEmpty()) { memoText = ""; memoCache = null; return null }
+        if (text == memoText && memoCache != null) return memoCache
+        val esc = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>")
+        val f = java.io.File(cacheDir, "memo-widget.html")
+        f.writeText(MEMO_PAGE.replace("{{TEXT}}", esc))
+        memoText = text
+        memoCache = Widget(MEMO_NAME, f, html = true, from = null, to = null, stamp = text.hashCode().toLong())
+        return memoCache
     }
 
     /** Flips the shown widget to the next (1) or previous (-1) one on its side, with a short slide. */
     private fun flipStack(dir: Int) {
         val cur = widgetShown ?: return
-        val list = WidgetControls.stack(cur.right)
+        val list = stackFor(cur.right)
         if (list.size < 2) return
         val i = list.indexOfFirst { it.name == cur.name }.coerceAtLeast(0)
         val next = list[(i + dir + list.size) % list.size]
@@ -1319,7 +1358,7 @@ class MainActivity : Activity() {
 
     /** Small dots beside the card, one per widget on its side, when there is more than one. */
     private fun updateStackDots(shown: Widget?) {
-        val list = shown?.let { WidgetControls.stack(it.right) } ?: emptyList()
+        val list = shown?.let { stackFor(it.right) } ?: emptyList()
         if (list.size < 2) { stackDots.visibility = View.GONE; return }
         val lp = widgetCard.layoutParams as FrameLayout.LayoutParams
         (stackDots.layoutParams as FrameLayout.LayoutParams).apply {
@@ -1451,7 +1490,7 @@ class MainActivity : Activity() {
         }
         sideLook = when {
             sideLook == right -> null // a second tap on the same side brings the view back
-            WidgetControls.forSide(right, System.currentTimeMillis(), java.time.LocalTime.now()) != null -> right
+            (WidgetControls.forSide(right, System.currentTimeMillis(), java.time.LocalTime.now()) ?: memoWidget().takeIf { !right }) != null -> right
             else -> sideLook
         }
         if (sideLook != null) centreLook = false
@@ -1591,8 +1630,8 @@ class MainActivity : Activity() {
 
     private fun updateCallWidget(inCall: Boolean) {
         // The one flipped to in the stack, if any, so a call does not jump back to another widget.
-        val due = if (!inCall) null else WidgetControls.current(System.currentTimeMillis(), java.time.LocalTime.now())
-            ?.let { b -> stackPick?.let { p -> WidgetControls.stack(b.right).firstOrNull { it.name == p } } ?: b }
+        val due = if (!inCall) null else (WidgetControls.current(System.currentTimeMillis(), java.time.LocalTime.now()) ?: memoWidget())
+            ?.let { b -> stackPick?.let { p -> stackFor(b.right).firstOrNull { it.name == p } } ?: b }
         val same = due?.name == callWidgetShown?.name && due?.stamp == callWidgetShown?.stamp
         if (same) return
         if ((due != null) != (callWidgetShown != null)) setCallWidgetLayout(due != null)
