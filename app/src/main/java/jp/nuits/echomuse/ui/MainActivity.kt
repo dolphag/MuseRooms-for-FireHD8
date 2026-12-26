@@ -331,6 +331,9 @@ class MainActivity : Activity() {
     private lateinit var suspendedTitle: TextView
     private lateinit var suspendedHint: TextView
     private var sleepLook = false
+    private lateinit var suspendedTip: LinearLayout
+    // The tip: the whole screen greys over and the words fade in, then it all fades away.
+    private val hideSuspendedTip = Runnable { suspendedTip.animate().alpha(0f).setDuration(700L).start() }
     private lateinit var callContainer: FrameLayout
     private lateinit var setupContainer: FrameLayout
     private lateinit var settingsOverlay: FrameLayout
@@ -342,7 +345,7 @@ class MainActivity : Activity() {
 
     /**
      * Online: Muse blue. Offline or reconnecting: faint white, breathing slowly while it
-     * tries. Suspended: faint white, still. Hidden in setup and over muse.ai.
+     * tries. Suspended: solid white, still. Hidden in setup and over muse.ai.
      */
     private fun updateMuseMark(st: EchoMuseUiState, shown: Boolean) {
         museMark.visibility = if (shown) View.VISIBLE else View.GONE
@@ -358,15 +361,15 @@ class MainActivity : Activity() {
         museMark.animate().cancel()
         when (state) {
             "online" -> {
-                museMark.drawable.setTint(MUSE_BLUE)
+                museMark.setImageBitmap(markBitmap(MUSE_BLUE, false))
                 museMark.animate().alpha(1f).setDuration(600L).start()
             }
             "suspended" -> {
-                museMark.drawable.setTint(Color.WHITE)
-                museMark.animate().alpha(0.4f).setDuration(600L).start()
+                museMark.setImageBitmap(markBitmap(Color.WHITE, true))
+                museMark.animate().alpha(1f).setDuration(600L).start()
             }
             else -> {
-                museMark.drawable.setTint(Color.WHITE)
+                museMark.setImageBitmap(markBitmap(Color.WHITE, true))
                 markPulse = android.animation.ValueAnimator.ofFloat(0.22f, 0.6f).apply {
                     duration = 1600L
                     repeatMode = android.animation.ValueAnimator.REVERSE
@@ -377,6 +380,31 @@ class MainActivity : Activity() {
                 }
             }
         }
+    }
+
+    /** The mark in one colour, 56 px with room around it; white gets a soft shadow so it reads on light rooms. */
+    private fun markBitmap(color: Int, shadow: Boolean): Bitmap {
+        val inner = Bitmap.createBitmap(44, 44, Bitmap.Config.ARGB_8888)
+        getDrawable(R.drawable.ic_wave)!!.mutate().apply {
+            setTint(color)
+            setBounds(0, 0, 44, 44)
+            draw(Canvas(inner))
+        }
+        val out = Bitmap.createBitmap(56, 56, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        if (shadow) {
+            val blur = android.graphics.Paint().apply {
+                maskFilter = android.graphics.BlurMaskFilter(4f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+            }
+            val offset = IntArray(2)
+            val halo = inner.extractAlpha(blur, offset)
+            canvas.drawBitmap(halo, 6f + offset[0], 7f + offset[1],
+                android.graphics.Paint().apply { this.color = 0x52000000 })
+            halo.recycle()
+        }
+        canvas.drawBitmap(inner, 6f, 6f, null)
+        inner.recycle()
+        return out
     }
     private lateinit var callGlassImage: ImageView
     private lateinit var widgetCard: FrameLayout
@@ -560,6 +588,7 @@ class MainActivity : Activity() {
     private var lastRenderedTranscript = ""
 
     companion object {
+        private const val SUSPENDED_TIP_MS = 5_000L
         private const val MUSE_IDLE_CLOSE_MS = 15 * 60_000L
         /** How far Muse moves right on the scene while a widget shows. */
         private const val WIDGET_SHIFT_PX = 230f
@@ -847,9 +876,8 @@ class MainActivity : Activity() {
         rootFrame.addView(musePanel, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         // Muse's mark, top left on every screen; its colour tells online, offline or suspended.
         museMark = ImageView(this).apply {
-            setImageDrawable(getDrawable(R.drawable.ic_wave)!!.mutate())
+            setImageBitmap(markBitmap(MUSE_BLUE, false))
             scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(6, 6, 6, 6)
         }
         rootFrame.addView(museMark, FrameLayout.LayoutParams(56, 56).apply { leftMargin = 28; topMargin = 24 })
         museMark.contentDescription = getString(R.string.cd_settings)
@@ -939,6 +967,31 @@ class MainActivity : Activity() {
         suspendedHint = label(getString(R.string.suspended_hint), 20).apply { alpha = 0.65f }
         place(suspendedTitle, 0, 186, 960, 50)
         place(suspendedHint, 0, 244, 960, 32)
+        // Over Muse's sleeping clip the words stay away until a tap, then leave on their own.
+        suspendedTip = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(0xC22A2C31.toInt())
+            setPadding(0, 72, 0, 0)
+            alpha = 0f
+            // A soft white title over a light grey hint, a little below the middle.
+            addView(label(getString(R.string.suspended_title), 30).apply {
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setTextColor(0xFFF4F5F7.toInt())
+                letterSpacing = 0.02f
+            }, LinearLayout.LayoutParams(MATCH_PARENT, 44))
+            addView(label(getString(R.string.suspended_hint), 18).apply {
+                setTextColor(0xFFD9DCE2.toInt())
+                letterSpacing = 0.02f
+            }, LinearLayout.LayoutParams(MATCH_PARENT, 28).apply { topMargin = 14 })
+        }
+        addView(suspendedTip, MATCH_PARENT, MATCH_PARENT)
+        setOnClickListener {
+            if (!sleepLook) return@setOnClickListener
+            removeCallbacks(hideSuspendedTip)
+            suspendedTip.animate().alpha(1f).setDuration(450L).start()
+            postDelayed(hideSuspendedTip, SUSPENDED_TIP_MS)
+        }
     }
 
     /** With Muse's own sleeping clip the room alone says it: no lake, no words, just the faint mark. */
@@ -947,6 +1000,8 @@ class MainActivity : Activity() {
         sleepLook = on
         val v = if (on) View.GONE else View.VISIBLE
         listOf(suspendedBackdrop, suspendedTitle, suspendedHint).forEach { it.visibility = v }
+        suspendedPanel.removeCallbacks(hideSuspendedTip)
+        suspendedTip.alpha = 0f
     }
 
     // The room (RoomView) sits behind this; standby only adds the clock and a few quiet controls.

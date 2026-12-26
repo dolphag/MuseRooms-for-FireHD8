@@ -77,7 +77,7 @@
 
     <string name="suspended_title">Muse is suspended</string>
     <string name="suspended_subtitle">Open the official website on your phone or PC</string>
-    <string name="suspended_hint">Open muse.ai to resume</string>
+    <string name="suspended_hint">Open Muse on another device to resume</string>
     <string name="suspended_footer">Sign in with the same account. Echo Muse will reconnect automatically.</string>
 
     <string name="standby_chat_load_error">Chat load error</string>

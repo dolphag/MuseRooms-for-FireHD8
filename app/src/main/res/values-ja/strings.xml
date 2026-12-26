@@ -76,7 +76,7 @@
 
     <string name="suspended_title">Muse は休止中です</string>
     <string name="suspended_subtitle">スマートフォンか PC で公式サイトを開いてください</string>
-    <string name="suspended_hint">muse.ai を開くと再開します</string>
+    <string name="suspended_hint">ほかの端末で Muse を開くと再開します</string>
     <string name="suspended_footer">同じアカウントでログインしてください。復帰後、自動で再接続します</string>
 
     <string name="standby_chat_load_error">会話先の読込エラー</string>
