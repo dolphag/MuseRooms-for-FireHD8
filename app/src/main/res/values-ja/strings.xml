@@ -169,6 +169,7 @@
     <string name="talk_card_hint">タップして話す</string>
     <string name="mic_hint_press">長押しでマイクON</string>
     <string name="standby_no_wifi">Wi-Fi に接続できません</string>
+    <string name="standby_no_link">Muse に接続できません（タップで再接続）</string>
     <string name="settings_section_talk">会話</string>
     <string name="settings_section_screen">画面</string>
     <string name="settings_section_connection">接続</string>

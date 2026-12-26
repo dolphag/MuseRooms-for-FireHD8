@@ -302,6 +302,13 @@ object EchoMuseRuntime {
     }
 
     private var linkLoopJob: Job? = null
+    /** True while the link loop sits in its retry wait; only then does a returning network cut the wait short. */
+    @Volatile private var linkBackingOff = false
+
+    private suspend fun backOff(ms: Long) {
+        linkBackingOff = true
+        try { delay(ms) } finally { linkBackingOff = false }
+    }
     private var linkStopDeferred: CompletableDeferred<Unit>? = null
     private val activeControlLink = AtomicReference<OwnedControlSession?>(null)
     @Volatile
@@ -458,6 +465,10 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                 WidgetControls.inCall = { _state.value.callPhase != CallPhase.IDLE }
                 NoticeControls.load(ctx)
                 watchNetwork(ctx)
+                // A call that starts while Muse rests (wake word, or Muse calling) wakes it.
+                scope.launch {
+                    _state.collect { if (it.resting && it.callPhase != CallPhase.IDLE) setResting(false) }
+                }
                 val dir = File(ctx.filesDir, "musegadget")
                 storeDir = dir
                 store = GadgetStateStore(dir)
@@ -490,6 +501,8 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                     val st = _state.value
                     if (!st.isPaired || st.linkConnected || st.callPhase != CallPhase.IDLE) return
                     if (st.errorSeverity == ErrorSeverity.AUTH_REQUIRED || st.suspendedVmId != null) return
+                    // Mid-handshake the loop is already trying; restarting it would only throw that away.
+                    if (linkLoopJob?.isActive == true && !linkBackingOff) return
                     val now = SystemClock.elapsedRealtime()
                     if (now - lastNetworkKick < 10_000L) return
                     lastNetworkKick = now
@@ -663,7 +676,8 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
 
     /** Silence waits per length choice: before the first words, after talk, after a question. */
     private val SILENCE_WAITS = listOf(
-        Triple(5_000L, 10_000L, 20_000L),
+        // The first wait stays above the 5 s countdown, or the countdown would show the moment a call opens.
+        Triple(7_000L, 10_000L, 20_000L),
         Triple(7_000L, 15_000L, 30_000L),
         Triple(14_000L, 30_000L, 60_000L),
     )
@@ -2280,7 +2294,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                     if (st.matchesPairing(ownerKey)) {
                         _state.update { it.copy(linkConnected = false, linkStatusText = s(R.string.status_waiting_vm, "Waiting for VM")) }
                     }
-                    delay(backoffMs)
+                    backOff(backoffMs)
                     backoffMs = (backoffMs * 2).coerceAtMost(60_000L)
                     continue
                 }
@@ -2346,7 +2360,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                     else -> {
                         val livedMs = SystemClock.elapsedRealtime() - sessionStartMs
                         backoffMs = if (livedMs >= 30_000L) 1500L else (backoffMs * 2).coerceAtMost(60_000L)
-                        delay(backoffMs)
+                        backOff(backoffMs)
                     }
                 }
             }

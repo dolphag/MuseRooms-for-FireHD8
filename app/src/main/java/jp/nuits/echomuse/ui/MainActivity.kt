@@ -425,6 +425,8 @@ class MainActivity : Activity() {
     private lateinit var museMark: ImageView
     private var markState = ""
     private var markPulse: android.animation.ValueAnimator? = null
+    /** A sweep left to run off its last pass; cancelled when the mark changes again. */
+    private var markTrail: android.animation.ValueAnimator? = null
 
     private var markShown = false
     private var lastMuted: Boolean? = null
@@ -459,12 +461,17 @@ class MainActivity : Activity() {
         if (state == markState) return
         val wasWorking = markState == "working"
         markState = state
+        markTrail?.cancel()
+        markTrail = null
         if (wasWorking && (state == "online" || state == "listening")) {
             // Let the band run off the end rather than cut it mid-sweep.
             markPulse?.let { pulse ->
                 pulse.repeatCount = 0
+                markTrail = pulse
                 pulse.addListener(object : android.animation.AnimatorListenerAdapter() {
                     override fun onAnimationEnd(animation: android.animation.Animator) {
+                        if (markTrail !== animation) return
+                        markTrail = null
                         if (markState == "online") museMark.setImageBitmap(markBitmap(MUSE_BLUE, true))
                         if (markState == "listening") drawMarkLevel(0)
                     }
@@ -2804,10 +2811,10 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
     private val offlineTick = Runnable { renderState(EchoMuseRuntime.state.value) }
 
     private fun offlineLong(st: EchoMuseUiState): Boolean {
-        val wifiGone = st.errorSeverity == ErrorSeverity.NETWORK_WARNING &&
-            st.errorMessage == getString(R.string.error_wifi_disconnected)
+        // Any link problem (no Wi-Fi, or Wi-Fi up but Muse out of reach) that has lasted a while.
+        val linkDown = st.errorSeverity == ErrorSeverity.NETWORK_WARNING
         val now = SystemClock.elapsedRealtime()
-        if (!wifiGone) { offlineSince = 0L; talk.removeCallbacks(offlineTick); return false }
+        if (!linkDown) { offlineSince = 0L; talk.removeCallbacks(offlineTick); return false }
         if (offlineSince == 0L) {
             offlineSince = now
             talk.postDelayed(offlineTick, OFFLINE_WORDS_MS + 50L)
@@ -2831,7 +2838,8 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             // The device sends a pending call end again on its own; no button for that.
             // It reconnects by itself (at once when Wi-Fi returns); the grey mark says it is offline.
             // Words only when Wi-Fi has stayed away a good while.
-            offlineLong(st) -> getString(R.string.standby_no_wifi)
+            offlineLong(st) -> getString(
+                if (st.errorMessage == getString(R.string.error_wifi_disconnected)) R.string.standby_no_wifi else R.string.standby_no_link)
             // A link problem makes hasAvatar false; tapping would only reconnect, so say nothing yet.
             st.errorSeverity != ErrorSeverity.NONE -> ""
             !hasAvatar -> getString(R.string.standby_action_tap_to_talk)
