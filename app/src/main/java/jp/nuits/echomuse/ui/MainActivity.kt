@@ -629,6 +629,8 @@ class MainActivity : Activity() {
         private const val WIDGET_SHIFT_PX = 230f
         /** How long a side the owner tapped stays in view untouched. */
         private const val SIDE_LOOK_MS = 60_000L
+        /** How long a call waits before opening the card, for an end word to close it first. */
+        private const val ENGAGE_DELAY_MS = 800L
         /** How far Muse moves left in a voice call: to the middle of the left pane (x 22-470). */
         private const val CALL_SHIFT_PX = 234f
         /** The conversation card slides this far in from the right as a call starts. */
@@ -2263,12 +2265,22 @@ class MainActivity : Activity() {
      */
     private var callEngaged = false
     private var callTurned = false
+    private var engageAt = 0L
 
     private fun renderState(st: EchoMuseUiState) {
         val stage = st.effectiveStage
-        if (st.callPhase == CallPhase.IDLE || stage != ScreenStage.CALL) callEngaged = false
-        else if (st.callPhase == CallPhase.THINKING || st.callPhase == CallPhase.SPEAKING ||
-            st.transcriptText.isNotBlank() || st.videoCallEnabled) callEngaged = true
+        if (st.callPhase == CallPhase.IDLE || stage != ScreenStage.CALL) { callEngaged = false; engageAt = 0L }
+        else if (st.videoCallEnabled) callEngaged = true
+        else if (!callEngaged && (st.callPhase == CallPhase.THINKING || st.callPhase == CallPhase.SPEAKING ||
+                st.transcriptText.isNotBlank())) {
+            // A short wait first: "Hey Muse ... never mind" ends the call within it, so the card
+            // does not open just to close.
+            val now = SystemClock.uptimeMillis()
+            if (engageAt == 0L) {
+                engageAt = now + ENGAGE_DELAY_MS
+                rootFrame.postDelayed({ renderState(EchoMuseRuntime.state.value) }, ENGAGE_DELAY_MS + 16)
+            } else if (now >= engageAt) callEngaged = true
+        }
         val callShown = stage == ScreenStage.CALL && callEngaged
         val homeLook = stage == ScreenStage.STANDBY || (stage == ScreenStage.CALL && !callEngaged)
         if (stage != ScreenStage.STANDBY || !st.isPaired) chatDialog?.dismiss()

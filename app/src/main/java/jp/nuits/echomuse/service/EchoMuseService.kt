@@ -1285,7 +1285,14 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                                 }
                                 is VoiceCallEvent.UserTranscript -> {
                                     val cleaned = sanitizeDisplayText(ev.text)
-                                    if (cleaned.isNotEmpty()) {
+                                    // "Hey Muse ... never mind": the first words being only an end word close
+                                    // the call before the conversation card opens for nothing.
+                                    val endWord = captions.none { it.user } && EndWords.matches(cleaned)
+                                    if (endWord) {
+                                        CallDiagnostics.record("call", "end_word")
+                                        scope.launch { hangupCall("end_word") }
+                                    }
+                                    if (cleaned.isNotEmpty() && !endWord) {
                                         CallDiagnostics.record("call", "user_transcript")
                                         val said = Caption(true, ev.itemId, StringBuilder(cleaned), SystemClock.elapsedRealtime())
                                         // Muse often starts answering before the words it heard arrive;
