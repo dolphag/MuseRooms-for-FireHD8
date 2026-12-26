@@ -822,7 +822,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         /** How long Wi-Fi must stay away before the home screen says so in words. */
         private const val OFFLINE_WORDS_MS = 120_000L
         /** Where the top (mic) button sits above the screen, in screen x. */
-        private const val MIC_BUTTON_X = 309
+        private const val MIC_BUTTON_X = 305
         private const val MIC_HINT_W = 260
         private val MIC_HINT_BG = 0xE61C1F26.toInt()
         private val TIME_FMT = DateTimeFormatter.ofPattern("HH:mm")

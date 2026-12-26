@@ -37,3 +37,15 @@ adb reboot
 効いているかは `adb shell dumpsys input | grep -A3 gating` で、`KeyLayoutFile: /data/system/devices/keylayout/gating.kl` と出るかで確かめます。
 
 元に戻すときは、このファイルを消して再起動します。
+
+## 標準ランチャーを止める
+
+Echo Muse は端末のホームとして登録されています。それでも Android 標準のランチャー（`com.android.launcher3`）が入っていると、Echo Muse が一瞬止まったとき（アプリの入れ直しなど）に、アプリ切り替えの画面が前に出ます。
+
+専用の端末として使うので、標準のランチャーは無効にしています。こうすると、Echo Muse が止まっても、すぐに Echo Muse が立ち上がり直します。
+
+```sh
+adb shell pm disable-user --user 0 com.android.launcher3
+```
+
+元に戻すときは `adb shell pm enable com.android.launcher3` です。
