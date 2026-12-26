@@ -1287,7 +1287,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                                     val cleaned = sanitizeDisplayText(ev.text)
                                     // "Hey Muse ... never mind": the first words being only an end word close
                                     // the call before the conversation card opens for nothing.
-                                    val endWord = captions.none { it.user } && EndWords.matches(cleaned)
+                                    val endWord = EndWords.matches(cleaned, first = captions.none { it.user })
                                     if (endWord) {
                                         CallDiagnostics.record("call", "end_word")
                                         scope.launch { hangupCall("end_word") }
