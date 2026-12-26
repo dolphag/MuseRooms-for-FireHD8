@@ -75,6 +75,7 @@ internal class PhoneWatcher(private val context: Context, private val onEvent: (
             addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
         })
         registered = true
+        ensureSink()
     }
 
     @SuppressLint("MissingPermission")
@@ -99,7 +100,46 @@ internal class PhoneWatcher(private val context: Context, private val onEvent: (
         false
     }
 
+    @Volatile private var sink: android.bluetooth.BluetoothProfile? = null
+    @Volatile private var lastFailure: String? = null
+
+    /** Ask for the A2DP sink profile once; [connect] uses it when it is ready. */
+    private fun ensureSink() {
+        if (sink != null) return
+        val adapter = BluetoothAdapter.getDefaultAdapter() ?: return
+        adapter.getProfileProxy(context, object : android.bluetooth.BluetoothProfile.ServiceListener {
+            override fun onServiceConnected(profile: Int, proxy: android.bluetooth.BluetoothProfile) { sink = proxy }
+            override fun onServiceDisconnected(profile: Int) { sink = null }
+        }, A2DP_SINK)
+    }
+
+    /**
+     * Reach out to the phone: an iPhone does not always come back to the Echo Show on its own. Uses the
+     * A2DP sink profile's connect(), which Android 11 keeps out of the public SDK. Returns whether the
+     * request was taken; the connection itself shows up later as ACL_CONNECTED.
+     */
+    @SuppressLint("MissingPermission")
+    fun connect(address: String): Boolean {
+        ensureSink()
+        val proxy = sink ?: return false
+        return try {
+            val adapter = BluetoothAdapter.getDefaultAdapter()?.takeIf { it.isEnabled } ?: return false
+            val device = adapter.getRemoteDevice(address.uppercase())
+            (proxy.javaClass.getMethod("connect", BluetoothDevice::class.java).invoke(proxy, device) == true)
+                .also { lastFailure = null }
+        } catch (e: Exception) {
+            val cause = (e as? java.lang.reflect.InvocationTargetException)?.targetException ?: e
+            val why = "${cause.javaClass.simpleName}: ${cause.message}"
+            // Every 30 s while the phone is away: say it once, not every time.
+            if (why != lastFailure) Log.w(TAG, "cannot reach out to the phone: $why")
+            lastFailure = why
+            false
+        }
+    }
+
     private companion object {
         const val TAG = "EchoMusePhone"
+        /** BluetoothProfile.A2DP_SINK, hidden in the public SDK. */
+        const val A2DP_SINK = 11
     }
 }

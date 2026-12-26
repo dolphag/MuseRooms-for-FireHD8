@@ -572,6 +572,9 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         }
     }
 
+    private const val PHONE_REACH_FIRST_MS = 5_000L
+    private const val PHONE_REACH_EVERY_MS = 30_000L
+
     /** Silence waits per length choice: before the first words, after talk, after a question. */
     private val SILENCE_WAITS = listOf(
         // The first wait stays above the 5 s countdown, or the countdown would show the moment a call opens.
@@ -1493,12 +1496,37 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         ensureGadgetService()
         ensureAvatarSyncLoop()
         ensureNoticeLoop()
+        ensurePhoneReachLoop()
         if (_state.value.hasMicPermission) {
             capture.ensureAudioLoop()
         }
     }
 
     private var noticeLoopJob: Job? = null
+    private var phoneReachJob: Job? = null
+
+    /**
+     * While the chosen phone is away, the Echo Show asks it to connect every so often. An iPhone that
+     * turns Bluetooth back on or comes home does not always connect to the Echo Show by itself.
+     */
+    private fun ensurePhoneReachLoop() {
+        if (phoneReachJob?.isActive == true) return
+        phoneReachJob = scope.launch {
+            var lastTaken: Boolean? = null
+            delay(PHONE_REACH_FIRST_MS)
+            while (isActive) {
+                val target = synchronized(phoneGate) { phoneGate.address?.takeIf { !phoneGate.connected } }
+                if (target != null) {
+                    val taken = phoneWatcher?.connect(target) == true
+                    if (taken != lastTaken) Log.i(TAG, "reaching out to the phone: ${if (taken) "asked" else "not possible"}")
+                    lastTaken = taken
+                } else {
+                    lastTaken = null
+                }
+                delay(PHONE_REACH_EVERY_MS)
+            }
+        }
+    }
 
     fun sendNoticeNow(n: NoticeControls.Notice) { scope.launch { sendNotice(n) } }
 
