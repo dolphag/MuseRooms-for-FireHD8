@@ -590,6 +590,7 @@ class MainActivity : Activity() {
 
     companion object {
         private const val SUSPENDED_TIP_MS = 5_000L
+        private const val CAPTION_GLIDE_MS = 420L
         private const val MUSE_IDLE_CLOSE_MS = 15 * 60_000L
         /** How far Muse moves right on the scene while a widget shows. */
         private const val WIDGET_SHIFT_PX = 230f
@@ -1367,6 +1368,7 @@ class MainActivity : Activity() {
             setFadingEdgeLength(72)
             setOnTouchListener { _, ev ->
                 if (ev.action == MotionEvent.ACTION_MOVE || ev.action == MotionEvent.ACTION_DOWN) {
+                    captionGlide?.cancel()
                     userScrolledUp = true
                     jumpLatestBtn.visibility = View.VISIBLE
                     scheduleAutoScrollResume()
@@ -1398,7 +1400,7 @@ class MainActivity : Activity() {
             setOnClickListener {
                 userScrolledUp = false
                 visibility = View.GONE
-                captionScrollView.post { captionScrollView.fullScroll(View.FOCUS_DOWN) }
+                captionScrollView.post { glideToLatest() }
             }
         }
         place(jumpLatestBtn, 754, 350, 176, 54)
@@ -1688,13 +1690,32 @@ class MainActivity : Activity() {
         }
     }
 
+    private var captionGlide: android.animation.ValueAnimator? = null
+    private val captionEase = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
+
+    /** Slides the captions up to the newest line, so each new line rises into place. */
+    private fun glideToLatest() {
+        val child = captionScrollView.getChildAt(0) ?: return
+        val bottom = (child.height + captionScrollView.paddingTop + captionScrollView.paddingBottom -
+            captionScrollView.height).coerceAtLeast(0)
+        val from = captionScrollView.scrollY
+        if (bottom == from) return
+        captionGlide?.cancel()
+        captionGlide = android.animation.ValueAnimator.ofInt(from, bottom).apply {
+            duration = CAPTION_GLIDE_MS
+            interpolator = captionEase
+            addUpdateListener { captionScrollView.scrollTo(0, it.animatedValue as Int) }
+            start()
+        }
+    }
+
     private fun scheduleAutoScrollResume() {
         lastAutoScrollResetJob?.cancel()
         lastAutoScrollResetJob = uiScope.launch {
             delay(4000L)
             userScrolledUp = false
             jumpLatestBtn.visibility = View.GONE
-            captionScrollView.post { captionScrollView.fullScroll(View.FOCUS_DOWN) }
+            captionScrollView.post { glideToLatest() }
         }
     }
 
@@ -1942,7 +1963,7 @@ class MainActivity : Activity() {
         if (transcript != lastRenderedTranscript) {
             lastRenderedTranscript = transcript
             captionTextView.text = emphasiseLatest(transcript)
-            if (!userScrolledUp) captionScrollView.post { captionScrollView.fullScroll(View.FOCUS_DOWN) }
+            if (!userScrolledUp) captionScrollView.post { glideToLatest() }
         }
         bargeInBtn.visibility = View.GONE
     }
