@@ -106,7 +106,7 @@
     <string name="settings_row_call_mode">通話モード</string>
     <string name="settings_mode_voice">音声</string>
     <string name="settings_mode_video">映像</string>
-    <string name="settings_row_wake">「Hey Muse」で呼び出す</string>
+    <string name="settings_row_wake">「Hey Muse」で会話を開始</string>
     <string name="settings_row_sensitivity">Hey Muse の感度</string>
     <string name="settings_sensitivity_low">低</string>
     <string name="settings_sensitivity_default">標準</string>
