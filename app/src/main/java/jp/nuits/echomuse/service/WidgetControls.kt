@@ -62,6 +62,13 @@ object WidgetControls {
     /** The widget Muse asked to show now, until [until] (epoch ms). */
     data class Shown(val name: String, val until: Long)
     private val _shown = MutableStateFlow<Shown?>(null)
+    /** Whether a call is on; set by the runtime. A widget shown in a call is brief by default. */
+    @Volatile var inCall: () -> Boolean = { false }
+    const val CALL_SECONDS = 30
+    const val MAX_SECONDS = 600
+
+    /** Hides the widget shown by widget.show, e.g. when the owner taps it away. */
+    fun hideShown() { _shown.value = null }
     val shown: StateFlow<Shown?> = _shown
     private var dir: File? = null
 
@@ -249,16 +256,23 @@ object WidgetControls {
         },
         Command(
             name = "widget.show",
-            description = "Show a saved widget on the Echo Show standby screen now, for a while, over any scheduled one.",
+            description = "Show a saved widget on the Echo Show screen now, for a while, over any scheduled one. In a call it shows beside the conversation and closes after `seconds` (default $CALL_SECONDS); the owner can also tap it away.",
             required = mapOf("name" to Parameter(JsonType.STRING, "Widget name.")),
-            optional = mapOf("minutes" to Parameter(JsonType.INTEGER, "How long, 1 to $MAX_MINUTES minutes; default 10.")),
+            optional = mapOf(
+                "seconds" to Parameter(JsonType.INTEGER, "How long, 5 to $MAX_SECONDS seconds. Default in a call: $CALL_SECONDS."),
+                "minutes" to Parameter(JsonType.INTEGER, "How long on the home screen, 1 to $MAX_MINUTES minutes; default 10. Ignored when seconds is given."),
+            ),
         ) { params ->
             guard()
             val name = checkName(params.optString("name", ""))
             if (_widgets.value.none { it.name == name }) throw CommandFailure("not_found", "No widget named $name")
-            val minutes = params.optInt("minutes", 10).coerceIn(1, MAX_MINUTES)
-            _shown.value = Shown(name, System.currentTimeMillis() + minutes * 60_000L)
-            JSONObject().put("showing", name).put("minutes", minutes)
+            val seconds = when {
+                params.has("seconds") -> params.optInt("seconds", CALL_SECONDS).coerceIn(5, MAX_SECONDS)
+                inCall() && !params.has("minutes") -> CALL_SECONDS
+                else -> params.optInt("minutes", 10).coerceIn(1, MAX_MINUTES) * 60
+            }
+            _shown.value = Shown(name, System.currentTimeMillis() + seconds * 1000L)
+            JSONObject().put("showing", name).put("seconds", seconds)
         },
         Command(
             name = "widget.hide",

@@ -447,6 +447,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                 EarconPlayer.loadClips(ctx)
                 RoomControls.load(ctx)
                 WidgetControls.load(ctx)
+                WidgetControls.inCall = { _state.value.callPhase != CallPhase.IDLE }
                 NoticeControls.load(ctx)
                 val dir = File(ctx.filesDir, "musegadget")
                 storeDir = dir

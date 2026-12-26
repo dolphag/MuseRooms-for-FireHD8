@@ -1308,7 +1308,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             renderState(st)
         }
         if (due != null) moveChrome(due.right, due.full) else if (!widgetCardShown) moveChrome(false, false)
-        showWidgetCard(due != null)
+        showWidgetCard(due != null && !homeDragging && !dragSettling())
         updateStackDots(due)
         applyClockVisibility()
     }
@@ -1406,25 +1406,27 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         renderState(EchoMuseRuntime.state.value)
     }
     private var homeDragging = false
+    private var settleUntil = 0L
+    private fun dragSettling() = SystemClock.uptimeMillis() < settleUntil
 
     /** While the owner drags the scene, the clock and the widget step aside; they come back once it rests. */
     private fun hideHomeForDrag(on: Boolean) {
         homeDragging = on
-        val views = listOf(clockTextView, dateTextView, pinnedNoticeView, chatLabel, micState, widgetCard, stackDots)
-        views.forEach { it.animate().cancel() }
+        val chrome = listOf(clockTextView, dateTextView, pinnedNoticeView, chatLabel, micState)
         if (on) {
-            views.forEach { it.animate().alpha(0f).setDuration(160L).setStartDelay(0L).withEndAction(null).start() }
+            chrome.forEach { it.animate().cancel(); it.animate().alpha(0f).setDuration(160L).setStartDelay(0L).start() }
+            // The widget goes away outright once a drag starts; where the scene comes to rest
+            // decides what shows next, and it comes in fresh.
+            showWidgetCard(false)
+            stackDots.visibility = View.GONE
             return
         }
         // After the slide settles; a side change moves the clock on its own fade.
+        settleUntil = SystemClock.uptimeMillis() + 480L
         clockTextView.postDelayed({
             if (homeDragging) return@postDelayed
-            if (!chromeMoving && !talkLook) listOf(clockTextView, dateTextView, pinnedNoticeView, chatLabel, micState)
-                .forEach { it.animate().alpha(1f).setDuration(420L).setStartDelay(0L).start() }
-            if (widgetCardShown) {
-                widgetCard.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(420L).setStartDelay(0L).withEndAction(null).start()
-                stackDots.animate().alpha(1f).setDuration(420L).start()
-            }
+            if (!chromeMoving && !talkLook) chrome.forEach { it.animate().alpha(1f).setDuration(420L).setStartDelay(0L).start() }
+            updateWidget()
         }, 520L)
     }
 
@@ -1638,6 +1640,8 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
     private lateinit var callWidgetImage: ImageView
     private var callWidgetWeb: android.webkit.WebView? = null
     private var callWidgetShown: Widget? = null
+    /** The widget the owner tapped away in this call; it stays away until the call ends. */
+    private var callWidgetDismissed: String? = null
     private lateinit var callScrim: View
     private lateinit var hangupBtn: TextView
 
@@ -1652,8 +1656,10 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
 
     private fun updateCallWidget(inCall: Boolean) {
         // The one flipped to in the stack, if any, so a call does not jump back to another widget.
-        val due = if (!inCall) null else (WidgetControls.current(System.currentTimeMillis(), java.time.LocalTime.now()) ?: memoWidget())
-            ?.let { b -> stackPick?.let { p -> stackFor(b.right).firstOrNull { it.name == p } } ?: b }
+        if (!inCall) callWidgetDismissed = null
+        val due = (if (!inCall) null else (WidgetControls.current(System.currentTimeMillis(), java.time.LocalTime.now()) ?: memoWidget())
+            ?.let { b -> stackPick?.let { p -> stackFor(b.right).firstOrNull { it.name == p } } ?: b })
+            ?.takeIf { it.name != callWidgetDismissed }
         val same = due?.name == callWidgetShown?.name && due?.stamp == callWidgetShown?.stamp
         if (same) return
         if ((due != null) != (callWidgetShown != null)) setCallWidgetLayout(due != null)
@@ -1797,7 +1803,16 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             setBackgroundColor(0x80000000.toInt())
         }
         addView(callScrim, 0, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        callWidget = FrameLayout(context).apply {
+        // The page takes no touches: a tap anywhere on the card closes it for the rest of the call.
+        callWidget = object : FrameLayout(context) {
+            override fun onInterceptTouchEvent(ev: MotionEvent) = true
+        }.apply {
+            setOnClickListener {
+                val w = callWidgetShown ?: return@setOnClickListener
+                callWidgetDismissed = w.name
+                if (WidgetControls.shown.value?.name == w.name) WidgetControls.hideShown()
+                updateCallWidget(true)
+            }
             visibility = View.GONE
             clipToOutline = true
             outlineProvider = object : ViewOutlineProvider() {

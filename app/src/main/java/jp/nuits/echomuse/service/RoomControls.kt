@@ -109,6 +109,13 @@ object RoomControls {
      * The saved clips, listed again only when the folder changes (its time moves on every save,
      * rename or delete): the screen asks on every render during a call.
      */
+    /** A clip's length in ms, or 0 if it cannot be read. */
+    private fun clipMs(f: File): Long = runCatching {
+        val r = android.media.MediaMetadataRetriever()
+        try { r.setDataSource(f.absolutePath); r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLong() ?: 0L }
+        finally { r.release() }
+    }.getOrDefault(0L)
+
     private fun actionFiles(): List<File>? {
         val d = dir?.let { File(it, "actions") } ?: return null
         val stamp = d.lastModified()
@@ -172,7 +179,7 @@ object RoomControls {
         },
         Command(
             name = "scene.action",
-            description = "Play a saved action clip once over your video scene, or send the action name to your three.js scene as a muse-action event.",
+            description = "Play a saved one-shot action clip once, then the main loop comes back by itself. It never loops and there is nothing to stop; to repeat it, call again after it ends (the result says how long it runs). The state loops (connecting, listening, thinking, speaking, sleeping) play by themselves with the call state: do not call this for them. With a three.js scene, sends the name as a muse-action event instead.",
             required = mapOf("name" to Parameter(JsonType.STRING, "Action name.")),
         ) { params ->
             guard()
@@ -184,7 +191,8 @@ object RoomControls {
                 throw CommandFailure("not_found", "No action named $name. Saved: ${actionNames().joinToString().ifEmpty { "none" }}")
             }
             _cues.tryEmit(RoomCue.Act(name, if (html) null else file))
-            JSONObject().put("playing", name)
+            val ms = file?.let { clipMs(it) } ?: 0L
+            JSONObject().put("playing", name).put("plays", "once").apply { if (ms > 0) put("seconds", Math.round(ms / 100.0) / 10.0) }
         },
         Command(
             name = "scene.brief",
@@ -470,7 +478,8 @@ Form: video made with your video generation
 - With the same camera, room, framing and 1440x480 size (no zooming in, no close-ups, no other places unless asked), make short clips and save each with scene.add_action:
   - connecting (or waking), listening, thinking (or working), speaking: seamless loops the device plays automatically during calls, in that state.
   - sleeping: a calm seamless loop of you asleep in the room, dimmer light. The device plays it while your VM is suspended, so make it now; you cannot run then.
-  - walk, jump, wave, shopping, or any name you like: one-shot clips, inserted into the main loop. Each plays once, then the main loop comes back; they do not need to loop. Play them with scene.action when asked or to react.
+  - walk, jump, wave, shopping, or any name you like: one-shot clips, inserted into the main loop. scene.action plays one exactly once, then the main loop comes back by itself: it never loops, and there is no stop. To show it again, call scene.action again after it ends. They do not need to loop.
+  - How the device plays them: the main loop (display.set_scene) loops all the time; a state loop replaces it while the call is in that state, looping, and the main loop returns after; a one-shot plays once on top, then whichever loop is due carries on.
 - When you walk or move about, the camera follows you: the room slides past behind you while you stay in the centre (x 720) at the same size. Never walk off-centre, toward the camera or out of frame. For example, walk a few steps to the left (the room slides right), turn, and walk back, so by the last frame the room is back where the main loop shows it.
 - Every clip really moves (breathing, blinking, small gestures at least); a still picture saved as a video is refused.
 - Use the generated video as it comes out: never cut yourself out and paste onto a background, never composite, overlay or stitch layers, and never fake motion by moving or scaling a still. Generate you and the room together in one shot, in every scene and clip; compositing looks wrong on this screen.
