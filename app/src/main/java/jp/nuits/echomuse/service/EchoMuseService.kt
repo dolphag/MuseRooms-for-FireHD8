@@ -118,6 +118,12 @@ enum class ErrorSeverity {
     AUTH_REQUIRED,
 }
 
+/** Starts a caption paragraph that the user said; Muse's paragraphs carry no mark. */
+const val USER_LINE = '\u2063'
+
+/** How long after a reply starts the user's words may still arrive and go above it. */
+private const val USER_CAPTION_LATE_MS = 8_000L
+
 data class EchoMuseUiState(
     val initialized: Boolean = false,
     val hasMicPermission: Boolean = false,
@@ -856,10 +862,20 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
             // For a look at the offline mark; the next link event or a restart puts the real state back.
             "offline" -> _state.update { it.copy(linkConnected = false) }
             "unsuspended" -> _state.update { if (it.suspendedVmId == "preview") it.copy(suspendedVmId = null) else it }
+            "conversation" -> _state.update {
+                it.copy(
+                    callPhase = CallPhase.LISTENING,
+                    transcriptText = "${USER_LINE}今日の天気は？\n\n" +
+                        "東京は晴れで、最高気温は14度です。夕方から少し冷えます。\n\n" +
+                        "${USER_LINE}じゃあ傘はいらないね",
+                )
+            }
             "speaking-long" -> _state.update {
                 it.copy(
                     callPhase = CallPhase.SPEAKING,
-                    transcriptText = "おはようございます。今日の東京は晴れで、最高気温は14度です。\n\n" +
+                    transcriptText = "${USER_LINE}今日の予定を教えて\n\n" +
+                        "おはようございます。今日の東京は晴れで、最高気温は14度です。\n\n" +
+                        "${USER_LINE}設計レビューの資料はどれが最新？\n\n" +
                         "10時からの設計レビューの資料は、昨日の夜に共有されたものが最新です。気になる点を3つまとめておきました。\n\n" +
                         "1つ目は画面遷移の数、2つ目はエラー時の表示、3つ目はリリース日程です。順番に説明しましょうか？",
                 )
@@ -1146,8 +1162,12 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
                         Log.i(TAG, "Silence countdown: $seconds")
                     }
                 }
-                var activeRespId: String? = null
-                val transcriptBuilder = StringBuilder()
+                // The captions: Muse's replies and what the user said, oldest first.
+                class Caption(val user: Boolean, val id: String?, val text: StringBuilder, val startMs: Long)
+                val captions = ArrayList<Caption>()
+                fun captionText() = captions.joinToString("\n\n") {
+                    if (it.user) "$USER_LINE${it.text}" else it.text.toString()
+                }.takeLast(2400)
                 var admissionSent = false
 
                 fun buildCall(session: LinkSession, usedPrewarmed: Boolean): RealtimeVoiceCall =
@@ -1187,13 +1207,12 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
                                 }
                                 is VoiceCallEvent.TranscriptDelta -> {
                                     val cleaned = sanitizeDisplayText(ev.text)
-                                    if (ev.responseId != activeRespId) {
-                                        activeRespId = ev.responseId
-                                        if (transcriptBuilder.isNotEmpty()) transcriptBuilder.append("\n\n")
-                                    }
-                                    transcriptBuilder.append(cleaned)
-                                    silenceTimer.reply(transcriptBuilder.takeLast(32).toString())
-                                    val textNow = transcriptBuilder.toString().takeLast(2400)
+                                    val last = captions.lastOrNull()
+                                    val reply = if (last != null && !last.user && last.id == ev.responseId) last
+                                        else Caption(false, ev.responseId, StringBuilder(), SystemClock.elapsedRealtime()).also { captions.add(it) }
+                                    reply.text.append(cleaned)
+                                    silenceTimer.reply(reply.text.takeLast(32).toString())
+                                    val textNow = captionText()
                                     _state.update { s ->
                                         if (isCallGenActive(callGen) && s.callPhase != CallPhase.IDLE) {
                                             s.copy(callPhase = CallPhase.SPEAKING, transcriptText = textNow)
@@ -1204,12 +1223,32 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
                                     val cleaned = sanitizeDisplayText(ev.text)
                                     if (cleaned.isNotEmpty()) {
                                         silenceTimer.reply(cleaned)
-                                        if (transcriptBuilder.isEmpty()) {
-                                            transcriptBuilder.append(cleaned)
+                                        if (captions.none { !it.user }) {
+                                            captions.add(Caption(false, ev.responseId, StringBuilder(cleaned), SystemClock.elapsedRealtime()))
                                         }
+                                        val textNow = captionText()
                                         _state.update { s ->
                                             if (isCallGenActive(callGen) && s.callPhase != CallPhase.IDLE) {
-                                                s.copy(transcriptText = transcriptBuilder.toString().takeLast(2400))
+                                                s.copy(transcriptText = textNow)
+                                            } else s
+                                        }
+                                    }
+                                }
+                                is VoiceCallEvent.UserTranscript -> {
+                                    val cleaned = sanitizeDisplayText(ev.text)
+                                    if (cleaned.isNotEmpty()) {
+                                        CallDiagnostics.record("call", "user_transcript")
+                                        val said = Caption(true, ev.itemId, StringBuilder(cleaned), SystemClock.elapsedRealtime())
+                                        // Muse often starts answering before the words it heard arrive;
+                                        // then they belong above that reply, not under it.
+                                        val last = captions.lastOrNull()
+                                        if (last != null && !last.user && said.startMs - last.startMs < USER_CAPTION_LATE_MS) {
+                                            captions.add(captions.size - 1, said)
+                                        } else captions.add(said)
+                                        val textNow = captionText()
+                                        _state.update { s ->
+                                            if (isCallGenActive(callGen) && s.callPhase != CallPhase.IDLE) {
+                                                s.copy(transcriptText = textNow)
                                             } else s
                                         }
                                     }

@@ -52,6 +52,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import jp.nuits.echomuse.service.USER_LINE
 import jp.nuits.echomuse.service.ChatAction
 import jp.nuits.echomuse.service.ChatTargets
 import jp.nuits.muse.protocol.CommandFailure
@@ -1200,18 +1201,37 @@ class MainActivity : Activity() {
     }
 
     /** Earlier replies (separated by a blank line) recede; the one being spoken stays bright. */
+    /**
+     * The newest paragraph reads bright, older ones dim. What the user said is a step smaller
+     * and quieter than Muse's replies, so the conversation reads at a glance.
+     */
     private fun emphasiseLatest(text: String): CharSequence {
-        val cut = text.lastIndexOf("\n\n")
-        if (cut < 0) return text
-        return android.text.SpannableString(text).apply {
-            setSpan(android.text.style.ForegroundColorSpan(0x73FFFFFF), 0, cut, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            // The blank line between replies is a half-height gap, not a full empty line.
-            var i = text.indexOf("\n\n")
-            while (i >= 0) {
-                setSpan(android.text.style.RelativeSizeSpan(0.45f), i + 1, i + 2, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                i = text.indexOf("\n\n", i + 2)
+        val parts = text.split("\n\n")
+        val out = android.text.SpannableStringBuilder()
+        val flag = android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        parts.forEachIndexed { i, raw ->
+            if (i > 0) {
+                val gap = out.length
+                out.append("\n\n")
+                // The blank line between paragraphs is a half-height gap, not a full empty line.
+                out.setSpan(android.text.style.RelativeSizeSpan(0.45f), gap + 1, gap + 2, flag)
             }
+            val user = raw.startsWith(USER_LINE)
+            val start = out.length
+            out.append(if (user) raw.substring(1) else raw)
+            val end = out.length
+            if (end == start) return@forEachIndexed
+            val latest = i == parts.lastIndex
+            val colour = when {
+                user && latest -> 0xB3FFFFFF.toInt()
+                user -> 0x59FFFFFF
+                latest -> null
+                else -> 0x73FFFFFF
+            }
+            colour?.let { out.setSpan(android.text.style.ForegroundColorSpan(it), start, end, flag) }
+            if (user) out.setSpan(android.text.style.RelativeSizeSpan(0.85f), start, end, flag)
         }
+        return out
     }
 
     /** Nudges the clock and buttons by a few pixels each minute so nothing burns in. */
