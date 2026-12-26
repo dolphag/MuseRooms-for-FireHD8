@@ -736,7 +736,12 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
     }
 
     fun reconnectNow() {
-        _state.update { it.copy(errorSeverity = ErrorSeverity.NONE, errorMessage = "") }
+        // A call end still waiting for its acknowledgement keeps its warning: it says why the
+        // wake word is paused, and reconnecting does not settle it.
+        _state.update {
+            if (pendingEndCalls.paused && it.errorMessage == endWarningText) it
+            else it.copy(errorSeverity = ErrorSeverity.NONE, errorMessage = "")
+        }
         restartLinkLoop()
     }
 
