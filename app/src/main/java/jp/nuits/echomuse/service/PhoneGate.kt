@@ -102,6 +102,8 @@ internal class PhoneWatcher(private val context: Context, private val onEvent: (
 
     @Volatile private var sink: android.bluetooth.BluetoothProfile? = null
     @Volatile private var lastFailure: String? = null
+    /** Android refused the call itself (hidden API or permission); it will not change until a restart. */
+    @Volatile private var refused = false
 
     /** Ask for the A2DP sink profile once; [connect] uses it when it is ready. */
     private fun ensureSink() {
@@ -120,6 +122,7 @@ internal class PhoneWatcher(private val context: Context, private val onEvent: (
      */
     @SuppressLint("MissingPermission")
     fun connect(address: String): Boolean {
+        if (refused) return false
         ensureSink()
         val proxy = sink ?: return false
         return try {
@@ -133,6 +136,10 @@ internal class PhoneWatcher(private val context: Context, private val onEvent: (
             // Every 30 s while the phone is away: say it once, not every time.
             if (why != lastFailure) Log.w(TAG, "cannot reach out to the phone: $why")
             lastFailure = why
+            if (cause is NoSuchMethodException || cause is SecurityException) {
+                refused = true
+                Log.i(TAG, "reaching out needs a privileged install; the phone has to connect by itself")
+            }
             false
         }
     }
