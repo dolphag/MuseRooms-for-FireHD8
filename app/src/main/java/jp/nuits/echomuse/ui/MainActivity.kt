@@ -972,7 +972,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setBackgroundColor(0xC22A2C31.toInt())
-            setPadding(0, 72, 0, 0)
+            setPadding(0, 32, 0, 0)
             alpha = 0f
             // A soft white title over a light grey hint, a little below the middle.
             addView(label(getString(R.string.suspended_title), 30).apply {
