@@ -822,7 +822,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         /** How long Wi-Fi must stay away before the home screen says so in words. */
         private const val OFFLINE_WORDS_MS = 120_000L
         /** Where the top (mic) button sits above the screen, in screen x. */
-        private const val MIC_BUTTON_X = 316
+        private const val MIC_BUTTON_X = 309
         private const val MIC_HINT_W = 260
         private val MIC_HINT_BG = 0xE61C1F26.toInt()
         private val TIME_FMT = DateTimeFormatter.ofPattern("HH:mm")
@@ -2570,6 +2570,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         val idleStandby = st.effectiveStage == ScreenStage.STANDBY && st.callPhase == CallPhase.IDLE &&
             settingsOverlay.visibility != View.VISIBLE
         if (!idleStandby) {
+            if (now - lastInteractionMs > 5_000L) android.util.Log.i("EchoMuseRest", "idle timer reset: busy (${st.effectiveStage} ${st.callPhase})")
             lastInteractionMs = now
             if (autoDimmed) restoreFromAutoDim()
             return
@@ -2578,6 +2579,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         if (now - lastInteractionMs >= autoDimMinutes() * 60_000L) {
             // After a while untouched Muse goes to sleep, as with the top button, but still hears its name.
             autoDimmed = true
+            android.util.Log.i("EchoMuseRest", "resting after ${autoDimMinutes()} idle minutes")
             EchoMuseRuntime.setResting(true, listens = true)
         }
     }
