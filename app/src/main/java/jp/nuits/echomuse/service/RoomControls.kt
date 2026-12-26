@@ -393,7 +393,7 @@ How the screen works
 
 Where things go (x, y in the 1440x480 panorama)
 - You: centre x 720, within x 550-890, head within x 620-820, fully in frame top to bottom.
-- Balance: the top of your head and ears at y 50-80 (not lower: a big empty wall above you looks wrong) and your feet on the floor at y 430-460, so you are 360-400 px tall. Your head and ears must never touch or cross the top edge, and your feet must not be cut off.
+- Framing, the same in every scene and clip: a full-body shot, head to feet. A small gap above your head, about one tenth of the height (y about 50); your feet on the floor a little above the bottom edge, about one tenth up (y about 430). You fill about four fifths of the height. Not lower or smaller (a big empty wall above you looks wrong), and never cropped: head, ears and feet always in frame.
 - Home (shows x 240-1200): Muse mark x 268-324, y 24-80; clock x 332-632, y 10-130.
 - Left widget (shows x 10-970): mark x 38-94 and clock x 102-402, y 10-130, with a 420x280 card at x 40-460, y 170-450; or a 420x360 full panel at x 40-460, y 90-450 with no clock.
 - Right widget (shows x 470-1430): the same mirrored: card x 980-1400, y 170-450, clock x 1100-1400, y 10-130, or full panel x 980-1400, y 90-450. Mark x 498-554, y 24-80.
@@ -407,7 +407,7 @@ Look
 
 Form: video made with your video generation
 - A seamless looping H.264 MP4, exactly 1440x480, about 5-10 seconds, of you relaxing in the room. Show it with display.set_scene.
-- With the same camera, room and 1440x480 size, make short clips and save each with scene.add_action:
+- With the same camera, room, framing and 1440x480 size (no zooming in, no close-ups, no other places unless asked), make short clips and save each with scene.add_action:
   - connecting (or waking), listening, thinking (or working), speaking: seamless loops the device plays automatically during calls, in that state.
   - sleeping: a calm seamless loop of you asleep in the room, dimmer light. The device plays it while your VM is suspended, so make it now; you cannot run then.
   - come (you walk up close), jump, wave, or any name you like: one-shot clips that start and end like the main loop; play them with scene.action when asked or to react.
@@ -421,6 +421,6 @@ Other forms
 - A 1440x480 picture works too. A single-file three.js HTML page also works (it receives window events muse-state with detail.phase and muse-action with detail.name), but the device GPU is weak, so prefer video.
 
 Finish
-- Check a full 1440x480 frame and its middle 960x480 before showing; fix what you are not happy with.
+- Check a full 1440x480 frame and its middle 960x480 before showing: the gap above your head about one tenth of the height, feet in frame about one tenth from the bottom, the same size as in the main loop. Remake anything that is not, rather than reusing an old file.
 - Remake the scene and clips when your look changes."""
 }
