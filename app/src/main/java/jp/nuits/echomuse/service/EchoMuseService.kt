@@ -933,6 +933,9 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                     micRms = 1100,
                 )
             }
+            "countdown" -> _state.update {
+                it.copy(callPhase = CallPhase.LISTENING, transcriptText = "", micRms = 0, hangupSeconds = 5)
+            }
             "reset" -> {
                 hangupCall("ui_preview")
                 _state.update {

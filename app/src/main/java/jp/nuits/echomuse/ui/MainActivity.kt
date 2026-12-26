@@ -100,6 +100,9 @@ import kotlin.math.sin
  * The call signal around the screen: a soft glow that is brightest at the outer edge and
  * fades towards the inside. It fades in and out, and crossfades between signal colours.
  */
+/** The hang-up countdown's amber: deeper than the listening glow so it reads as a warning. */
+private const val COUNTDOWN_RGB = 0xFFA51A
+
 class PerimeterFrameView(context: android.content.Context) : View(context) {
     enum class SignalMode {
         OFF,
@@ -220,13 +223,14 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
             ring.rewind()
             ring.addRect(rect, Path.Direction.CW)
             if (countdown) {
-                // The used part of the countdown stays as a faint warm trace.
-                ringPaint.color = 0xFFD38A or ((70 * falloff * lv).toInt() shl 24)
+                // The used part of the countdown stays as a faint warm trace; the rest is a deep amber,
+                // strong enough to read over a bright room.
+                ringPaint.color = COUNTDOWN_RGB or ((60 * falloff * lv).toInt() shl 24)
                 canvas.drawPath(ring, ringPaint)
                 measure.setPath(ring, true)
                 segment.rewind()
                 measure.getSegment(0f, measure.length * fraction, segment, true)
-                ringPaint.color = 0xFFD38A or ((230 * falloff * lv).toInt() shl 24)
+                ringPaint.color = COUNTDOWN_RGB or ((430 * falloff * lv).toInt().coerceAtMost(255) shl 24)
                 canvas.drawPath(segment, ringPaint)
             } else {
                 ringPaint.color = rgb or ((255 * falloff * strength).toInt().coerceIn(0, 255) shl 24)
@@ -2431,7 +2435,7 @@ class MainActivity : Activity() {
             else -> getString(R.string.call_mode_video)
         }
         val countdown = st.callPhase == CallPhase.LISTENING && st.hangupSeconds > 0
-        callHeaderText.setTextColor(if (countdown) 0xFFFFD38A.toInt() else mint)
+        callHeaderText.setTextColor(if (countdown) 0xFFFFB648.toInt() else mint)
         callHeaderText.text = when (st.callPhase) {
             // The edge glow already says listening, thinking or speaking; words only when they help.
             CallPhase.LISTENING -> if (countdown) getString(R.string.call_phase_countdown, st.hangupSeconds) else ""
