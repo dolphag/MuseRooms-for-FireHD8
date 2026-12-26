@@ -27,6 +27,8 @@ class RoomView(context: Context) : FrameLayout(context) {
     private companion object {
         /** Half the width the brief asks Muse to stay within (x 550-890 of the panorama). */
         const val CHARACTER_HALF = 170f
+        /** Blend when a clip starts or ends: short enough that two poses never show at once. */
+        const val CLIP_SWAP_MS = 140L
     }
 
     // Not opaque: a scene moved over shows the room's edge colour behind it, not black.
@@ -224,6 +226,7 @@ class RoomView(context: Context) : FrameLayout(context) {
         val stamp = file?.lastModified() ?: 0L
         if (file == scene && isVideo == sceneIsVideo && isHtml == sceneIsHtml && stamp == sceneStamp) return
         holdFrame()
+        slowBlend = true
         edgeSide = 0
         scene = file
         stateLoop = null
@@ -294,6 +297,8 @@ class RoomView(context: Context) : FrameLayout(context) {
     /** Tells an HTML scene what the conversation is doing. */
     /** Plays [file] in a loop instead of the main scene loop, or returns to the scene when null. */
     private var errorBackoffMs = 1_000L
+    /** A new scene blends in slowly; clips swap almost at once. */
+    private var slowBlend = false
     private val decoder = java.util.concurrent.Executors.newSingleThreadExecutor()
 
     fun setStateLoop(file: File?) {
@@ -405,7 +410,10 @@ class RoomView(context: Context) : FrameLayout(context) {
             mp.setOnVideoSizeChangedListener { p, w, h -> if (p === player) fit(target, w, h) }
             mp.setOnInfoListener { p, what, _ ->
                 if (p === player && what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
-                    releaseFreeze()
+                    // Clips swap almost at once: a long blend shows two poses at the same time
+                    // (a bag that is there and not there). A new scene still blends slowly.
+                    releaseFreeze(if (slowBlend) 700L else CLIP_SWAP_MS)
+                    slowBlend = false
                     errorBackoffMs = 1_000L
                 }
                 false
@@ -417,7 +425,7 @@ class RoomView(context: Context) : FrameLayout(context) {
                     action = null
                     stopPlayer()
                     refresh()
-                    if (!sceneIsVideo) releaseFreeze()
+                    if (!sceneIsVideo) releaseFreeze(CLIP_SWAP_MS)
                 }
             }
             mp.setOnErrorListener { p, _, _ ->
@@ -504,7 +512,14 @@ class RoomView(context: Context) : FrameLayout(context) {
     /** Puts the current frame on top so a clip switch never flashes. */
     private fun holdFrame() {
         val frame = when {
-            player != null && playerTarget === video -> video.bitmap
+            // getBitmap() ignores the view's transform (the crop and pan), so draw it with that
+            // matrix; otherwise the held frame shows the whole panorama squeezed for a moment.
+            player != null && playerTarget === video -> video.bitmap?.let { raw ->
+                Bitmap.createBitmap(width.coerceAtLeast(1), height.coerceAtLeast(1), Bitmap.Config.ARGB_8888).also {
+                    android.graphics.Canvas(it).drawBitmap(raw, video.getTransform(null), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+                    raw.recycle()
+                }
+            }
             picture.visibility == View.VISIBLE -> picture.drawable?.let { d ->
                 Bitmap.createBitmap(width.coerceAtLeast(1), height.coerceAtLeast(1), Bitmap.Config.ARGB_8888).also {
                     picture.draw(android.graphics.Canvas(it))
@@ -518,9 +533,9 @@ class RoomView(context: Context) : FrameLayout(context) {
         freeze.visibility = View.VISIBLE
     }
 
-    private fun releaseFreeze() {
+    private fun releaseFreeze(ms: Long = 700L) {
         if (freeze.visibility != View.VISIBLE) return
-        freeze.animate().alpha(0f).setDuration(700).setInterpolator(android.view.animation.AccelerateDecelerateInterpolator()).withEndAction {
+        freeze.animate().alpha(0f).setDuration(ms).setInterpolator(android.view.animation.AccelerateDecelerateInterpolator()).withEndAction {
             freeze.visibility = View.GONE
             freeze.setImageDrawable(null)
         }.start()
