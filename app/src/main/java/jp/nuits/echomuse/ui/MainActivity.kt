@@ -1657,8 +1657,10 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
     private fun updateCallWidget(inCall: Boolean) {
         // The one flipped to in the stack, if any, so a call does not jump back to another widget.
         if (!inCall) callWidgetDismissed = null
-        val due = (if (!inCall) null else (WidgetControls.current(System.currentTimeMillis(), java.time.LocalTime.now()) ?: memoWidget())
-            ?.let { b -> stackPick?.let { p -> stackFor(b.right).firstOrNull { it.name == p } } ?: b })
+        // In a call only what Muse shows there (widget.show, or a widget it saves during the call),
+        // not the scheduled ones or the memo: those belong to the home screen.
+        val shown = WidgetControls.shown.value?.takeIf { System.currentTimeMillis() < it.until }
+        val due = (if (!inCall || shown == null) null else WidgetControls.widgets.value.firstOrNull { it.name == shown.name })
             ?.takeIf { it.name != callWidgetDismissed }
         val same = due?.name == callWidgetShown?.name && due?.stamp == callWidgetShown?.stamp
         if (same) return

@@ -176,7 +176,8 @@ object WidgetControls {
             if (!tmp.renameTo(File(folder, DATA_FILE))) { tmp.delete(); throw CommandFailure("failed", "Could not save the data") }
         }
         reload()
-        return JSONObject().put("saved", "$name/$DATA_FILE").put("bytes", got.size)
+        if (inCall()) _shown.value = Shown(name, System.currentTimeMillis() + CALL_SECONDS * 1000L)
+        return JSONObject().put("saved", "$name/$DATA_FILE").put("bytes", got.size).put("shown_in_call", inCall())
     }
 
     /** The widget to show at [nowMs]: one Muse just asked for, else the first whose window is open. */
@@ -358,13 +359,15 @@ object WidgetControls {
             info
         }
         reload()
-        return info.put("saved", name).put("bytes", got.size)
+        // Made in a call: show it there now, briefly, beside the conversation.
+        if (inCall()) _shown.value = Shown(name, System.currentTimeMillis() + CALL_SECONDS * 1000L)
+        return info.put("saved", name).put("bytes", got.size).put("shown_in_call", inCall())
             .put("side", side).put("size", "${WIDTH}x$h").put("window", if (from != null) "$from-$to daily" else "none: show it with widget.show")
     }
 
     const val GUIDE = """
 ## Widgets on the screen
-Small panels you make for the Echo Show home screen. The home screen rests in three places: left (the widgets), centre (just you) and right (the last conversation, a tap to talk); the owner swipes sideways to move, and a tap on you starts a call. Put widgets on the left (the default); one on the right shows only in its from/to window. In a call the widget stays the same size and place.
+Small panels you make for the Echo Show home screen. The home screen rests in three places: left (the widgets), centre (just you) and right (the last conversation, a tap to talk); the owner swipes sideways to move, and a tap on you starts a call. Put widgets on the left (the default); one on the right shows only in its from/to window. In a call nothing shows by itself: a widget appears beside the conversation only when you save it (widget.save or widget.save_data) or call widget.show during that call, for 30 seconds or widget.show's seconds; the owner can tap it away.
 
 ### Size
 - card: 448x280 px, under the clock. full: 448x360 px, the whole column (no clock).

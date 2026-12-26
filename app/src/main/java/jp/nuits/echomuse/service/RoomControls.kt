@@ -84,7 +84,9 @@ object RoomControls {
     /** The scene for now: the night one at night when Muse made it, else the day one (or whichever exists). */
     private fun pick(): RoomBackground {
         val day = sceneFile(DAY)
-        val night = sceneFile(NIGHT)
+        // A night version older than the day one belongs to the room before: Muse makes the day
+        // scene first and the night one in a later round, so until then the new room shows at night too.
+        val night = sceneFile(NIGHT)?.takeIf { day == null || it.lastModified() >= day.lastModified() }
         val file = (if (isNight()) night ?: day else day ?: night) ?: return RoomBackground()
         val kind = kindOf(file.extension) ?: return RoomBackground()
         return RoomBackground(file, kind, file.lastModified())
@@ -157,12 +159,17 @@ object RoomControls {
         },
         Command(
             name = "display.clear_scene",
-            description = "Remove your scene from the Echo Show standby screen and show your official avatar in its round frame again.",
-        ) {
+            description = "Remove your scene from the Echo Show standby screen. time night removes only the night version (the day one then shows at night too), day only the day one; all (default) removes both and shows your official avatar in its round frame again. Night clips (name-night) go with scene.remove_action.",
+            optional = mapOf("time" to Parameter(JsonType.STRING, "all (default), day or night.")),
+        ) { params ->
             guard()
-            dir?.listFiles()?.filter { it.name.startsWith(DAY) || it.name.startsWith(NIGHT) }?.forEach { it.delete() }
-            _background.value = RoomBackground()
-            JSONObject().put("scene", "avatar")
+            val time = params.optString("time", "all").trim().lowercase().ifEmpty { "all" }
+            if (time !in setOf("all", "day", "night")) throw CommandFailure("invalid_params", "time is all, day or night")
+            dir?.listFiles()?.filter {
+                (time != "night" && it.name.startsWith(DAY)) || (time != "day" && it.name.startsWith(NIGHT))
+            }?.forEach { it.delete() }
+            _background.value = pick()
+            JSONObject().put("removed", time).put("scene", if (_background.value.file == null) "avatar" else "kept")
         },
         Command(
             name = "scene.add_action",
