@@ -67,14 +67,39 @@ object RoomControls {
         val d = File(ctx.filesDir, "room").also { it.mkdirs() }
         File(d, "actions").mkdirs()
         dir = d
-        val file = d.listFiles()?.filter { it.name.startsWith("background.") }?.maxByOrNull { it.lastModified() }
-        val kind = file?.let { kindOf(it.extension) }
-        _background.value = if (file == null || kind == null) RoomBackground() else RoomBackground(file, kind, file.lastModified())
+        _background.value = pick()
+    }
+
+    private const val DAY = "background."
+    private const val NIGHT = "background-night."
+
+    /** Night runs from 18:00 to 6:00; Muse's night versions show then. */
+    fun isNight(now: java.time.LocalTime = java.time.LocalTime.now()): Boolean = now.hour >= 18 || now.hour < 6
+
+    private fun sceneFile(prefix: String): File? =
+        dir?.listFiles()?.filter { it.name.startsWith(prefix) }?.maxByOrNull { it.lastModified() }
+
+    /** The scene for now: the night one at night when Muse made it, else the day one (or whichever exists). */
+    private fun pick(): RoomBackground {
+        val day = sceneFile(DAY)
+        val night = sceneFile(NIGHT)
+        val file = (if (isNight()) night ?: day else day ?: night) ?: return RoomBackground()
+        val kind = kindOf(file.extension) ?: return RoomBackground()
+        return RoomBackground(file, kind, file.lastModified())
+    }
+
+    /** Called now and then by the screen, so the scene turns to night and back on time. */
+    fun refreshTime() {
+        val next = pick()
+        if (next.file != _background.value.file || next.stamp != _background.value.stamp) _background.value = next
     }
 
     /** A saved clip by name, e.g. the "listening" loop for the call state. */
-    fun actionFile(name: String): File? =
-        dir?.let { File(it, "actions") }?.listFiles()?.firstOrNull { it.nameWithoutExtension == name }
+    fun actionFile(name: String): File? {
+        val files = dir?.let { File(it, "actions") }?.listFiles() ?: return null
+        if (isNight()) files.firstOrNull { it.nameWithoutExtension == "$name-night" }?.let { return it }
+        return files.firstOrNull { it.nameWithoutExtension == name }
+    }
 
     /** Plays a saved action from an adb broadcast, for checking the screen without Muse. */
     fun playLocally(name: String): String {
@@ -96,17 +121,22 @@ object RoomControls {
                 "path" to Parameter(JsonType.STRING,
                     "Path on this VM, e.g. workspace/room.mp4. PNG/JPEG/WebP up to 8 MiB, H.264 MP4 up to 24 MiB, or HTML up to 8 MiB."),
             ),
+            optional = mapOf(
+                "time" to Parameter(JsonType.STRING, "day (default) or night: the night version shows from 18:00 to 6:00."),
+            ),
             timeoutMs = 180_000L,
         ) { params ->
             guard()
-            setScene(session, params.optString("path", ""), guard)
+            val time = params.optString("time", "day").trim().lowercase().ifEmpty { "day" }
+            if (time != "day" && time != "night") throw CommandFailure("invalid_params", "time is day or night")
+            setScene(session, params.optString("path", ""), time == "night", guard)
         },
         Command(
             name = "display.clear_scene",
             description = "Remove your scene from the Echo Show standby screen and show your official avatar in its round frame again.",
         ) {
             guard()
-            dir?.listFiles()?.filter { it.name.startsWith("background.") }?.forEach { it.delete() }
+            dir?.listFiles()?.filter { it.name.startsWith(DAY) || it.name.startsWith(NIGHT) }?.forEach { it.delete() }
             _background.value = RoomBackground()
             JSONObject().put("scene", "avatar")
         },
@@ -152,6 +182,7 @@ object RoomControls {
             guard()
             val bg = _background.value
             JSONObject().put("scene", if (bg.file == null) "avatar" else bg.kind.name.lowercase())
+                .put("day", sceneFile(DAY) != null).put("night", sceneFile(NIGHT) != null).put("now", if (isNight()) "night" else "day")
                 .put("actions", org.json.JSONArray(actionNames()))
         },
         Command(
@@ -225,7 +256,8 @@ object RoomControls {
         }
     }
 
-    private suspend fun setScene(session: LinkSession, raw: String, guard: () -> Unit): JSONObject {
+    private suspend fun setScene(session: LinkSession, raw: String, night: Boolean, guard: () -> Unit): JSONObject {
+        val prefix = if (night) NIGHT else DAY
         val path = checkPath(raw)
         val ext = path.substringAfterLast('.', "").lowercase()
         val kind = kindOf(ext) ?: throw CommandFailure("unsupported", "Use a PNG, JPEG or WebP picture, an MP4 video, or an HTML page")
@@ -249,13 +281,13 @@ object RoomControls {
                         JSONObject().put("width", o.outWidth).put("height", o.outHeight)
                     }
                 }
-                d.listFiles()?.filter { it.name.startsWith("background.") }?.forEach { it.delete() }
-                val dest = File(d, "background.$ext")
+                d.listFiles()?.filter { it.name.startsWith(prefix) }?.forEach { it.delete() }
+                val dest = File(d, "$prefix$ext")
                 if (!tmp.renameTo(dest)) { tmp.delete(); throw CommandFailure("failed", "Could not save the scene") }
-                _background.value = RoomBackground(dest, kind, dest.lastModified())
+                _background.value = pick()
                 info
             }
-            return info.put("shown", true).put("kind", kind.name.lowercase()).put("bytes", bytes.size)
+            return info.put("saved", if (night) "night" else "day").put("shown_now", _background.value.file == File(d, "$prefix$ext")).put("kind", kind.name.lowercase()).put("bytes", bytes.size)
                 .put("screen", "960x480 panel, filled by height; wider scenes pan")
         } finally {
             downloading.unlock()
@@ -345,6 +377,7 @@ How the screen works
 
 Where things go (x, y in the 1440x480 panorama)
 - You: centre x 720, within x 550-890, head within x 620-820, fully in frame top to bottom.
+- Balance: leave clear headroom above you, at least 50 px (y 0-50 empty above your head and ears), and a little floor below your feet. You fill about 65-75% of the height (310-360 px tall). Your head and ears must never touch or cross the top edge.
 - Home (shows x 240-1200): clock x 270-570, y 10-130; buttons x 1030-1170, y 20-90.
 - Left widget (shows x 40-1000): clock x 70-370, y 10-130, with a 420x280 card at x 70-490, y 170-450; or a 420x420 full panel at x 70-490, y 30-450 with no clock. Buttons x 830-970, y 20-90.
 - Right widget (shows x 440-1400): the same mirrored: card x 950-1370, y 170-450, clock x 1070-1370, y 10-130, or full panel x 950-1370, y 30-450. Buttons x 470-610, y 20-90.
@@ -362,6 +395,10 @@ Form: video made with your video generation
   - connecting (or waking), listening, thinking (or working), speaking: seamless loops the device plays automatically during calls, in that state.
   - come (you walk up close), jump, wave, or any name you like: one-shot clips that start and end like the main loop; play them with scene.action when asked or to react.
 - Make every clip begin and end on a pose that matches the main loop, so switching is seamless.
+
+Day and night
+- Make two versions of the main loop with the same camera, room and pose: day (soft daylight from the window) and night (warm lamps, a dark window, calmer). Show each with display.set_scene, time day or night; the device shows night from 18:00 to 6:00.
+- For clips, save night versions too with -night added to the name (listening-night, wave-night); where there is none, the day clip plays at night.
 
 Other forms
 - A 1440x480 picture works too. A single-file three.js HTML page also works (it receives window events muse-state with detail.phase and muse-action with detail.name), but the device GPU is weak, so prefer video.

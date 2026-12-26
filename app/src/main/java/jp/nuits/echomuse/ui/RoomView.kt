@@ -29,7 +29,8 @@ class RoomView(context: Context) : FrameLayout(context) {
         const val CHARACTER_HALF = 170f
     }
 
-    private val video = TextureView(context)
+    // Not opaque: a scene moved over shows the room's edge colour behind it, not black.
+    private val video = TextureView(context).apply { isOpaque = false }
     private val picture = ImageView(context).apply {
         scaleType = ImageView.ScaleType.MATRIX
         visibility = View.GONE
@@ -111,10 +112,11 @@ class RoomView(context: Context) : FrameLayout(context) {
     private var dragging = false
     private var velocity: android.view.VelocityTracker? = null
     private val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
-    private val backToRest = Runnable { animatePan(restPan.coerceIn(-panLimit(), panLimit()), 1400L) }
+    private val backToRest = Runnable { animatePan(restPan, 1400L) }
 
     private fun panRange(): Float = if (height == 0) 0f else maxOf(0f, (height * contentAspect - width) / 2f)
-    private fun panLimit(): Float = panRange()
+    /** Muse can always be moved over to its place; a scene too narrow for that shows its edge colour beyond. */
+    private fun panLimit(): Float = maxOf(panRange(), kotlin.math.abs(restPan))
 
     @android.annotation.SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(ev: android.view.MotionEvent): Boolean {
@@ -163,7 +165,7 @@ class RoomView(context: Context) : FrameLayout(context) {
         if (restPan == px) return
         restPan = px
         removeCallbacks(backToRest)
-        animatePan(px.coerceIn(-panLimit(), panLimit()), 1100L)
+        animatePan(px, 1100L)
     }
 
     private fun animatePan(to: Float, ms: Long) {
@@ -180,6 +182,23 @@ class RoomView(context: Context) : FrameLayout(context) {
     private fun setPan(px: Float) {
         pan = px
         applyTransforms()
+    }
+
+    /** Fills what a narrow scene leaves bare, when moved over, with the colour at that edge. */
+    private var edgeSide = 0
+
+    private fun matchEdgeColour(px: Float) {
+        val side = if (px > 0) 1 else -1
+        if (edgeSide == side || player == null || playerTarget !== video || video.visibility != View.VISIBLE) return
+        edgeSide = side
+        val small = video.getBitmap(96, 48) ?: return
+        // The frame is read as shown, already moved: take the colour just inside the scene's edge.
+        val edge = if (px > 0) px + 4f else width + px - 4f
+        val x = (edge / width.coerceAtLeast(1) * 96f).toInt().coerceIn(0, 95)
+        var r = 0; var g = 0; var b = 0
+        for (y in 0 until 48) { val c = small.getPixel(x, y); r += Color.red(c); g += Color.green(c); b += Color.blue(c) }
+        small.recycle()
+        setBackgroundColor(Color.rgb(r / 48, g / 48, b / 48))
     }
 
     private fun applyTransforms() {
@@ -205,6 +224,7 @@ class RoomView(context: Context) : FrameLayout(context) {
         val stamp = file?.lastModified() ?: 0L
         if (file == scene && isVideo == sceneIsVideo && isHtml == sceneIsHtml && stamp == sceneStamp) return
         holdFrame()
+        edgeSide = 0
         scene = file
         stateLoop = null
         sceneIsVideo = isVideo
@@ -486,11 +506,13 @@ class RoomView(context: Context) : FrameLayout(context) {
                 if (kotlin.math.abs(pan) > limit) pan = pan.coerceIn(-limit, limit)
                 m.setScale(va / wa, 1f, vw / 2f, vh / 2f)
                 m.postTranslate(pan, 0f)
+                if (kotlin.math.abs(pan) > panRange() + 1f) post { matchEdgeColour(pan) }
             }
             crop -> {
                 contentAspect = wa
                 m.setScale(1f, wa / va, vw / 2f, vh / 2f)
                 m.postTranslate(pan, 0f)
+                if (kotlin.math.abs(pan) > 1f) post { matchEdgeColour(pan) }
             }
             wider -> m.setScale(1f, wa / va, vw / 2f, vh / 2f)
             else -> m.setScale(va / wa, 1f, vw / 2f, vh / 2f)

@@ -580,6 +580,7 @@ class MainActivity : Activity() {
                 driftChrome()
                 updateChromeInk()
                 updateWidget()
+                if (System.currentTimeMillis() / 1000 % 30 == 0L) RoomControls.refreshTime()
                 delay(1000L)
             }
         }
