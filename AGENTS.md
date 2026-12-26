@@ -64,3 +64,15 @@ end event (`user_hangup`, `idle_timeout`, `end_word`, `remote_stop`, `remote_end
   ```sh
   git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push ttsuru main
   ```
+
+## GitHub Actions and Dependabot
+
+- `.github/workflows/ci.yml` builds, tests and lints on every push to `main` and every pull request.
+- Workflows name actions by major version only (`actions/checkout@v7`). The commit each one runs is
+  pinned in `.github/workflows/actions.lock`. After changing any `uses:` line, run
+  `gh actions-lock --no-narrow` (extension `github/gh-actions-lock`) and commit the lockfile with it.
+  `--no-narrow` keeps the major-version tags; without it the tool rewrites them to full versions.
+- To move to a newer commit of the same major version, run `gh actions-lock --no-narrow --relock`.
+- `verify-lockfile.yml` fails when the lockfile does not cover the workflows.
+- Dependabot (`.github/dependabot.yml`) opens weekly grouped pull requests for actions and Gradle
+  dependencies, and updates the lockfile in the same pull request.
