@@ -8,11 +8,11 @@
 
 手を入れたのは次の 2 か所だけです。`sdk/muse-gadget-android/docs/` などほかのファイルは元のままです。
 
-### あなたの発話の字幕（必要な変更）
+### ユーザーの発話の字幕（必要な変更）
 
 `media-rtc/.../RealtimeVoiceCall.kt`
 
-v0.2.0 では、音声通話の中で届く `conversation.item.input_audio_transcription.completed`（あなたが話した内容の文字起こし）が、アプリに渡されなくなっていました。アプリの側から受け取る方法もないので、`VoiceCallEvent.UserTranscript` として渡すようにしました。通話の字幕にあなたの発話を出すのに使っています。
+v0.2.0 では、音声通話の中で届く `conversation.item.input_audio_transcription.completed`（ユーザーが話した内容の文字起こし）が、アプリに渡されなくなっていました。アプリの側から受け取る方法もないので、`VoiceCallEvent.UserTranscript` として渡すようにしました。通話の字幕にユーザーの発話を出すのに使っています。
 
 ### ペアリング情報のキャッシュ（速さのための変更）
 
