@@ -2579,6 +2579,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
     }
 
     internal suspend fun dispatchDeviceCommand(name: String, params: JSONObject, ownerKey: String): JSONObject {
+        MuseBusy.mark()
         if (commandPermissions.isPending(name, ownerKey, SystemClock.elapsedRealtime())) {
             throw CommandPermissions.pendingError()
         }

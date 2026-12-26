@@ -74,6 +74,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import jp.nuits.echomuse.service.CallPhase
+import jp.nuits.echomuse.service.MuseBusy
 import jp.nuits.echomuse.service.CommandPermissions
 import jp.nuits.echomuse.service.EchoMuseRuntime
 import jp.nuits.echomuse.service.EchoMuseService
@@ -368,19 +369,48 @@ class MainActivity : Activity() {
     private var markState = ""
     private var markPulse: android.animation.ValueAnimator? = null
 
+    private var markShown = false
+    private val markRecheck = Runnable { updateMuseMark(EchoMuseRuntime.state.value, markShown) }
+
     /**
-     * Online: Muse blue. Offline or reconnecting: faint white, breathing slowly while it
-     * tries. Suspended: solid white, still. Hidden in setup and over muse.ai.
+     * Online: Muse blue. At work (thinking or waking in a call, or using this device's
+     * commands): a light band sweeps across the bars. Offline or reconnecting: faint grey,
+     * breathing slowly while it tries. Suspended: solid white, still. Hidden in setup and
+     * over muse.ai.
      */
     private fun updateMuseMark(st: EchoMuseUiState, shown: Boolean) {
+        markShown = shown
         museMark.visibility = if (shown) View.VISIBLE else View.GONE
+        val busy = st.callPhase == CallPhase.THINKING || st.callPhase == CallPhase.CONNECTING ||
+            st.callPhase == CallPhase.WAKING_VM || MuseBusy.active()
         val state = when {
             st.suspendedVmId != null -> "suspended"
-            st.linkConnected -> "online"
-            else -> "offline"
+            !st.linkConnected -> "offline"
+            busy && shown -> "working"
+            st.callPhase == CallPhase.LISTENING && shown -> "listening"
+            else -> "online"
+        }
+        museMark.removeCallbacks(markRecheck)
+        if (state == "working" && MuseBusy.active()) {
+            museMark.postDelayed(markRecheck, MuseBusy.HOLD_MS - (SystemClock.elapsedRealtime() - MuseBusy.at.value) + 50L)
         }
         if (state == markState) return
+        val wasWorking = markState == "working"
         markState = state
+        if (wasWorking && state != "working" && state != "offline" && state != "suspended") {
+            // Let the band run off the end rather than cut it mid-sweep.
+            markPulse?.let { pulse ->
+                pulse.repeatCount = 0
+                pulse.addListener(object : android.animation.AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: android.animation.Animator) {
+                        if (markState == "online") museMark.setImageBitmap(markBitmap(MUSE_BLUE, true))
+                        if (markState == "listening") drawMarkLevel(0)
+                    }
+                })
+                markPulse = null
+                return
+            }
+        }
         markPulse?.cancel()
         markPulse = null
         museMark.animate().cancel()
@@ -388,6 +418,26 @@ class MainActivity : Activity() {
             "online" -> {
                 museMark.setImageBitmap(markBitmap(MUSE_BLUE, true))
                 museMark.animate().alpha(1f).setDuration(600L).start()
+            }
+            "listening" -> {
+                markLevel = 0f
+                museMark.animate().alpha(1f).setDuration(300L).start()
+                drawMarkLevel(0)
+            }
+            "working" -> {
+                museMark.animate().alpha(1f).setDuration(300L).start()
+                val frame = Bitmap.createBitmap(56, 56, Bitmap.Config.ARGB_8888)
+                markPulse = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+                    duration = MARK_SWEEP_MS
+                    repeatCount = android.animation.ValueAnimator.INFINITE
+                    interpolator = android.view.animation.LinearInterpolator()
+                    addUpdateListener {
+                        drawMarkSweep(frame, it.animatedValue as Float)
+                        museMark.setImageBitmap(frame)
+                        museMark.invalidate()
+                    }
+                    start()
+                }
             }
             "suspended" -> {
                 museMark.setImageBitmap(markBitmap(Color.WHITE, true))
@@ -408,30 +458,83 @@ class MainActivity : Activity() {
         }
     }
 
-    /** The mark in one colour, 56 px with room around it; white gets a soft shadow so it reads on light rooms. */
-    private fun markBitmap(color: Int, shadow: Boolean): Bitmap {
-        val inner = Bitmap.createBitmap(44, 44, Bitmap.Config.ARGB_8888)
-        getDrawable(R.drawable.ic_wave)!!.mutate().apply {
-            setTint(color)
-            setBounds(0, 0, 44, 44)
-            draw(Canvas(inner))
+    /** The mark's five bars (ic_wave), each tinted by its own colour, with the same soft shadow. */
+    /** The mark's own shape (ic_wave, whatever art the build carries) as a 44 px mask. */
+    private val markMask: Bitmap by lazy {
+        Bitmap.createBitmap(44, 44, Bitmap.Config.ARGB_8888).also { m ->
+            getDrawable(R.drawable.ic_wave)!!.mutate().apply {
+                setTint(Color.WHITE)
+                setBounds(0, 0, 44, 44)
+                draw(Canvas(m))
+            }
         }
-        val out = Bitmap.createBitmap(56, 56, Bitmap.Config.ARGB_8888)
+    }
+    private val markHaloOffset = IntArray(2)
+    private val markHalo: Bitmap by lazy {
+        val blur = android.graphics.Paint().apply {
+            maskFilter = android.graphics.BlurMaskFilter(4f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+        }
+        markMask.extractAlpha(blur, markHaloOffset)
+    }
+    private val markFill by lazy { Bitmap.createBitmap(44, 44, Bitmap.Config.ARGB_8888) }
+
+    /** The mark in one colour, 56 px with room around it; the soft shadow lets it read on light rooms. */
+    private fun markBitmap(color: Int, shadow: Boolean): Bitmap =
+        Bitmap.createBitmap(56, 56, Bitmap.Config.ARGB_8888).also {
+            drawMark(it, shadow, android.graphics.LinearGradient(0f, 0f, 0f, 44f, color, color, android.graphics.Shader.TileMode.CLAMP))
+        }
+
+    /** Draws the mark's shape filled by [fill] (in its 44 px box) into a 56 px frame. */
+    private fun drawMark(out: Bitmap, shadow: Boolean, fill: android.graphics.Shader) {
+        out.eraseColor(Color.TRANSPARENT)
         val canvas = Canvas(out)
         if (shadow) {
-            val blur = android.graphics.Paint().apply {
-                maskFilter = android.graphics.BlurMaskFilter(4f, android.graphics.BlurMaskFilter.Blur.NORMAL)
-            }
-            val offset = IntArray(2)
-            val halo = inner.extractAlpha(blur, offset)
-            canvas.drawBitmap(halo, 6f + offset[0], 7f + offset[1],
-                android.graphics.Paint().apply { this.color = 0x73000000 })
-            halo.recycle()
+            canvas.drawBitmap(markHalo, 6f + markHaloOffset[0], 7f + markHaloOffset[1],
+                android.graphics.Paint().apply { color = 0x73000000 })
         }
-        canvas.drawBitmap(inner, 6f, 6f, null)
-        inner.recycle()
-        return out
+        markFill.eraseColor(Color.TRANSPARENT)
+        val fc = Canvas(markFill)
+        fc.drawBitmap(markMask, 0f, 0f, null)
+        fc.drawRect(0f, 0f, 44f, 44f, android.graphics.Paint().apply {
+            shader = fill
+            xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_IN)
+        })
+        canvas.drawBitmap(markFill, 6f, 6f, null)
     }
+
+    private fun blend(a: Int, b: Int, w: Float): Int {
+        fun ch(shift: Int) = ((a shr shift and 0xFF) * (1 - w) + (b shr shift and 0xFF) * w).toInt() shl shift
+        return (0xFF shl 24) or ch(16) or ch(8) or ch(0)
+    }
+
+    private var markLevel = 0f
+    private val markLevelFrame by lazy { Bitmap.createBitmap(56, 56, Bitmap.Config.ARGB_8888) }
+
+    /** While listening, the mark fills with light from the bottom as the room gets louder. */
+    private fun drawMarkLevel(micRms: Int) {
+        val norm = (micRms / 1800f).coerceIn(0f, 1f)
+        // Rise fast, fall slowly, so speech reads as one movement rather than flicker.
+        markLevel = if (norm > markLevel) markLevel * 0.4f + norm * 0.6f else markLevel * 0.82f + norm * 0.18f
+        val t = SystemClock.uptimeMillis() / 1000.0
+        // The light colour fills the mark from the bottom up to the level, its edge rippling a little.
+        val wave = (0.04 * kotlin.math.sin(t * 8.0)).toFloat()
+        val edge = 5f
+        // At silence the edge sits just below the mark, so it shows plain blue.
+        val top = (54f * (1f - (markLevel + if (markLevel > 0.05f) wave else 0f)) - edge).coerceIn(-edge, 44f + edge)
+        drawMark(markLevelFrame, true, android.graphics.LinearGradient(0f, top - edge, 0f, top + edge,
+            MUSE_BLUE, MARK_GLOW, android.graphics.Shader.TileMode.CLAMP))
+        museMark.setImageBitmap(markLevelFrame)
+        museMark.invalidate()
+    }
+
+    /** One frame of the working sweep: a light band crosses the mark left to right, t from 0 to 1. */
+    private fun drawMarkSweep(out: Bitmap, t: Float) {
+        val cx = -16f + t * 76f
+        drawMark(out, true, android.graphics.LinearGradient(cx - 14f, 6f, cx + 14f, 38f,
+            intArrayOf(MUSE_BLUE, MARK_GLOW, MUSE_BLUE), floatArrayOf(0f, 0.5f, 1f),
+            android.graphics.Shader.TileMode.CLAMP))
+    }
+
     private lateinit var callGlassImage: ImageView
     private lateinit var widgetCard: FrameLayout
     private var widgetWeb: android.webkit.WebView? = null
@@ -665,6 +768,9 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         private const val WIDGET_BOTTOM = GLASS_Y + GLASS_H
         /** Muse's brand blue, as on muse.ai; it reads on bright and dark scenes alike. */
         private const val MUSE_BLUE = 0xFF1A6EF0.toInt()
+        /** The light end of the working sweep on the mark. */
+        private const val MARK_GLOW = 0xFF9BE3FF.toInt()
+        private const val MARK_SWEEP_MS = 1500L
         private val TIME_FMT = DateTimeFormatter.ofPattern("HH:mm")
         private const val REQ_PERMISSIONS = 2001
         private val AUTO_DIM_CHOICES = listOf(5, 10, 30, 60)
@@ -697,6 +803,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
                 if (stageVisualizer.visibility == View.VISIBLE) {
                     stageVisualizer.updateState(EchoMuseRuntime.state.value.callPhase, rms)
                 }
+                if (markState == "listening" && markPulse == null && museMark.visibility == View.VISIBLE) drawMarkLevel(rms)
             }
         }
         uiScope.launch {
@@ -706,6 +813,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             }
         }
         uiScope.launch { WidgetControls.widgets.collect { updateWidget() } }
+        uiScope.launch { MuseBusy.at.collect { updateMuseMark(EchoMuseRuntime.state.value, markShown) } }
         uiScope.launch { WidgetControls.shown.collect { updateWidget() } }
         uiScope.launch {
             SpaceControls.open.collect { req ->
