@@ -393,6 +393,7 @@ Form: video made with your video generation
 - A seamless looping H.264 MP4, exactly 1440x480, about 5-10 seconds, of you relaxing in the room. Show it with display.set_scene.
 - With the same camera, room and 1440x480 size, make short clips and save each with scene.add_action:
   - connecting (or waking), listening, thinking (or working), speaking: seamless loops the device plays automatically during calls, in that state.
+  - sleeping: a calm seamless loop of you asleep in the room, dimmer light. The device plays it while your VM is suspended, so make it now; you cannot run then.
   - come (you walk up close), jump, wave, or any name you like: one-shot clips that start and end like the main loop; play them with scene.action when asked or to react.
 - Make every clip begin and end on a pose that matches the main loop, so switching is seamless.
 

@@ -327,6 +327,10 @@ class MainActivity : Activity() {
 
     private lateinit var standbyContainer: FrameLayout
     private lateinit var suspendedPanel: FrameLayout
+    private lateinit var suspendedBackdrop: View
+    private lateinit var suspendedTitle: TextView
+    private lateinit var suspendedHint: TextView
+    private var sleepLook = false
     private lateinit var callContainer: FrameLayout
     private lateinit var setupContainer: FrameLayout
     private lateinit var settingsOverlay: FrameLayout
@@ -921,14 +925,28 @@ class MainActivity : Activity() {
 
     private fun buildSuspendedLayout() = FrameLayout(this).apply {
         visibility = View.GONE
-        addView(ImageView(context).apply {
-            setImageResource(R.drawable.lake)
-            scaleType = ImageView.ScaleType.CENTER_CROP
-        }, MATCH_PARENT, MATCH_PARENT)
-        addView(View(context).apply { setBackgroundColor(0xC209152D.toInt()) }, MATCH_PARENT, MATCH_PARENT)
+        // The lake and its veil, used when Muse has not saved a "sleeping" clip of its own.
+        suspendedBackdrop = FrameLayout(context).apply {
+            addView(ImageView(context).apply {
+                setImageResource(R.drawable.lake)
+                scaleType = ImageView.ScaleType.CENTER_CROP
+            }, MATCH_PARENT, MATCH_PARENT)
+            addView(View(context).apply { setBackgroundColor(0xC209152D.toInt()) }, MATCH_PARENT, MATCH_PARENT)
+        }
+        addView(suspendedBackdrop, MATCH_PARENT, MATCH_PARENT)
         // A calm status page: one clear line and a short hint; the mark at top left shows the state.
-        place(label(getString(R.string.suspended_title), 34, true).apply { letterSpacing = 0.01f }, 0, 186, 960, 50)
-        place(label(getString(R.string.suspended_hint), 20).apply { alpha = 0.65f }, 0, 244, 960, 32)
+        suspendedTitle = label(getString(R.string.suspended_title), 34, true).apply { letterSpacing = 0.01f }
+        suspendedHint = label(getString(R.string.suspended_hint), 20).apply { alpha = 0.65f }
+        place(suspendedTitle, 0, 186, 960, 50)
+        place(suspendedHint, 0, 244, 960, 32)
+    }
+
+    /** With Muse's own sleeping clip the room alone says it: no lake, no words, just the faint mark. */
+    private fun setSleepLook(on: Boolean) {
+        if (on == sleepLook) return
+        sleepLook = on
+        val v = if (on) View.GONE else View.VISIBLE
+        listOf(suspendedBackdrop, suspendedTitle, suspendedHint).forEach { it.visibility = v }
     }
 
     // The room (RoomView) sits behind this; standby only adds the clock and a few quiet controls.
@@ -1694,6 +1712,9 @@ class MainActivity : Activity() {
         perimeterView.setCountdown(if (sig == PerimeterFrameView.SignalMode.LISTENING) st.hangupSeconds else 0)
 
         val showSuspended = stage == ScreenStage.STANDBY && st.suspendedVmId != null
+        // Muse may leave a "sleeping" loop for this; the VM cannot make one while it sleeps.
+        val sleepClip = if (showSuspended) RoomControls.actionFile("sleeping") else null
+        setSleepLook(sleepClip != null)
         suspendedPanel.fadeTo(showSuspended)
         standbyContainer.fadeTo(homeLook && !showSuspended, rise = 12f)
         callContainer.fadeTo(callShown, ms = 520L)
@@ -1702,7 +1723,7 @@ class MainActivity : Activity() {
         ensureStillBitmapLoaded(st.avatarAssets)
         // Live H.264 and avatar clips share the hardware decoder, so the room steps aside for live video.
         val liveCall = stage == ScreenStage.CALL && st.videoCallEnabled
-        val roomShown = stage != ScreenStage.SETUP && !showSuspended
+        val roomShown = stage != ScreenStage.SETUP && (!showSuspended || sleepClip != null)
         // muse.ai covers everything but the call edge; the room pauses underneath.
         val museShown = musePanel.isOpen && roomShown
         musePanel.fadeTo(museShown, ms = 360L)
@@ -1716,7 +1737,7 @@ class MainActivity : Activity() {
             widgetShown != null -> if (widgetShown?.right == true) -WIDGET_SHIFT_PX else WIDGET_SHIFT_PX
             else -> 0f
         })
-        val phase = if (!callShown) "idle" else when (st.callPhase) {
+        val phase = if (sleepClip != null) "sleeping" else if (!callShown) "idle" else when (st.callPhase) {
             CallPhase.IDLE -> "idle"
             CallPhase.CONNECTING, CallPhase.WAKING_VM -> "connecting"
             CallPhase.LISTENING -> "listening"
@@ -1729,6 +1750,7 @@ class MainActivity : Activity() {
             // Muse may name the clips after its avatar variants (waking, working) instead.
             val alias = when (phase) { "connecting" -> "waking"; "thinking" -> "working"; else -> null }
             room.setStateLoop(if (phase == "idle") null
+                else if (phase == "sleeping") sleepClip
                 else RoomControls.actionFile(phase) ?: alias?.let { RoomControls.actionFile(it) })
         }
         val assets = st.avatarAssets
