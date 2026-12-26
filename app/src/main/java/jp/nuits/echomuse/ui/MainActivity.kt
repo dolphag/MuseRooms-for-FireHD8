@@ -331,6 +331,8 @@ class MainActivity : Activity() {
     private lateinit var setupContainer: FrameLayout
     private lateinit var settingsOverlay: FrameLayout
     private lateinit var musePanel: MuseWebPanel
+    private lateinit var callGlass: FrameLayout
+    private lateinit var callGlassImage: ImageView
     private lateinit var widgetCard: FrameLayout
     private var widgetWeb: android.webkit.WebView? = null
     private lateinit var widgetImage: ImageView
@@ -516,6 +518,11 @@ class MainActivity : Activity() {
         private const val SIDE_LOOK_MS = 60_000L
         /** How far Muse moves left in a voice call, clear of the captions on the right. */
         private const val CALL_SHIFT_PX = 200f
+        /** The frosted card behind the conversation, on the right half. */
+        private const val GLASS_X = 492
+        private const val GLASS_Y = 22
+        private const val GLASS_W = 446
+        private const val GLASS_H = 436
         /** Muse's brand blue, as on muse.ai; it reads on bright and dark scenes alike. */
         private const val MUSE_BLUE = 0xFF1A6EF0.toInt()
         private val TIME_FMT = DateTimeFormatter.ofPattern("HH:mm")
@@ -581,6 +588,7 @@ class MainActivity : Activity() {
                 updateChromeInk()
                 updateWidget()
                 if (System.currentTimeMillis() / 1000 % 30 == 0L) RoomControls.refreshTime()
+                if (callEngaged) refreshGlass()
                 delay(1000L)
             }
         }
@@ -962,6 +970,25 @@ class MainActivity : Activity() {
     /** The side the owner tapped to look at (true: right), or null for the usual view. */
     private var sideLook: Boolean? = null
 
+    /**
+     * Blurs the part of the scene behind the card: a tiny copy of the frame scaled back up
+     * (bilinear) reads as frosted glass, and costs next to nothing once a second.
+     */
+    private fun refreshGlass() {
+        val small = room.snapshot(96, 48) ?: return
+        val x = GLASS_X * 96 / 960
+        val y = GLASS_Y * 48 / 480
+        val w = (GLASS_W * 96 / 960).coerceAtMost(96 - x)
+        val h = (GLASS_H * 48 / 480).coerceAtMost(48 - y)
+        val part = Bitmap.createBitmap(small, x, y, w, h)
+        // Twice down and up for a softer blur without blocks.
+        val tiny = Bitmap.createScaledBitmap(part, (w / 3).coerceAtLeast(2), (h / 3).coerceAtLeast(2), true)
+        val soft = Bitmap.createScaledBitmap(tiny, w * 2, h * 2, true)
+        callGlassImage.setImageBitmap(soft)
+        if (part !== small) small.recycle()
+        tiny.recycle()
+    }
+
     /** The microphone is off while Muse speaks, so a tap on the screen is how to cut in. */
     private fun interruptIfSpeaking() {
         if (EchoMuseRuntime.state.value.callPhase == CallPhase.SPEAKING) EchoMuseRuntime.bargeInCall()
@@ -1050,6 +1077,12 @@ class MainActivity : Activity() {
         if (cut < 0) return text
         return android.text.SpannableString(text).apply {
             setSpan(android.text.style.ForegroundColorSpan(0x73FFFFFF), 0, cut, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            // The blank line between replies is a half-height gap, not a full empty line.
+            var i = text.indexOf("\n\n")
+            while (i >= 0) {
+                setSpan(android.text.style.RelativeSizeSpan(0.45f), i + 1, i + 2, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                i = text.indexOf("\n\n", i + 2)
+            }
         }
     }
 
@@ -1087,14 +1120,24 @@ class MainActivity : Activity() {
     // The call sits on top of the room: Muse stays at the left, and a soft gradient carries the captions.
     private fun buildCallLayout() = FrameLayout(this).apply {
         visibility = View.GONE
-        // Clear over Muse (who stands left of x 460 in a call), deepening only behind the captions.
-        background = android.graphics.drawable.ShapeDrawable(android.graphics.drawable.shapes.RectShape()).apply {
-            shaderFactory = object : android.graphics.drawable.ShapeDrawable.ShaderFactory() {
-                override fun resize(w: Int, h: Int) = android.graphics.LinearGradient(0f, 0f, w.toFloat(), 0f,
-                    intArrayOf(0x000B1020, 0x000B1020, 0x2E0B1020, 0x8C0B1020.toInt(), 0xB30B1020.toInt(), 0xBF0B1020.toInt()),
-                    floatArrayOf(0f, 0.48f, 0.53f, 0.6f, 0.72f, 1f), android.graphics.Shader.TileMode.CLAMP)
+        // As Siri does it: Muse stays clear on the left, and the conversation floats on a
+        // frosted glass card on the right (a blurred copy of the scene under a translucent tint).
+        callGlass = FrameLayout(context).apply {
+            clipToOutline = true
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) = outline.setRoundRect(0, 0, view.width, view.height, 30f)
             }
+            callGlassImage = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_XY }
+            addView(callGlassImage, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            addView(View(context).apply {
+                background = GradientDrawable().apply {
+                    cornerRadius = 30f
+                    setColor(0x8C10162A.toInt())
+                    setStroke(1, 0x24FFFFFF)
+                }
+            }, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         }
+        place(callGlass, GLASS_X, GLASS_Y, GLASS_W, GLASS_H)
         // Only Muse's mark, at the top left on Muse's side; the right column is all captions.
         callName = label("", 1).apply {
             icon(R.drawable.ic_wave, 44, MUSE_BLUE)
@@ -1168,7 +1211,7 @@ class MainActivity : Activity() {
             alpha = 0.62f
             letterSpacing = 0.02f
         }
-        place(callHeaderText, 512, 92, 418, 34)
+        place(callHeaderText, 518, 398, 330, 40)
         captionScrollView = ScrollView(context).apply {
             setPadding(0, 18, 0, 6)
             clipToPadding = false
@@ -1194,7 +1237,7 @@ class MainActivity : Activity() {
             }
             addView(captionTextView, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
-        place(captionScrollView, 510, 128, 420, 236)
+        place(captionScrollView, 516, 52, 404, 322)
         jumpLatestBtn = TextView(context).apply {
             text = getString(R.string.call_jump_latest)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)

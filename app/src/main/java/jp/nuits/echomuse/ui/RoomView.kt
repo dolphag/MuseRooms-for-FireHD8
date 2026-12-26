@@ -447,6 +447,33 @@ class RoomView(context: Context) : FrameLayout(context) {
         return sum / (w * h * 255f)
     }
 
+    /** The scene as shown, shrunk to [w]x[h] (for a frosted backdrop), or null without a scene frame. */
+    fun snapshot(w: Int, h: Int): Bitmap? = when {
+        player != null && playerTarget === video && width > 0 -> video.getBitmap(w, h)?.let { raw ->
+            // getBitmap ignores the view's transform; apply it (scale and pan) at this size.
+            val sx = w.toFloat() / width
+            val sy = h.toFloat() / height
+            val m = Matrix().apply {
+                setScale(1f / sx, 1f / sy)
+                postConcat(video.getTransform(null))
+                postScale(sx, sy)
+            }
+            Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also {
+                val c = android.graphics.Canvas(it)
+                (background as? android.graphics.drawable.ColorDrawable)?.let { bg -> c.drawColor(bg.color) }
+                c.drawBitmap(raw, m, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+                raw.recycle()
+            }
+        }
+        picture.visibility == View.VISIBLE && picture.drawable != null && width > 0 ->
+            Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also {
+                val c = android.graphics.Canvas(it)
+                c.scale(w.toFloat() / width, h.toFloat() / height)
+                picture.draw(c)
+            }
+        else -> null
+    }
+
     /** Puts the current frame on top so a clip switch never flashes. */
     private fun holdFrame() {
         val frame = when {

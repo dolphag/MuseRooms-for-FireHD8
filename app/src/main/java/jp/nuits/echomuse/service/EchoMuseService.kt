@@ -852,6 +852,14 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
                     transcriptText = s(R.string.preview_transcript, "Good morning. It's sunny today with a high of 14°C. You have a design review scheduled at 10:00 AM. Are there any notes or items you'd like to prepare?"),
                 )
             }
+            "speaking-long" -> _state.update {
+                it.copy(
+                    callPhase = CallPhase.SPEAKING,
+                    transcriptText = "おはようございます。今日の東京は晴れで、最高気温は14度です。\n\n" +
+                        "10時からの設計レビューの資料は、昨日の夜に共有されたものが最新です。気になる点を3つまとめておきました。\n\n" +
+                        "1つ目は画面遷移の数、2つ目はエラー時の表示、3つ目はリリース日程です。順番に説明しましょうか？",
+                )
+            }
             "thinking" -> _state.update { it.copy(callPhase = CallPhase.THINKING, transcriptText = "") }
             "connecting" -> _state.update { it.copy(callPhase = CallPhase.CONNECTING, transcriptText = "") }
             "listening" -> _state.update {
