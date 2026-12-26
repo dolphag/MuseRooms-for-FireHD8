@@ -1166,8 +1166,8 @@ class MainActivity : Activity() {
                 false
             }
             captionTextView = TextView(context).apply {
-                setTextSize(TypedValue.COMPLEX_UNIT_PX, 30f)
-                setLineSpacing(0f, 1.32f)
+                setTextSize(TypedValue.COMPLEX_UNIT_PX, 26f)
+                setLineSpacing(0f, 1.36f)
                 letterSpacing = 0.01f
                 setTextColor(0xFFFFFFFF.toInt())
                 setShadowLayer(12f, 0f, 1f, 0x40000000)
