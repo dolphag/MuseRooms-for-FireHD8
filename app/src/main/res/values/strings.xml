@@ -117,7 +117,7 @@
     <string name="settings_row_token">SDK token</string>
     <string name="settings_action_change">Change</string>
     <string name="settings_action_system_settings">Android settings</string>
-    <string name="settings_row_auto_dim">Rest when idle</string>
+    <string name="settings_row_auto_dim">Auto sleep</string>
     <string name="settings_minutes">%1$d min</string>
     <string name="settings_chat_load_error">Load error</string>
     <string name="settings_token_registered">Registered</string>
@@ -170,4 +170,13 @@
     <string name="talk_card_hint">Tap to talk</string>
     <string name="mic_hint_press">Hold to turn the mic on</string>
     <string name="standby_no_wifi">No Wi-Fi connection</string>
+    <string name="settings_section_talk">Talking</string>
+    <string name="settings_section_screen">Screen</string>
+    <string name="settings_section_connection">Connection</string>
+    <string name="settings_auto_sleep_off">Off</string>
+    <string name="settings_action_open">Open</string>
+    <string name="settings_row_silence">Hang up after silence</string>
+    <string name="settings_silence_short">Short</string>
+    <string name="settings_silence_standard">Standard</string>
+    <string name="settings_silence_long">Long</string>
 </resources>

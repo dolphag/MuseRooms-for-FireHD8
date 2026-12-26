@@ -116,7 +116,7 @@
     <string name="settings_row_token">SDKトークン</string>
     <string name="settings_action_change">変更</string>
     <string name="settings_action_system_settings">Android の設定</string>
-    <string name="settings_row_auto_dim">自動で休む</string>
+    <string name="settings_row_auto_dim">自動スリープ</string>
     <string name="settings_minutes">%1$d分</string>
     <string name="settings_chat_load_error">読み込みエラー</string>
     <string name="settings_token_registered">登録済み</string>
@@ -169,4 +169,13 @@
     <string name="talk_card_hint">タップして話す</string>
     <string name="mic_hint_press">長押しでマイクON</string>
     <string name="standby_no_wifi">Wi-Fi に接続できません</string>
+    <string name="settings_section_talk">会話</string>
+    <string name="settings_section_screen">画面</string>
+    <string name="settings_section_connection">接続</string>
+    <string name="settings_auto_sleep_off">オフ</string>
+    <string name="settings_action_open">開く</string>
+    <string name="settings_row_silence">無音で終了するまで</string>
+    <string name="settings_silence_short">短め</string>
+    <string name="settings_silence_standard">標準</string>
+    <string name="settings_silence_long">長め</string>
 </resources>

@@ -153,6 +153,8 @@ data class EchoMuseUiState(
     val micMuteQuiet: Boolean = false,
     /** Resting: the screen sleeps, with Muse's sleeping clip. */
     val resting: Boolean = false,
+    /** How long a call waits through silence before hanging up: 0 short, 1 standard, 2 long. */
+    val silenceLength: Int = 1,
     /** Resting after idle time still hears the wake word; resting from the top button does not. */
     val restListens: Boolean = false,
     val micRms: Int = 0,
@@ -462,6 +464,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
             }
         }
         refreshStateFromDisk()
+        callPrefs()?.getInt("silence_length", 1)?.let { v -> _state.update { it.copy(silenceLength = v) } }
         ensureBackgroundLoops()
     }
 
@@ -649,6 +652,21 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         if (step == null && _state.value.pairingWindowOpen) {
             stopBlePairing()
         }
+    }
+
+    /** Silence waits per length choice: before the first words, after talk, after a question. */
+    private val SILENCE_WAITS = listOf(
+        Triple(5_000L, 10_000L, 20_000L),
+        Triple(7_000L, 15_000L, 30_000L),
+        Triple(14_000L, 30_000L, 60_000L),
+    )
+
+    private fun callPrefs() = appContext?.getSharedPreferences("call", Context.MODE_PRIVATE)
+
+    fun setSilenceLength(length: Int) {
+        val v = length.coerceIn(0, 2)
+        callPrefs()?.edit()?.putInt("silence_length", v)?.apply()
+        _state.update { it.copy(silenceLength = v) }
     }
 
     fun setResting(on: Boolean, listens: Boolean = false) {
@@ -1258,7 +1276,8 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
 
                 val pcmSource = CallInput(preRollBuffer, frameReady) { isCallGenActive(callGen) }
 
-                val silenceTimer = CallSilenceTimer { seconds ->
+                val (firstMs, talkMs, questionMs) = SILENCE_WAITS[_state.value.silenceLength.coerceIn(0, 2)]
+                val silenceTimer = CallSilenceTimer(firstMs, talkMs, questionMs) { seconds ->
                     if (isCallGenActive(callGen)) {
                         _state.update { if (isCallGenActive(callGen)) it.copy(hangupSeconds = seconds) else it }
                         Log.i(TAG, "Silence countdown: $seconds")

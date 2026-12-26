@@ -2323,29 +2323,35 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         isClickable = true
         place(label(getString(R.string.settings_title), 30, true).apply {
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
-        }, 40, 28, 400, 54)
-        place(label(getString(R.string.settings_action_system_settings), 19, true).apply {
-            gravity = Gravity.CENTER
-            background = roundedBg(0x12FFFFFF, 24f, 0x2BFFFFFF, 1)
-            setOnClickListener {
-                overlay.visibility = View.GONE
-                jp.nuits.echomuse.kiosk.Kiosk.openSystemSettings(this@MainActivity)
-            }
-        }, 560, 31, 280, 48)
-        place(roundButton(R.drawable.ic_close, getString(R.string.cd_close)) { overlay.visibility = View.GONE }, 866, 28, 54, 54)
-        // The rows scroll under the title bar; y below is measured from the top of the screen.
-        val bodyTop = 82
-        val body = FrameLayout(context)
+        }, 40, 24, 400, 54)
+        place(roundButton(R.drawable.ic_close, getString(R.string.cd_close)) { overlay.visibility = View.GONE }, 866, 24, 54, 54)
+        // Rows in three groups (talking, screen, connection), scrolling under the title.
+        val body = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(40, 0, 40, 28)
+        }
         val scroll = ScrollView(context).apply {
             isVerticalScrollBarEnabled = true
-            addView(body, FrameLayout.LayoutParams(MATCH_PARENT, 530 - bodyTop + 16))
+            addView(body, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
-        place(scroll, 0, bodyTop, 960, 480 - bodyTop)
-        fun row(title: String, y: Int): LinearLayout {
-            val line = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
-            line.addView(label(title, 22).apply { gravity = Gravity.CENTER_VERTICAL }, LinearLayout.LayoutParams(0, 62, 1f))
-            body.place(line, 40, y - bodyTop, 880, 64)
-            if (y > bodyTop) body.place(View(context).apply { setBackgroundColor(0x21FFFFFF) }, 40, y - bodyTop, 880, 1)
+        place(scroll, 0, 88, 960, 480 - 88)
+        fun section(title: String) {
+            body.addView(label(title, 16, true).apply {
+                gravity = Gravity.START or Gravity.BOTTOM
+                setTextColor(0xFF8FA3CC.toInt())
+                letterSpacing = 0.06f
+                setPadding(0, 0, 0, 8)
+            }, LinearLayout.LayoutParams(MATCH_PARENT, if (body.childCount == 0) 34 else 58))
+        }
+        fun row(title: String): LinearLayout {
+            val line = LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                // A hairline between rows of a group, none above the first.
+                background = android.graphics.drawable.LayerDrawable(arrayOf(
+                    android.graphics.drawable.ColorDrawable(0x1AFFFFFF))).apply { setLayerHeight(0, 1) }
+            }
+            line.addView(label(title, 22).apply { gravity = Gravity.CENTER_VERTICAL }, LinearLayout.LayoutParams(0, 72, 1f))
+            body.addView(line, LinearLayout.LayoutParams(MATCH_PARENT, 72))
             return line
         }
         fun LinearLayout.option(name: String, action: () -> Unit): TextView {
@@ -2354,31 +2360,31 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
                 background = roundedBg(0x12FFFFFF, 24f, 0x2BFFFFFF, 1)
                 setOnClickListener { action() }
             }
-            addView(button, LinearLayout.LayoutParams(WRAP_CONTENT, 48).apply { marginStart = 14 })
+            addView(button, LinearLayout.LayoutParams(WRAP_CONTENT, 48).apply { marginStart = 12 })
             return button
         }
-        chatButton = row(getString(R.string.settings_row_chat), 82).option("") { showChatPicker() }.apply {
-            maxWidth = 590
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-        }
-        val modes = row(getString(R.string.settings_row_call_mode), 146)
-        modeButtons = listOf(getString(R.string.settings_mode_voice), getString(R.string.settings_mode_video)).mapIndexed { index, name ->
-            modes.option(name) {
-                if (EchoMuseRuntime.state.value.videoCallEnabled != (index == 1)) EchoMuseRuntime.toggleVideoCallMode()
-            }
-        }
+
+        section(getString(R.string.settings_section_talk))
         wakeSwitch = android.widget.Switch(context).apply {
             contentDescription = getString(R.string.cd_wake_listening)
+            // On reads at a glance: Muse blue with a white knob; off is a dim grey track.
             thumbTintList = android.content.res.ColorStateList(
-                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(mint, Color.LTGRAY))
-            trackTintList = android.content.res.ColorStateList(
-                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(0x80F5F5F5.toInt(), 0x40FFFFFF))
-            switchMinWidth = 70
+                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(Color.WHITE, 0xFFB0B6C0.toInt()))
+            // The stock track is see-through, which sinks any tint; a solid pill of our own instead.
+            fun pill(color: Int) = android.graphics.drawable.GradientDrawable().apply {
+                setColor(color)
+                cornerRadius = 17f
+                setSize(76, 34)
+            }
+            trackDrawable = android.graphics.drawable.StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_checked), pill(MUSE_BLUE))
+                addState(intArrayOf(), pill(0x40FFFFFF))
+            }
+            switchMinWidth = 76
             setOnClickListener { EchoMuseRuntime.setWakeWordEnabled(isChecked) }
         }
-        row(getString(R.string.settings_row_wake), 210).addView(wakeSwitch, 80, 60)
-        val sensitivity = row(getString(R.string.settings_row_sensitivity), 274)
+        row(getString(R.string.settings_row_wake)).addView(wakeSwitch, 90, 60)
+        val sensitivity = row(getString(R.string.settings_row_sensitivity))
         sensitivityButtons = mapOf(
             WakeSensitivity.LOW to getString(R.string.settings_sensitivity_low),
             WakeSensitivity.DEFAULT to getString(R.string.settings_sensitivity_default),
@@ -2386,41 +2392,54 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         ).mapValues { (level, name) ->
             sensitivity.option(name) { EchoMuseRuntime.setWakeSensitivity(level) }
         }
-        val pairing = row(getString(R.string.settings_row_pairing), 338)
+        val modes = row(getString(R.string.settings_row_call_mode))
+        modeButtons = listOf(getString(R.string.settings_mode_voice), getString(R.string.settings_mode_video)).mapIndexed { index, name ->
+            modes.option(name) {
+                if (EchoMuseRuntime.state.value.videoCallEnabled != (index == 1)) EchoMuseRuntime.toggleVideoCallMode()
+            }
+        }
+        // How long a call waits through silence before it hangs up.
+        val silence = row(getString(R.string.settings_row_silence))
+        silenceButtons = listOf(R.string.settings_silence_short, R.string.settings_silence_standard, R.string.settings_silence_long)
+            .mapIndexed { i, res -> silence.option(getString(res)) { EchoMuseRuntime.setSilenceLength(i) } }
+        chatButton = row(getString(R.string.settings_row_chat)).option("") { showChatPicker() }.apply {
+            maxWidth = 520
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+
+        section(getString(R.string.settings_section_screen))
+        // Off or a number of idle minutes before Muse goes to sleep.
+        val sleep = row(getString(R.string.settings_row_auto_dim))
+        autoDimButtons = (listOf(0) + AUTO_DIM_CHOICES).associateWith { minutes ->
+            sleep.option(if (minutes == 0) getString(R.string.settings_auto_sleep_off) else getString(R.string.settings_minutes, minutes)) {
+                displayPrefs.edit().apply {
+                    putBoolean(PREF_AUTO_DIM_ENABLED, minutes != 0)
+                    if (minutes != 0) putInt(PREF_AUTO_DIM_MINUTES, minutes)
+                }.apply()
+                lastInteractionMs = SystemClock.elapsedRealtime()
+                renderSettings(EchoMuseRuntime.state.value)
+            }
+        }
+
+        section(getString(R.string.settings_section_connection))
+        val pairing = row(getString(R.string.settings_row_pairing))
         pairStatus = label("", 17).apply { setTextColor(0xFFB4C1DF.toInt()) }
         pairing.addView(pairStatus)
         pairing.option(getString(R.string.settings_action_repair)) {
             overlay.visibility = View.GONE
             EchoMuseRuntime.openSetupStep(2)
         }
-        val token = row(getString(R.string.settings_row_token), 402)
+        val token = row(getString(R.string.settings_row_token))
         tokenStatus = label("", 17).apply { setTextColor(0xFFB4C1DF.toInt()) }
         token.addView(tokenStatus)
         token.option(getString(R.string.settings_action_change)) {
             overlay.visibility = View.GONE
             showTokenInputDialog()
         }
-        val autoDim = row(getString(R.string.settings_row_auto_dim), 466)
-        autoDimSwitch = android.widget.Switch(context).apply {
-            contentDescription = getString(R.string.settings_row_auto_dim)
-            thumbTintList = android.content.res.ColorStateList(
-                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(mint, Color.LTGRAY))
-            trackTintList = android.content.res.ColorStateList(
-                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(0x80F5F5F5.toInt(), 0x40FFFFFF))
-            switchMinWidth = 70
-            setOnClickListener {
-                displayPrefs.edit().putBoolean(PREF_AUTO_DIM_ENABLED, isChecked).apply()
-                lastInteractionMs = SystemClock.elapsedRealtime()
-                renderSettings(EchoMuseRuntime.state.value)
-            }
-        }
-        autoDim.addView(autoDimSwitch, 80, 60)
-        autoDimButtons = AUTO_DIM_CHOICES.associateWith { minutes ->
-            autoDim.option(getString(R.string.settings_minutes, minutes)) {
-                displayPrefs.edit().putInt(PREF_AUTO_DIM_MINUTES, minutes).apply()
-                lastInteractionMs = SystemClock.elapsedRealtime()
-                renderSettings(EchoMuseRuntime.state.value)
-            }
+        row(getString(R.string.settings_action_system_settings)).option(getString(R.string.settings_action_open)) {
+            overlay.visibility = View.GONE
+            jp.nuits.echomuse.kiosk.Kiosk.openSystemSettings(this@MainActivity)
         }
     }
 
@@ -2601,8 +2620,8 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
     private var lastAppliedDimBrightness: Boolean? = null
 
     // Auto night mode: dim after the standby screen has been idle for a while.
-    private lateinit var autoDimSwitch: android.widget.Switch
     private lateinit var autoDimButtons: Map<Int, TextView>
+    private lateinit var silenceButtons: List<TextView>
     private val displayPrefs by lazy { getSharedPreferences("display", MODE_PRIVATE) }
     private var lastInteractionMs = SystemClock.elapsedRealtime()
     private var autoDimmed = false
@@ -2972,8 +2991,8 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             if (tag == selected) return
             tag = selected
             isSelected = selected
-            setTextColor(if (selected) ink else Color.WHITE)
-            background = if (selected) roundedBg(mint, 24f) else roundedBg(0x12FFFFFF, 24f, 0x2BFFFFFF, 1)
+            setTextColor(Color.WHITE)
+            background = if (selected) roundedBg(MUSE_BLUE, 24f) else roundedBg(0x12FFFFFF, 24f, 0x2BFFFFFF, 1)
         }
         val selectedChat = st.chats?.selected
         chatButton.text = when (selectedChat) {
@@ -2985,13 +3004,9 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         wakeSwitch.isChecked = st.wakeWordEnabled
         sensitivityButtons.forEach { (level, button) -> button.selectOption(level == st.wakeSensitivity) }
         modeButtons.forEachIndexed { i, button -> button.selectOption((i == 1) == st.videoCallEnabled) }
-        val dimOn = autoDimEnabled()
-        autoDimSwitch.isChecked = dimOn
-        autoDimButtons.forEach { (minutes, button) ->
-            button.selectOption(minutes == autoDimMinutes())
-            button.isEnabled = dimOn
-            button.alpha = if (dimOn) 1f else 0.4f
-        }
+        silenceButtons.forEachIndexed { i, button -> button.selectOption(i == st.silenceLength) }
+        val sleepMinutes = if (autoDimEnabled()) autoDimMinutes() else 0
+        autoDimButtons.forEach { (minutes, button) -> button.selectOption(minutes == sleepMinutes) }
         tokenStatus.text = if (st.hasSdkToken) getString(R.string.settings_token_registered) else getString(R.string.settings_token_unregistered)
         pairStatus.text = st.bleName + " • " + if (st.isPaired) st.linkStatusText else getString(R.string.settings_pair_disconnected)
     }
