@@ -1287,7 +1287,12 @@ class MainActivity : Activity() {
     private fun bindWidget(card: FrameLayout, image: ImageView, existing: android.webkit.WebView?, w: Widget): android.webkit.WebView? {
         if (!w.html) {
             existing?.let { it.loadUrl("about:blank"); it.visibility = View.GONE }
-            image.setImageBitmap(runCatching { BitmapFactory.decodeFile(w.file.absolutePath) }.getOrNull())
+            // Decode off the UI thread; drop the result if another widget took the card meanwhile.
+            image.tag = w.file to w.stamp
+            uiScope.launch {
+                val bitmap = withContext(Dispatchers.IO) { runCatching { BitmapFactory.decodeFile(w.file.absolutePath) }.getOrNull() }
+                if (image.tag == (w.file to w.stamp)) image.setImageBitmap(bitmap)
+            }
             return existing
         }
         val web = existing ?: android.webkit.WebView(this).also { v ->
@@ -1303,6 +1308,7 @@ class MainActivity : Activity() {
             }
             card.addView(v, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         }
+        image.tag = null
         val html = runCatching { w.file.readText() }.getOrDefault("")
         web.loadDataWithBaseURL("https://widget.local/", html, "text/html", "utf-8", null)
         web.visibility = View.VISIBLE
@@ -1325,16 +1331,6 @@ class MainActivity : Activity() {
     private fun setCallWidgetLayout(on: Boolean) {
         callScrim.fadeTo(on, ms = 520L)
         if (on) museMark.visibility = View.GONE  // the next render brings it back when off
-        fun View.at(x: Int, y: Int, w: Int, h: Int) {
-            layoutParams = (layoutParams as FrameLayout.LayoutParams).apply { leftMargin = x; topMargin = y; width = w; height = h }
-        }
-        if (on) {
-            hangupBtn.at(GLASS_X + GLASS_W - 76, GLASS_Y + GLASS_H - 76, 60, 60)
-            captionScrollView.at(GLASS_X + 24, 40, GLASS_W - 48, 330)
-        } else {
-            hangupBtn.at(404, 388, 60, 60)
-            captionScrollView.at(GLASS_X + 24, 40, GLASS_W - 48, 372)
-        }
     }
 
     private fun updateCallWidget(inCall: Boolean) {
@@ -1566,7 +1562,7 @@ class MainActivity : Activity() {
             addView(captionTextView, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
         // The card's full height for words now that the hang-up button sits beside Muse.
-        place(captionScrollView, GLASS_X + 24, 40, GLASS_W - 48, 372)  // 24 px in from both sides of the card
+        place(captionScrollView, GLASS_X + 24, 40, GLASS_W - 48, 330)  // 24 px in from both sides; ends above the hang-up button
         jumpLatestBtn = TextView(context).apply {
             text = getString(R.string.call_jump_latest)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
@@ -1597,7 +1593,7 @@ class MainActivity : Activity() {
             setOnClickListener { EchoMuseRuntime.hangupCall() }
         }
         // At Muse's lower right, in the gap before the captions, so the card holds only words.
-        place(hangupBtn, 404, 388, 60, 60)
+        place(hangupBtn, GLASS_X + GLASS_W - 76, GLASS_Y + GLASS_H - 76, 60, 60)
     }
 
     private fun buildSetupLayout() = FrameLayout(this).apply {
@@ -2243,19 +2239,25 @@ class MainActivity : Activity() {
         return "${assets.ownerKey}|${file.absolutePath}|${assets.revision}|${assets.stillVersion}|${file.lastModified()}|${file.length()}"
     }
 
+    private var stillAssets: AvatarAssets? = null
+
     private fun ensureStillBitmapLoaded(assets: AvatarAssets) {
+        // The same assets object means nothing changed; skip the file checks on every render.
+        if (assets === stillAssets) return
+        stillAssets = assets
         val key = stillCacheKey(assets)
         if (key == loadedStillKey) return
         loadedStillKey = key
         val path = assets.stillFile?.takeIf { it.isFile }?.absolutePath
-        loadedStillBitmap = if (path != null) {
-            try {
-                BitmapFactory.decodeFile(path)
-            } catch (_: Exception) {
-                null
-            }
-        } else {
-            null
+        if (path == null) {
+            loadedStillBitmap = null
+            return
+        }
+        uiScope.launch {
+            val bitmap = withContext(Dispatchers.IO) { runCatching { BitmapFactory.decodeFile(path) }.getOrNull() }
+            if (loadedStillKey != key) return@launch
+            loadedStillBitmap = bitmap
+            renderState(EchoMuseRuntime.state.value)
         }
     }
 

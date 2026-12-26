@@ -234,15 +234,23 @@ class RoomView(context: Context) : FrameLayout(context) {
         stopPlayer()
         if (file != null && isHtml) showHtml(file) else dropHtml()
         if (file != null && !isVideo && !isHtml) {
-            val bitmap = try { BitmapFactory.decodeFile(file.absolutePath) } catch (_: Exception) { null }
-            picture.setImageBitmap(bitmap)
-            if (bitmap != null) contentAspect = bitmap.width.toFloat() / bitmap.height
-            applyTransforms()
+            // Decode off the UI thread (a 1440x480 picture takes tens of ms here); the frozen
+            // last frame stays up until the picture is ready.
+            decoder.execute {
+                val bitmap = try { BitmapFactory.decodeFile(file.absolutePath) } catch (_: Exception) { null }
+                post {
+                    if (scene != file || sceneStamp != stamp) return@post
+                    picture.setImageBitmap(bitmap)
+                    if (bitmap != null) contentAspect = bitmap.width.toFloat() / bitmap.height
+                    applyTransforms()
+                    refresh()
+                    releaseFreeze()
+                }
+            }
         } else {
             picture.setImageDrawable(null)
         }
         refresh()
-        if (file != null && !isVideo && !isHtml) releaseFreeze()
     }
 
     private fun showHtml(file: File) {
@@ -286,6 +294,7 @@ class RoomView(context: Context) : FrameLayout(context) {
     /** Tells an HTML scene what the conversation is doing. */
     /** Plays [file] in a loop instead of the main scene loop, or returns to the scene when null. */
     private var errorBackoffMs = 1_000L
+    private val decoder = java.util.concurrent.Executors.newSingleThreadExecutor()
 
     fun setStateLoop(file: File?) {
         if (file == stateLoop) return
