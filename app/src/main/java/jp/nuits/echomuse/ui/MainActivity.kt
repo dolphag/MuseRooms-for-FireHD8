@@ -459,7 +459,7 @@ class MainActivity : Activity() {
         if (state == markState) return
         val wasWorking = markState == "working"
         markState = state
-        if (wasWorking && state != "working" && state != "offline" && state != "suspended") {
+        if (wasWorking && (state == "online" || state == "listening")) {
             // Let the band run off the end rather than cut it mid-sweep.
             markPulse?.let { pulse ->
                 pulse.repeatCount = 0
@@ -2832,6 +2832,8 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             // It reconnects by itself (at once when Wi-Fi returns); the grey mark says it is offline.
             // Words only when Wi-Fi has stayed away a good while.
             offlineLong(st) -> getString(R.string.standby_no_wifi)
+            // A link problem makes hasAvatar false; tapping would only reconnect, so say nothing yet.
+            st.errorSeverity != ErrorSeverity.NONE -> ""
             !hasAvatar -> getString(R.string.standby_action_tap_to_talk)
             else -> ""
         }

@@ -469,6 +469,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
     }
 
     private var lastNetworkKick = 0L
+    private var networkValidated = false
     private var micLogAt = 0L
 
     /**
@@ -479,10 +480,16 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
         runCatching {
             cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+                override fun onLost(network: android.net.Network) { networkValidated = false }
                 override fun onCapabilitiesChanged(network: android.net.Network, caps: NetworkCapabilities) {
-                    if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) return
+                    val validated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                    // Capabilities change often (signal strength); only the step into "validated" counts.
+                    val cameUp = validated && !networkValidated
+                    networkValidated = validated
+                    if (!cameUp) return
                     val st = _state.value
                     if (!st.isPaired || st.linkConnected || st.callPhase != CallPhase.IDLE) return
+                    if (st.errorSeverity == ErrorSeverity.AUTH_REQUIRED || st.suspendedVmId != null) return
                     val now = SystemClock.elapsedRealtime()
                     if (now - lastNetworkKick < 10_000L) return
                     lastNetworkKick = now

@@ -36,6 +36,11 @@ class RoomView(context: Context) : FrameLayout(context) {
 
     private var lastPos = -1
     private var stuckTicks = 0
+    /** Set once the player has started; a clip still preparing is not "stuck". */
+    private var started = false
+    private var preparingSince = 0L
+    /** Until when an errored clip waits before it is tried again (the error backoff). */
+    private var retryAt = 0L
     private var freezeSince = 0L
 
     // Sometimes the decoder stops handing out frames without an error and Muse stands still.
@@ -54,8 +59,14 @@ class RoomView(context: Context) : FrameLayout(context) {
             } else freezeSince = 0L
             val p = player
             if (p == null) {
-                if (wantsPlayer()) { android.util.Log.w(TAG, "No player while a clip should play; starting it"); refresh() }
+                if (wantsPlayer() && now >= retryAt) { android.util.Log.w(TAG, "No player while a clip should play; starting it"); refresh() }
                 lastPos = -1; stuckTicks = 0; return
+            }
+            if (!started) {
+                // Give a slow prepare (a big clip on this SoC) plenty of time before calling it stuck.
+                if (now - preparingSince < 20_000L) return
+                android.util.Log.w(TAG, "Clip never started (${playerFile?.name}); trying again")
+                stopPlayer(); carryPosMs = -1; refresh(); return
             }
             val pos = runCatching { if (p.isPlaying) p.currentPosition else -2 }.getOrDefault(-2)
             if (pos == -2 || pos == lastPos) stuckTicks++ else stuckTicks = 0
@@ -64,6 +75,8 @@ class RoomView(context: Context) : FrameLayout(context) {
                 android.util.Log.w(TAG, "Clip stopped moving at ${pos}ms (${playerFile?.name}); restarting it")
                 stuckTicks = 0; lastPos = -1
                 stopPlayer()
+                // Start from the top: carrying the frozen position over would stop at the same frame.
+                carryPosMs = -1
                 refresh()
             }
         }
@@ -480,6 +493,8 @@ class RoomView(context: Context) : FrameLayout(context) {
         val texture = target.surfaceTexture ?: return
         val mp = MediaPlayer()
         player = mp
+        started = false
+        preparingSince = android.os.SystemClock.uptimeMillis()
         playerFile = file
         playerTarget = target
         playerLoops = loop
@@ -509,6 +524,7 @@ class RoomView(context: Context) : FrameLayout(context) {
                 val d = it.duration
                 if (carry > 0 && d > 0) it.seekTo((carry % d).toLong(), MediaPlayer.SEEK_CLOSEST)
                 it.start()
+                started = true
             }
             mp.setOnCompletionListener { p ->
                 if (p === player && !loop) {
@@ -527,6 +543,7 @@ class RoomView(context: Context) : FrameLayout(context) {
                     releaseFreeze()
                     // A media server restart must not leave the kiosk blank: try again, waiting longer each time.
                     errorBackoffMs = (errorBackoffMs * 2).coerceIn(2_000L, 60_000L)
+                    retryAt = android.os.SystemClock.uptimeMillis() + errorBackoffMs
                     postDelayed({ if (player == null) refresh() }, errorBackoffMs)
                 }
                 true
