@@ -513,11 +513,11 @@ class MainActivity : Activity() {
     companion object {
         private const val MUSE_IDLE_CLOSE_MS = 15 * 60_000L
         /** How far Muse moves right on the scene while a widget shows. */
-        private const val WIDGET_SHIFT_PX = 200f
+        private const val WIDGET_SHIFT_PX = 230f
         /** How long a side the owner tapped stays in view untouched. */
         private const val SIDE_LOOK_MS = 60_000L
         /** How far Muse moves left in a voice call, clear of the captions on the right. */
-        private const val CALL_SHIFT_PX = 200f
+        private const val CALL_SHIFT_PX = 230f
         /** The frosted card behind the conversation, on the right half. */
         private const val GLASS_X = 492
         private const val GLASS_Y = 22
