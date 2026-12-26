@@ -17,7 +17,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** A small card Muse made, shown under the clock on standby. */
-data class Widget(val name: String, val file: File, val html: Boolean, val from: LocalTime?, val to: LocalTime?, val stamp: Long) {
+data class Widget(
+    val name: String, val file: File, val html: Boolean, val from: LocalTime?, val to: LocalTime?, val stamp: Long,
+    /** On the right of Muse, with the clock; else on the left. */
+    val right: Boolean = false,
+) {
     /** Whether the daily window holds [now]; a window may run past midnight. */
     fun scheduledAt(now: LocalTime): Boolean {
         val f = from ?: return false
@@ -32,8 +36,8 @@ data class Widget(val name: String, val file: File, val html: Boolean, val from:
  * One shows at a time, and Muse steps aside on the scene to make room for it.
  */
 object WidgetControls {
-    const val WIDTH = 360
-    const val HEIGHT = 270
+    const val WIDTH = 420
+    const val HEIGHT = 280
     private const val MAX_HTML = 2 * 1024 * 1024
     private const val MAX_IMAGE = 4 * 1024 * 1024
     private const val MAX_WIDGETS = 12
@@ -61,7 +65,8 @@ object WidgetControls {
         _widgets.value = d.listFiles()?.filter { it.extension.lowercase() in HTML_EXT + IMAGE_EXT }?.mapNotNull { f ->
             val meta = File(d, f.nameWithoutExtension + ".json").takeIf { it.exists() }?.let { runCatching { JSONObject(it.readText()) }.getOrNull() }
             Widget(f.nameWithoutExtension, f, f.extension.lowercase() in HTML_EXT,
-                meta?.optString("from")?.let(::parseTime), meta?.optString("to")?.let(::parseTime), f.lastModified())
+                meta?.optString("from")?.let(::parseTime), meta?.optString("to")?.let(::parseTime), f.lastModified(),
+                meta?.optString("side") == "right")
         }?.sortedBy { it.name } ?: emptyList()
     }
 
@@ -105,6 +110,7 @@ object WidgetControls {
             optional = mapOf(
                 "from" to Parameter(JsonType.STRING, "Daily start time, HH:MM (device local time)."),
                 "to" to Parameter(JsonType.STRING, "Daily end time, HH:MM; may be past midnight."),
+                "side" to Parameter(JsonType.STRING, "left (default) or right of you; the clock moves to the same side."),
             ),
             timeoutMs = 120_000L,
         ) { params ->
@@ -140,7 +146,7 @@ object WidgetControls {
             guard()
             val now = LocalTime.now()
             JSONObject().put("size", "${WIDTH}x$HEIGHT").put("widgets", JSONArray(_widgets.value.map {
-                JSONObject().put("name", it.name).put("kind", if (it.html) "html" else "image")
+                JSONObject().put("name", it.name).put("kind", if (it.html) "html" else "image").put("side", if (it.right) "right" else "left")
                     .put("from", it.from?.toString() ?: JSONObject.NULL).put("to", it.to?.toString() ?: JSONObject.NULL)
             })).put("showing", current(System.currentTimeMillis(), now)?.name ?: JSONObject.NULL)
         },
@@ -171,6 +177,8 @@ object WidgetControls {
         if ((fromRaw.isNotBlank() && from == null) || (toRaw.isNotBlank() && to == null) || ((from == null) != (to == null))) {
             throw CommandFailure("invalid_params", "Give both from and to as HH:MM, or neither")
         }
+        val side = params.optString("side", "left").trim().lowercase().ifEmpty { "left" }
+        if (side != "left" && side != "right") throw CommandFailure("invalid_params", "side is left or right")
         val d = dir ?: throw CommandFailure("unavailable", "device unavailable")
         if (_widgets.value.none { it.name == name } && _widgets.value.size >= MAX_WIDGETS) {
             throw CommandFailure("full", "Up to $MAX_WIDGETS widgets; remove one first")
@@ -190,20 +198,20 @@ object WidgetControls {
             }
             d.listFiles()?.filter { it.nameWithoutExtension == name }?.forEach { it.delete() }
             if (!tmp.renameTo(File(d, "$name.$ext"))) { tmp.delete(); throw CommandFailure("failed", "Could not save the widget") }
-            val meta = JSONObject()
+            val meta = JSONObject().put("side", side)
             if (from != null && to != null) meta.put("from", from.toString()).put("to", to.toString())
             File(d, "$name.json").writeText(meta.toString())
             info
         }
         reload()
         return info.put("saved", name).put("bytes", bytes.size)
-            .put("window", if (from != null) "$from-$to daily" else "none: show it with widget.show")
+            .put("side", side).put("window", if (from != null) "$from-$to daily" else "none: show it with widget.show")
     }
 
     const val GUIDE = """
 ## Widgets on the screen
-Small cards you make, shown at the lower left of standby under the clock; the scene slides so you stand beside the card.
-- Exactly 360x270 px, single-file HTML or a picture. Fill the whole card with your own background (corners are rounded by the device), large text readable from 2 m, no scrolling or buttons. A soft, calm look that suits your scene.
+Small cards you make, shown on standby under the clock, on the left or right (you pick); the scene slides so you stand beside the card.
+- Exactly 420x280 px, single-file HTML or a picture. Fill the whole card with your own background (the device rounds the corners and adds a soft shadow), large text readable from 2 m, no scrolling or buttons. A soft, calm look that suits your scene.
 - Make them for things worth a glance at a time of day (today's weather in the morning, the day's plan, a countdown); keep the content current by saving again.
 - `widget.save` with a daily from/to window, or `widget.show` to show one now for a while; `widget.list`, `widget.hide`, `widget.remove`."""
 }

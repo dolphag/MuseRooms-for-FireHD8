@@ -344,12 +344,28 @@ class MainActivity : Activity() {
     private var compactClock: Boolean? = null
 
     /** Over a scene Muse made, the clock gets small; otherwise it is large. */
-    private fun applyClockStyle(compact: Boolean) {
-        if (compactClock == compact) return
+    private var chromeRight = false
+
+    /**
+     * Lays out the home screen chrome. With [right] the whole of it mirrors: clock, date and
+     * widget on the right, the buttons on the left, so a widget can sit on either side of Muse.
+     */
+    private fun applyClockStyle(compact: Boolean, right: Boolean = chromeRight) {
+        if (compactClock == compact && chromeRight == right) return
         compactClock = compact
-        fun TextView.at(x: Int, y: Int, w: Int, h: Int) {
-            layoutParams = (layoutParams as FrameLayout.LayoutParams).apply { leftMargin = x; topMargin = y; width = w; height = h }
+        chromeRight = right
+        fun View.at(x: Int, y: Int, w: Int, h: Int) {
+            layoutParams = (layoutParams as FrameLayout.LayoutParams).apply {
+                leftMargin = if (right) 960 - x - w else x; topMargin = y; width = w; height = h
+            }
         }
+        val lead = if (right) Gravity.END else Gravity.START
+        val trail = if (right) Gravity.START else Gravity.END
+        clockTextView.gravity = lead or Gravity.CENTER_VERTICAL
+        dateTextView.gravity = lead or Gravity.CENTER_VERTICAL
+        pinnedNoticeView.gravity = lead or Gravity.TOP
+        chatLabel.gravity = trail or Gravity.CENTER_VERTICAL
+        micState.gravity = trail or Gravity.CENTER_VERTICAL
         if (compact) {
             clockTextView.setTextSize(TypedValue.COMPLEX_UNIT_PX, 60f)
             clockTextView.at(30, 16, 300, 70)
@@ -365,7 +381,23 @@ class MainActivity : Activity() {
             pinnedNoticeView.at(48, 204, 520, 56)
             talk.at(48, 262, 440, 64)
         }
+        chatLabel.at(470, 28, 250, 54)
+        micState.at(600, 82, 320, 40)
+        standbyNightBtn.at(800, 28, 54, 54)
+        standbyGear.at(866, 28, 54, 54)
+        widgetCard.at(30, 170, WidgetControls.WIDTH, WidgetControls.HEIGHT)
         if (!compact) setChromeInk(dark = false)
+    }
+
+    /** Moves the chrome to the other side with a quick fade out and back in. */
+    private fun moveChrome(right: Boolean) {
+        if (chromeRight == right) return
+        val views = listOf(clockTextView, dateTextView, pinnedNoticeView, chatLabel, micState, standbyNightBtn, standbyGear)
+        views.forEach { it.animate().cancel(); it.animate().alpha(0f).setDuration(220L).start() }
+        clockTextView.postDelayed({
+            applyClockStyle(compactClock ?: true, right)
+            views.forEach { it.animate().alpha(1f).setDuration(420L).start() }
+        }, 230L)
     }
 
     private var darkInk = false
@@ -468,9 +500,9 @@ class MainActivity : Activity() {
     companion object {
         private const val MUSE_IDLE_CLOSE_MS = 15 * 60_000L
         /** How far Muse moves right on the scene while a widget shows. */
-        private const val WIDGET_SHIFT_PX = 190f
+        private const val WIDGET_SHIFT_PX = 200f
         /** How far Muse moves left in a voice call, clear of the captions on the right. */
-        private const val CALL_SHIFT_PX = 240f
+        private const val CALL_SHIFT_PX = 200f
         private val TIME_FMT = DateTimeFormatter.ofPattern("HH:mm")
         private const val REQ_PERMISSIONS = 2001
         private val AUTO_DIM_CHOICES = listOf(5, 10, 30, 60)
@@ -855,12 +887,13 @@ class MainActivity : Activity() {
             visibility = View.GONE
             clipToOutline = true
             outlineProvider = object : ViewOutlineProvider() {
-                override fun getOutline(view: View, outline: Outline) = outline.setRoundRect(0, 0, view.width, view.height, 18f)
+                override fun getOutline(view: View, outline: Outline) = outline.setRoundRect(0, 0, view.width, view.height, 22f)
             }
         }
         widgetImage = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         widgetCard.addView(widgetImage, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        place(widgetCard, 30, 186, WidgetControls.WIDTH, WidgetControls.HEIGHT)
+        place(widgetCard, 30, 170, WidgetControls.WIDTH, WidgetControls.HEIGHT)
+        widgetCard.elevation = 14f
         chatLabel = label("", 20, true).apply {
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
             maxLines = 1
@@ -896,7 +929,29 @@ class MainActivity : Activity() {
             if (due != null) loadWidget(due)
             renderState(st)
         }
-        widgetCard.fadeTo(due != null, ms = 520L, rise = 10f)
+        if (due != null) moveChrome(due.right) else if (!widgetCardShown) moveChrome(false)
+        showWidgetCard(due != null)
+    }
+
+    private var widgetCardShown = false
+
+    /** The card settles in from slightly smaller while it fades in, and recedes the same way. */
+    private fun showWidgetCard(show: Boolean) {
+        if (show == widgetCardShown) return
+        widgetCardShown = show
+        widgetCard.animate().cancel()
+        if (show) {
+            widgetCard.alpha = 0f
+            widgetCard.scaleX = 0.94f
+            widgetCard.scaleY = 0.94f
+            widgetCard.visibility = View.VISIBLE
+            widgetCard.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(620L)
+                .setInterpolator(android.view.animation.PathInterpolator(0.2f, 0.9f, 0.25f, 1f)).withEndAction(null).start()
+        } else {
+            widgetCard.animate().alpha(0f).scaleX(0.96f).scaleY(0.96f).setDuration(380L)
+                .setInterpolator(android.view.animation.PathInterpolator(0.4f, 0f, 1f, 1f))
+                .withEndAction { widgetCard.visibility = View.GONE }.start()
+        }
     }
 
     @android.annotation.SuppressLint("SetJavaScriptEnabled")
@@ -968,13 +1023,13 @@ class MainActivity : Activity() {
             ellipsize = TextUtils.TruncateAt.END
             icon(R.drawable.ic_wave, 34, mint)
         }
-        place(callName, 484, 28, 236, 54)
+        place(callName, 510, 28, 230, 54)
         callMode = label("", 18).apply {
             setTextColor(0xFFB4C1DF.toInt())
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
             maxLines = 1
         }
-        place(callMode, 724, 28, 196, 54)
+        place(callMode, 740, 28, 190, 54)
         val orb = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             gradientType = GradientDrawable.RADIAL_GRADIENT
@@ -1033,7 +1088,7 @@ class MainActivity : Activity() {
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
             setTextColor(mint)
         }
-        place(callHeaderText, 484, 88, 436, 58)
+        place(callHeaderText, 510, 88, 420, 58)
         captionScrollView = ScrollView(context).apply {
             setPadding(0, 6, 0, 6)
             isVerticalScrollBarEnabled = true
@@ -1052,7 +1107,7 @@ class MainActivity : Activity() {
             }
             addView(captionTextView, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
-        place(captionScrollView, 484, 146, 436, 220)
+        place(captionScrollView, 510, 146, 420, 220)
         jumpLatestBtn = TextView(context).apply {
             text = getString(R.string.call_jump_latest)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
@@ -1069,7 +1124,7 @@ class MainActivity : Activity() {
                 captionScrollView.post { captionScrollView.fullScroll(View.FOCUS_DOWN) }
             }
         }
-        place(jumpLatestBtn, 739, 308, 176, 54)
+        place(jumpLatestBtn, 754, 308, 176, 54)
         bargeInBtn = label(getString(R.string.call_barge_in), 22, true).apply {
             setTextColor(ink)
             background = roundedBg(mint, 32f)
@@ -1077,7 +1132,7 @@ class MainActivity : Activity() {
                 if (EchoMuseRuntime.state.value.callPhase == CallPhase.SPEAKING) EchoMuseRuntime.bargeInCall()
             }
         }
-        place(bargeInBtn, 484, 382, 190, 64)
+        place(bargeInBtn, 510, 382, 190, 64)
         val hangup = label(getString(R.string.call_hangup), 23, true).apply {
             background = roundedBg(0xFFFA686D.toInt(), 32f)
             setTextColor(0xFF240D14.toInt())
@@ -1085,7 +1140,7 @@ class MainActivity : Activity() {
             setPadding(30, 0, 30, 0)
             setOnClickListener { EchoMuseRuntime.hangupCall() }
         }
-        place(hangup, 766, 382, 154, 64)
+        place(hangup, 776, 382, 154, 64)
     }
 
     private fun buildSetupLayout() = FrameLayout(this).apply {
@@ -1458,7 +1513,7 @@ class MainActivity : Activity() {
         // in a call, right of a widget on the home screen. RoomControls.BRIEF tells Muse these zones.
         room.setRestShift(when {
             stage == ScreenStage.CALL && !st.videoCallEnabled -> -CALL_SHIFT_PX
-            widgetShown != null -> WIDGET_SHIFT_PX
+            widgetShown != null -> if (widgetShown?.right == true) -WIDGET_SHIFT_PX else WIDGET_SHIFT_PX
             else -> 0f
         })
         val phase = when (st.callPhase) {
@@ -1544,7 +1599,7 @@ class MainActivity : Activity() {
             standbyNightBtn.contentDescription = if (st.nightDimEnabled) getString(R.string.cd_normal_brightness) else getString(R.string.cd_night_mode)
         }
         pinnedNoticeView.text = st.pinnedNotice.ifEmpty { if (!st.linkConnected) st.linkStatusText else "" }
-        applyClockStyle(room.hasScene || widgetShown != null)
+        applyClockStyle(room.hasScene || widgetShown != null, chromeRight)
     }
 
     private fun renderCall(st: EchoMuseUiState) {

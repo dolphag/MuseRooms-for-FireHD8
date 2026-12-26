@@ -337,10 +337,11 @@ Screen
 - The middle 960 px must look complete on its own: you whole, with a comfortable margin. Give both sides something gentle to see (a window, a shelf, a plant).
 
 Where things go (x, y in the 1440x480 panorama; the panel shows a 960 px slice of it)
-- Stand at the centre, x 720, within about x 550-890 and fully in frame top to bottom.
+- Stand at the centre, x 720, within about x 550-890 (your head within x 620-820), fully in frame top to bottom.
 - Home screen (shows x 240-1200): the clock covers x 270-570, y 10-130; two buttons cover x 1030-1170, y 20-90.
-- With a widget (shows x 50-1010, you appear right of centre): the clock covers x 80-380, y 10-130, the 360x270 card covers x 80-440, y 186-456, and the buttons x 840-980, y 20-90. Keep that area calm and open (floor, wall, a low piece of furniture) so you and the card sit side by side.
-- In a call (shows x 480-1440, you appear on the left): captions cover x 964-1400, the full height, over a dark shade.
+- With a widget (shows x 40-1000, you appear right of centre): the clock covers x 70-370, y 10-130, the 420x280 card covers x 70-490, y 170-450, and the buttons x 830-970, y 20-90. Keep that area calm and open (floor, wall, a low piece of furniture) so you and the card sit side by side.
+- In a call (shows x 440-1400, you appear left of centre): captions cover x 950-1370, the full height, over a dark shade. The widget card and the captions mirror each other, so you sit beside either one.
+- A widget can also be set to the right: then the clock and card mirror to the right (card x 950-1370, y 170-450; clock x 1070-1370, y 10-130), the buttons move to x 470-610, and the view is the same as in a call.
 - Keep your face and anything important out of these areas; the room itself may run behind them. The device lays a small clock at top left and, during calls, captions over the scene.
 - No text, buttons or captions in the scene: a tap anywhere starts a call.
 
