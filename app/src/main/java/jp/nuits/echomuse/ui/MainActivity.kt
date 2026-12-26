@@ -1548,6 +1548,11 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             v.settings.domStorageEnabled = true
             v.settings.allowFileAccess = false
             v.settings.allowContentAccess = false
+            // Pages are laid out at the card's size in CSS px (see withViewport), then scaled to fit:
+            // at this screen's density 1 CSS px would otherwise be 1.22 px and a 448 px page would spill.
+            v.settings.useWideViewPort = true
+            v.settings.loadWithOverviewMode = true
+            v.settings.setSupportZoom(false)
             v.webViewClient = object : android.webkit.WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: android.webkit.WebView, req: android.webkit.WebResourceRequest) = true
                 // A zip widget's files are served from its folder under https://widget.local/.
@@ -1570,7 +1575,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         } else {
             web.tag = null
             val html = runCatching { w.file.readText() }.getOrDefault("")
-            web.loadDataWithBaseURL("https://widget.local/", html, "text/html", "utf-8", null)
+            web.loadDataWithBaseURL("https://widget.local/", withViewport(html), "text/html", "utf-8", null)
         }
         web.visibility = View.VISIBLE
         image.setImageDrawable(null)
@@ -1606,9 +1611,26 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             else -> android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "application/octet-stream"
         }
         val text = mime.startsWith("text/") || mime == "application/json" || mime == "image/svg+xml"
+        val body: java.io.InputStream = if (mime == "text/html") {
+            java.io.ByteArrayInputStream(withViewport(f.readText()).toByteArray())
+        } else f.inputStream()
         // No caching: data.json changes under the same name.
         return android.webkit.WebResourceResponse(mime, if (text) "utf-8" else null, 200, "OK",
-            mapOf("Cache-Control" to "no-store"), f.inputStream())
+            mapOf("Cache-Control" to "no-store"), body)
+    }
+
+    /**
+     * Sets a viewport of the widget's width in CSS px, after the doctype (before it would put
+     * the page in quirks mode), in place of any the page has. The height follows from the
+     * card's shape: 448x280 or 448x360, as the guide tells Muse.
+     */
+    private fun withViewport(raw: String): String {
+        // The page's own viewport (often width=device-width) would undo the card size.
+        val html = raw.replace(Regex("<meta[^>]*name\\s*=\\s*[\"']?viewport[^>]*>", RegexOption.IGNORE_CASE), "")
+        val meta = "<meta name=\"viewport\" content=\"width=${WidgetControls.WIDTH}, user-scalable=no\">"
+        val doctype = Regex("^\\s*<!doctype[^>]*>", RegexOption.IGNORE_CASE).find(html)
+        return if (doctype != null) html.substring(0, doctype.range.last + 1) + meta + html.substring(doctype.range.last + 1)
+        else meta + html
     }
 
     // In a call, a widget Muse shows takes the left pane, the twin of the conversation card.

@@ -357,6 +357,12 @@ Small panels you make for the Echo Show home screen. The home screen rests in th
 - Design for exactly that box: no scrolling, no buttons, no hover. The owner reads it from about 2 m: body text 22 px or more, headings 28-36 px, at most about 6 short lines.
 - The device rounds the corners (22 px) and draws a thin light frame. Fill the whole box with your own background: solid, or translucent rgba (about .35-.6 alpha) so the room shows through. On translucent, keep text white with a soft text-shadow.
 
+### Rendering (how the device draws your page)
+- Engine: Android System WebView, Chromium 146, on a weak ARM GPU. Modern HTML, CSS (flex, grid, clamp, :has, container queries) and JavaScript (ES2023, fetch) work. No WebGL-heavy effects; keep animation to slow CSS fades.
+- Viewport: the page is laid out at exactly 448 CSS px wide and 280 tall (360 for full): window.innerWidth/innerHeight report that, so design in CSS px at that size, and 100vw/100vh equal it. The device sets the viewport itself (your own viewport meta is removed) and scales the page to the card. devicePixelRatio reads about 1.22; ignore it.
+- Fonts: only the system's: Noto Sans CJK JP for Japanese, Roboto for Latin (font-family: sans-serif). No web fonts or network at all. Emoji render as Noto Color Emoji.
+- Not drawn: scrollbars, hover, focus rings; the page gets no touches (the owner's swipes flip the stack).
+
 ### Formats
 - zip (best): index.html at the top, plus its own CSS, JS, images and data.json. Up to 4 MiB zipped, 12 MiB unzipped, 100 files.
 - single-file HTML, or a PNG/JPEG picture at 448x280 or 448x360.
