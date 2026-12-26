@@ -136,9 +136,6 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
     /** The voice now heard, 0..1: the owner's while listening, Muse's while speaking. */
     var voiceLevel: (SignalMode) -> Float = { 0f }
     private var voice = 0f
-    private val voiceMatrix = android.graphics.Matrix()
-    private var voiceShader: android.graphics.SweepGradient? = null
-    private var voiceShaderSize = 0
     private var countdownEnd = 0L
     private var phaseStartMs = System.currentTimeMillis()
 
@@ -223,12 +220,6 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
             val heard = voiceLevel(mode).coerceIn(0f, 1f)
             // Rise quickly with a word, ease back between them.
             voice = if (heard > voice) voice * 0.45f + heard * 0.55f else voice * 0.86f + heard * 0.14f
-            if (voiceShader == null || voiceShaderSize != width * 31 + height) {
-                voiceShaderSize = width * 31 + height
-                voiceShader = android.graphics.SweepGradient(width / 2f, height / 2f, VOICE_COLOURS, null)
-            }
-            voiceMatrix.setRotate((t * 40.0 % 360.0).toFloat(), width / 2f, height / 2f)
-            voiceShader!!.setLocalMatrix(voiceMatrix)
         } else {
             voice = 0f
         }
@@ -255,15 +246,10 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
                 measure.getSegment(0f, measure.length * fraction, segment, true)
                 ringPaint.color = COUNTDOWN_RGB or ((430 * falloff * lv).toInt().coerceAtMost(255) shl 24)
                 canvas.drawPath(segment, ringPaint)
-            } else if (voiced) {
-                // Like a voice assistant's edge: colours drift round the frame and swell with the voice.
-                ringPaint.shader = voiceShader
-                ringPaint.color = Color.WHITE
-                ringPaint.alpha = (255 * falloff * strength * voiceGain).toInt().coerceIn(0, 255)
-                canvas.drawPath(ring, ringPaint)
-                ringPaint.shader = null
             } else {
-                ringPaint.color = rgb or ((255 * falloff * strength).toInt().coerceIn(0, 255) shl 24)
+                // The signal keeps its own colour (whose turn it is); the voice only swells it.
+                val gain = if (voiced) voiceGain else 1f
+                ringPaint.color = rgb or ((255 * falloff * strength * gain).toInt().coerceIn(0, 255) shl 24)
                 canvas.drawPath(ring, ringPaint)
             }
         }
@@ -300,10 +286,6 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
         const val COLOR_FADE_MS = 700f
         const val FRAME_IN_MS = 600f
         const val FRAME_OUT_MS = 700f
-        /** Muse blue, sky, violet and pink, round the frame and back to blue. */
-        val VOICE_COLOURS = intArrayOf(
-            0xFF1A6EF0.toInt(), 0xFF4FD8FF.toInt(), 0xFF9B6BFF.toInt(), 0xFFFF6FB0.toInt(), 0xFF1A6EF0.toInt(),
-        )
     }
 
     private fun dp(v: Float): Float =
