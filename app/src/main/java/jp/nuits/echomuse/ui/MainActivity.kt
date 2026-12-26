@@ -331,11 +331,10 @@ class MainActivity : Activity() {
     private lateinit var room: RoomView
     private val fadeTargets = HashMap<View, Boolean>()
     private var chromeDrift = 0
-    private lateinit var clockShade: View
     private var lastScenePhase = ""
     private var compactClock: Boolean? = null
 
-    /** Over a scene Muse made, the clock gets small and sits on a soft shade; otherwise it is large. */
+    /** Over a scene Muse made, the clock gets small; otherwise it is large. */
     private fun applyClockStyle(compact: Boolean) {
         if (compactClock == compact) return
         compactClock = compact
@@ -357,12 +356,63 @@ class MainActivity : Activity() {
             pinnedNoticeView.at(48, 204, 520, 56)
             talk.at(48, 262, 440, 64)
         }
-        clockShade.visibility = if (compact) View.VISIBLE else View.GONE
+        if (!compact) setChromeInk(dark = false)
+    }
+
+    private var darkInk = false
+    private var inkAnim: android.animation.ValueAnimator? = null
+
+    /**
+     * Over a bright part of the scene the clock turns a deep ink with a faint white halo;
+     * over a dark part it is white with a soft shadow. No panel behind it, as on a phone's
+     * lock screen. Re-read every few seconds, with a margin so it does not flicker.
+     */
+    private fun updateChromeInk() {
+        if (compactClock != true || standbyContainer.visibility != View.VISIBLE) return
+        if (System.currentTimeMillis() / 1000 % 3 != 0L) return
+        val luma = room.cornerLuma() ?: return setChromeInk(dark = false)
+        when {
+            !darkInk && luma > 0.62f -> setChromeInk(dark = true)
+            darkInk && luma < 0.5f -> setChromeInk(dark = false)
+        }
+    }
+
+    private fun setChromeInk(dark: Boolean) {
+        if (darkInk == dark) return
+        darkInk = dark
+        val ink = 0xFF262A33.toInt()
+        val from = if (dark) 0f else 1f
+        inkAnim?.cancel()
+        inkAnim = android.animation.ValueAnimator.ofFloat(from, 1f - from).apply {
+            duration = 900
+            interpolator = android.view.animation.AccelerateDecelerateInterpolator()
+            val eval = android.animation.ArgbEvaluator()
+            addUpdateListener {
+                val t = it.animatedValue as Float
+                val text = eval.evaluate(t, Color.WHITE, ink) as Int
+                val halo = eval.evaluate(t, 0x73000000, 0x8CFFFFFF.toInt()) as Int
+                for (v in listOf(clockTextView, dateTextView, pinnedNoticeView, chatLabel)) {
+                    v.setTextColor(text)
+                    v.setShadowLayer(14f, 0f, 2f * (1f - t), halo)
+                }
+                chromeInkColor = text
+                // Buttons: a faint glass ring on dark, a frosted white disc on light.
+                val fill = eval.evaluate(t, 0x12FFFFFF, 0x59FFFFFF) as Int
+                val ring = eval.evaluate(t, 0x2BFFFFFF, 0x1F000000) as Int
+                for (b in listOf(standbyNightBtn, standbyGear)) {
+                    b.compoundDrawables[0]?.setTint(text)
+                    b.background = roundedBg(fill, 27f, ring, 1)
+                }
+            }
+            start()
+        }
     }
     private lateinit var clockTextView: TextView
     private lateinit var dateTextView: TextView
     private lateinit var pinnedNoticeView: TextView
     private lateinit var standbyNightBtn: TextView
+    private lateinit var standbyGear: TextView
+    private var chromeInkColor = Color.WHITE
 
     private lateinit var callHeaderText: TextView
     private lateinit var callLiveVideoView: TextureView
@@ -452,6 +502,7 @@ class MainActivity : Activity() {
                 updateClockText()
                 autoDimTick()
                 driftChrome()
+                updateChromeInk()
                 delay(1000L)
             }
         }
@@ -739,18 +790,6 @@ class MainActivity : Activity() {
     // The room (RoomView) sits behind this; standby only adds the clock and a few quiet controls.
     private fun buildStandbyLayout() = FrameLayout(this).apply {
         fun TextView.soften() = setShadowLayer(14f, 0f, 2f, 0x73000000)
-        clockShade = View(context).apply {
-            // Fades out from the top-left corner in every direction, so it never shows an edge.
-            background = GradientDrawable().apply {
-                gradientType = GradientDrawable.RADIAL_GRADIENT
-                setGradientCenter(0f, 0f)
-                gradientRadius = 320f
-                colors = intArrayOf(0x80000000.toInt(), 0x40000000, 0x00000000)
-            }
-            visibility = View.GONE
-        }
-        // Larger than the gradient radius, so the shade has fully faded before the view ends.
-        place(clockShade, 0, 0, 360, 360)
         clockTextView = label("", 128).apply {
             typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
             letterSpacing = -0.03f
@@ -791,6 +830,7 @@ class MainActivity : Activity() {
             settingsOverlay.visibility = View.VISIBLE
         }
         place(gear, 866, 28, 54, 54)
+        standbyGear = gear
     }
 
     /** Nudges the clock and buttons by a few pixels each minute so nothing burns in. */
@@ -1393,7 +1433,7 @@ class MainActivity : Activity() {
         }
         if (standbyNightBtn.tag != st.nightDimEnabled) {
             standbyNightBtn.tag = st.nightDimEnabled
-            standbyNightBtn.icon(if (st.nightDimEnabled) R.drawable.ic_sun else R.drawable.ic_moon, 26)
+            standbyNightBtn.icon(if (st.nightDimEnabled) R.drawable.ic_sun else R.drawable.ic_moon, 26, chromeInkColor)
             standbyNightBtn.contentDescription = if (st.nightDimEnabled) getString(R.string.cd_normal_brightness) else getString(R.string.cd_night_mode)
         }
         pinnedNoticeView.text = st.pinnedNotice.ifEmpty { if (!st.linkConnected) st.linkStatusText else "" }

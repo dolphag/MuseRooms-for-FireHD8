@@ -291,6 +291,33 @@ class RoomView(context: Context) : FrameLayout(context) {
         }
     }
 
+    /**
+     * How bright the scene is behind the clock (the top-left 380x180 of the panel), 0..1,
+     * or null when there is no scene to read (an HTML scene, or the avatar circle).
+     */
+    fun cornerLuma(): Float? {
+        if (scene == null || width == 0) return null
+        val small = when {
+            player != null && playerTarget === video -> video.getBitmap(96, 48)
+            picture.visibility == View.VISIBLE && picture.drawable != null ->
+                Bitmap.createBitmap(96, 48, Bitmap.Config.ARGB_8888).also {
+                    val c = android.graphics.Canvas(it)
+                    c.scale(96f / width, 48f / height)
+                    picture.draw(c)
+                }
+            else -> null
+        } ?: return null
+        val w = 96 * 380 / 960
+        val h = 48 * 180 / 480
+        var sum = 0f
+        for (y in 0 until h) for (x in 0 until w) {
+            val p = small.getPixel(x, y)
+            sum += 0.2126f * Color.red(p) + 0.7152f * Color.green(p) + 0.0722f * Color.blue(p)
+        }
+        small.recycle()
+        return sum / (w * h * 255f)
+    }
+
     /** Puts the current frame on top so a clip switch never flashes. */
     private fun holdFrame() {
         val frame = when {
