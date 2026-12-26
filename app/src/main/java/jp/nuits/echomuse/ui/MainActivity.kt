@@ -109,8 +109,8 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
     private val ring = Path()
     private val segment = Path()
     private val measure = PathMeasure()
-    private val depthPx = dp(14f)
-    private val rings = 10
+    private val depthPx = dp(22f)
+    private val rings = 18
     private var mode: SignalMode = SignalMode.OFF
     private var dimFactor = 1f
     private var countdownEnd = 0L
@@ -196,7 +196,9 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
         ringPaint.strokeWidth = step + 1f
         for (i in 0 until rings) {
             val inset = step * i + step / 2f
-            val falloff = (1f - i.toFloat() / rings).let { it * it }
+            // One smooth gradient from the outer edge, thinning quickly inward; no hard line.
+            val u = (i + 0.5f) / rings
+            val falloff = 0.62f * (1f - u).let { it * it * it }
             rect.set(inset, inset, width - inset, height - inset)
             ring.rewind()
             ring.addRect(rect, Path.Direction.CW)
@@ -210,7 +212,7 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
                 ringPaint.color = 0xFFD38A or ((230 * falloff * lv).toInt() shl 24)
                 canvas.drawPath(segment, ringPaint)
             } else {
-                ringPaint.color = rgb or ((235 * falloff * strength).toInt().coerceIn(0, 255) shl 24)
+                ringPaint.color = rgb or ((255 * falloff * strength).toInt().coerceIn(0, 255) shl 24)
                 canvas.drawPath(ring, ringPaint)
             }
         }
@@ -409,6 +411,7 @@ class MainActivity : Activity() {
     }
 
     private var darkInk = false
+    private var callIconDark: Boolean? = null
     private var inkAnim: android.animation.ValueAnimator? = null
 
     /**
@@ -417,6 +420,18 @@ class MainActivity : Activity() {
      * lock screen. Re-read every few seconds, with a margin so it does not flicker.
      */
     private fun updateChromeInk() {
+        if (callEngaged) {
+            // In a call the mark at top left sits on the scene: dark on a bright scene, else white.
+            if (System.currentTimeMillis() / 1000 % 3 == 0L || callIconDark == null) {
+                val dark = (room.cornerLuma() ?: 0f) > 0.56f
+                if (dark != callIconDark) {
+                    callIconDark = dark
+                    callName.compoundDrawables[0]?.setTint(if (dark) 0xFF262A33.toInt() else Color.WHITE)
+                }
+            }
+            return
+        }
+        callIconDark = null
         if (compactClock != true || standbyContainer.visibility != View.VISIBLE) return
         if (System.currentTimeMillis() / 1000 % 3 != 0L) return
         val luma = room.cornerLuma() ?: return setChromeInk(dark = false)
@@ -956,6 +971,11 @@ class MainActivity : Activity() {
     /** The side the owner tapped to look at (true: right), or null for the usual view. */
     private var sideLook: Boolean? = null
 
+    /** The microphone is off while Muse speaks, so a tap on the screen is how to cut in. */
+    private fun interruptIfSpeaking() {
+        if (EchoMuseRuntime.state.value.callPhase == CallPhase.SPEAKING) EchoMuseRuntime.bargeInCall()
+    }
+
     /**
      * A tap on Muse starts a call; a tap to either side pans the camera to that side's
      * widget, and a second tap there (or a minute untouched) brings the view back.
@@ -963,6 +983,10 @@ class MainActivity : Activity() {
     private fun onRoomTap(x: Float) {
         lastInteractionMs = SystemClock.elapsedRealtime()
         val st = EchoMuseRuntime.state.value
+        if (st.effectiveStage == ScreenStage.CALL && callEngaged) {
+            interruptIfSpeaking()
+            return
+        }
         if (st.effectiveStage == ScreenStage.CALL && !callEngaged) {
             callEngaged = true
             renderState(st)
@@ -1075,19 +1099,19 @@ class MainActivity : Activity() {
         background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
             // A long, soft falloff: clear over Muse, deepening only behind the captions.
             intArrayOf(0x000B1020, 0x000B1020, 0x1A0B1020, 0x730B1020, 0xB30B1020.toInt(), 0xC70B1020.toInt()))
-        callName = label("", 24, true).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            icon(R.drawable.ic_wave, 34, mint)
+        // Only Muse's mark, at the top left on Muse's side; the right column is all captions.
+        callName = label("", 1).apply {
+            alpha = 0.85f
+            icon(R.drawable.ic_wave, 30, mint)
+            compoundDrawablePadding = 0
         }
-        place(callName, 510, 28, 230, 54)
-        callMode = label("", 18).apply {
+        place(callName, 30, 28, 44, 44)
+        callMode = label("", 17).apply {
             setTextColor(0xFFB4C1DF.toInt())
-            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
             maxLines = 1
         }
-        place(callMode, 740, 28, 190, 54)
+        place(callMode, 512, 28, 200, 54)
         val orb = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             gradientType = GradientDrawable.RADIAL_GRADIENT
@@ -1165,6 +1189,7 @@ class MainActivity : Activity() {
                 }
                 false
             }
+            setOnClickListener { interruptIfSpeaking() }
             captionTextView = TextView(context).apply {
                 setTextSize(TypedValue.COMPLEX_UNIT_PX, 26f)
                 setLineSpacing(0f, 1.36f)
@@ -1683,7 +1708,7 @@ class MainActivity : Activity() {
     }
 
     private fun renderCall(st: EchoMuseUiState) {
-        callName.text = st.museName
+        callName.contentDescription = st.museName
         callMode.text = when {
             !st.videoCallEnabled -> ""
             st.liveVideoActive -> getString(R.string.call_mode_video_live)
@@ -1723,7 +1748,7 @@ class MainActivity : Activity() {
             captionTextView.text = emphasiseLatest(transcript)
             if (!userScrolledUp) captionScrollView.post { captionScrollView.fullScroll(View.FOCUS_DOWN) }
         }
-        bargeInBtn.visibility = if (st.callPhase == CallPhase.SPEAKING) View.VISIBLE else View.GONE
+        bargeInBtn.visibility = View.GONE
     }
 
     private fun renderSetup(st: EchoMuseUiState) {
