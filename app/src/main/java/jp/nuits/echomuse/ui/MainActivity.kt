@@ -1227,13 +1227,18 @@ class MainActivity : Activity() {
         place(bargeInBtn, 510, 386, 170, 60)
         // Hang up: a round red button with only the handset, as on a phone.
         val hangup = TextView(context).apply {
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFFFF453A.toInt()) }
+            // Quiet until needed: a glass disc with a hint of red, not a solid red button.
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(0x38FF453A)
+                setStroke(1, 0x4DFF6B60)
+            }
             contentDescription = getString(R.string.call_hangup)
-            val handset = getDrawable(R.drawable.ic_phone)!!.mutate().apply { setTint(Color.WHITE) }
-            foreground = android.graphics.drawable.InsetDrawable(handset, 17)
+            val handset = getDrawable(R.drawable.ic_phone)!!.mutate().apply { setTint(0xFFFF8A80.toInt()) }
+            foreground = android.graphics.drawable.InsetDrawable(handset, 15)
             setOnClickListener { EchoMuseRuntime.hangupCall() }
         }
-        place(hangup, 866, 382, 64, 64)
+        place(hangup, 874, 390, 56, 56)
     }
 
     private fun buildSetupLayout() = FrameLayout(this).apply {
