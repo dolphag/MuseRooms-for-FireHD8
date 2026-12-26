@@ -1420,7 +1420,8 @@ class MainActivity : Activity() {
             foreground = android.graphics.drawable.InsetDrawable(handset, 16)
             setOnClickListener { EchoMuseRuntime.hangupCall() }
         }
-        place(hangup, 870, 386, 60, 60)
+        // At Muse's lower right, in the gap before the captions, so the card holds only words.
+        place(hangup, 420, 388, 60, 60)
     }
 
     private fun buildSetupLayout() = FrameLayout(this).apply {
