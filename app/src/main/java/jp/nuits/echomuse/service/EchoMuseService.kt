@@ -172,12 +172,18 @@ object EchoMuseRuntime {
     }
 
     private var linkLoopJob: Job? = null
-    /** True while the link loop sits in its retry wait; only then does a returning network cut the wait short. */
-    @Volatile private var linkBackingOff = false
+    /**
+     * The link loop that sits in a retry wait, if any; only then does a returning network cut the
+     * wait short. Kept per loop: a cancelled old loop must not clear the mark the new one set.
+     */
+    @Volatile private var backingOffJob: Job? = null
+
+    private val linkBackingOff: Boolean get() = backingOffJob.let { it != null && it === linkLoopJob }
 
     private suspend fun backOff(ms: Long) {
-        linkBackingOff = true
-        try { delay(ms) } finally { linkBackingOff = false }
+        val me = currentCoroutineContext()[Job]
+        backingOffJob = me
+        try { delay(ms) } finally { if (backingOffJob === me) backingOffJob = null }
     }
     private var linkStopDeferred: CompletableDeferred<Unit>? = null
     private val activeControlLink = AtomicReference<OwnedControlSession?>(null)
@@ -1725,7 +1731,8 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                     }
                     LinkOutcome.UNREACHABLE -> {
                         // Most often the VM went to sleep; let it rest instead of waking it.
-                        delay(asleepMs)
+                        // A returning network may cut this wait short too.
+                        backOff(asleepMs)
                         asleepMs = (asleepMs * 2).coerceAtMost(ASLEEP_POLL_MAX_MS)
                     }
                     LinkOutcome.STOPPED -> delay(500L)

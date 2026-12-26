@@ -2685,6 +2685,11 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
 
     private fun renderState(st: EchoMuseUiState) {
         val stage = st.effectiveStage
+        // The link came back while another screen showed: the next outage counts from its own start.
+        if (offlineSince != 0L && (st.linkConnected || st.errorSeverity != ErrorSeverity.NETWORK_WARNING)) {
+            offlineSince = 0L
+            talk.removeCallbacks(offlineTick)
+        }
         if (st.callPhase == CallPhase.IDLE || stage != ScreenStage.CALL) { callEngaged = false; engageAt = 0L }
         else if (st.videoCallEnabled) callEngaged = true
         else if (!callEngaged && (st.callPhase == CallPhase.THINKING || st.callPhase == CallPhase.SPEAKING ||
