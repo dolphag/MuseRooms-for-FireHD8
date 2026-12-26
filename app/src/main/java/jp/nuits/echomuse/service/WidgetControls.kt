@@ -200,10 +200,10 @@ object WidgetControls {
         if (_widgets.value.none { it.name == name } && _widgets.value.size >= MAX_WIDGETS) {
             throw CommandFailure("full", "Up to $MAX_WIDGETS widgets; remove one first")
         }
-        val bytes = RoomControls.fetch(session, path, if (html) MAX_HTML else MAX_IMAGE)
-        guard()
+        val got = RoomControls.fetch(session, path, if (html) MAX_HTML else MAX_IMAGE, d, ext)
+        val tmp = got.file
         val info = withContext(Dispatchers.IO) {
-            val tmp = RoomControls.incomingFile(d, ext, bytes)
+            try { guard() } catch (e: Throwable) { tmp.delete(); throw e }
             val info = JSONObject()
             if (!html) {
                 val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -220,7 +220,7 @@ object WidgetControls {
             info
         }
         reload()
-        return info.put("saved", name).put("bytes", bytes.size)
+        return info.put("saved", name).put("bytes", got.size)
             .put("side", side).put("size", "${WIDTH}x$h").put("window", if (from != null) "$from-$to daily" else "none: show it with widget.show")
     }
 

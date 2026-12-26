@@ -3,7 +3,6 @@ package jp.nuits.echomuse.service
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
-import java.io.ByteArrayOutputStream
 import java.io.File
 import jp.nuits.muse.protocol.Command
 import jp.nuits.muse.protocol.CommandFailure
@@ -242,14 +241,14 @@ object RoomControls {
         if (name !in existing && existing.size >= MAX_ACTIONS) throw CommandFailure("full", "Up to $MAX_ACTIONS actions; remove one first")
         if (!downloading.tryLock()) throw CommandFailure("busy", "Another file is being downloaded")
         try {
-            val bytes = download(session, path, MAX_VIDEO)
-            guard()
+            val got = receive(session, path, MAX_VIDEO, d, ext)
+            val tmp = got.file
             return withContext(Dispatchers.IO) {
-                val tmp = incomingFile(d, ext, bytes)
+                try { guard() } catch (e: Throwable) { tmp.delete(); throw e }
                 val info = checkVideo(tmp)
                 d.listFiles()?.filter { it.nameWithoutExtension == name }?.forEach { it.delete() }
                 if (!tmp.renameTo(File(d, "$name.$ext"))) { tmp.delete(); throw CommandFailure("failed", "Could not save the action") }
-                info.put("saved", name).put("bytes", bytes.size)
+                info.put("saved", name).put("bytes", got.size)
             }
         } finally {
             downloading.unlock()
@@ -265,10 +264,10 @@ object RoomControls {
         if (!downloading.tryLock()) throw CommandFailure("busy", "Another file is being downloaded")
         try {
             val max = when (kind) { SceneKind.VIDEO -> MAX_VIDEO; SceneKind.HTML -> MAX_HTML; SceneKind.IMAGE -> MAX_IMAGE }
-            val bytes = download(session, path, max)
-            guard()
+            val got = receive(session, path, max, d, ext)
+            val tmp = got.file
             val info = withContext(Dispatchers.IO) {
-                val tmp = incomingFile(d, ext, bytes)
+                try { guard() } catch (e: Throwable) { tmp.delete(); throw e }
                 val info = when (kind) {
                     SceneKind.VIDEO -> checkVideo(tmp)
                     SceneKind.HTML -> JSONObject()
@@ -286,37 +285,46 @@ object RoomControls {
                 _background.value = pick()
                 info
             }
-            return info.put("saved", if (night) "night" else "day").put("shown_now", _background.value.file == File(d, "$prefix$ext")).put("kind", kind.name.lowercase()).put("bytes", bytes.size)
+            return info.put("saved", if (night) "night" else "day").put("shown_now", _background.value.file == File(d, "$prefix$ext")).put("kind", kind.name.lowercase()).put("bytes", got.size)
                 .put("screen", "960x480 panel, filled by height; wider scenes pan")
         } finally {
             downloading.unlock()
         }
     }
 
-    /**
-     * Writes downloaded bytes to a fresh hidden temp file in [d], after clearing leftovers from a
-     * failed earlier save and checking there is room. Listings skip hidden files.
-     */
-    internal fun incomingFile(d: File, ext: String, bytes: ByteArray): File {
-        d.listFiles()?.filter { it.name.startsWith(".incoming") }?.forEach { it.delete() }
-        if (d.usableSpace < bytes.size + FREE_MARGIN) throw CommandFailure("no_space", "The device is low on storage")
-        val tmp = File(d, ".incoming-${System.nanoTime()}.$ext")
-        try { tmp.writeBytes(bytes) } catch (e: Exception) { tmp.delete(); throw CommandFailure("failed", "Could not save the file") }
-        return tmp
-    }
+    /** A downloaded file, still under its hidden temp name in the folder it was fetched for. */
+    internal class Incoming(val file: File, val size: Long)
 
     /** Downloads a file from the VM for another feature, one download at a time. */
-    internal suspend fun fetch(session: LinkSession, path: String, max: Int): ByteArray {
+    internal suspend fun fetch(session: LinkSession, path: String, max: Int, d: File, ext: String): Incoming {
         if (!downloading.tryLock()) throw CommandFailure("busy", "Another file is being downloaded")
-        try { return download(session, path, max) } finally { downloading.unlock() }
+        try { return receive(session, path, max, d, ext) } finally { downloading.unlock() }
     }
 
-    private suspend fun download(session: LinkSession, path: String, max: Int): ByteArray {
-        val out = ByteArrayOutputStream()
+    /**
+     * Streams a file from the VM straight into a fresh hidden temp file in [d] (listings skip
+     * hidden files), so a large video never sits in memory. Clears leftovers from a failed
+     * earlier save first, and checks for room once the size is known. The caller holds
+     * [downloading]; on any failure the temp file is gone.
+     */
+    private suspend fun receive(session: LinkSession, path: String, max: Int, d: File, ext: String): Incoming =
+        withContext(Dispatchers.IO) {
+            d.listFiles()?.filter { it.name.startsWith(".incoming") }?.forEach { it.delete() }
+            val tmp = File(d, ".incoming-${System.nanoTime()}.$ext")
+            try {
+                Incoming(tmp, tmp.outputStream().buffered().use { out -> download(session, path, max, d, out) })
+            } catch (e: Throwable) {
+                tmp.delete()
+                throw e
+            }
+        }
+
+    private suspend fun download(session: LinkSession, path: String, max: Int, d: File, out: java.io.OutputStream): Long {
+        var written = 0L
         var total = -1L
         val url = "/fs/raw/" + encode(path)
-        while (total < 0 || out.size() < total) {
-            val start = out.size()
+        while (total < 0 || written < total) {
+            val start = written
             val end = start + CHUNK - 1
             val more = session.streamHttp(
                 method = "GET",
@@ -326,19 +334,20 @@ object RoomControls {
             ) { status, stream ->
                 when {
                     status == 404 -> throw CommandFailure("not_found", "Check the file path on this VM")
-                    status == 416 && total == out.size().toLong() -> return@streamHttp false
+                    status == 416 && total == written -> return@streamHttp false
                     status != 200 && status != 206 -> throw CommandFailure("download_failed", "Download failed with HTTP $status")
                 }
                 if (status == 206) {
                     val range = stream.responseHeaders.firstOrNull { it.key.equals("Content-Range", true) }?.value
                     val m = range?.let { CONTENT_RANGE.matchEntire(it.trim()) }
                         ?: throw CommandFailure("download_failed", "The VM sent an unexpected range")
-                    if (m.groupValues[1].toLong() != start.toLong()) throw CommandFailure("changed", "The file changed while downloading")
+                    if (m.groupValues[1].toLong() != start) throw CommandFailure("changed", "The file changed while downloading")
                     val size = m.groupValues[3].toLong()
                     // A different size mid-way means the VM rewrote the file; never mix old and new bytes.
                     if (total >= 0 && size != total) throw CommandFailure("changed", "The file changed while downloading")
+                    if (total < 0 && d.usableSpace < size + FREE_MARGIN) throw CommandFailure("no_space", "The device is low on storage")
                     total = size
-                } else if (start != 0) {
+                } else if (start != 0L) {
                     throw CommandFailure("download_failed", "The VM does not support partial downloads")
                 }
                 if (total > max) throw CommandFailure("too_large", "The file is larger than ${max / (1024 * 1024)} MiB")
@@ -346,18 +355,21 @@ object RoomControls {
                 while (true) {
                     val chunk = stream.readChunk() ?: break
                     got += chunk.size
-                    if (out.size() + chunk.size > max) throw CommandFailure("too_large", "The file is too large")
+                    if (written + chunk.size > max) throw CommandFailure("too_large", "The file is too large")
+                    // A full reply gives no size up front, so watch the room as it arrives.
+                    if (status == 200 && d.usableSpace < chunk.size + FREE_MARGIN) throw CommandFailure("no_space", "The device is low on storage")
                     out.write(chunk)
+                    written += chunk.size
                 }
-                if (status == 200) total = out.size().toLong()
+                if (status == 200) total = written
                 got > 0
             }
             if (!more) break
         }
-        if (out.size() == 0) throw CommandFailure("empty", "The file is empty")
+        if (written == 0L) throw CommandFailure("empty", "The file is empty")
         // An empty partial reply ends the loop early; a cut-off file must not be saved as complete.
-        if (total >= 0 && out.size().toLong() != total) throw CommandFailure("download_failed", "The download ended early; try again")
-        return out.toByteArray()
+        if (total >= 0 && written != total) throw CommandFailure("download_failed", "The download ended early; try again")
+        return written
     }
 
     private fun encode(path: String): String {
@@ -410,7 +422,8 @@ Form: video made with your video generation
 - With the same camera, room, framing and 1440x480 size (no zooming in, no close-ups, no other places unless asked), make short clips and save each with scene.add_action:
   - connecting (or waking), listening, thinking (or working), speaking: seamless loops the device plays automatically during calls, in that state.
   - sleeping: a calm seamless loop of you asleep in the room, dimmer light. The device plays it while your VM is suspended, so make it now; you cannot run then.
-  - come (you walk up close), jump, wave, shopping, or any name you like: one-shot clips, inserted into the main loop. Each plays once, then the main loop comes back; they do not need to loop. Play them with scene.action when asked or to react.
+  - walk, jump, wave, shopping, or any name you like: one-shot clips, inserted into the main loop. Each plays once, then the main loop comes back; they do not need to loop. Play them with scene.action when asked or to react.
+- When you walk or move about, the camera follows you: the room slides past behind you while you stay in the centre (x 720) at the same size. Never walk off-centre, toward the camera or out of frame. For example, walk a few steps to the left (the room slides right), turn, and walk back, so by the last frame the room is back where the main loop shows it.
 - Make every clip, loops included, begin and end on the main loop's own pose: the first and last frames look like a frame of the main loop (same place, size and pose, nothing extra in your hands). Bring props in and put them away inside the clip. The device switches with almost no blend, so a clip that starts in another pose shows a jump.
 
 Day and night
