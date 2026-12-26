@@ -2686,7 +2686,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
     private fun renderState(st: EchoMuseUiState) {
         val stage = st.effectiveStage
         // The link came back while another screen showed: the next outage counts from its own start.
-        if (offlineSince != 0L && (st.linkConnected || st.errorSeverity != ErrorSeverity.NETWORK_WARNING)) {
+        if (offlineSince != 0L && st.linkConnected) {
             offlineSince = 0L
             talk.removeCallbacks(offlineTick)
         }
@@ -2820,9 +2820,11 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
     private val offlineTick = Runnable { renderState(EchoMuseRuntime.state.value) }
 
     private fun offlineLong(st: EchoMuseUiState): Boolean {
-        // Any link problem (no Wi-Fi, or Wi-Fi up but Muse out of reach) that has lasted a while.
-        // Other warnings (a call end not yet confirmed, a full input buffer) leave the link up.
-        val linkDown = st.errorSeverity == ErrorSeverity.NETWORK_WARNING && !st.linkConnected
+        // Any link outage (no Wi-Fi, or Wi-Fi up but Muse out of reach) that has lasted a while.
+        // The link loop does not always raise a warning (an unreachable host only drops the link),
+        // so the link itself decides; a sleeping VM and a needed re-pair have their own screens.
+        val linkDown = st.isPaired && !st.linkConnected && st.suspendedVmId == null &&
+            st.errorSeverity != ErrorSeverity.AUTH_REQUIRED
         val now = SystemClock.elapsedRealtime()
         if (!linkDown) { offlineSince = 0L; talk.removeCallbacks(offlineTick); return false }
         if (offlineSince == 0L) {
@@ -2843,12 +2845,13 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         val blocked = muted && st.errorSeverity == ErrorSeverity.NONE
         val hasAvatar = st.errorSeverity == ErrorSeverity.NONE && st.avatarAssets.hasAnyMedia
         // Tapping Muse starts a call, so the pill only appears when something needs attention.
+        val outage = offlineLong(st)
         val notice = when {
             st.errorSeverity == ErrorSeverity.AUTH_REQUIRED -> st.errorMessage.ifEmpty { getString(R.string.standby_action_repair) }
             // The device sends a pending call end again on its own; no button for that.
             // It reconnects by itself (at once when Wi-Fi returns); the grey mark says it is offline.
             // Words only when Wi-Fi has stayed away a good while.
-            offlineLong(st) -> getString(
+            outage -> getString(
                 if (st.errorMessage == getString(R.string.error_wifi_disconnected)) R.string.standby_no_wifi else R.string.standby_no_link)
             // A link problem makes hasAvatar false; tapping would only reconnect, so say nothing yet.
             st.errorSeverity != ErrorSeverity.NONE -> ""
@@ -2866,9 +2869,9 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         }
         talk.fadeTo(notice.isNotEmpty(), rise = 8f)
         talk.setOnClickListener {
-            when (st.errorSeverity) {
-                ErrorSeverity.AUTH_REQUIRED -> EchoMuseRuntime.openSetupStep(2)
-                ErrorSeverity.NETWORK_WARNING -> EchoMuseRuntime.reconnectNow()
+            when {
+                st.errorSeverity == ErrorSeverity.AUTH_REQUIRED -> EchoMuseRuntime.openSetupStep(2)
+                outage || st.errorSeverity == ErrorSeverity.NETWORK_WARNING -> EchoMuseRuntime.reconnectNow()
                 else -> if (!blocked) EchoMuseRuntime.startVoiceCall() else flashMicHint()
             }
         }

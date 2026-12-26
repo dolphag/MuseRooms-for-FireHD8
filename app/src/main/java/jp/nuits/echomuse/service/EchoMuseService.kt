@@ -171,7 +171,9 @@ object EchoMuseRuntime {
         }
     }
 
-    private var linkLoopJob: Job? = null
+    @Volatile private var linkLoopJob: Job? = null
+    /** restartLinkLoop and ensureLinkLoop run from Main and IO; one at a time, or two loops can start. */
+    private val linkLoopLock = Any()
     /**
      * The link loop that sits in a retry wait, if any; only then does a returning network cut the
      * wait short. Kept per loop: a cancelled old loop must not clear the mark the new one set.
@@ -326,7 +328,11 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                 watchNetwork(ctx)
                 // A call that starts while Muse rests (wake word, or Muse calling) wakes it.
                 scope.launch {
-                    _state.collect { if (it.resting && it.callPhase != CallPhase.IDLE) setResting(false) }
+                    _state.collect {
+                        if (it.resting && it.callPhase != CallPhase.IDLE) setResting(false)
+                        // A Wi-Fi kick held back by a call runs once the call is over.
+                        if (networkKickPending && it.callPhase == CallPhase.IDLE) tryNetworkKick()
+                    }
                 }
                 val dir = File(ctx.filesDir, "musegadget")
                 storeDir = dir
@@ -340,6 +346,9 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
 
     private var lastNetworkKick = 0L
     private var networkValidated = false
+    /** Wi-Fi came up but the kick had to wait (a call, the debounce); try again when that clears. */
+    @Volatile private var networkKickPending = false
+    private val networkKickLock = Any()
     private var micLogAt = 0L
 
     /**
@@ -350,31 +359,53 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
         runCatching {
             cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
-                override fun onLost(network: android.net.Network) { networkValidated = false }
+                override fun onLost(network: android.net.Network) {
+                    networkValidated = false
+                    networkKickPending = false
+                }
                 override fun onCapabilitiesChanged(network: android.net.Network, caps: NetworkCapabilities) {
                     val validated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
                     // Capabilities change often (signal strength); only the step into "validated" counts.
                     val cameUp = validated && !networkValidated
                     networkValidated = validated
+                    if (!validated) networkKickPending = false
                     if (!cameUp) return
-                    val st = _state.value
-                    if (!st.isPaired || st.linkConnected || st.callPhase != CallPhase.IDLE) return
-                    if (st.errorSeverity == ErrorSeverity.AUTH_REQUIRED || st.suspendedVmId != null) return
-                    // Mid-handshake the loop is already trying; restarting it would only throw that away.
-                    if (linkLoopJob?.isActive == true && !linkBackingOff) return
-                    val now = SystemClock.elapsedRealtime()
-                    if (now - lastNetworkKick < 10_000L) return
-                    lastNetworkKick = now
-                    Log.i(TAG, "Network is up; reconnecting now")
-                    scope.launch(Dispatchers.Main) {
-                        // Clear only the Wi-Fi warning: a pending call end must keep saying why the wake word is paused.
-                        val wifi = s(R.string.error_wifi_disconnected, "Wi-Fi is disconnected")
-                        _state.update { if (it.errorMessage == wifi) it.copy(errorSeverity = ErrorSeverity.NONE, errorMessage = "") else it }
-                        restartLinkLoop()
-                    }
+                    networkKickPending = true
+                    tryNetworkKick()
                 }
             })
         }.onFailure { Log.w(TAG, "No network callback", it) }
+    }
+
+    /** Runs a pending Wi-Fi kick if nothing stands in the way; a call or the debounce keeps it pending. */
+    private fun tryNetworkKick(): Unit = synchronized(networkKickLock) {
+        if (!networkKickPending) return
+        val st = _state.value
+        if (st.callPhase != CallPhase.IDLE) return
+        if (!st.isPaired || st.linkConnected || st.errorSeverity == ErrorSeverity.AUTH_REQUIRED || st.suspendedVmId != null) {
+            networkKickPending = false
+            return
+        }
+        // Mid-handshake the loop is already trying; restarting it would only throw that away.
+        if (linkLoopJob?.isActive == true && !linkBackingOff) {
+            networkKickPending = false
+            return
+        }
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastNetworkKick < 10_000L) return
+        lastNetworkKick = now
+        networkKickPending = false
+        Log.i(TAG, "Network is up; reconnecting now")
+        scope.launch(Dispatchers.Main) {
+            clearWifiWarning()
+            restartLinkLoop()
+        }
+    }
+
+    /** Clears only the Wi-Fi warning: a pending call end must keep saying why the wake word is paused. */
+    private fun clearWifiWarning() {
+        val wifi = s(R.string.error_wifi_disconnected, "Wi-Fi is disconnected")
+        _state.update { if (it.errorMessage == wifi) it.copy(errorSeverity = ErrorSeverity.NONE, errorMessage = "") else it }
     }
 
     internal fun onConfigurationChanged() = refreshStateFromDisk()
@@ -1514,7 +1545,10 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         }
     }
 
-    private fun restartLinkLoop(forOwnerKey: String = store?.loadPairing()?.pairingId ?: "", clearVmCache: Boolean = false) {
+    private fun restartLinkLoop(forOwnerKey: String = store?.loadPairing()?.pairingId ?: "", clearVmCache: Boolean = false) =
+        synchronized(linkLoopLock) { restartLinkLoopLocked(forOwnerKey, clearVmCache) }
+
+    private fun restartLinkLoopLocked(forOwnerKey: String, clearVmCache: Boolean) {
         links.clearPrewarmedVoiceLink(clearVmCache = clearVmCache)
         val oldStop = linkStopDeferred
         linkStopDeferred = null
@@ -1615,7 +1649,9 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         triggerAvatarSync()
     }
 
-    private fun ensureLinkLoop() {
+    private fun ensureLinkLoop(): Unit = synchronized(linkLoopLock) { ensureLinkLoopLocked() }
+
+    private fun ensureLinkLoopLocked() {
         if (appContext == null) return
         if (linkLoopJob?.isActive == true) return
         linkLoopJob = scope.launch {
@@ -1648,6 +1684,8 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                     delay(4000L)
                     continue
                 }
+                // Online again: the Wi-Fi words must not outlive the outage, whatever happens next.
+                clearWifiWarning()
 
                 val apiRoot = ServerHosts.apiRoot(pairing.apiUrlV2)
                 val (vms, status) = MuseApi.fetchVmsWithStatus(pairing.accessToken, apiRoot)
