@@ -1202,11 +1202,12 @@ class MainActivity : Activity() {
 
     /** Earlier replies (separated by a blank line) recede; the one being spoken stays bright. */
     /**
-     * The newest paragraph reads bright, older ones dim. What the user said is a step smaller
-     * and quieter than Muse's replies, so the conversation reads at a glance.
+     * Muse's newest reply, and anything the user said after it, reads bright; older paragraphs dim.
+     * What the user said is a step smaller and quieter than Muse's replies.
      */
     private fun emphasiseLatest(text: String): CharSequence {
         val parts = text.split("\n\n")
+        val current = parts.indexOfLast { !it.startsWith(USER_LINE) }.coerceAtLeast(0)
         val out = android.text.SpannableStringBuilder()
         val flag = android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
         parts.forEachIndexed { i, raw ->
@@ -1221,7 +1222,7 @@ class MainActivity : Activity() {
             out.append(if (user) raw.substring(1) else raw)
             val end = out.length
             if (end == start) return@forEachIndexed
-            val latest = i == parts.lastIndex
+            val latest = i >= current
             val colour = when {
                 user && latest -> 0xB3FFFFFF.toInt()
                 user -> 0x59FFFFFF
@@ -1356,7 +1357,7 @@ class MainActivity : Activity() {
             alpha = 0.62f
             letterSpacing = 0.02f
         }
-        place(callHeaderText, 518, 398, 330, 40)
+        place(callHeaderText, 518, 414, 330, 32)
         captionScrollView = ScrollView(context).apply {
             setPadding(0, 18, 0, 6)
             clipToPadding = false
@@ -1382,7 +1383,8 @@ class MainActivity : Activity() {
             }
             addView(captionTextView, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
-        place(captionScrollView, 516, 52, 404, 322)
+        // The card's full height for words now that the hang-up button sits beside Muse.
+        place(captionScrollView, 516, 40, 404, 372)
         jumpLatestBtn = TextView(context).apply {
             text = getString(R.string.call_jump_latest)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
@@ -1399,7 +1401,7 @@ class MainActivity : Activity() {
                 captionScrollView.post { captionScrollView.fullScroll(View.FOCUS_DOWN) }
             }
         }
-        place(jumpLatestBtn, 754, 308, 176, 54)
+        place(jumpLatestBtn, 754, 350, 176, 54)
         bargeInBtn = label(getString(R.string.call_barge_in), 20, true).apply {
             setTextColor(Color.WHITE)
             background = roundedBg(0x2EFFFFFF, 32f, 0x33FFFFFF, 1)
