@@ -919,6 +919,9 @@ class MainActivity : Activity() {
 
         rootFrame.addView(standbyContainer, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         rootFrame.addView(callContainer, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        // Over the call layer, not in it: the way out shows from the moment a call starts,
+        // before the conversation card. At the screen's lower right, the card's corner.
+        rootFrame.place(hangupBtn, GLASS_X + GLASS_W - 76, GLASS_Y + GLASS_H - 76, 60, 60)
         rootFrame.addView(setupContainer, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         rootFrame.addView(suspendedPanel, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         musePanel = MuseWebPanel(this) { SpaceControls.close() }.apply { visibility = View.GONE }
@@ -1430,12 +1433,12 @@ class MainActivity : Activity() {
 
     /**
      * The conversation card slides in from the right as a call starts and back out as it ends,
-     * under the call layer's own fade. The card, its captions and buttons move as one.
+     * under the call layer's own fade. The card, its captions and button move as one; the hang-up button stays put.
      */
     private fun slideCallCard(show: Boolean) {
         if (cardShown == show) return
         cardShown = show
-        val parts = listOf<View>(callGlass, captionScrollView, callHeaderText, jumpLatestBtn, hangupBtn)
+        val parts = listOf<View>(callGlass, captionScrollView, callHeaderText, jumpLatestBtn)
         val shift = CARD_SLIDE_PX.toFloat()
         for (v in parts) {
             v.animate().cancel()
@@ -1623,9 +1626,8 @@ class MainActivity : Activity() {
             val handset = getDrawable(R.drawable.ic_hangup)!!.mutate().apply { setTint(Color.WHITE) }
             foreground = android.graphics.drawable.InsetDrawable(handset, 9)
             setOnClickListener { EchoMuseRuntime.hangupCall() }
+            visibility = View.GONE
         }
-        // At Muse's lower right, in the gap before the captions, so the card holds only words.
-        place(hangupBtn, GLASS_X + GLASS_W - 76, GLASS_Y + GLASS_H - 76, 60, 60)
     }
 
     private fun buildSetupLayout() = FrameLayout(this).apply {
@@ -2017,6 +2019,7 @@ class MainActivity : Activity() {
         suspendedPanel.fadeTo(showSuspended)
         standbyContainer.fadeTo(homeLook && !showSuspended, rise = 12f)
         slideCallCard(callShown)
+        hangupBtn.fadeTo(stage == ScreenStage.CALL && st.callPhase != CallPhase.IDLE, ms = CARD_SLIDE_MS)
         callContainer.fadeTo(callShown, ms = CARD_SLIDE_MS)
         updateCallWidget(callShown && !st.videoCallEnabled)
         setupContainer.fadeTo(stage == ScreenStage.SETUP)
