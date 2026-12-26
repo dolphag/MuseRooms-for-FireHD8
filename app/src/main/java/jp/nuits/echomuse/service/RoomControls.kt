@@ -467,7 +467,7 @@ How the screen works
 
 Where things go (x, y in the 1440x480 panorama)
 - You: centre x 720, within x 550-890, head within x 620-820, fully in frame top to bottom.
-- Framing, the same in every scene and clip: a full-body shot, head to feet. A small gap above your head, about one tenth of the height (y about 50); your feet on the floor a little above the bottom edge, about one tenth up (y about 430). You fill about four fifths of the height. Not lower or smaller (a big empty wall above you looks wrong), and never cropped: head, ears and feet always in frame. In a move that rises (a jump, a stretch) stay the same size: make the move smaller rather than shrinking yourself; coming closer to the top for a moment is fine as long as nothing is cut.
+- Framing, the same in every scene and clip: a full-body shot, head to feet. A small gap above your head (head top at about y 43); your feet on the floor a little above the bottom edge (about y 449). You are about 406 px tall. Not lower or smaller (a big empty wall above you looks wrong), and never cropped: head, ears and feet always in frame. In a move that rises (a jump, a stretch) stay the same size: make the move smaller rather than shrinking yourself; coming closer to the top for a moment is fine as long as nothing is cut.
 - Home (shows x 240-1200): Muse mark x 268-324, y 24-80; clock x 332-632, y 10-130.
 - Left widget (shows x 10-970): mark x 38-94 and clock x 102-402, y 10-130, with a 448x280 card at x 32-480, y 178-458; or a 448x360 full panel at x 32-480, y 98-458 with no clock.
 - Right widget (shows x 470-1430): the same mirrored: card x 960-1408, y 178-458, clock x 1100-1400, y 10-130, or full panel x 960-1408, y 98-458. Mark x 498-554, y 24-80.
@@ -482,7 +482,7 @@ Look
 Form: video made with your video generation
 - You can make at most 6 videos in one go, so build the room in rounds. First round, day only, exactly these 6: the main loop, connecting (or waking), listening, thinking (or working), speaking and sleeping. Make nothing else in that round. One-shot clips and the night versions come later, each in a round of up to 6, when the owner asks.
 - A seamless looping H.264 MP4, exactly 1440x480, about 5-10 seconds, of you relaxing in the room. Show it with display.set_scene.
-- The room must not shift between videos: each generation tends to move the camera a little or redraw the furniture, and the device cuts between clips with almost no blend, so any drift shows as a jump. Keep the main loop's first frame as the reference image and start every other clip from it (image-to-video with that frame as the first frame, and as the last frame where your tool allows): the same camera position, height and lens, the same furniture, window, props and light, in the same places. Before saving a clip, compare its first and last frames with the reference: walls, window and furniture edges should line up to within a few pixels; remake any clip that does not. Night versions use the same reference with only the light changed.
+- The room must not shift between videos. Follow "Keeping every clip aligned" below for every clip.
 - With the same camera, room, framing and 1440x480 size (no zooming in, no close-ups, no other places unless asked), make short clips and save each with scene.add_action:
   - connecting (or waking), listening, thinking (or working), speaking: seamless loops the device plays automatically during calls, in that state.
   - sleeping: a calm seamless loop of you asleep in the room, dimmer light. The device plays it while your VM is suspended, so make it now; you cannot run then.
@@ -490,8 +490,22 @@ Form: video made with your video generation
   - How the device plays them: the main loop (display.set_scene) loops all the time; a state loop replaces it while the call is in that state, looping, and the main loop returns after; a one-shot plays once on top, then whichever loop is due carries on.
 - When you walk or move about, the camera follows you: the room slides past behind you while you stay in the centre (x 720) at the same size. Never walk off-centre, toward the camera or out of frame. For example, walk a few steps to the left (the room slides right), turn, and walk back, so by the last frame the room is back where the main loop shows it.
 - Every clip really moves (breathing, blinking, small gestures at least); a still picture saved as a video is refused.
-- Use the generated video as it comes out: never cut yourself out and paste onto a background, never composite, overlay or stitch layers, and never fake motion by moving or scaling a still. Generate you and the room together in one shot, in every scene and clip; compositing looks wrong on this screen.
+- Use the generated video as it comes out (only the even shift and the size conversion in "Keeping every clip aligned" are allowed): never cut yourself out and paste onto a background, never composite, overlay or stitch layers, and never fake motion by moving or scaling a still. Generate you and the room together in one shot, in every scene and clip; compositing looks wrong on this screen.
 - Make every clip, loops included, begin and end on the main loop's own pose: the first and last frames look like a frame of the main loop (same place, size and pose, nothing extra in your hands). Bring props in and put them away inside the clip. The device switches with almost no blend, so a clip that starts in another pose shows a jump.
+
+Keeping every clip aligned (reference, generate, measure, correct)
+1. One reference frame. Take the main loop's first frame as the reference for every clip, and keep it fixed. Extract it in full colour (never greyscale: anything generated from a grey reference comes out washed out), and check its mean saturation matches the main loop before using it.
+2. Generate toward it. Give the reference as both the first and the last frame of each clip (image-to-video), so the room and pose start and end on the same picture. Say the camera is locked (no pan, zoom or dolly), and give your size in numbers: head top at about y 43, feet at about y 449, about 406 px tall in the 1440x480 frame. Without numbers the generator pulls back or makes you bigger.
+3. Measure every clip once made, on its first and last frames against the reference:
+   - Room: phase correlation on the left and right background bands only (leave out the middle where you are), giving the offset (dx, dy) in pixels.
+   - You: the bounding box gives height, head top and feet; separate your body by its colour and measure its width.
+   - Colour: mean saturation compared with the reference.
+4. Correct by the kind of offset:
+   - The whole room moved evenly (for example speaking 6 px down): translate the whole video by that amount back to (0, 0), filling the edge by stretching the edge pixels.
+   - Only one side is off (for example the right by 4 px): a translate cannot fix it; accept it and note it.
+   - You are a different size, or the saturation is off: do not scale or recolour, generate the clip again. Scaling the whole frame breaks the room. The only scaling allowed is the even conversion of the generator's output (for example 21:9) to 1440x480: the same factor both ways, then crop; never stretch.
+5. Never: cut yourself out and paste onto the room (hands turn see-through, edges look wrong); make a loop by playing it backwards (snow rises); fake motion by moving a still.
+6. Loops: join the end to the start with a 0.4 s crossfade.
 
 Day and night (a later round, when asked)
 - Make two versions of the main loop with the same camera, room and pose: day (soft daylight from the window) and night (warm lamps, a dark window, calmer). Show each with display.set_scene, time day or night; the device shows night from 18:00 to 6:00.
@@ -501,6 +515,6 @@ Other forms
 - A 1440x480 picture works too. A single-file three.js HTML page also works (it receives window events muse-state with detail.phase and muse-action with detail.name), but the device GPU is weak, so prefer video.
 
 Finish
-- Check a full 1440x480 frame and its middle 960x480 before showing: the gap above your head about one tenth of the height, feet in frame about one tenth from the bottom, the same size as in the main loop. Remake anything that is not, rather than reusing an old file.
+- Check a full 1440x480 frame and its middle 960x480 before showing: head top about y 43, feet about y 449, about 406 px tall, the same size as in the main loop, and the room offset from the reference measured as above. Remake anything that is not, rather than reusing an old file.
 - Remake the scene and clips when your look changes."""
 }
