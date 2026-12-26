@@ -345,15 +345,17 @@ class MainActivity : Activity() {
 
     /** Over a scene Muse made, the clock gets small; otherwise it is large. */
     private var chromeRight = false
+    private var chromeFull = false
 
     /**
      * Lays out the home screen chrome. With [right] the whole of it mirrors: clock, date and
      * widget on the right, the buttons on the left, so a widget can sit on either side of Muse.
      */
-    private fun applyClockStyle(compact: Boolean, right: Boolean = chromeRight) {
-        if (compactClock == compact && chromeRight == right) return
+    private fun applyClockStyle(compact: Boolean, right: Boolean = chromeRight, full: Boolean = chromeFull) {
+        if (compactClock == compact && chromeRight == right && chromeFull == full) return
         compactClock = compact
         chromeRight = right
+        chromeFull = full
         fun View.at(x: Int, y: Int, w: Int, h: Int) {
             layoutParams = (layoutParams as FrameLayout.LayoutParams).apply {
                 leftMargin = if (right) 960 - x - w else x; topMargin = y; width = w; height = h
@@ -385,17 +387,23 @@ class MainActivity : Activity() {
         micState.at(600, 82, 320, 40)
         standbyNightBtn.at(800, 28, 54, 54)
         standbyGear.at(866, 28, 54, 54)
-        widgetCard.at(30, 170, WidgetControls.WIDTH, WidgetControls.HEIGHT)
+        // A full-column widget takes the clock's place.
+        if (full) widgetCard.at(30, 30, WidgetControls.WIDTH, WidgetControls.FULL_HEIGHT)
+        else widgetCard.at(30, 170, WidgetControls.WIDTH, WidgetControls.HEIGHT)
+        val clockShown = if (full) View.INVISIBLE else View.VISIBLE
+        clockTextView.visibility = clockShown
+        dateTextView.visibility = clockShown
+        pinnedNoticeView.visibility = clockShown
         if (!compact) setChromeInk(dark = false)
     }
 
     /** Moves the chrome to the other side with a quick fade out and back in. */
-    private fun moveChrome(right: Boolean) {
-        if (chromeRight == right) return
+    private fun moveChrome(right: Boolean, full: Boolean) {
+        if (chromeRight == right && chromeFull == full) return
         val views = listOf(clockTextView, dateTextView, pinnedNoticeView, chatLabel, micState, standbyNightBtn, standbyGear)
         views.forEach { it.animate().cancel(); it.animate().alpha(0f).setDuration(220L).start() }
         clockTextView.postDelayed({
-            applyClockStyle(compactClock ?: true, right)
+            applyClockStyle(compactClock ?: true, right, full)
             views.forEach { it.animate().alpha(1f).setDuration(420L).start() }
         }, 230L)
     }
@@ -501,6 +509,8 @@ class MainActivity : Activity() {
         private const val MUSE_IDLE_CLOSE_MS = 15 * 60_000L
         /** How far Muse moves right on the scene while a widget shows. */
         private const val WIDGET_SHIFT_PX = 200f
+        /** How long a side the owner tapped stays in view untouched. */
+        private const val SIDE_LOOK_MS = 60_000L
         /** How far Muse moves left in a voice call, clear of the captions on the right. */
         private const val CALL_SHIFT_PX = 200f
         private val TIME_FMT = DateTimeFormatter.ofPattern("HH:mm")
@@ -748,6 +758,7 @@ class MainActivity : Activity() {
                 }
             }
         }
+        room.onTap = { x -> onRoomTap(x) }
         rootFrame.addView(room, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
 
         standbyContainer = buildStandbyLayout()
@@ -920,20 +931,57 @@ class MainActivity : Activity() {
     private fun updateWidget() {
         if (!::widgetCard.isInitialized) return
         val st = EchoMuseRuntime.state.value
-        val home = st.effectiveStage == ScreenStage.STANDBY && st.suspendedVmId == null && st.isPaired &&
+        val waitingCall = st.effectiveStage == ScreenStage.CALL && !callEngaged
+        val home = (st.effectiveStage == ScreenStage.STANDBY || waitingCall) && st.suspendedVmId == null && st.isPaired &&
             !musePanel.isOpen && talk.visibility != View.VISIBLE
-        val due = if (home) WidgetControls.current(System.currentTimeMillis(), java.time.LocalTime.now()) else null
+        val nowMs = System.currentTimeMillis()
+        val now = java.time.LocalTime.now()
+        if (sideLook != null && (!home || SystemClock.elapsedRealtime() - lastInteractionMs > SIDE_LOOK_MS)) sideLook = null
+        val due = when {
+            !home -> null
+            sideLook != null -> WidgetControls.forSide(sideLook == true, nowMs, now)
+            else -> WidgetControls.current(nowMs, now)
+        }
         val same = due?.name == widgetShown?.name && due?.stamp == widgetShown?.stamp
         if (!same) {
             widgetShown = due
             if (due != null) loadWidget(due)
             renderState(st)
         }
-        if (due != null) moveChrome(due.right) else if (!widgetCardShown) moveChrome(false)
+        if (due != null) moveChrome(due.right, due.full) else if (!widgetCardShown) moveChrome(false, false)
         showWidgetCard(due != null)
     }
 
     private var widgetCardShown = false
+    /** The side the owner tapped to look at (true: right), or null for the usual view. */
+    private var sideLook: Boolean? = null
+
+    /**
+     * A tap on Muse starts a call; a tap to either side pans the camera to that side's
+     * widget, and a second tap there (or a minute untouched) brings the view back.
+     */
+    private fun onRoomTap(x: Float) {
+        lastInteractionMs = SystemClock.elapsedRealtime()
+        val st = EchoMuseRuntime.state.value
+        if (st.effectiveStage == ScreenStage.CALL && !callEngaged) {
+            callEngaged = true
+            renderState(st)
+            return
+        }
+        if (st.effectiveStage != ScreenStage.STANDBY) return
+        val (l, r) = room.characterSpan()
+        if (x in l..r) {
+            room.performClick()
+            return
+        }
+        val right = x > r
+        sideLook = when {
+            sideLook == right -> null // a second tap on the same side brings the view back
+            WidgetControls.forSide(right, System.currentTimeMillis(), java.time.LocalTime.now()) != null -> right
+            else -> sideLook
+        }
+        updateWidget()
+    }
 
     /** The card settles in from slightly smaller while it fades in, and recedes the same way. */
     private fun showWidgetCard(show: Boolean) {
@@ -981,6 +1029,15 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Earlier replies (separated by a blank line) recede; the one being spoken stays bright. */
+    private fun emphasiseLatest(text: String): CharSequence {
+        val cut = text.lastIndexOf("\n\n")
+        if (cut < 0) return text
+        return android.text.SpannableString(text).apply {
+            setSpan(android.text.style.ForegroundColorSpan(0x73FFFFFF), 0, cut, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+    }
+
     /** Nudges the clock and buttons by a few pixels each minute so nothing burns in. */
     private fun driftChrome() {
         if (System.currentTimeMillis() / 1000 % 60 != 0L) return
@@ -1016,7 +1073,8 @@ class MainActivity : Activity() {
     private fun buildCallLayout() = FrameLayout(this).apply {
         visibility = View.GONE
         background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-            intArrayOf(0x000B1020, 0x260B1020, 0xB30B1020.toInt(), 0xD90B1020.toInt()))
+            // A long, soft falloff: clear over Muse, deepening only behind the captions.
+            intArrayOf(0x000B1020, 0x000B1020, 0x1A0B1020, 0x730B1020, 0xB30B1020.toInt(), 0xC70B1020.toInt()))
         callName = label("", 24, true).apply {
             gravity = Gravity.CENTER_VERTICAL
             maxLines = 1
@@ -1084,14 +1142,21 @@ class MainActivity : Activity() {
         callBodyFrame.place(callAvatarImage, 19, 38, 382, 382)
         stageVisualizer = StageVisualizerView(context).apply { background = orb }
         callBodyFrame.addView(stageVisualizer, MATCH_PARENT, MATCH_PARENT)
-        callHeaderText = label("", 23, true).apply {
+        // A quiet status line; the captions below are what matters.
+        callHeaderText = label("", 17, true).apply {
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
             setTextColor(mint)
+            alpha = 0.62f
+            letterSpacing = 0.02f
         }
-        place(callHeaderText, 510, 88, 420, 58)
+        place(callHeaderText, 512, 92, 418, 34)
         captionScrollView = ScrollView(context).apply {
-            setPadding(0, 6, 0, 6)
-            isVerticalScrollBarEnabled = true
+            setPadding(0, 18, 0, 6)
+            clipToPadding = false
+            isVerticalScrollBarEnabled = false
+            // Older lines fade out at the top instead of being cut off mid-sentence.
+            isVerticalFadingEdgeEnabled = true
+            setFadingEdgeLength(72)
             setOnTouchListener { _, ev ->
                 if (ev.action == MotionEvent.ACTION_MOVE || ev.action == MotionEvent.ACTION_DOWN) {
                     userScrolledUp = true
@@ -1101,13 +1166,15 @@ class MainActivity : Activity() {
                 false
             }
             captionTextView = TextView(context).apply {
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
-                setLineSpacing(dp(6).toFloat(), 1.15f)
+                setTextSize(TypedValue.COMPLEX_UNIT_PX, 30f)
+                setLineSpacing(0f, 1.32f)
+                letterSpacing = 0.01f
                 setTextColor(0xFFFFFFFF.toInt())
+                setShadowLayer(12f, 0f, 1f, 0x40000000)
             }
             addView(captionTextView, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
-        place(captionScrollView, 510, 146, 420, 220)
+        place(captionScrollView, 510, 128, 420, 236)
         jumpLatestBtn = TextView(context).apply {
             text = getString(R.string.call_jump_latest)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
@@ -1125,22 +1192,23 @@ class MainActivity : Activity() {
             }
         }
         place(jumpLatestBtn, 754, 308, 176, 54)
-        bargeInBtn = label(getString(R.string.call_barge_in), 22, true).apply {
-            setTextColor(ink)
-            background = roundedBg(mint, 32f)
+        bargeInBtn = label(getString(R.string.call_barge_in), 20, true).apply {
+            setTextColor(Color.WHITE)
+            background = roundedBg(0x2EFFFFFF, 32f, 0x33FFFFFF, 1)
             setOnClickListener {
                 if (EchoMuseRuntime.state.value.callPhase == CallPhase.SPEAKING) EchoMuseRuntime.bargeInCall()
             }
         }
-        place(bargeInBtn, 510, 382, 190, 64)
-        val hangup = label(getString(R.string.call_hangup), 23, true).apply {
-            background = roundedBg(0xFFFA686D.toInt(), 32f)
-            setTextColor(0xFF240D14.toInt())
-            icon(R.drawable.ic_phone, 26, 0xFF240D14.toInt())
-            setPadding(30, 0, 30, 0)
+        place(bargeInBtn, 510, 386, 170, 60)
+        // Hang up: a round red button with only the handset, as on a phone.
+        val hangup = TextView(context).apply {
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFFFF453A.toInt()) }
+            contentDescription = getString(R.string.call_hangup)
+            val handset = getDrawable(R.drawable.ic_phone)!!.mutate().apply { setTint(Color.WHITE) }
+            foreground = android.graphics.drawable.InsetDrawable(handset, 17)
             setOnClickListener { EchoMuseRuntime.hangupCall() }
         }
-        place(hangup, 776, 382, 154, 64)
+        place(hangup, 866, 382, 64, 64)
     }
 
     private fun buildSetupLayout() = FrameLayout(this).apply {
@@ -1458,8 +1526,20 @@ class MainActivity : Activity() {
     }
     private var lastRenderedStage: ScreenStage? = null
 
+    /**
+     * Whether the call screen is up. Right after the wake word the home screen stays as it
+     * is, with only the edge glow listening; the call screen comes in once there is
+     * something to show (Muse thinking or speaking, captions, video) or the owner taps.
+     */
+    private var callEngaged = false
+
     private fun renderState(st: EchoMuseUiState) {
         val stage = st.effectiveStage
+        if (st.callPhase == CallPhase.IDLE || stage != ScreenStage.CALL) callEngaged = false
+        else if (st.callPhase == CallPhase.THINKING || st.callPhase == CallPhase.SPEAKING ||
+            st.transcriptText.isNotBlank() || st.videoCallEnabled) callEngaged = true
+        val callShown = stage == ScreenStage.CALL && callEngaged
+        val homeLook = stage == ScreenStage.STANDBY || (stage == ScreenStage.CALL && !callEngaged)
         if (stage != ScreenStage.STANDBY || !st.isPaired) chatDialog?.dismiss()
         if (stage != lastRenderedStage) {
             lastRenderedStage = stage
@@ -1496,8 +1576,8 @@ class MainActivity : Activity() {
 
         val showSuspended = stage == ScreenStage.STANDBY && st.suspendedVmId != null
         suspendedPanel.fadeTo(showSuspended)
-        standbyContainer.fadeTo(stage == ScreenStage.STANDBY && !showSuspended, rise = 12f)
-        callContainer.fadeTo(stage == ScreenStage.CALL, ms = 520L)
+        standbyContainer.fadeTo(homeLook && !showSuspended, rise = 12f)
+        callContainer.fadeTo(callShown, ms = 520L)
         setupContainer.fadeTo(stage == ScreenStage.SETUP)
 
         ensureStillBitmapLoaded(st.avatarAssets)
@@ -1508,15 +1588,15 @@ class MainActivity : Activity() {
         val museShown = musePanel.isOpen && roomShown
         musePanel.fadeTo(museShown, ms = 360L)
         room.setActive(resumed && roomShown && !liveCall && !museShown)
-        room.setCall(stage == ScreenStage.CALL)
+        room.setCall(callShown)
         // The panorama slides so Muse stands clear of what is on screen: left of the captions
         // in a call, right of a widget on the home screen. RoomControls.BRIEF tells Muse these zones.
         room.setRestShift(when {
-            stage == ScreenStage.CALL && !st.videoCallEnabled -> -CALL_SHIFT_PX
+            callShown && !st.videoCallEnabled -> -CALL_SHIFT_PX
             widgetShown != null -> if (widgetShown?.right == true) -WIDGET_SHIFT_PX else WIDGET_SHIFT_PX
             else -> 0f
         })
-        val phase = when (st.callPhase) {
+        val phase = if (!callShown) "idle" else when (st.callPhase) {
             CallPhase.IDLE -> "idle"
             CallPhase.CONNECTING, CallPhase.WAKING_VM -> "connecting"
             CallPhase.LISTENING -> "listening"
@@ -1605,19 +1685,16 @@ class MainActivity : Activity() {
     private fun renderCall(st: EchoMuseUiState) {
         callName.text = st.museName
         callMode.text = when {
-            !st.videoCallEnabled -> getString(R.string.call_mode_voice)
+            !st.videoCallEnabled -> ""
             st.liveVideoActive -> getString(R.string.call_mode_video_live)
             else -> getString(R.string.call_mode_video)
         }
         val countdown = st.callPhase == CallPhase.LISTENING && st.hangupSeconds > 0
         callHeaderText.setTextColor(if (countdown) 0xFFFFD38A.toInt() else mint)
         callHeaderText.text = when (st.callPhase) {
-            CallPhase.CONNECTING -> getString(R.string.call_phase_connecting)
-            CallPhase.WAKING_VM -> getString(R.string.call_phase_waking)
-            CallPhase.LISTENING -> if (countdown) getString(R.string.call_phase_countdown, st.hangupSeconds) else getString(R.string.call_phase_listening)
-            CallPhase.THINKING -> getString(R.string.call_phase_thinking)
-            CallPhase.SPEAKING -> getString(R.string.call_phase_speaking, st.museName)
-            CallPhase.IDLE -> ""
+            // The edge glow already says listening, thinking or speaking; words only when they help.
+            CallPhase.LISTENING -> if (countdown) getString(R.string.call_phase_countdown, st.hangupSeconds) else ""
+            else -> ""
         }
         // TextureView only creates its surface while VISIBLE, so a cover hides it until live video starts.
         val live = st.videoCallEnabled && st.liveVideoActive
@@ -1640,12 +1717,10 @@ class MainActivity : Activity() {
         val visualize = !inRoom && !live && !still
         stageVisualizer.visibility = if (visualize) View.VISIBLE else View.GONE
         if (visualize) stageVisualizer.updateState(st.callPhase, st.micRms)
-        val transcript = st.transcriptText.ifBlank {
-            if (st.callPhase == CallPhase.LISTENING) getString(R.string.call_prompt_speak) else ""
-        }
+        val transcript = st.transcriptText
         if (transcript != lastRenderedTranscript) {
             lastRenderedTranscript = transcript
-            captionTextView.text = transcript
+            captionTextView.text = emphasiseLatest(transcript)
             if (!userScrolledUp) captionScrollView.post { captionScrollView.fullScroll(View.FOCUS_DOWN) }
         }
         bargeInBtn.visibility = if (st.callPhase == CallPhase.SPEAKING) View.VISIBLE else View.GONE

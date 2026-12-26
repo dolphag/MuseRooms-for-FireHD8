@@ -332,18 +332,24 @@ Standby shows a scene you make, full screen, with a clock and (in calls) caption
     const val BRIEF = """Make your home for the Echo Show standby screen.
 
 Screen
-- The panel is 960x480. Every scene and clip is exactly 1440x480 (3:1), one and a half times the panel's width; other sizes are refused.
-- One wide panorama: you in the centre, and the room and background continue seamlessly to the left and right, the same room, floor, walls and light all the way across, with no borders, blank areas or repeated copies. The panel shows the middle 960 px; the owner drags sideways to look around, and the view moves over to make room for widgets.
-- The middle 960 px must look complete on its own: you whole, with a comfortable margin. Give both sides something gentle to see (a window, a shelf, a plant).
+- The panel is 960x480. Every scene and clip is exactly 1440x480 (3:1); other sizes are refused.
+- One wide panorama: you in the centre, and the room and background continue seamlessly to the left and right: the same room, floor, walls and light all the way across, with no borders, blank areas or repeated copies.
+- The panel shows a 960 px slice. The middle slice must look complete on its own: you whole, with a comfortable margin. Give both sides something gentle to see (a window, a shelf, a plant).
+- No text, buttons or captions in the scene.
 
-Where things go (x, y in the 1440x480 panorama; the panel shows a 960 px slice of it)
-- Stand at the centre, x 720, within about x 550-890 (your head within x 620-820), fully in frame top to bottom.
-- Home screen (shows x 240-1200): the clock covers x 270-570, y 10-130; two buttons cover x 1030-1170, y 20-90.
-- With a widget (shows x 40-1000, you appear right of centre): the clock covers x 70-370, y 10-130, the 420x280 card covers x 70-490, y 170-450, and the buttons x 830-970, y 20-90. Keep that area calm and open (floor, wall, a low piece of furniture) so you and the card sit side by side.
-- In a call (shows x 440-1400, you appear left of centre): captions cover x 950-1370, the full height, over a dark shade. The widget card and the captions mirror each other, so you sit beside either one.
-- A widget can also be set to the right: then the clock and card mirror to the right (card x 950-1370, y 170-450; clock x 1070-1370, y 10-130), the buttons move to x 470-610, and the view is the same as in a call.
-- Keep your face and anything important out of these areas; the room itself may run behind them. The device lays a small clock at top left and, during calls, captions over the scene.
-- No text, buttons or captions in the scene: a tap anywhere starts a call.
+How the screen works
+- Home: the view is centred, a small clock sits at top left and two buttons at top right.
+- A tap on you starts a call; only the width of you (x 550-890) does that, so stay inside it.
+- A tap to your left or right slides the camera 200 px so you stand to one side, and that side's widget (a panel you made) shows in the space beside you. A second tap there, or a minute untouched, slides back. Widgets you schedule show the same way on their own.
+- In a call the camera slides so you stand left of centre, with captions on the right.
+
+Where things go (x, y in the 1440x480 panorama)
+- You: centre x 720, within x 550-890, head within x 620-820, fully in frame top to bottom.
+- Home (shows x 240-1200): clock x 270-570, y 10-130; buttons x 1030-1170, y 20-90.
+- Left widget (shows x 40-1000): clock x 70-370, y 10-130, with a 420x280 card at x 70-490, y 170-450; or a 420x420 full panel at x 70-490, y 30-450 with no clock. Buttons x 830-970, y 20-90.
+- Right widget (shows x 440-1400): the same mirrored: card x 950-1370, y 170-450, clock x 1070-1370, y 10-130, or full panel x 950-1370, y 30-450. Buttons x 470-610, y 20-90.
+- Call (shows x 440-1400): captions x 950-1370, y 28-450, over a dark shade, in the same place as a right widget.
+- Keep your face and anything important out of these areas; the room itself runs on behind them, so keep the floor and walls there calm and open.
 
 Look
 - A simple, calm room: a few pieces of furniture, soft colours, gentle light. Nothing busy.

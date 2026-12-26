@@ -24,6 +24,11 @@ import java.io.File
  * idle clip plays in a round frame instead. One video decoder is used at a time.
  */
 class RoomView(context: Context) : FrameLayout(context) {
+    private companion object {
+        /** Half the width the brief asks Muse to stay within (x 550-890 of the panorama). */
+        const val CHARACTER_HALF = 170f
+    }
+
     private val video = TextureView(context)
     private val picture = ImageView(context).apply {
         scaleType = ImageView.ScaleType.MATRIX
@@ -135,12 +140,22 @@ class RoomView(context: Context) : FrameLayout(context) {
                     animatePan((pan + v * 0.25f).coerceIn(-panLimit(), panLimit()), 700L)
                     postDelayed(backToRest, 25_000L)
                 } else if (ev.actionMasked == android.view.MotionEvent.ACTION_UP) {
-                    performClick()
+                    onTap?.invoke(ev.x) ?: performClick()
                 }
                 dragging = false
             }
         }
         return true
+    }
+
+    /** A tap at x on the panel; without it a tap is a plain click. */
+    var onTap: ((Float) -> Unit)? = null
+
+    /** Where Muse is on the panel, left and right edge in px: the middle of the scene, or the round frame. */
+    fun characterSpan(): Pair<Float, Float> {
+        if (scene == null) return circle.left.toFloat() to circle.right.toFloat()
+        val mid = width / 2f + pan
+        return (mid - CHARACTER_HALF) to (mid + CHARACTER_HALF)
     }
 
     /** Moves Muse over by [px] (positive: to the right) to make room, e.g. for a widget. */
