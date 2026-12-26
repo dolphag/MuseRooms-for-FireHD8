@@ -132,6 +132,13 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
     private val rings = 18
     private var mode: SignalMode = SignalMode.OFF
     private var dimFactor = 1f
+
+    /** The voice now heard, 0..1: the owner's while listening, Muse's while speaking. */
+    var voiceLevel: (SignalMode) -> Float = { 0f }
+    private var voice = 0f
+    private val voiceMatrix = android.graphics.Matrix()
+    private var voiceShader: android.graphics.SweepGradient? = null
+    private var voiceShaderSize = 0
     private var countdownEnd = 0L
     private var phaseStartMs = System.currentTimeMillis()
 
@@ -211,8 +218,23 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
         val rgb = currentColor(now) and 0x00FFFFFF
         val countdown = countdownEnd != 0L && mode == SignalMode.LISTENING
         val fraction = if (countdown) ((countdownEnd - android.os.SystemClock.uptimeMillis()) / 5000f).coerceIn(0f, 1f) else 1f
+        val voiced = !countdown && (mode == SignalMode.LISTENING || mode == SignalMode.SPEAKING)
+        if (voiced) {
+            val heard = voiceLevel(mode).coerceIn(0f, 1f)
+            // Rise quickly with a word, ease back between them.
+            voice = if (heard > voice) voice * 0.45f + heard * 0.55f else voice * 0.86f + heard * 0.14f
+            if (voiceShader == null || voiceShaderSize != width * 31 + height) {
+                voiceShaderSize = width * 31 + height
+                voiceShader = android.graphics.SweepGradient(width / 2f, height / 2f, VOICE_COLOURS, null)
+            }
+            voiceMatrix.setRotate((t * 40.0 % 360.0).toFloat(), width / 2f, height / 2f)
+            voiceShader!!.setLocalMatrix(voiceMatrix)
+        } else {
+            voice = 0f
+        }
+        val voiceGain = 1.1f + 0.7f * voice
         // The frame slides in from the screen's edges as it comes and back out as it goes.
-        val reach = depthPx * lv
+        val reach = depthPx * lv * (if (voiced) 1.4f + 1.2f * voice else 1f)
         val step = reach / rings
         ringPaint.strokeWidth = step + 1f
         for (i in 0 until rings) {
@@ -233,6 +255,13 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
                 measure.getSegment(0f, measure.length * fraction, segment, true)
                 ringPaint.color = COUNTDOWN_RGB or ((430 * falloff * lv).toInt().coerceAtMost(255) shl 24)
                 canvas.drawPath(segment, ringPaint)
+            } else if (voiced) {
+                // Like a voice assistant's edge: colours drift round the frame and swell with the voice.
+                ringPaint.shader = voiceShader
+                ringPaint.color = Color.WHITE
+                ringPaint.alpha = (255 * falloff * strength * voiceGain).toInt().coerceIn(0, 255)
+                canvas.drawPath(ring, ringPaint)
+                ringPaint.shader = null
             } else {
                 ringPaint.color = rgb or ((255 * falloff * strength).toInt().coerceIn(0, 255) shl 24)
                 canvas.drawPath(ring, ringPaint)
@@ -248,7 +277,7 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
             canvas.drawRect(left, 0f, left + bandW, reach, sweepPaint)
         }
         val animating = fading || countdown && fraction > 0f ||
-            mode == SignalMode.CONNECTING || mode == SignalMode.THINKING || mode == SignalMode.SPEAKING
+            mode == SignalMode.CONNECTING || mode == SignalMode.THINKING || voiced
         if (animating) nextFrame(33L)
     }
 
@@ -271,6 +300,10 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
         const val COLOR_FADE_MS = 700f
         const val FRAME_IN_MS = 600f
         const val FRAME_OUT_MS = 700f
+        /** Muse blue, sky, violet and pink, round the frame and back to blue. */
+        val VOICE_COLOURS = intArrayOf(
+            0xFF1A6EF0.toInt(), 0xFF4FD8FF.toInt(), 0xFF9B6BFF.toInt(), 0xFFFF6FB0.toInt(), 0xFF1A6EF0.toInt(),
+        )
     }
 
     private fun dp(v: Float): Float =
@@ -1073,7 +1106,12 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         suspendedPanel = buildSuspendedLayout()
         settingsOverlay = buildSettingsOverlay()
 
-        perimeterView = PerimeterFrameView(this)
+        perimeterView = PerimeterFrameView(this).apply {
+            voiceLevel = { m ->
+                if (m == PerimeterFrameView.SignalMode.SPEAKING) jp.nuits.echomuse.service.VoiceLevel.current()
+                else (EchoMuseRuntime.state.value.micRms / 1800f).coerceIn(0f, 1f)
+            }
+        }
         dimScrimView = View(this).apply {
             setBackgroundColor(0x33000000)
             visibility = View.GONE

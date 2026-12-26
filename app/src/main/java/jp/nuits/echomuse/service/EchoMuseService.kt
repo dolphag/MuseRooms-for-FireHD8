@@ -1417,7 +1417,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                             currentVideoCall = vcall
                         }
                         val reason = try {
-                            vcall.run(pcmSource, track!!)
+                            vcall.run(pcmSource, VoiceLevel.Tap(track!!))
                         } finally {
                             admissionSent = vcall.admissionSent
                         }
@@ -1429,7 +1429,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                             currentVoiceCall = vcall
                         }
                         val reason = try {
-                            vcall.run(pcmSource, track!!)
+                            vcall.run(pcmSource, VoiceLevel.Tap(track!!))
                         } finally {
                             admissionSent = vcall.admissionSent
                         }
