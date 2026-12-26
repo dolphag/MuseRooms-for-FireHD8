@@ -441,14 +441,17 @@ class MainActivity : Activity() {
     /** Over a scene Muse made, the clock gets small; otherwise it is large. */
     private var chromeRight = false
     private var chromeFull = false
+    private var chromeMiddle = false
 
     /**
      * Lays out the home screen chrome. With [right] the whole of it mirrors: clock, date and
      * widget on the right, the buttons on the left, so a widget can sit on either side of Muse.
      */
-    private fun applyClockStyle(compact: Boolean, right: Boolean = chromeRight, full: Boolean = chromeFull) {
-        if (compactClock == compact && chromeRight == right && chromeFull == full) return
+    private fun applyClockStyle(compact: Boolean, right: Boolean = chromeRight, full: Boolean = chromeFull,
+                                middle: Boolean = chromeMiddle) {
+        if (compactClock == compact && chromeRight == right && chromeFull == full && chromeMiddle == middle) return
         compactClock = compact
+        chromeMiddle = middle
         chromeRight = right
         chromeFull = full
         fun View.at(x: Int, y: Int, w: Int, h: Int) {
@@ -465,7 +468,15 @@ class MainActivity : Activity() {
         micState.gravity = trail or Gravity.CENTER_VERTICAL
         // The Muse mark always holds the top left, so on the left the clock starts after it.
         val inset = if (right) 0 else MARK_ROOM
-        if (compact) {
+        if (compact && middle) {
+            // Nothing else on screen: the clock sits at the left, centred top to bottom, beside Muse.
+            clockTextView.setTextSize(TypedValue.COMPLEX_UNIT_PX, 72f)
+            clockTextView.at(40, 182, 300, 84)
+            dateTextView.setTextSize(TypedValue.COMPLEX_UNIT_PX, 20f)
+            dateTextView.at(45, 268, 300, 28)
+            pinnedNoticeView.at(45, 302, 300, 50)
+            talk.at(34, 170, 400, 56)
+        } else if (compact) {
             clockTextView.setTextSize(TypedValue.COMPLEX_UNIT_PX, 60f)
             clockTextView.at(30 + inset, 16, 300, 70)
             dateTextView.setTextSize(TypedValue.COMPLEX_UNIT_PX, 19f)
@@ -482,8 +493,6 @@ class MainActivity : Activity() {
         }
         chatLabel.at(470, 28, 250, 54)
         micState.at(600, 82, 320, 40)
-        standbyNightBtn.at(800, 28, 54, 54)
-        standbyGear.at(866, 28, 54, 54)
 
         // A full-column widget takes the clock's place.
         if (full) widgetCard.at(30, 90, WidgetControls.WIDTH, WidgetControls.FULL_HEIGHT)
@@ -496,15 +505,21 @@ class MainActivity : Activity() {
     }
 
     /** Moves the chrome to the other side with a quick fade out and back in. */
-    private fun moveChrome(right: Boolean, full: Boolean) {
-        if (chromeRight == right && chromeFull == full) return
-        val views = listOf(clockTextView, dateTextView, pinnedNoticeView, chatLabel, micState, standbyNightBtn, standbyGear)
+    private fun moveChrome(right: Boolean, full: Boolean, middle: Boolean = chromeMiddle) {
+        if (chromeRight == right && chromeFull == full && chromeMiddle == middle) return
+        if (chromeMoving) return
+        chromeMoving = true
+        val views = listOf(clockTextView, dateTextView, pinnedNoticeView, chatLabel, micState)
         views.forEach { it.animate().cancel(); it.animate().alpha(0f).setDuration(220L).start() }
         clockTextView.postDelayed({
-            applyClockStyle(compactClock ?: true, right, full)
+            chromeMoving = false
+            // Read the wish again: a widget may have come or gone during the fade.
+            val wantMiddle = room.hasScene && widgetShown == null
+            applyClockStyle(compactClock ?: true, widgetShown?.right ?: right, widgetShown?.full ?: full, wantMiddle)
             views.forEach { it.animate().alpha(1f).setDuration(420L).start() }
         }, 230L)
     }
+    private var chromeMoving = false
 
     private var darkInk = false
     private var inkAnim: android.animation.ValueAnimator? = null
@@ -518,7 +533,12 @@ class MainActivity : Activity() {
         if (callEngaged) return
         if (compactClock != true || standbyContainer.visibility != View.VISIBLE) return
         if (System.currentTimeMillis() / 1000 % 3 != 0L) return
-        val luma = room.cornerLuma() ?: return setChromeInk(dark = false)
+        // Read the scene where the clock stands now.
+        val luma = when {
+            chromeMiddle -> room.cornerLuma(30, 170, 360, 360)
+            chromeRight -> room.cornerLuma(580, 0, 960, 180)
+            else -> room.cornerLuma()
+        } ?: return setChromeInk(dark = false)
         when {
             !darkInk && luma > 0.62f -> setChromeInk(dark = true)
             darkInk && luma < 0.5f -> setChromeInk(dark = false)
@@ -543,24 +563,14 @@ class MainActivity : Activity() {
                     v.setTextColor(text)
                     v.setShadowLayer(14f, 0f, 2f * (1f - t), halo)
                 }
-                chromeInkColor = text
-                // Buttons: a faint glass ring on dark, a frosted white disc on light.
-                val fill = eval.evaluate(t, 0x12FFFFFF, 0x59FFFFFF) as Int
-                val ring = eval.evaluate(t, 0x2BFFFFFF, 0x1F000000) as Int
-                for (b in listOf(standbyNightBtn, standbyGear)) {
-                    b.compoundDrawables[0]?.setTint(text)
-                    b.background = roundedBg(fill, 27f, ring, 1)
-                }
             }
             start()
         }
     }
     private lateinit var clockTextView: TextView
+    private val dateFormat by lazy { DateTimeFormatter.ofPattern(getString(R.string.standby_date_pattern), Locale.getDefault()) }
     private lateinit var dateTextView: TextView
     private lateinit var pinnedNoticeView: TextView
-    private lateinit var standbyNightBtn: TextView
-    private lateinit var standbyGear: TextView
-    private var chromeInkColor = Color.WHITE
 
     private lateinit var callHeaderText: TextView
     private lateinit var callLiveVideoView: TextureView
@@ -571,8 +581,6 @@ class MainActivity : Activity() {
     private lateinit var captionScrollView: ScrollView
     private lateinit var captionTextView: TextView
     private lateinit var jumpLatestBtn: TextView
-    private lateinit var bargeInBtn: TextView
-    private lateinit var callName: TextView
     private lateinit var callMode: TextView
 
     private var loadedStillKey: String? = null
@@ -1160,18 +1168,8 @@ class MainActivity : Activity() {
         place(chatLabel, 470, 28, 250, 54)
         micState = label("", 17, true).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
         place(micState, 600, 82, 320, 40)
-        // Night mode turns on by itself after a while untouched; the scene has its own day and night.
-        standbyNightBtn = roundButton(R.drawable.ic_moon, getString(R.string.cd_night_mode)) { EchoMuseRuntime.toggleNightDim() }
-            .apply { visibility = View.GONE }
-        place(standbyNightBtn, 800, 28, 54, 54)
-        val gear = roundButton(R.drawable.ic_gear, getString(R.string.cd_settings)) {
-            renderSettings(EchoMuseRuntime.state.value)
-            setSettingsShown(true)
-        }
-        place(gear, 866, 28, 54, 54)
-        standbyGear = gear
-        // Settings open from the Muse mark at top left, so the home screen has no buttons.
-        gear.visibility = View.GONE
+        // Night mode turns on by itself after a while untouched, and settings open from the Muse
+        // mark at top left, so the home screen has no buttons.
     }
 
     /**
@@ -1365,7 +1363,6 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Earlier replies (separated by a blank line) recede; the one being spoken stays bright. */
     /**
      * Muse's newest reply, and anything the user said after it, reads bright; older paragraphs dim.
      * What the user said is a step smaller and quieter than Muse's replies.
@@ -1470,8 +1467,6 @@ class MainActivity : Activity() {
         // The mirror of the conversation card about the centre line.
         place(callWidget, 960 - GLASS_X - GLASS_W, GLASS_Y, GLASS_W, GLASS_H)
         // Only Muse's mark, at the top left on Muse's side; the right column is all captions.
-        callName = label("", 1).apply { visibility = View.GONE }
-        place(callName, 28, 24, 56, 56)
         callMode = label("", 17).apply {
             setTextColor(0xFFB4C1DF.toInt())
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
@@ -1594,14 +1589,6 @@ class MainActivity : Activity() {
             }
         }
         place(jumpLatestBtn, 754, 350, 176, 54)
-        bargeInBtn = label(getString(R.string.call_barge_in), 20, true).apply {
-            setTextColor(Color.WHITE)
-            background = roundedBg(0x2EFFFFFF, 32f, 0x33FFFFFF, 1)
-            setOnClickListener {
-                if (EchoMuseRuntime.state.value.callPhase == CallPhase.SPEAKING) EchoMuseRuntime.bargeInCall()
-            }
-        }
-        place(bargeInBtn, 510, 386, 170, 60)
         // Hang up: a round red button with only the handset, as on a phone.
         hangupBtn = TextView(context).apply {
             // Clearly the way out without shouting: a clean coral red, slightly translucent.
@@ -1871,7 +1858,7 @@ class MainActivity : Activity() {
         if (!::clockTextView.isInitialized) return
         val now = LocalDateTime.now()
         val timeText = TIME_FMT.format(now)
-        val dateText = DateTimeFormatter.ofPattern(getString(R.string.standby_date_pattern), Locale.getDefault()).format(now)
+        val dateText = dateFormat.format(now)
         if (clockTextView.text.toString() != timeText) {
             clockTextView.text = timeText
         }
@@ -2106,18 +2093,14 @@ class MainActivity : Activity() {
             if (muted) micState.icon(R.drawable.ic_muted, 25, 0xFFFF949A.toInt())
             else micState.setCompoundDrawables(null, null, null, null)
         }
-        if (standbyNightBtn.tag != st.nightDimEnabled) {
-            standbyNightBtn.tag = st.nightDimEnabled
-            standbyNightBtn.icon(if (st.nightDimEnabled) R.drawable.ic_sun else R.drawable.ic_moon, 26, chromeInkColor)
-            standbyNightBtn.contentDescription = if (st.nightDimEnabled) getString(R.string.cd_normal_brightness) else getString(R.string.cd_night_mode)
-        }
         // Connection state shows on the Muse mark, so the notice line is only for real notices.
-        pinnedNoticeView.text = st.pinnedNotice
-        applyClockStyle(room.hasScene || widgetShown != null, chromeRight)
+        if (pinnedNoticeView.text.toString() != st.pinnedNotice) pinnedNoticeView.text = st.pinnedNotice
+        val middle = room.hasScene && widgetShown == null
+        if (compactClock != null && middle != chromeMiddle) moveChrome(chromeRight, chromeFull, middle)
+        else if (!chromeMoving) applyClockStyle(room.hasScene || widgetShown != null, chromeRight)
     }
 
     private fun renderCall(st: EchoMuseUiState) {
-        callName.contentDescription = st.museName
         callMode.text = when {
             !st.videoCallEnabled -> ""
             st.liveVideoActive -> getString(R.string.call_mode_video_live)
@@ -2157,7 +2140,6 @@ class MainActivity : Activity() {
             captionTextView.text = emphasiseLatest(transcript)
             if (!userScrolledUp) captionScrollView.post { glideToLatest() }
         }
-        bargeInBtn.visibility = View.GONE
     }
 
     private fun renderSetup(st: EchoMuseUiState) {

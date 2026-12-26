@@ -433,7 +433,8 @@ class RoomView(context: Context) : FrameLayout(context) {
      * How bright the scene is behind the clock (the top-left 380x180 of the panel), 0..1,
      * or null when there is no scene to read (an HTML scene, or the avatar circle).
      */
-    fun cornerLuma(): Float? {
+    /** Average brightness of the scene inside a screen rectangle (960x480 coordinates). */
+    fun cornerLuma(left: Int = 0, top: Int = 0, right: Int = 380, bottom: Int = 180): Float? {
         if (scene == null || width == 0) return null
         val small = when {
             player != null && playerTarget === video -> video.getBitmap(96, 48)
@@ -445,10 +446,14 @@ class RoomView(context: Context) : FrameLayout(context) {
                 }
             else -> null
         } ?: return null
-        val w = 96 * 380 / 960
-        val h = 48 * 180 / 480
+        val x0 = (96 * left / 960).coerceIn(0, 95)
+        val y0 = (48 * top / 480).coerceIn(0, 47)
+        val x1 = (96 * right / 960).coerceIn(x0 + 1, 96)
+        val y1 = (48 * bottom / 480).coerceIn(y0 + 1, 48)
+        val w = x1 - x0
+        val h = y1 - y0
         var sum = 0f
-        for (y in 0 until h) for (x in 0 until w) {
+        for (y in y0 until y1) for (x in x0 until x1) {
             val p = small.getPixel(x, y)
             sum += 0.2126f * Color.red(p) + 0.7152f * Color.green(p) + 0.0722f * Color.blue(p)
         }
