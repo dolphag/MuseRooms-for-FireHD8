@@ -2790,8 +2790,17 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                         } else {
                             zeroFrames = 0
                         }
-                        // The hardware privacy gate delivers pure-zero samples. 15 frames is 0.6 s.
-                        val hwMuted = zeroFrames >= 15
+                        // The device's own mute switch says it directly where it can be read; otherwise
+                        // the hardware privacy gate shows as pure-zero samples (15 frames is 0.6 s).
+                        val gate = MicGate.muted(nowElapsed)
+                        val hwMuted = gate ?: (zeroFrames >= 15)
+                        if (gate == false && _state.value.hardwareMicMuted && !isCallActive) {
+                            // Unmuted: the open recording can go on handing out silence, so open it afresh.
+                            _state.update { it.copy(hardwareMicMuted = false) }
+                            Log.i(TAG, "Mic unmuted; reopening the recording")
+                            restartAudioLoop()
+                            continue
+                        }
 
                         val callActive = isCallActive
                         if (callActive) {
@@ -2879,6 +2888,21 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         val net = cm.activeNetwork ?: return false
         val caps = cm.getNetworkCapabilities(net) ?: return false
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+}
+
+/** The Echo's mic mute switch (amazon-gating), read straight from sysfs where the device has it. */
+internal object MicGate {
+    private val file = File("/sys/devices/platform/amazon-gating/state")
+    private var checkedAt = 0L
+    private var last: Boolean? = null
+
+    /** True when muted, false when not, null when this device has no readable switch. */
+    fun muted(now: Long): Boolean? {
+        if (now - checkedAt < 300L) return last
+        checkedAt = now
+        last = runCatching { file.readText().trim() == "1" }.getOrNull()
+        return last
     }
 }
 
