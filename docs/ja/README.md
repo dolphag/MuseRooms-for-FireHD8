@@ -16,6 +16,7 @@ Echo Muse は、Amazon Echo Show 5 を Muse のスマートディスプレイに
 - **上のボタン**：本体の上のマイクのボタンを短く押すと、画面が休みます（[top-button.md](top-button.md)）。
 - **スマホがあるときだけ話す**：決めたスマホが Bluetooth でつながっている間だけ、会話を始められるようにできます（[phone-gate.md](phone-gate.md)）。
 - **キオスク**：システムのバーを消し、設定を1つの画面にまとめました。しばらく使わないと休み、Wi-Fi が戻るとすぐつなぎ直します。
+- **一覧**：本家からの変更の全部は [fork-changes.md](fork-changes.md) にあります。
 - **SDK**：Muse Gadget SDK は [ttsuru/muse-gadget-android](https://github.com/ttsuru/muse-gadget-android) を使います。公式の SDK の動きと名前に合わせた、単体の fork です。接続はその `GadgetService` に任せています。
 
 ## フォルダ
@@ -71,6 +72,7 @@ adb shell am start -n jp.nuits.echomuse/.ui.MainActivity
 | [notices.md](notices.md) | 毎日のお知らせ |
 | [top-button.md](top-button.md) | 上のボタン |
 | [phone-gate.md](phone-gate.md) | スマホがつながっている間だけ話す |
+| [fork-changes.md](fork-changes.md) | 本家からの変更の一覧 |
 | [sdk.md](sdk.md) | SDK の取り込み方と、バージョンの上げ方 |
 | [muse-sdk-gaps.md](muse-sdk-gaps.md) | このアプリが公式の SDK と違うところ |
 | [muse-protocol-scope.md](../muse-protocol-scope.md) | アプリが使う SDK の機能と、端末のコマンドに要る権限（本家の文書、英語） |
@@ -82,4 +84,11 @@ adb shell am start -n jp.nuits.echomuse/.ui.MainActivity
 
 ## ライセンス
 
-[MIT](../../LICENSE)。SDK のネイティブのライブラリなど、ほかのものは [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md) にあります。
+[MIT](../../LICENSE)。この repo には、ほかに次のものが入っています。
+
+- fork 元の [nuitsjp/echo-muse](https://github.com/nuitsjp/echo-muse) のコード（MIT）
+- Gradle Wrapper（Apache-2.0）
+
+Muse と、その名前、アイコン、声、アバター、音は Meta のものです。このアプリは Meta が作ったものではなく、Meta が認めたものでもありません。Meta の音とアイコンのファイルは、この repo に入れていません。
+
+くわしくは [docs/third-party-notices.md](../third-party-notices.md)（英語）にあります。
