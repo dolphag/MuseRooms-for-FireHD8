@@ -852,6 +852,8 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
                     transcriptText = s(R.string.preview_transcript, "Good morning. It's sunny today with a high of 14°C. You have a design review scheduled at 10:00 AM. Are there any notes or items you'd like to prepare?"),
                 )
             }
+            "suspended" -> _state.update { it.copy(suspendedVmId = "preview") }
+            "unsuspended" -> _state.update { if (it.suspendedVmId == "preview") it.copy(suspendedVmId = null) else it }
             "speaking-long" -> _state.update {
                 it.copy(
                     callPhase = CallPhase.SPEAKING,

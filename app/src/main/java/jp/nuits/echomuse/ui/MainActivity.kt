@@ -864,20 +864,24 @@ class MainActivity : Activity() {
             setImageResource(R.drawable.lake)
             scaleType = ImageView.ScaleType.CENTER_CROP
         }, MATCH_PARENT, MATCH_PARENT)
-        addView(View(context).apply { setBackgroundColor(0xB509152D.toInt()) }, MATCH_PARENT, MATCH_PARENT)
-        place(label(headerTitle(), 24, true).apply {
-            icon(R.drawable.ic_wave, 34, mint)
-            gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            maxLines = 1
-        }, 36, 24, 240, 54)
+        addView(View(context).apply { setBackgroundColor(0xC209152D.toInt()) }, MATCH_PARENT, MATCH_PARENT)
         place(roundButton(R.drawable.ic_gear, getString(R.string.cd_settings)) {
             renderSettings(EchoMuseRuntime.state.value)
             settingsOverlay.visibility = View.VISIBLE
         }, 866, 24, 54, 54)
-        place(label(getString(R.string.suspended_title), 46, true), 0, 91, 960, 66)
-        place(label(getString(R.string.suspended_subtitle), 30), 0, 170, 960, 54)
-        place(label("muse.ai", 88, true).apply { setTextColor(mint) }, 0, 230, 960, 114)
-        place(label(getString(R.string.suspended_footer), 24), 0, 383, 960, 48)
+        // A calm status page: a faint white Muse mark, one clear line, then the details in quieter type.
+        place(ImageView(context).apply {
+            setImageDrawable(getDrawable(R.drawable.ic_wave)!!.mutate().apply { setTint(Color.WHITE) })
+            alpha = 0.42f
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }, 452, 84, 56, 56)
+        place(label(getString(R.string.suspended_title), 34, true).apply { letterSpacing = 0.01f }, 0, 158, 960, 50)
+        place(label(getString(R.string.suspended_subtitle), 20).apply { alpha = 0.72f }, 0, 214, 960, 32)
+        place(label("muse.ai", 30, true).apply {
+            background = roundedBg(0x1FFFFFFF, 30f, 0x33FFFFFF, 1)
+            letterSpacing = 0.02f
+        }, 370, 272, 220, 60)
+        place(label(getString(R.string.suspended_footer), 16).apply { alpha = 0.5f }, 0, 398, 960, 28)
     }
 
     // The room (RoomView) sits behind this; standby only adds the clock and a few quiet controls.
