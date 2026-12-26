@@ -349,6 +349,8 @@ object EchoMuseRuntime {
     private const val READY_CHIME_MUTE_MS = 190L
     private const val PENDING_END_CALL_TTL_MS = 10 * 60_000L
     // Each check is a request to the VM; the avatar also syncs after every call.
+    private const val ASLEEP_POLL_MIN_MS = 15_000L
+    private const val ASLEEP_POLL_MAX_MS = 2 * 60_000L
     private const val AVATAR_SYNC_INTERVAL_MS = 5 * 60_000L
     private const val CALL_AVATAR_SYNC_INTERVAL_MS = 30_000L
 
@@ -2013,6 +2015,8 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
         if (linkLoopJob?.isActive == true) return
         linkLoopJob = scope.launch {
             var backoffMs = 2000L
+            // While the VM sleeps the device only looks now and then; it never wakes the VM itself.
+            var asleepMs = ASLEEP_POLL_MIN_MS
             val authGate = AuthRejectionGate()
             while (isActive) {
                 val st = store
@@ -2075,6 +2079,14 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
                 }
 
                 _state.update { it.observeVm(ownerKey, vmId, chosen.suspended) }
+                if (chosen.suspended) {
+                    // The owner resumes it from muse.ai or another device; a call wakes it on purpose.
+                    _state.update { if (st.matchesPairing(ownerKey)) it.copy(linkConnected = false) else it }
+                    delay(asleepMs)
+                    asleepMs = (asleepMs * 2).coerceAtMost(ASLEEP_POLL_MAX_MS)
+                    continue
+                }
+                asleepMs = ASLEEP_POLL_MIN_MS
                 val stopDef = CompletableDeferred<Unit>()
                 linkStopDeferred = stopDef
                 val noiseHost = ServerHosts.noiseHost(pairing.noiseHost)
@@ -2119,8 +2131,9 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
                         }
                     }
                     LinkOutcome.UNREACHABLE -> {
-                        st.wake(pairing, vmId)
-                        delay(5000L)
+                        // Most often the VM went to sleep; let it rest instead of waking it.
+                        delay(asleepMs)
+                        asleepMs = (asleepMs * 2).coerceAtMost(ASLEEP_POLL_MAX_MS)
                     }
                     LinkOutcome.STOPPED -> delay(500L)
                     else -> {

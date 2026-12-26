@@ -1322,11 +1322,33 @@ class MainActivity : Activity() {
     private lateinit var callWidgetImage: ImageView
     private var callWidgetWeb: android.webkit.WebView? = null
     private var callWidgetShown: Widget? = null
+    private lateinit var callScrim: View
+    private lateinit var hangupBtn: TextView
+
+    /**
+     * Two panels side by side: the mark steps away, the room dims, and the hang-up button moves
+     * into the conversation card's corner with the captions ending above it.
+     */
+    private fun setCallWidgetLayout(on: Boolean) {
+        callScrim.fadeTo(on, ms = 520L)
+        if (on) museMark.visibility = View.GONE  // the next render brings it back when off
+        fun View.at(x: Int, y: Int, w: Int, h: Int) {
+            layoutParams = (layoutParams as FrameLayout.LayoutParams).apply { leftMargin = x; topMargin = y; width = w; height = h }
+        }
+        if (on) {
+            hangupBtn.at(GLASS_X + GLASS_W - 76, GLASS_Y + GLASS_H - 76, 60, 60)
+            captionScrollView.at(GLASS_X + 24, 40, GLASS_W - 48, 330)
+        } else {
+            hangupBtn.at(404, 388, 60, 60)
+            captionScrollView.at(GLASS_X + 24, 40, GLASS_W - 48, 372)
+        }
+    }
 
     private fun updateCallWidget(inCall: Boolean) {
         val due = if (inCall) WidgetControls.current(System.currentTimeMillis(), java.time.LocalTime.now()) else null
         val same = due?.name == callWidgetShown?.name && due?.stamp == callWidgetShown?.stamp
         if (same) return
+        if ((due != null) != (callWidgetShown != null)) setCallWidgetLayout(due != null)
         callWidgetShown = due
         if (due != null) {
             callWidgetWeb = bindWidget(callWidget, callWidgetImage, callWidgetWeb, due)
@@ -1430,6 +1452,12 @@ class MainActivity : Activity() {
             }, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         }
         place(callGlass, GLASS_X, GLASS_Y, GLASS_W, GLASS_H)
+        // With a widget beside the captions, the room behind steps back.
+        callScrim = View(context).apply {
+            visibility = View.GONE
+            setBackgroundColor(0x80000000.toInt())
+        }
+        addView(callScrim, 0, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         callWidget = FrameLayout(context).apply {
             visibility = View.GONE
             clipToOutline = true
@@ -1575,7 +1603,7 @@ class MainActivity : Activity() {
         }
         place(bargeInBtn, 510, 386, 170, 60)
         // Hang up: a round red button with only the handset, as on a phone.
-        val hangup = TextView(context).apply {
+        hangupBtn = TextView(context).apply {
             // Clearly the way out without shouting: a clean coral red, slightly translucent.
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
@@ -1587,7 +1615,7 @@ class MainActivity : Activity() {
             setOnClickListener { EchoMuseRuntime.hangupCall() }
         }
         // At Muse's lower right, in the gap before the captions, so the card holds only words.
-        place(hangup, 404, 388, 60, 60)
+        place(hangupBtn, 404, 388, 60, 60)
     }
 
     private fun buildSetupLayout() = FrameLayout(this).apply {
@@ -1989,7 +2017,7 @@ class MainActivity : Activity() {
         // muse.ai covers everything but the call edge; the room pauses underneath.
         val museShown = musePanel.isOpen && roomShown
         musePanel.fadeTo(museShown, ms = 360L)
-        updateMuseMark(st, stage != ScreenStage.SETUP && !museShown)
+        updateMuseMark(st, stage != ScreenStage.SETUP && !museShown && callWidgetShown == null)
         // Settings cover the whole screen; the scene need not decode underneath.
         room.setActive(resumed && roomShown && !liveCall && !museShown && settingsOverlay.visibility != View.VISIBLE)
         room.setCall(callShown)
