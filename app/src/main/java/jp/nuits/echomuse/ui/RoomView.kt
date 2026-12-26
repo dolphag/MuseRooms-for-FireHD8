@@ -26,7 +26,7 @@ import java.io.File
 class RoomView(context: Context) : FrameLayout(context) {
     private val video = TextureView(context)
     private val picture = ImageView(context).apply {
-        scaleType = ImageView.ScaleType.CENTER_CROP
+        scaleType = ImageView.ScaleType.MATRIX
         visibility = View.GONE
     }
     /** The last frame, held on top while the decoder switches clips, then faded away. */
@@ -90,8 +90,100 @@ class RoomView(context: Context) : FrameLayout(context) {
 
     val hasScene: Boolean get() = scene != null
 
-    // Nothing inside reacts to touch; a tap on the scene is the screen's "talk" gesture.
+    // Nothing inside reacts to touch: a tap on the scene is the screen's "talk" gesture,
+    // and a sideways drag looks around a scene wider than the panel.
     override fun onInterceptTouchEvent(ev: android.view.MotionEvent) = true
+
+    /** Width over height of what fills the panel; scenes are 4:1 panoramas, so they pan. */
+    private var contentAspect = 2f
+    /** Sideways offset of the scene in px; positive shows more of its left side. */
+    private var pan = 0f
+    /** Where the scene rests: centred, or moved over to make room for a widget. */
+    private var restPan = 0f
+    private var panAnim: android.animation.ValueAnimator? = null
+    private var downX = 0f
+    private var downPan = 0f
+    private var dragging = false
+    private var velocity: android.view.VelocityTracker? = null
+    private val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+    private val backToRest = Runnable { animatePan(restPan.coerceIn(-panLimit(), panLimit()), 1400L) }
+
+    private fun panRange(): Float = if (height == 0) 0f else maxOf(0f, (height * contentAspect - width) / 2f)
+    private fun panLimit(): Float = panRange()
+
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(ev: android.view.MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> {
+                downX = ev.x; downPan = pan; dragging = false
+                panAnim?.cancel()
+                removeCallbacks(backToRest)
+                velocity?.recycle()
+                velocity = android.view.VelocityTracker.obtain().also { it.addMovement(ev) }
+            }
+            android.view.MotionEvent.ACTION_MOVE -> {
+                velocity?.addMovement(ev)
+                val dx = ev.x - downX
+                if (!dragging && kotlin.math.abs(dx) > slop && panRange() > 0f) dragging = true
+                if (dragging) setPan((downPan + dx).coerceIn(-panLimit(), panLimit()))
+            }
+            android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                val v = velocity?.let { it.addMovement(ev); it.computeCurrentVelocity(1000); it.xVelocity } ?: 0f
+                velocity?.recycle(); velocity = null
+                if (dragging) {
+                    // A flick carries on a little and eases to a stop.
+                    animatePan((pan + v * 0.25f).coerceIn(-panLimit(), panLimit()), 700L)
+                    postDelayed(backToRest, 25_000L)
+                } else if (ev.actionMasked == android.view.MotionEvent.ACTION_UP) {
+                    performClick()
+                }
+                dragging = false
+            }
+        }
+        return true
+    }
+
+    /** Moves Muse over by [px] (positive: to the right) to make room, e.g. for a widget. */
+    fun setRestShift(px: Float) {
+        if (restPan == px) return
+        restPan = px
+        removeCallbacks(backToRest)
+        animatePan(px.coerceIn(-panLimit(), panLimit()), 1100L)
+    }
+
+    private fun animatePan(to: Float, ms: Long) {
+        panAnim?.cancel()
+        if (pan == to) return
+        panAnim = android.animation.ValueAnimator.ofFloat(pan, to).apply {
+            duration = ms
+            interpolator = android.view.animation.DecelerateInterpolator(1.6f)
+            addUpdateListener { setPan(it.animatedValue as Float) }
+            start()
+        }
+    }
+
+    private fun setPan(px: Float) {
+        pan = px
+        applyTransforms()
+    }
+
+    private fun applyTransforms() {
+        fitPlaying()
+        val d = picture.drawable ?: return
+        val bw = d.intrinsicWidth.toFloat()
+        val bh = d.intrinsicHeight.toFloat()
+        if (bw <= 0f || bh <= 0f || width == 0) return
+        val s = maxOf(width / bw, height / bh)
+        picture.imageMatrix = Matrix().apply {
+            setScale(s, s)
+            postTranslate((width - bw * s) / 2f + pan, (height - bh * s) / 2f)
+        }
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        applyTransforms()
+    }
 
     /** The scene Muse made (a picture or a video loop), or null to fall back to the round idle clip. */
     fun setScene(file: File?, isVideo: Boolean, isHtml: Boolean = false) {
@@ -109,6 +201,8 @@ class RoomView(context: Context) : FrameLayout(context) {
         if (file != null && !isVideo && !isHtml) {
             val bitmap = try { BitmapFactory.decodeFile(file.absolutePath) } catch (_: Exception) { null }
             picture.setImageBitmap(bitmap)
+            if (bitmap != null) contentAspect = bitmap.width.toFloat() / bitmap.height
+            applyTransforms()
         } else {
             picture.setImageDrawable(null)
         }
@@ -357,7 +451,10 @@ class RoomView(context: Context) : FrameLayout(context) {
         fit(t, p.videoWidth, p.videoHeight)
     }
 
-    /** The scene fills the panel (centre crop); the round idle clip fits inside its frame. */
+    /**
+     * The scene fills the panel by height and can be panned sideways when wider than it;
+     * the round idle clip fits inside its frame.
+     */
     private fun fit(view: TextureView, videoW: Int, videoH: Int) {
         val vw = view.width.toFloat()
         val vh = view.height.toFloat()
@@ -368,8 +465,18 @@ class RoomView(context: Context) : FrameLayout(context) {
         val crop = view === video
         val wider = va > wa
         when {
-            crop && wider -> m.setScale(va / wa, 1f, vw / 2f, vh / 2f)
-            crop -> m.setScale(1f, wa / va, vw / 2f, vh / 2f)
+            crop && wider -> {
+                contentAspect = va
+                val limit = panLimit()
+                if (kotlin.math.abs(pan) > limit) pan = pan.coerceIn(-limit, limit)
+                m.setScale(va / wa, 1f, vw / 2f, vh / 2f)
+                m.postTranslate(pan, 0f)
+            }
+            crop -> {
+                contentAspect = wa
+                m.setScale(1f, wa / va, vw / 2f, vh / 2f)
+                m.postTranslate(pan, 0f)
+            }
             wider -> m.setScale(1f, wa / va, vw / 2f, vh / 2f)
             else -> m.setScale(va / wa, 1f, vw / 2f, vh / 2f)
         }

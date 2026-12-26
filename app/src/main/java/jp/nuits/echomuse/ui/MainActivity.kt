@@ -72,6 +72,8 @@ import jp.nuits.echomuse.service.EchoMuseService
 import jp.nuits.echomuse.service.EchoMuseUiState
 import jp.nuits.echomuse.service.RoomControls
 import jp.nuits.echomuse.service.SpaceControls
+import jp.nuits.echomuse.service.Widget
+import jp.nuits.echomuse.service.WidgetControls
 import jp.nuits.echomuse.service.RoomCue
 import jp.nuits.echomuse.service.SceneKind
 import jp.nuits.echomuse.service.ErrorSeverity
@@ -327,6 +329,10 @@ class MainActivity : Activity() {
     private lateinit var setupContainer: FrameLayout
     private lateinit var settingsOverlay: FrameLayout
     private lateinit var musePanel: MuseWebPanel
+    private lateinit var widgetCard: FrameLayout
+    private var widgetWeb: android.webkit.WebView? = null
+    private lateinit var widgetImage: ImageView
+    private var widgetShown: Widget? = null
     private var museOpened = 0L
 
     private lateinit var micState: TextView
@@ -461,6 +467,10 @@ class MainActivity : Activity() {
 
     companion object {
         private const val MUSE_IDLE_CLOSE_MS = 15 * 60_000L
+        /** How far Muse moves right on the scene while a widget shows. */
+        private const val WIDGET_SHIFT_PX = 190f
+        /** How far Muse moves left in a voice call, clear of the captions on the right. */
+        private const val CALL_SHIFT_PX = 240f
         private val TIME_FMT = DateTimeFormatter.ofPattern("HH:mm")
         private const val REQ_PERMISSIONS = 2001
         private val AUTO_DIM_CHOICES = listOf(5, 10, 30, 60)
@@ -492,6 +502,8 @@ class MainActivity : Activity() {
                 renderState(EchoMuseRuntime.state.value)
             }
         }
+        uiScope.launch { WidgetControls.widgets.collect { updateWidget() } }
+        uiScope.launch { WidgetControls.shown.collect { updateWidget() } }
         uiScope.launch {
             SpaceControls.open.collect { req ->
                 lastInteractionMs = SystemClock.elapsedRealtime()
@@ -520,6 +532,7 @@ class MainActivity : Activity() {
                 autoDimTick()
                 driftChrome()
                 updateChromeInk()
+                updateWidget()
                 delay(1000L)
             }
         }
@@ -837,6 +850,17 @@ class MainActivity : Activity() {
             visibility = View.GONE
         }
         place(talk, 48, 262, 440, 64)
+        // A widget Muse made sits under the small clock; Muse moves over on the scene to make room.
+        widgetCard = FrameLayout(context).apply {
+            visibility = View.GONE
+            clipToOutline = true
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) = outline.setRoundRect(0, 0, view.width, view.height, 18f)
+            }
+        }
+        widgetImage = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+        widgetCard.addView(widgetImage, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        place(widgetCard, 30, 186, WidgetControls.WIDTH, WidgetControls.HEIGHT)
         chatLabel = label("", 20, true).apply {
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
             maxLines = 1
@@ -854,6 +878,52 @@ class MainActivity : Activity() {
         }
         place(gear, 866, 28, 54, 54)
         standbyGear = gear
+    }
+
+    /**
+     * Shows the widget due now (one Muse asked for, else one in its daily window) on the
+     * home screen only, and moves Muse over to the right on the scene to make room.
+     */
+    private fun updateWidget() {
+        if (!::widgetCard.isInitialized) return
+        val st = EchoMuseRuntime.state.value
+        val home = st.effectiveStage == ScreenStage.STANDBY && st.suspendedVmId == null && st.isPaired &&
+            !musePanel.isOpen && talk.visibility != View.VISIBLE
+        val due = if (home) WidgetControls.current(System.currentTimeMillis(), java.time.LocalTime.now()) else null
+        val same = due?.name == widgetShown?.name && due?.stamp == widgetShown?.stamp
+        if (!same) {
+            widgetShown = due
+            if (due != null) loadWidget(due)
+            renderState(st)
+        }
+        widgetCard.fadeTo(due != null, ms = 520L, rise = 10f)
+    }
+
+    @android.annotation.SuppressLint("SetJavaScriptEnabled")
+    private fun loadWidget(w: Widget) {
+        if (w.html) {
+            val web = widgetWeb ?: android.webkit.WebView(this).also { v ->
+                v.setBackgroundColor(Color.TRANSPARENT)
+                v.isVerticalScrollBarEnabled = false
+                v.isHorizontalScrollBarEnabled = false
+                v.settings.javaScriptEnabled = true
+                v.settings.domStorageEnabled = true
+                v.settings.allowFileAccess = false
+                v.settings.allowContentAccess = false
+                v.webViewClient = object : android.webkit.WebViewClient() {
+                    override fun shouldOverrideUrlLoading(view: android.webkit.WebView, req: android.webkit.WebResourceRequest) = true
+                }
+                widgetCard.addView(v, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+                widgetWeb = v
+            }
+            val html = runCatching { w.file.readText() }.getOrDefault("")
+            web.loadDataWithBaseURL("https://widget.local/", html, "text/html", "utf-8", null)
+            web.visibility = View.VISIBLE
+            widgetImage.setImageDrawable(null)
+        } else {
+            widgetWeb?.let { it.loadUrl("about:blank"); it.visibility = View.GONE }
+            widgetImage.setImageBitmap(runCatching { BitmapFactory.decodeFile(w.file.absolutePath) }.getOrNull())
+        }
     }
 
     /** Nudges the clock and buttons by a few pixels each minute so nothing burns in. */
@@ -1384,6 +1454,13 @@ class MainActivity : Activity() {
         musePanel.fadeTo(museShown, ms = 360L)
         room.setActive(resumed && roomShown && !liveCall && !museShown)
         room.setCall(stage == ScreenStage.CALL)
+        // The panorama slides so Muse stands clear of what is on screen: left of the captions
+        // in a call, right of a widget on the home screen. RoomControls.BRIEF tells Muse these zones.
+        room.setRestShift(when {
+            stage == ScreenStage.CALL && !st.videoCallEnabled -> -CALL_SHIFT_PX
+            widgetShown != null -> WIDGET_SHIFT_PX
+            else -> 0f
+        })
         val phase = when (st.callPhase) {
             CallPhase.IDLE -> "idle"
             CallPhase.CONNECTING, CallPhase.WAKING_VM -> "connecting"
@@ -1467,7 +1544,7 @@ class MainActivity : Activity() {
             standbyNightBtn.contentDescription = if (st.nightDimEnabled) getString(R.string.cd_normal_brightness) else getString(R.string.cd_night_mode)
         }
         pinnedNoticeView.text = st.pinnedNotice.ifEmpty { if (!st.linkConnected) st.linkStatusText else "" }
-        applyClockStyle(room.hasScene)
+        applyClockStyle(room.hasScene || widgetShown != null)
     }
 
     private fun renderCall(st: EchoMuseUiState) {

@@ -398,7 +398,7 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
 - Supports `sound.play` to play an MP3 file stored on this VM (up to 512 KiB and 30 seconds).
 - Use `audio.set_volume` for media volume and `display.set_brightness` for system brightness. Both take an integer percent (0-100).
 - Use `media.play`, `media.pause`, `media.next`, `media.previous`, and `media.now_playing` for the active Android media player. Use pause for stop requests. These commands cannot launch a player.
-- On permission_required, explain the requested access and ask the user to allow it and return to Echo Muse. On permission_pending, wait for the user. Do not repeat the command or claim success. The device retries once on return and displays the result locally.""" + RoomControls.GUIDE + SpaceControls.GUIDE
+- On permission_required, explain the requested access and ask the user to allow it and return to Echo Muse. On permission_pending, wait for the user. Do not repeat the command or claim success. The device retries once on return and displays the result locally.""" + RoomControls.GUIDE + WidgetControls.GUIDE + SpaceControls.GUIDE
 
     fun initialize(context: Context) {
         val ctx = context.applicationContext
@@ -407,6 +407,7 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
                 appContext = ctx
                 EarconPlayer.loadClips(ctx)
                 RoomControls.load(ctx)
+                WidgetControls.load(ctx)
                 val dir = File(ctx.filesDir, "musegadget")
                 storeDir = dir
                 store = GadgetStateStore(dir)
@@ -2348,6 +2349,8 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x
             ) { params -> invokeGuarded("display.set_brightness", params) },
         ) + chatCommands(session, ownerKey) + RoomControls.commands(session) {
             if (store?.matchesPairing(ownerKey) != true) throw CommandFailure("unpaired", "unpaired")
+        } + WidgetControls.commands(session) {
+            if (store?.matchesPairing(ownerKey) != true) throw CommandFailure("unpaired", "unpaired")
         } + SpaceControls.commands {
             if (store?.matchesPairing(ownerKey) != true) throw CommandFailure("unpaired", "unpaired")
         } + MediaControls.descriptions.map { (name, description) ->
@@ -2765,6 +2768,11 @@ class AdminCommandReceiver : BroadcastReceiver() {
             "jp.nuits.echomuse.ACTION_SCENE_ACTION" -> {
                 val name = intent.getStringExtra("name") ?: ""
                 resultData = RoomControls.playLocally(name)
+                resultCode = if (resultData.startsWith("OK")) 0 else 1
+            }
+            "jp.nuits.echomuse.ACTION_SHOW_WIDGET" -> {
+                // adb check without Muse: --es name <widget> [--ei minutes N]; 0 minutes hides it.
+                resultData = WidgetControls.showLocally(intent.getStringExtra("name") ?: "", intent.getIntExtra("minutes", 10))
                 resultCode = if (resultData.startsWith("OK")) 0 else 1
             }
             "jp.nuits.echomuse.ACTION_OPEN_MUSE" -> {
