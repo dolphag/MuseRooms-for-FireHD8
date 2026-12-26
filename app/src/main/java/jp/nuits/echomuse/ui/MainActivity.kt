@@ -444,9 +444,10 @@ class MainActivity : Activity() {
         val state = when {
             st.suspendedVmId != null -> "suspended"
             !st.linkConnected -> "offline"
+            // Resting comes first: a short press after the long press (mic off) puts Muse to sleep.
+            st.resting -> "resting"
             st.hardwareMicMuted && st.micMuteQuiet -> "muted-quiet"
             st.hardwareMicMuted -> "muted"
-            st.resting -> "resting"
             busy && shown -> "working"
             st.callPhase == CallPhase.LISTENING && shown -> "listening"
             else -> "online"
@@ -1372,9 +1373,9 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
                 val short = event.eventTime - restKeyDown < REST_PRESS_MS
                 android.util.Log.i("EchoMuseRest", "top button held ${event.eventTime - restKeyDown} ms (muted at press: $restKeyMuted)")
                 restKeyDown = 0L
-                // A short press while muted turns the device's red light off and keeps the mic cut, on
-                // purpose, so nothing pops up; the hint shows when talking is tried.
-                if (short && !restKeyMuted) toggleRest()
+                // A short press rests or wakes the screen, mic on or not. While muted the device also
+                // turns its red light off and keeps the mic cut: muted and asleep.
+                if (short) toggleRest()
             }
             return true
         }
