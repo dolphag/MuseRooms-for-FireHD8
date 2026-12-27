@@ -1,6 +1,7 @@
 package io.github.ttsuru.echomuse.service
 
 import android.content.Context
+import io.github.ttsuru.echomuse.screen.ScreenGeometry
 import java.io.File
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -103,7 +104,7 @@ object NoticeControls {
             "Keep it short and readable from 2 m. " +
             "This is an automatic request from the Echo Show; no reply in this chat is needed."
 
-    fun commands(guard: () -> Unit): List<Command> = listOf(
+    fun commands(geo: ScreenGeometry = ScreenGeometry.current, guard: () -> Unit): List<Command> = listOf(
         Command(
             name = "notice.schedule",
             description = "Have the Echo Show ask you every day (or on some days) to make a widget, e.g. a morning news summary. " +
@@ -118,7 +119,7 @@ object NoticeControls {
                 "until" to Parameter(JsonType.STRING, "When to stop showing it, HH:MM; default three hours after time."),
                 "days" to Parameter(JsonType.STRING, "Days, e.g. mon,tue,wed,thu,fri; default every day."),
                 "side" to Parameter(JsonType.STRING, "left (default) or right."),
-                "size" to Parameter(JsonType.STRING, "card (default, 448x280) or full (448x360)."),
+                "size" to Parameter(JsonType.STRING, "card (default, ${WidgetControls.cssSize(geo, false)}) or full (${WidgetControls.cssSize(geo, true)})."),
             ),
         ) { params ->
             guard()

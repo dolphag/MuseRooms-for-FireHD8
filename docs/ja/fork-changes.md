@@ -11,10 +11,11 @@
 | 内容 | 場所 |
 | --- | --- |
 | LineageOS 18.1を入れたEcho Show 5の第1世代（`checkers`）で使う。フォーク元は第2世代（`cronos`）向け | README |
-| キオスク。アプリをデバイスオーナーにすると、画面をこのアプリに固定する | `kiosk/Kiosk.kt`、`res/xml/kiosk_device_admin.xml` |
+| キオスク。アプリをデバイスオーナーにすると、画面をこのアプリに固定する。デバイスオーナーとして登録するクラス`jp.nuits.echomuse.kiosk.KioskAdminReceiver`は、登録が外れないよう元の名前のまま | `kiosk/Kiosk.kt`、`res/xml/kiosk_device_admin.xml` |
 | システムバーの高さを0にして消すオーバーレイ | `device/nobars-overlay/` |
 | 本体上部のマイクのボタンのキーレイアウト | `scripts/gpio-privacy-button.kl` |
 | 見出しのアプリ名を、ビルドの設定で隠せる | `res/values/bools.xml` |
+| 画面の配置と、Museに作らせる部屋の動画・ウィジェットのサイズを、端末の画面サイズから計算する。960×480では以前と同じ | `screen/ScreenGeometry.kt`、`screen/DisplayGeometry.kt` |
 
 ## 待機画面とMuseの部屋
 

@@ -17,15 +17,21 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.TextView
+import io.github.ttsuru.echomuse.screen.ScreenGeometry
 
 /**
  * muse.ai full screen, opened when the owner asks Muse for it. A thin bar on top holds
  * back and close, so nothing covers the web app. Sign-in stays in the WebView's cookies.
- * Sign-in popups open as a layer over the page and close with it.
+ * Sign-in popups open as a layer over the page and close with it. The pages use the whole
+ * screen at its own density; only the bar follows the app's scale ([geo]).
  */
 @SuppressLint("SetJavaScriptEnabled")
-class MuseWebPanel(context: Context, private val onClose: () -> Unit) : FrameLayout(context) {
-    private val bar = 44
+class MuseWebPanel(
+    context: Context,
+    private val geo: ScreenGeometry = ScreenGeometry.current,
+    private val onClose: () -> Unit,
+) : FrameLayout(context) {
+    private val bar = geo.px(44)
     private val pages = FrameLayout(context)
     private val stack = ArrayList<WebView>()
     private val titleView = TextView(context)
@@ -37,22 +43,26 @@ class MuseWebPanel(context: Context, private val onClose: () -> Unit) : FrameLay
         fun button(text: String, action: () -> Unit) = TextView(context).apply {
             this.text = text
             setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, 26f)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, geo.pxF(26f))
             gravity = Gravity.CENTER
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x1FFFFFFF) }
             setOnClickListener { action() }
         }
-        addView(button("‹") { back() }, LayoutParams(36, 36).apply { leftMargin = 10; topMargin = 4 })
+        addView(button("‹") { back() }, LayoutParams(geo.px(36), geo.px(36)).apply { leftMargin = geo.px(10); topMargin = geo.px(4) })
         titleView.apply {
             setTextColor(0xB3FFFFFF.toInt())
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, 17f)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, geo.pxF(17f))
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         }
-        addView(titleView, LayoutParams(600, bar).apply { leftMargin = 180 })
-        addView(button("×") { onClose() }, LayoutParams(36, 36).apply { leftMargin = 914; topMargin = 4 })
+        // The title centred over the screen, the close button 10 from its right edge (914 at 960).
+        val titleW = geo.px(600)
+        addView(titleView, LayoutParams(titleW, bar).apply { leftMargin = (geo.widthPx - titleW) / 2 })
+        addView(button("×") { onClose() }, LayoutParams(geo.px(36), geo.px(36)).apply {
+            leftMargin = geo.widthPx - geo.px(10) - geo.px(36); topMargin = geo.px(4)
+        })
         CookieManager.getInstance().setAcceptCookie(true)
     }
 

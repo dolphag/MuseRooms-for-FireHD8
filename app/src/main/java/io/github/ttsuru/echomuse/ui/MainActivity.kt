@@ -2,6 +2,8 @@ package io.github.ttsuru.echomuse.ui
 
 import android.Manifest
 import io.github.ttsuru.echomuse.R
+import io.github.ttsuru.echomuse.screen.ScreenGeometry
+import io.github.ttsuru.echomuse.screen.readScreenGeometry
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.KeyguardManager
@@ -403,6 +405,8 @@ class MainActivity : Activity() {
 
     private lateinit var rootFrame: FrameLayout
     private var commandBanner: TextView? = null
+    /** On top of everything, in design units: holds [commandBanner]. Takes no touches itself. */
+    private lateinit var bannerLayer: FrameLayout
     private lateinit var perimeterView: PerimeterFrameView
     private lateinit var dimScrimView: View
     /** Over the room while resting: dims it right down, or a little over a sleeping clip. */
@@ -667,7 +671,7 @@ class MainActivity : Activity() {
         chromeFull = full
         fun View.at(x: Int, y: Int, w: Int, h: Int) {
             layoutParams = (layoutParams as FrameLayout.LayoutParams).apply {
-                leftMargin = if (right) 960 - x - w else x; topMargin = y; width = w; height = h
+                leftMargin = if (right) geo.designW - x - w else x; topMargin = y; width = w; height = h
             }
         }
         val lead = if (right) Gravity.END else Gravity.START
@@ -678,7 +682,7 @@ class MainActivity : Activity() {
         chatLabel.gravity = trail or Gravity.CENTER_VERTICAL
         micState.gravity = trail or Gravity.CENTER_VERTICAL
         // The Muse mark always holds the top left, so on the left the clock starts after it.
-        val inset = if (right) 0 else MARK_ROOM
+        val inset = if (right) 0 else ScreenGeometry.MARK_ROOM
         if (compact) {
             clockTextView.setTextSize(TypedValue.COMPLEX_UNIT_PX, 60f)
             clockTextView.at(30 + inset, 16, 300, 70)
@@ -692,13 +696,13 @@ class MainActivity : Activity() {
             dateTextView.at(48 + inset, 158, 500, 40)
             pinnedNoticeView.at(48 + inset, 204, 520, 56)
         }
-        chatLabel.at(470, 28, 250, 54)
-        micState.at(600, 82, 320, 40)
+        // At the trailing side, measured from the far edge (470 and 600 at 960).
+        chatLabel.at(geo.designW - 490, 28, 250, 54)
+        micState.at(geo.designW - 360, 82, 320, 40)
 
         // A full-column widget takes the clock's place.
         // Bottom on the call card's bottom edge, so in a call the two line up without the widget moving.
-        if (full) widgetCard.at(WIDGET_X, WIDGET_BOTTOM - WidgetControls.FULL_HEIGHT, WidgetControls.WIDTH, WidgetControls.FULL_HEIGHT)
-        else widgetCard.at(WIDGET_X, WIDGET_BOTTOM - WidgetControls.HEIGHT, WidgetControls.WIDTH, WidgetControls.HEIGHT)
+        geo.widgetBox(full).let { widgetCard.at(it.x, it.y, it.w, it.h) }
         applyClockVisibility()
         if (!compact) setChromeInk(dark = false)
     }
@@ -743,8 +747,8 @@ class MainActivity : Activity() {
         if (System.currentTimeMillis() / 1000 % 3 != 0L) return
         // Read the scene where the clock stands now.
         val luma = when {
-            chromeRight -> room.cornerLuma(580, 0, 960, 180)
-            else -> room.cornerLuma()
+            chromeRight -> room.cornerLuma(geo.designW - 380, 0, geo.designW, 180, geo.designW, geo.designH)
+            else -> room.cornerLuma(spaceW = geo.designW, spaceH = geo.designH)
         } ?: return setChromeInk(dark = false)
         when {
             !darkInk && luma > 0.62f -> setChromeInk(dark = true)
@@ -820,6 +824,28 @@ class MainActivity : Activity() {
     private var lastAutoScrollResetJob: Job? = null
     private var lastRenderedTranscript = ""
 
+    /**
+     * This screen's sizes. Everything but the scene and muse.ai is laid out in design units
+     * (960x480 or larger, see [ScreenGeometry]) and scaled to the screen; on a 960x480 screen
+     * a design unit is a pixel.
+     */
+    private lateinit var geo: ScreenGeometry
+    /** How far Muse moves right on the scene while a widget shows, in screen px (230 at 960x480). */
+    private val widgetShiftPx: Float get() = geo.widgetShiftPx
+    /** How far Muse moves left in a voice call: to the middle of the left pane (x 22-470 at 960x480). */
+    private val callShiftPx: Float get() = geo.callShiftPx
+    /**
+     * The frosted card behind the conversation: the right of two equal panes, 22 units from the
+     * outer edges with a 20-unit gap on the centre line, so the call reads balanced (490, 22,
+     * 448x436 at 960x480).
+     */
+    private val glassX: Int get() = geo.glass.x
+    private val glassY: Int get() = geo.glass.y
+    private val glassW: Int get() = geo.glass.w
+    private val glassH: Int get() = geo.glass.h
+    /** A widget mirrors the call card: as wide, 22 units from its edge, bottoms on one line (see [ScreenGeometry.widgetBox]). */
+    private val widgetX: Int get() = geo.leftPaneX
+
     companion object {
         private const val SUSPENDED_TIP_MS = 5_000L
         /** How quickly the captions catch up with a new line (about 90% in 2.3 of these). */
@@ -829,8 +855,6 @@ class MainActivity : Activity() {
         private const val VOLUME_HUD_W = 300
         private const val VOLUME_HUD_MS = 1_600L
         private const val MUSE_IDLE_CLOSE_MS = 15 * 60_000L
-        /** How far Muse moves right on the scene while a widget shows. */
-        private const val WIDGET_SHIFT_PX = 230f
         /** How long a side the owner tapped stays in view untouched. */
         private const val SIDE_LOOK_MS = 60_000L
         private const val MEMO_NAME = "memo"
@@ -848,24 +872,9 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
 </script>"""
         /** How long a call waits before opening the card, for an end word to close it first. */
         private const val ENGAGE_DELAY_MS = 800L
-        /** How far Muse moves left in a voice call: to the middle of the left pane (x 22-470). */
-        private const val CALL_SHIFT_PX = 234f
         /** The conversation card slides this far in from the right as a call starts. */
         private const val CARD_SLIDE_PX = 140
         private const val CARD_SLIDE_MS = 600L
-        /** Room the Muse mark takes at the top left of the home screen. */
-        private const val MARK_ROOM = 62
-        /**
-         * The frosted card behind the conversation: the right of two equal panes, 22 px from the
-         * outer edges with a 20 px gap on the centre line, so the call reads balanced.
-         */
-        private const val GLASS_X = 490
-        private const val GLASS_Y = 22
-        private const val GLASS_W = 448
-        private const val GLASS_H = 436
-        /** A widget mirrors the call card: as wide, 22 px from its edge, bottoms on one line. */
-        private const val WIDGET_X = 22
-        private const val WIDGET_BOTTOM = GLASS_Y + GLASS_H
         /** Muse's brand blue, as on muse.ai; it reads on bright and dark scenes alike. */
         private const val MUSE_BLUE = 0xFF1A6EF0.toInt()
         /** The light end of the working sweep on the mark. */
@@ -879,7 +888,10 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         private const val REST_PRESS_MS = 800L
         /** How long Wi-Fi must stay away before the home screen says so in words. */
         private const val OFFLINE_WORDS_MS = 120_000L
-        /** Where the top (mic) button sits above the screen, in screen x. */
+        /**
+         * Where the Echo Show 5's top (mic) button sits above the screen, in design units (screen
+         * px on its 960x480 panel). Other devices have no such button where this points.
+         */
         private const val MIC_BUTTON_X = 305
         private const val MIC_HINT_W = 260
         private val MIC_HINT_BG = 0xE61C1F26.toInt()
@@ -893,6 +905,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        geo = readScreenGeometry(this)
         ensureScreenUnlockedAndAwake()
 
         EchoMuseRuntime.initialize(this)
@@ -1019,12 +1032,12 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
     }
 
     private fun showCommandResult(message: String) {
-        commandBanner?.let { rootFrame.removeView(it) }
+        commandBanner?.let { bannerLayer.removeView(it) }
         val banner = label(message, 23, true).apply {
             setTextColor(ink)
             background = roundedBg(mint, 25f)
             setPadding(24, 12, 24, 12)
-            maxWidth = 864
+            maxWidth = geo.designW - 96
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
@@ -1032,10 +1045,10 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         commandBanner = banner
         val layout = FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
         layout.bottomMargin = 32
-        rootFrame.addView(banner, layout)
+        bannerLayer.addView(banner, layout)
         banner.postDelayed({
             if (commandBanner === banner) {
-                rootFrame.removeView(banner)
+                bannerLayer.removeView(banner)
                 commandBanner = null
             }
         }, 5_000L)
@@ -1147,7 +1160,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             setBackgroundColor(0xFF11172E.toInt())
         }
         // Tapping anywhere on the scene (outside the buttons) starts a call.
-        room = RoomView(this).apply {
+        room = RoomView(this, geo).apply {
             setOnClickListener {
                 val st = EchoMuseRuntime.state.value
                 if (st.effectiveStage == ScreenStage.STANDBY && st.errorSeverity == ErrorSeverity.NONE &&
@@ -1164,9 +1177,9 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             // Elsewhere (a call, muse.ai) the scene springs back to where it rests.
             if (st.effectiveStage != ScreenStage.STANDBY || musePanel.isOpen) listOf(room.restShift)
             else buildList {
-                if (stackFor(false).isNotEmpty()) add(WIDGET_SHIFT_PX)
+                if (stackFor(false).isNotEmpty()) add(widgetShiftPx)
                 add(0f)
-                add(-CALL_SHIFT_PX) // the talk card, where a call's captions go
+                add(-callShiftPx) // the talk card, where a call's captions go
             }
         }
         room.onSnap = snap@{ to ->
@@ -1201,30 +1214,26 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
 
         restShade = View(this).apply { visibility = View.GONE }
         rootFrame.addView(restShade, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        rootFrame.addView(standbyContainer, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        rootFrame.addView(callContainer, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        rootFrame.addView(standbyContainer, canvasParams(standbyContainer))
+        rootFrame.addView(callContainer, canvasParams(callContainer))
         // Over the call layer, not in it: the way out shows from the moment a call starts,
         // before the conversation card. At the screen's lower right, the card's corner.
-        rootFrame.place(hangupBtn, GLASS_X + GLASS_W - 76, GLASS_Y + GLASS_H - 76, 60, 60)
-        rootFrame.addView(setupContainer, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        rootFrame.addView(suspendedPanel, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        musePanel = MuseWebPanel(this) { SpaceControls.close() }.apply { visibility = View.GONE }
+        rootFrame.placeScaled(hangupBtn, glassX + glassW - 76, glassY + glassH - 76, 60, 60)
+        rootFrame.addView(setupContainer, canvasParams(setupContainer))
+        rootFrame.addView(suspendedPanel, canvasParams(suspendedPanel))
+        musePanel = MuseWebPanel(this, geo) { SpaceControls.close() }.apply { visibility = View.GONE }
         rootFrame.addView(musePanel, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         // Muse's mark, top left on every screen; its colour tells online, offline or suspended.
         museMark = ImageView(this).apply {
             setImageBitmap(markBitmap(MUSE_BLUE, false))
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
-        rootFrame.addView(museMark, FrameLayout.LayoutParams(56, 56).apply { leftMargin = 28; topMargin = 24 })
+        geo.mark.let { rootFrame.placeScaled(museMark, it.x, it.y, it.w, it.h) }
         micHint = buildMicHint()
         // Centred under the button: the pill is up to MIC_HINT_W wide.
-        rootFrame.addView(micHint, FrameLayout.LayoutParams(MIC_HINT_W, 46).apply {
-            leftMargin = MIC_BUTTON_X - MIC_HINT_W / 2; topMargin = 2
-        })
+        rootFrame.placeScaled(micHint, MIC_BUTTON_X - MIC_HINT_W / 2, 2, MIC_HINT_W, 46)
         volumeHud = buildVolumeHud()
-        rootFrame.addView(volumeHud, FrameLayout.LayoutParams(VOLUME_HUD_W, 48).apply {
-            leftMargin = (960 - VOLUME_HUD_W) / 2; topMargin = 20
-        })
+        rootFrame.placeScaled(volumeHud, (geo.designW - VOLUME_HUD_W) / 2, 20, VOLUME_HUD_W, 48)
         museMark.contentDescription = getString(R.string.cd_settings)
         museMark.setOnClickListener {
             if (EchoMuseRuntime.state.value.effectiveStage == ScreenStage.CALL) return@setOnClickListener
@@ -1232,9 +1241,11 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             renderSettings(EchoMuseRuntime.state.value)
             setSettingsShown(true)
         }
-        rootFrame.addView(settingsOverlay, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        rootFrame.addView(settingsOverlay, canvasParams(settingsOverlay))
         rootFrame.addView(perimeterView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         rootFrame.addView(dimScrimView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        bannerLayer = FrameLayout(this)
+        rootFrame.addView(bannerLayer, canvasParams(bannerLayer))
 
         setContentView(rootFrame)
         updateClockText()
@@ -1264,9 +1275,34 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         setCompoundDrawables(image, null, null, null)
     }
 
-    // Pixel coordinates match the fixed 960x480 Echo Show panel.
+    // In design units: inside a layer laid out at the design size and scaled to the screen
+    // (see [canvasParams]). On the Echo Show 5's 960x480 panel these are screen px.
     private fun FrameLayout.place(view: View, x: Int, y: Int, w: Int, h: Int) {
         addView(view, FrameLayout.LayoutParams(w, h).apply { leftMargin = x; topMargin = y })
+    }
+
+    /**
+     * For a full-screen layer: lays [layer] out at the design size and scales it to fill the
+     * screen from its top left corner. At a scale of 1 it simply fills the screen.
+     */
+    private fun canvasParams(layer: View): FrameLayout.LayoutParams {
+        if (geo.scale == 1f) return FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)
+        layer.scaleTo(geo.scale)
+        return FrameLayout.LayoutParams(geo.designW, geo.designH)
+    }
+
+    /** Places [view] on the screen-sized root at a design-unit box, drawn at the screen's scale. */
+    private fun FrameLayout.placeScaled(view: View, x: Int, y: Int, w: Int, h: Int) {
+        view.scaleTo(geo.scale)
+        addView(view, FrameLayout.LayoutParams(w, h).apply { leftMargin = geo.px(x); topMargin = geo.px(y) })
+    }
+
+    private fun View.scaleTo(scale: Float) {
+        if (scale == 1f) return
+        pivotX = 0f
+        pivotY = 0f
+        scaleX = scale
+        scaleY = scale
     }
 
     private fun roundButton(id: Int, description: String, action: () -> Unit) = label("", 1).apply {
@@ -1447,8 +1483,10 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         // A calm status page: one clear line and a short hint; the mark at top left shows the state.
         suspendedTitle = label(getString(R.string.suspended_title), 34, true).apply { letterSpacing = 0.01f }
         suspendedHint = label(getString(R.string.suspended_hint), 20).apply { alpha = 0.65f }
-        place(suspendedTitle, 0, 186, 960, 50)
-        place(suspendedHint, 0, 244, 960, 32)
+        // A little below the middle, as at 960x480.
+        val mid = (geo.designH - ScreenGeometry.DESIGN_H) / 2
+        place(suspendedTitle, 0, mid + 186, geo.designW, 50)
+        place(suspendedHint, 0, mid + 244, geo.designW, 32)
         // Over Muse's sleeping clip the words stay away until a tap, then leave on their own.
         suspendedTip = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -1528,14 +1566,14 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         }
         widgetImage = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         widgetCard.addView(widgetImage, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        place(widgetCard, WIDGET_X, WIDGET_BOTTOM - WidgetControls.HEIGHT, WidgetControls.WIDTH, WidgetControls.HEIGHT)
+        geo.widgetBox(full = false).let { place(widgetCard, it.x, it.y, it.w, it.h) }
         // No shadow: through a translucent page it shows as a dark rim. A thin light line frames the whole card.
         widgetCard.foreground = roundedBg(Color.TRANSPARENT, 22f, 0x59FFFFFF, 2)
         // Like a stack on iOS: a swipe up or down on the card flips to the next widget on that side.
         val flips = android.view.GestureDetector(context, object : android.view.GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
             // A plain tap still goes to the room, as before the stack.
-            override fun onSingleTapUp(e: MotionEvent): Boolean { onRoomTap(widgetCard.x + e.x); return true }
+            override fun onSingleTapUp(e: MotionEvent): Boolean { onRoomTap((widgetCard.x + e.x) * geo.scale); return true }
             override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
                 if (kotlin.math.abs(vy) < 500f || kotlin.math.abs(vy) < kotlin.math.abs(vx)) return false
                 flipStack(if (vy < 0) 1 else -1)
@@ -1577,17 +1615,17 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             gravity = Gravity.CENTER_VERTICAL or Gravity.START
             setTextColor(0xD9FFFFFF.toInt())
         }, FrameLayout.LayoutParams(MATCH_PARENT, 52, Gravity.BOTTOM).apply { setMargins(24, 0, 24, 14) })
-        place(talkCard, GLASS_X, GLASS_Y, GLASS_W, GLASS_H)
-        place(stackDots, WIDGET_X + WidgetControls.WIDTH + 4, WIDGET_BOTTOM - WidgetControls.HEIGHT, 12, WidgetControls.HEIGHT)
+        place(talkCard, glassX, glassY, glassW, glassH)
+        geo.widgetBox(full = false).let { place(stackDots, it.right + 4, it.y, 12, it.h) }
         chatLabel = label("", 20, true).apply {
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             soften()
         }
-        place(chatLabel, 470, 28, 250, 54)
+        place(chatLabel, geo.designW - 490, 28, 250, 54)
         micState = label("", 17, true).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
-        place(micState, 600, 82, 320, 40)
+        place(micState, geo.designW - 360, 82, 320, 40)
         // Night mode turns on by itself after a while untouched, and settings open from the Muse
         // mark at top left, so the home screen has no buttons.
     }
@@ -1756,10 +1794,10 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         if (key != null && key == glassKey && callGlassImage.drawable != null) return
         val small = room.snapshot(96, 48) ?: return
         glassKey = key
-        val x = GLASS_X * 96 / 960
-        val y = GLASS_Y * 48 / 480
-        val w = (GLASS_W * 96 / 960).coerceAtMost(96 - x)
-        val h = (GLASS_H * 48 / 480).coerceAtMost(48 - y)
+        val x = glassX * 96 / geo.designW
+        val y = glassY * 48 / geo.designH
+        val w = (glassW * 96 / geo.designW).coerceAtMost(96 - x)
+        val h = (glassH * 48 / geo.designH).coerceAtMost(48 - y)
         val part = Bitmap.createBitmap(small, x, y, w, h)
         // Down to a few pixels; the FIT_XY image view scales it back up with bilinear smoothing.
         val tiny = Bitmap.createScaledBitmap(part, (w / 3).coerceAtLeast(2), (h / 3).coerceAtLeast(2), true)
@@ -1938,12 +1976,12 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
     /**
      * Sets a viewport of the widget's width in CSS px, after the doctype (before it would put
      * the page in quirks mode), in place of any the page has. The height follows from the
-     * card's shape: 448x280 or 448x360, as the guide tells Muse.
+     * card's shape: 448x280 or 448x360 on a 960x480 screen, as the guide tells Muse.
      */
     private fun withViewport(raw: String): String {
         // The page's own viewport (often width=device-width) would undo the card size.
         val html = raw.replace(Regex("<meta[^>]*name\\s*=\\s*[\"']?viewport[^>]*>", RegexOption.IGNORE_CASE), "")
-        val meta = "<meta name=\"viewport\" content=\"width=${WidgetControls.WIDTH}, user-scalable=no\">"
+        val meta = "<meta name=\"viewport\" content=\"width=${geo.paneW}, user-scalable=no\">"
         val doctype = Regex("^\\s*<!doctype[^>]*>", RegexOption.IGNORE_CASE).find(html)
         return if (doctype != null) html.substring(0, doctype.range.last + 1) + meta + html.substring(doctype.range.last + 1)
         else meta + html
@@ -1982,11 +2020,11 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         callWidgetShown = due
         if (due != null) {
             // Where and how big it is on standby, so it neither moves nor reflows as a call opens.
-            val h = if (due.full) WidgetControls.FULL_HEIGHT else WidgetControls.HEIGHT
+            val box = geo.widgetBox(due.full)
             callWidget.layoutParams = (callWidget.layoutParams as FrameLayout.LayoutParams).apply {
-                width = WidgetControls.WIDTH; height = h
-                leftMargin = WIDGET_X
-                topMargin = WIDGET_BOTTOM - h
+                width = box.w; height = box.h
+                leftMargin = box.x
+                topMargin = box.y
             }
             callWidgetWeb = bindWidget(callWidget, callWidgetImage, callWidgetWeb, due)
             callWidget.fadeTo(true, ms = 520L)
@@ -2112,7 +2150,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
                 }
             }, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         }
-        place(callGlass, GLASS_X, GLASS_Y, GLASS_W, GLASS_H)
+        place(callGlass, glassX, glassY, glassW, glassH)
         // With a widget beside the captions, the room behind steps back.
         callScrim = View(context).apply {
             visibility = View.GONE
@@ -2139,14 +2177,14 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         callWidget.addView(callWidgetImage, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         callWidget.foreground = roundedBg(Color.TRANSPARENT, 22f, 0x59FFFFFF, 2)
         // The mirror of the conversation card about the centre line.
-        place(callWidget, 960 - GLASS_X - GLASS_W, GLASS_Y, GLASS_W, GLASS_H)
+        place(callWidget, geo.designW - glassX - glassW, glassY, glassW, glassH)
         // Only Muse's mark, at the top left on Muse's side; the right column is all captions.
         callMode = label("", 17).apply {
             setTextColor(0xFFB4C1DF.toInt())
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
             maxLines = 1
         }
-        place(callMode, 512, 28, 200, 54)
+        place(callMode, glassX + 22, 28, 200, 54)
         val orb = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             gradientType = GradientDrawable.RADIAL_GRADIENT
@@ -2159,7 +2197,8 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             clipToOutline = true
             visibility = View.GONE
         }
-        place(callBodyFrame, 30, 30, 420, 420)
+        // In the left pane, centred on the height (30, 30 at 960x480).
+        place(callBodyFrame, widgetX + 8 + (glassW - 448) / 2, (geo.designH - 420) / 2, 420, 420)
         callLiveVideoView = TextureView(context).apply {
             visibility = View.GONE
             surfaceTextureListener = object : TextureView.SurfaceTextureListener {
@@ -2208,7 +2247,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             alpha = 0.62f
             letterSpacing = 0.02f
         }
-        place(callHeaderText, 516, 414, 330, 32)
+        place(callHeaderText, glassX + 26, glassY + glassH - 44, 330, 32)
         // The fades are always on (not only when there is more to scroll), so a line coming in
         // from below or leaving at the top is never cut by a hard edge.
         captionScrollView = object : ScrollView(context) {
@@ -2261,7 +2300,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             }
         }
         // The card's full height for words now that the hang-up button sits beside Muse.
-        place(captionScrollView, GLASS_X + 24, 40, GLASS_W - 48, 330 + CAPTION_FADE_PX)  // 24 px in from both sides; ends above the hang-up button
+        place(captionScrollView, glassX + 24, 40, glassW - 48, glassH - 106 + CAPTION_FADE_PX)  // 24 units in from both sides; ends above the hang-up button
         jumpLatestBtn = TextView(context).apply {
             text = getString(R.string.call_jump_latest)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
@@ -2278,7 +2317,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
                 captionScrollView.post { glideToLatest() }
             }
         }
-        place(jumpLatestBtn, 754, 350, 176, 54)
+        place(jumpLatestBtn, glassX + glassW - 184, glassY + glassH - 108, 176, 54)
         // Hang up: a round red button with only the handset, as on a phone.
         hangupBtn = TextView(context).apply {
             // Clearly the way out without shouting: a clean coral red, slightly translucent.
@@ -2297,20 +2336,20 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
     private fun buildSetupLayout() = FrameLayout(this).apply {
         visibility = View.GONE
         setupStepHeader = label("", 30, true).apply { gravity = Gravity.CENTER_VERTICAL }
-        place(setupStepHeader, 40, 28, 750, 54)
+        place(setupStepHeader, 40, 28, geo.designW - 210, 54)
         setupCloseBtn = roundButton(R.drawable.ic_close, getString(R.string.cd_back_to_standby)) { EchoMuseRuntime.openSetupStep(null) }
-        place(setupCloseBtn, 866, 28, 54, 54)
+        place(setupCloseBtn, geo.designW - 94, 28, 54, 54)
         setupTitle = label("", 26, true)
-        place(setupTitle, 40, 94, 880, 44)
+        place(setupTitle, 40, 94, geo.designW - 80, 44)
         setupStatus = label("", 20).apply { setTextColor(mint) }
-        place(setupStatus, 40, 140, 880, 74)
+        place(setupStatus, 40, 140, geo.designW - 80, 74)
         setupHelpTitle = label("", 20, true)
-        place(setupHelpTitle, 40, 218, 880, 36)
+        place(setupHelpTitle, 40, 218, geo.designW - 80, 36)
         setupHelp = label("", 19).apply {
             setTextColor(0xFFD4DAEF.toInt())
             setLineSpacing(6f, 1f)
         }
-        place(setupHelp, 40, 256, 880, 108)
+        place(setupHelp, 40, 256, geo.designW - 80, 108)
         val actions = LinearLayout(context).apply { gravity = Gravity.CENTER }
         setupSecondaryBtn = label("", 20, true).apply {
             background = roundedBg(0x12FFFFFF, 30f, 0x2BFFFFFF, 1)
@@ -2322,7 +2361,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             setPadding(30, 0, 30, 0)
         }
         actions.addView(setupPrimaryBtn, WRAP_CONTENT, 60)
-        place(actions, 40, 380, 880, 60)
+        place(actions, 40, geo.designH - 100, geo.designW - 80, 60)
     }
 
     private fun buildSettingsOverlay() = FrameLayout(this).apply {
@@ -2333,7 +2372,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         place(label(getString(R.string.settings_title), 30, true).apply {
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
         }, 40, 24, 400, 54)
-        place(roundButton(R.drawable.ic_close, getString(R.string.cd_close)) { overlay.visibility = View.GONE }, 866, 24, 54, 54)
+        place(roundButton(R.drawable.ic_close, getString(R.string.cd_close)) { overlay.visibility = View.GONE }, geo.designW - 94, 24, 54, 54)
         // Rows in three groups (talking, screen, connection), scrolling under the title.
         val body = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -2343,7 +2382,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             isVerticalScrollBarEnabled = true
             addView(body, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
-        place(scroll, 0, 88, 960, 480 - 88)
+        place(scroll, 0, 88, geo.designW, geo.designH - 88)
         fun section(title: String) {
             body.addView(label(title, 16, true).apply {
                 gravity = Gravity.START or Gravity.BOTTOM
@@ -2796,12 +2835,12 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         room.setActive(resumed && roomShown && !liveCall && !museShown && settingsOverlay.visibility != View.VISIBLE)
         room.setCall(callShown)
         // The panorama slides so Muse stands clear of what is on screen: left of the captions
-        // in a call, right of a widget on the home screen. RoomControls.BRIEF tells Muse these zones.
+        // in a call, right of a widget on the home screen. RoomControls.brief tells Muse these zones.
         room.setRestShift(when {
             resting -> 0f
-            callShown && !st.videoCallEnabled -> -CALL_SHIFT_PX
-            talkLook && !callShown -> -CALL_SHIFT_PX
-            widgetShown != null -> if (widgetShown?.right == true) -WIDGET_SHIFT_PX else WIDGET_SHIFT_PX
+            callShown && !st.videoCallEnabled -> -callShiftPx
+            talkLook && !callShown -> -callShiftPx
+            widgetShown != null -> if (widgetShown?.right == true) -widgetShiftPx else widgetShiftPx
             else -> 0f
         })
         val phase = if (sleepClip != null) "sleeping" else if (!callShown) "idle" else when (st.callPhase) {

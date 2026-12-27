@@ -28,7 +28,8 @@ Muse Gadget SDKには[ttsuru/muse-gadget-android](https://github.com/ttsuru/muse
 | 場所 | 中身 |
 | --- | --- |
 | `app/src/main/java/io/github/ttsuru/echomuse/service/` | 常駐サービス。接続、通話、ウェイクワード、端末のコマンド |
-| `app/src/main/java/io/github/ttsuru/echomuse/ui/` | 960×480の画面。待機、部屋、ウィジェット、設定 |
+| `app/src/main/java/io/github/ttsuru/echomuse/ui/` | 画面。待機、部屋、ウィジェット、設定 |
+| `app/src/main/java/io/github/ttsuru/echomuse/screen/` | 端末の画面サイズから計算するサイズと位置。Museに作らせるもののサイズにも使います |
 | `app/src/main/java/io/github/ttsuru/echomuse/audio/` | 合図の音と、音声処理の部品 |
 | `gradle/libs.versions.toml` | 依存関係のバージョン。SDKは`museGadget` |
 | `scripts/set-sdk-token.ps1` | ADBでSDKトークンを登録し、BLEのペアリングを始める |

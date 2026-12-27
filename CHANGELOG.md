@@ -24,6 +24,8 @@ so everything is under Unreleased. For every difference from
 - Talk only while a chosen phone is connected over Bluetooth (optional).
 - Settings grouped on one screen, opened from the Muse mark.
 - GitHub Actions CI, a lockfile for the actions, and Dependabot.
+- The screen layout and the sizes Muse is told to make (scenes, clips, widgets) come from the
+  device's screen size. On the Echo Show 5 (960x480) everything stays as before.
 
 ### Changed
 

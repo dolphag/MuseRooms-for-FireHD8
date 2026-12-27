@@ -19,6 +19,8 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import android.view.Surface
+import io.github.ttsuru.echomuse.screen.ScreenGeometry
+import io.github.ttsuru.echomuse.screen.readScreenGeometry
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -259,7 +261,7 @@ object EchoMuseRuntime {
 
     private fun deviceGuide(firstMsg: String): String = """# Amazon Echo Show 5 (1st Gen)
 
-A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a 960x480 touchscreen, dual-microphone array, speaker, and local Hey Muse wake-word detection.
+A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a ${ScreenGeometry.current.widthPx}x${ScreenGeometry.current.heightPx} touchscreen, dual-microphone array, speaker, and local Hey Muse wake-word detection.
 
 - Supports hands-free realtime voice conversations and live captions on screen.
 - Echo Muse can start realtime voice and video calls in side chats. The first text message creates the chat. Echo Muse then targets it by thread ID when starting a call. Users do not need to supply IDs. Never speak IDs.
@@ -282,11 +284,11 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
 - muse_web: muse.ai on the screen on request (`display.open_muse`)."""
 
     /** The detailed guides behind the index in [deviceGuide], read with echomuse.guide. */
-    private val FEATURE_GUIDES = mapOf(
-        "scene" to RoomControls.GUIDE,
-        "widgets" to WidgetControls.GUIDE,
-        "notices" to NoticeControls.GUIDE,
-        "muse_web" to SpaceControls.GUIDE,
+    private val FEATURE_GUIDES: Map<String, () -> String> = mapOf(
+        "scene" to { RoomControls.GUIDE },
+        "widgets" to { WidgetControls.guide() },
+        "notices" to { NoticeControls.GUIDE },
+        "muse_web" to { SpaceControls.GUIDE },
     )
 
     /** Reloads the owner's things after the store wiped them, and drops the pinned notes. */
@@ -315,6 +317,8 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         synchronized(this) {
             if (appContext == null) {
                 appContext = ctx
+                // Before anything tells Muse about the screen: the briefs and guides use its size.
+                readScreenGeometry(ctx)
                 EarconPlayer.loadClips(ctx)
                 RoomControls.load(ctx)
                 WidgetControls.load(ctx)
@@ -1974,7 +1978,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                 required = mapOf("topic" to Parameter(JsonType.STRING, "scene, widgets, notices or muse_web.")),
             ) { params ->
                 val topic = params.optString("topic", "").trim().lowercase()
-                val text = FEATURE_GUIDES[topic] ?: throw CommandFailure("invalid_params", "topic is one of ${FEATURE_GUIDES.keys.joinToString()}")
+                val text = FEATURE_GUIDES[topic]?.invoke() ?: throw CommandFailure("invalid_params", "topic is one of ${FEATURE_GUIDES.keys.joinToString()}")
                 JSONObject().put("topic", topic).put("guide", text.trim())
             },
             Command(

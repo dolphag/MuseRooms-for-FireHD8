@@ -28,7 +28,8 @@ The Muse Gadget SDK comes from [ttsuru/muse-gadget-android](https://github.com/t
 | Path | What it holds |
 | --- | --- |
 | `app/src/main/java/io/github/ttsuru/echomuse/service/` | The resident service: connection, calls, wake word, device commands |
-| `app/src/main/java/io/github/ttsuru/echomuse/ui/` | The 960×480 screen: standby, room, widgets, settings |
+| `app/src/main/java/io/github/ttsuru/echomuse/ui/` | The screen: standby, room, widgets, settings |
+| `app/src/main/java/io/github/ttsuru/echomuse/screen/` | Sizes and positions from the device's screen size, also used in what Muse is told to make |
 | `app/src/main/java/io/github/ttsuru/echomuse/audio/` | Chimes and audio helpers |
 | `gradle/libs.versions.toml` | Versions of all dependencies, including the SDK (`museGadget`) |
 | `scripts/set-sdk-token.ps1` | Registers an SDK token and opens BLE pairing over ADB |

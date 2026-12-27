@@ -15,6 +15,7 @@ import android.view.View
 import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 import android.widget.ImageView
+import io.github.ttsuru.echomuse.screen.ScreenGeometry
 import java.io.File
 
 /**
@@ -22,16 +23,20 @@ import java.io.File
  * a room, centre-cropped to fill the panel, plus one-shot action clips Muse made that
  * play over it and hand back to the loop. Until Muse has made a scene, the official
  * idle clip plays in a round frame instead. One video decoder is used at a time.
+ * The scene is in screen px; the round frame follows the app's scale ([geo]).
  */
-class RoomView(context: Context) : FrameLayout(context) {
+class RoomView @JvmOverloads constructor(
+    context: Context,
+    private val geo: ScreenGeometry = ScreenGeometry.current,
+) : FrameLayout(context) {
     private companion object {
-        /** Half the width the brief asks Muse to stay within (x 550-890 of the panorama). */
-        const val CHARACTER_HALF = 170f
         /** Blend when a clip starts or ends: short enough that two poses never show at once. */
         const val CLIP_SWAP_MS = 140L
         /** How often the watchdog checks that the clip is still moving. */
         const val WATCH_MS = 3_000L
         const val TAG = "EchoMuseRoom"
+        /** The round frame's size in design units. */
+        const val CIRCLE = 400
     }
 
     private var lastPos = -1
@@ -146,7 +151,12 @@ class RoomView(context: Context) : FrameLayout(context) {
         addView(freeze, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         circle.addView(circleStill, LayoutParams(364, 364).apply { leftMargin = 18; topMargin = 36 })
         circle.addView(circleVideo, LayoutParams(364, 364).apply { leftMargin = 18; topMargin = 36 })
-        addView(circle, LayoutParams(400, 400))
+        // Laid out in design units and scaled to the screen from its top left corner.
+        addView(circle, LayoutParams(CIRCLE, CIRCLE))
+        circle.pivotX = 0f
+        circle.pivotY = 0f
+        circle.scaleX = geo.scale
+        circle.scaleY = geo.scale
         placeCircle()
         val listener = object : TextureView.SurfaceTextureListener {
             override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) = refresh()
@@ -251,9 +261,11 @@ class RoomView(context: Context) : FrameLayout(context) {
 
     /** Where Muse is on the panel, left and right edge in px: the middle of the scene, or the round frame. */
     fun characterSpan(): Pair<Float, Float> {
-        if (scene == null) return circle.left.toFloat() to circle.right.toFloat()
+        if (scene == null) return circle.left.toFloat() to circle.left + circle.width * circle.scaleX
+        // Half the width the brief asks Muse to stay within (x 550-890 of a 1440x480 panorama).
+        val half = geo.characterHalf
         val mid = width / 2f + pan
-        return (mid - CHARACTER_HALF) to (mid + CHARACTER_HALF)
+        return (mid - half) to (mid + half)
     }
 
     /** Moves Muse over by [px] (positive: to the right) to make room, e.g. for a widget. */
@@ -466,7 +478,10 @@ class RoomView(context: Context) : FrameLayout(context) {
 
     private fun placeCircle() {
         val lp = circle.layoutParams as LayoutParams
-        if (inCall) { lp.leftMargin = 40; lp.topMargin = 40 } else { lp.leftMargin = 520; lp.topMargin = 60 }
+        // Centred on the height; in a call at the left, else 40 units in from the right (520, 60 at 960x480).
+        val top = (geo.designH - CIRCLE) / 2
+        if (inCall) { lp.leftMargin = geo.px(40); lp.topMargin = geo.px(top) }
+        else { lp.leftMargin = geo.px(geo.designW - CIRCLE - 40); lp.topMargin = geo.px(top + 20) }
         circle.layoutParams = lp
     }
 
@@ -556,11 +571,11 @@ class RoomView(context: Context) : FrameLayout(context) {
     }
 
     /**
-     * How bright the scene is behind the clock (the top-left 380x180 of the panel), 0..1,
-     * or null when there is no scene to read (an HTML scene, or the avatar circle).
+     * Average brightness of the scene, 0..1, inside a rectangle of the screen given in a
+     * [spaceW]x[spaceH] space (the app's design units): by default behind the clock, the top
+     * left 380x180. Null when there is no scene to read (an HTML scene, or the avatar circle).
      */
-    /** Average brightness of the scene inside a screen rectangle (960x480 coordinates). */
-    fun cornerLuma(left: Int = 0, top: Int = 0, right: Int = 380, bottom: Int = 180): Float? {
+    fun cornerLuma(left: Int = 0, top: Int = 0, right: Int = 380, bottom: Int = 180, spaceW: Int = 960, spaceH: Int = 480): Float? {
         if (scene == null || width == 0) return null
         val small = when {
             player != null && playerTarget === video -> video.getBitmap(96, 48)
@@ -572,10 +587,10 @@ class RoomView(context: Context) : FrameLayout(context) {
                 }
             else -> null
         } ?: return null
-        val x0 = (96 * left / 960).coerceIn(0, 95)
-        val y0 = (48 * top / 480).coerceIn(0, 47)
-        val x1 = (96 * right / 960).coerceIn(x0 + 1, 96)
-        val y1 = (48 * bottom / 480).coerceIn(y0 + 1, 48)
+        val x0 = (96 * left / spaceW).coerceIn(0, 95)
+        val y0 = (48 * top / spaceH).coerceIn(0, 47)
+        val x1 = (96 * right / spaceW).coerceIn(x0 + 1, 96)
+        val y1 = (48 * bottom / spaceH).coerceIn(y0 + 1, 48)
         val w = x1 - x0
         val h = y1 - y0
         var sum = 0f

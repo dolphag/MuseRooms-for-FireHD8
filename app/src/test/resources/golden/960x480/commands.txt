@@ -1,0 +1,103 @@
+## sound.play
+Play an MP3 from this VM, up to 512 KiB and 30 seconds.
+- required path: MP3 path on the VM, e.g. workspace/chime.mp3
+## echomuse.guide
+Read the detailed guide for one Echo Show feature: scene, widgets, notices or muse_web.
+- required topic: scene, widgets, notices or muse_web.
+## echomuse.health
+Report muse-gadget-android sdk_version, uptime, JVM memory usage, and Hey Muse wake-word status on Echo Show 5.
+## display.card
+Pin or clear a short text note on the Echo Show 5 home screen. It shows as a memo card at the front of the left widget stack until cleared. For richer or daily content (news, weather), make a widget and a notice instead (echomuse.guide topics widgets, notices).
+- required text: Note text to pin on screen, or empty string to clear.
+## audio.set_volume
+Set media volume to the nearest supported step. Zero mutes playback.
+- required percent: Absolute percentage from 0 to 100 inclusive.
+## display.set_brightness
+Set manual system brightness. Zero means minimum, not screen off. Night dim still overrides brightness outside calls.
+- required percent: Absolute percentage from 0 to 100 inclusive.
+## chat.current
+Get the active and next voice and video call destinations on Echo Muse, including side chats.
+## chat.list
+List main and side chats available for voice and video calls on this Echo Muse. Check before creating or switching.
+## chat.switch
+Select a listed side chat or Main for future voice and video calls on Echo Muse. The current call stays in place.
+- required name: Exact local chat name, up to 32 characters.
+## chat.create
+Create a side chat for voice and video calls on Echo Muse. Set select=true to use it from the next call. Ask permission before sending "This chat will be used for Echo Muse conversations." to a new chat. Never retry automatically.
+- required name: Exact local chat name, up to 32 characters.
+- required select: Use for future calls if true.
+- required confirmed: User confirmed sending the initial message.
+## display.set_scene
+Show a scene you made on this VM on the Echo Show standby screen (panel 960x480; scenes are 1440x480 panoramas that pan): a picture, a seamless looping video, or a single-file three.js HTML page.
+- required path: Path on this VM, e.g. workspace/room.mp4. PNG/JPEG/WebP up to 8 MiB, H.264 MP4 up to 24 MiB, or HTML up to 8 MiB.
+- optional time: day (default) or night: the night version shows from 18:00 to 6:00.
+## display.clear_scene
+Remove your scene from the Echo Show standby screen. time night removes only the night version (the day one then shows at night too), day only the day one; all (default) removes both and shows your official avatar in its round frame again. Night clips (name-night) go with scene.remove_action.
+- optional time: all (default), day or night.
+## scene.add_action
+Save a short one-shot video you made on this VM (for example you jumping or waving, same camera as your scene loop) as a named action that scene.action can play on the Echo Show.
+- required name: Action name: lowercase letters, digits, - or _, up to 32 characters.
+- required path: H.264 MP4 on this VM, up to 24 MiB.
+## scene.action
+Play a saved one-shot action clip once; the main loop then comes back by itself. It never loops and needs no stop; the result says how long it runs. Not for the state loops (listening, thinking, speaking...), which follow the call. With a three.js scene, sends a muse-action event instead.
+- required name: Action name.
+## scene.brief
+Get the full brief for making your home scene for the Echo Show screen. Read it before building or changing a scene.
+## scene.list
+Report the current Echo Show scene kind and the saved action names.
+## scene.remove_action
+Delete a saved action clip from the Echo Show.
+- required name: Action name.
+## widget.save
+Save a widget you made on this VM for the standby screen, under the clock (448x280 card or 448x360 column): a zip with index.html at its top (up to 4 MiB), one HTML file (2 MiB) or a PNG/JPEG/WebP. Give a daily window, or show it with widget.show. Same name updates it.
+- required name: Widget name: lowercase letters, digits, - or _, up to 32 characters.
+- required path: File path on this VM, e.g. workspace/widgets/news.zip or workspace/widgets/weather.html.
+- optional from: Daily start time, HH:MM (device local time).
+- optional to: Daily end time, HH:MM; may be past midnight.
+- optional side: left (default; the owner swipes there) or right of you (shows only in its from/to window, since the right is the talk card); the clock moves to the same side.
+- optional size: card (default, 448x280 under the clock) or full (448x360, the whole side column under the Muse mark; the clock is hidden).
+## widget.save_data
+Replace data.json in a widget saved from a zip, without sending the zip again (JSON up to 256 KiB). The page reads it with fetch('data.json'); it reloads on screen when the data changes.
+- required name: Name of a widget saved from a zip.
+- required path: JSON file path on this VM, e.g. workspace/widgets/news-data.json.
+## widget.show
+Show a saved widget on the Echo Show screen now, for a while, over any scheduled one. In a call it shows beside the conversation and closes after `seconds` (default 30); the owner can also tap it away.
+- required name: Widget name.
+- optional seconds: How long, 5 to 600 seconds. Default in a call: 30.
+- optional minutes: How long on the home screen, 1 to 720 minutes; default 10. Ignored when seconds is given.
+## widget.hide
+Hide the widget shown by widget.show. Scheduled widgets still show in their windows.
+## widget.list
+List the saved widgets with their daily windows, and the one shown now.
+## widget.remove
+Delete a saved widget from the Echo Show.
+- required name: Widget name.
+## notice.schedule
+Have the Echo Show ask you every day (or on some days) to make a widget, e.g. a morning news summary. 10 minutes before the time it sends the request in its own chat, waking your VM; make the widget and save it with widget.save. Same name replaces it.
+- required name: Notice name, also the widget's name: lowercase letters, digits, - or _, up to 32 characters.
+- required time: When the widget should be on screen, HH:MM device local time.
+- required request: What to make then, in your own words, up to 600 characters (e.g. today's top news in five lines).
+- optional until: When to stop showing it, HH:MM; default three hours after time.
+- optional days: Days, e.g. mon,tue,wed,thu,fri; default every day.
+- optional side: left (default) or right.
+- optional size: card (default, 448x280) or full (448x360).
+## notice.list
+List your scheduled notices on the Echo Show.
+## notice.remove
+Stop a scheduled notice. Its widget stays until you remove it with widget.remove.
+- required name: Notice name.
+## display.open_muse
+Open muse.ai (your web app, with the owner's spaces) full screen on the Echo Show. Only when the owner asks, e.g. to open a space on the screen. They pick the space on the screen and close it with its close button.
+- optional url: A muse.ai address or path, if you know the page; default the muse.ai home page.
+## display.close_muse
+Close muse.ai on the Echo Show and return to the home screen.
+## media.play
+Play or resume the active Android media player.
+## media.pause
+Pause the active Android media player.
+## media.next
+Skip to the next track in the active player.
+## media.previous
+Skip to the previous track in the active player.
+## media.now_playing
+Get playback state, track title and artist from the active player when available.

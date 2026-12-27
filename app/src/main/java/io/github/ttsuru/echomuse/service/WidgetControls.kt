@@ -2,6 +2,7 @@ package io.github.ttsuru.echomuse.service
 
 import android.content.Context
 import android.graphics.BitmapFactory
+import io.github.ttsuru.echomuse.screen.ScreenGeometry
 import java.io.File
 import java.time.LocalTime
 import jp.nuits.muse.protocol.Command
@@ -21,7 +22,7 @@ data class Widget(
     val name: String, val file: File, val html: Boolean, val from: LocalTime?, val to: LocalTime?, val stamp: Long,
     /** On the right of Muse, with the clock; else on the left. */
     val right: Boolean = false,
-    /** The whole side column (448x360, under the Muse mark) in place of the clock, else a card under it. */
+    /** The whole side column (448x360 on a 960x480 screen, under the Muse mark) in place of the clock, else a card under it. */
     val full: Boolean = false,
     /** A folder unpacked from a zip: [file] is its index.html, beside its scripts, styles and data. */
     val bundle: Boolean = false,
@@ -40,9 +41,6 @@ data class Widget(
  * One shows at a time, and Muse steps aside on the scene to make room for it.
  */
 object WidgetControls {
-    const val WIDTH = 448
-    const val HEIGHT = 280
-    const val FULL_HEIGHT = 360
     private const val MAX_HTML = 2 * 1024 * 1024
     private const val MAX_IMAGE = 4 * 1024 * 1024
     private const val MAX_WIDGETS = 12
@@ -220,11 +218,14 @@ object WidgetControls {
         return name
     }
 
-    fun commands(session: LinkSession, guard: () -> Unit): List<Command> = listOf(
+    /** A widget's page size in CSS px, e.g. "448x280" (on a 960x480 screen). */
+    internal fun cssSize(geo: ScreenGeometry, full: Boolean): String = geo.widgetCss(full).let { (w, h) -> "${w}x$h" }
+
+    fun commands(session: LinkSession, geo: ScreenGeometry = ScreenGeometry.current, guard: () -> Unit): List<Command> = listOf(
         Command(
             name = "widget.save",
             description = "Save a widget you made on this VM for the standby screen, under the clock " +
-                "(${WIDTH}x$HEIGHT card or ${WIDTH}x$FULL_HEIGHT column): a zip with index.html at its top (up to 4 MiB), " +
+                "(${cssSize(geo, false)} card or ${cssSize(geo, true)} column): a zip with index.html at its top (up to 4 MiB), " +
                 "one HTML file (2 MiB) or a PNG/JPEG/WebP. Give a daily window, or show it with widget.show. Same name updates it.",
             required = mapOf(
                 "name" to Parameter(JsonType.STRING, "Widget name: lowercase letters, digits, - or _, up to 32 characters."),
@@ -234,12 +235,12 @@ object WidgetControls {
                 "from" to Parameter(JsonType.STRING, "Daily start time, HH:MM (device local time)."),
                 "to" to Parameter(JsonType.STRING, "Daily end time, HH:MM; may be past midnight."),
                 "side" to Parameter(JsonType.STRING, "left (default; the owner swipes there) or right of you (shows only in its from/to window, since the right is the talk card); the clock moves to the same side."),
-                "size" to Parameter(JsonType.STRING, "card (default, 448x280 under the clock) or full (448x360, the whole side column under the Muse mark; the clock is hidden)."),
+                "size" to Parameter(JsonType.STRING, "card (default, ${cssSize(geo, false)} under the clock) or full (${cssSize(geo, true)}, the whole side column under the Muse mark; the clock is hidden)."),
             ),
             timeoutMs = 120_000L,
         ) { params ->
             guard()
-            save(session, params, guard)
+            save(session, params, guard, geo)
         },
         Command(
             name = "widget.save_data",
@@ -289,7 +290,7 @@ object WidgetControls {
         ) {
             guard()
             val now = LocalTime.now()
-            JSONObject().put("size", "${WIDTH}x$HEIGHT").put("widgets", JSONArray(_widgets.value.map {
+            JSONObject().put("size", cssSize(geo, false)).put("widgets", JSONArray(_widgets.value.map {
                 JSONObject().put("name", it.name).put("kind", if (it.bundle) "zip" else if (it.html) "html" else "image").put("side", if (it.right) "right" else "left").put("size", if (it.full) "full" else "card")
                     .put("from", it.from?.toString() ?: JSONObject.NULL).put("to", it.to?.toString() ?: JSONObject.NULL)
             })).put("showing", current(System.currentTimeMillis(), now)?.name ?: JSONObject.NULL)
@@ -308,7 +309,7 @@ object WidgetControls {
         },
     )
 
-    private suspend fun save(session: LinkSession, params: JSONObject, guard: () -> Unit): JSONObject {
+    private suspend fun save(session: LinkSession, params: JSONObject, guard: () -> Unit, geo: ScreenGeometry): JSONObject {
         val name = checkName(params.optString("name", ""))
         val path = RoomControls.checkPath(params.optString("path", ""))
         val ext = path.substringAfterLast('.', "").lowercase()
@@ -326,7 +327,9 @@ object WidgetControls {
         if (side != "left" && side != "right") throw CommandFailure("invalid_params", "side is left or right")
         val size = params.optString("size", "card").trim().lowercase().ifEmpty { "card" }
         if (size != "card" && size != "full") throw CommandFailure("invalid_params", "size is card or full")
-        val h = if (size == "full") FULL_HEIGHT else HEIGHT
+        val isFull = size == "full"
+        // A picture is shown at the card's size in screen px; a page is laid out in CSS px.
+        val (picW, picH) = geo.widgetPx(isFull)
         val d = dir ?: throw CommandFailure("unavailable", "device unavailable")
         if (_widgets.value.none { it.name == name } && _widgets.value.size >= MAX_WIDGETS) {
             throw CommandFailure("full", "Up to $MAX_WIDGETS widgets; remove one first")
@@ -346,7 +349,7 @@ object WidgetControls {
                 BitmapFactory.decodeFile(tmp.absolutePath, o)
                 if (o.outWidth <= 0 || o.outHeight <= 0) { tmp.delete(); throw CommandFailure("not_image", "Could not decode the picture") }
                 info.put("width", o.outWidth).put("height", o.outHeight)
-                if (o.outWidth * h != o.outHeight * WIDTH) info.put("note", "Not ${WIDTH}x$h in shape; it is cropped to fit")
+                if (o.outWidth * picH != o.outHeight * picW) info.put("note", "Not ${picW}x$picH in shape; it is cropped to fit")
             }
             if (!zip) {
                 deleteWidget(d, name, keepMeta = true)
@@ -361,27 +364,34 @@ object WidgetControls {
         // Made in a call: show it there now, briefly, beside the conversation.
         if (inCall()) _shown.value = Shown(name, System.currentTimeMillis() + CALL_SECONDS * 1000L)
         return info.put("saved", name).put("bytes", got.size).put("shown_in_call", inCall())
-            .put("side", side).put("size", "${WIDTH}x$h").put("window", if (from != null) "$from-$to daily" else "none: show it with widget.show")
+            .put("side", side).put("size", cssSize(geo, isFull)).put("window", if (from != null) "$from-$to daily" else "none: show it with widget.show")
     }
 
-    const val GUIDE = """
+    /** The widgets guide for echomuse.guide, with this screen's sizes from [geo]. */
+    fun guide(geo: ScreenGeometry = ScreenGeometry.current): String {
+        val (cardW, cardH) = geo.widgetCss(full = false)
+        val fullH = geo.widgetCss(full = true).second
+        val (picW, picH) = geo.widgetPx(full = false)
+        val picFullH = geo.widgetPx(full = true).second
+        val ratio = String.format(java.util.Locale.ROOT, "%.2f", geo.density)
+        return """
 ## Widgets on the screen
 Small panels you make for the Echo Show home screen. The home screen rests in three places: left (the widgets), centre (just you) and right (the last conversation, a tap to talk); the owner swipes sideways to move, and a tap on you starts a call. Put widgets on the left (the default); one on the right shows only in its from/to window. In a call nothing shows by itself: a widget appears beside the conversation only when you save it (widget.save or widget.save_data) or call widget.show during that call, for 30 seconds or widget.show's seconds; the owner can tap it away.
 
 ### Size
-- card: 448x280 px, under the clock. full: 448x360 px, the whole column (no clock).
+- card: ${cardW}x$cardH px, under the clock. full: ${cardW}x$fullH px, the whole column (no clock).
 - Design for exactly that box: no scrolling, no buttons, no hover. The owner reads it from about 2 m: body text 22 px or more, headings 28-36 px, at most about 6 short lines.
 - The device rounds the corners (22 px) and draws a thin light frame. Fill the whole box with your own background: solid, or translucent rgba (about .35-.6 alpha) so the room shows through. On translucent, keep text white with a soft text-shadow.
 
 ### Rendering (how the device draws your page)
 - Engine: Android System WebView, Chromium 146, on a weak ARM GPU. Modern HTML, CSS (flex, grid, clamp, :has, container queries) and JavaScript (ES2023, fetch) work. No WebGL-heavy effects; keep animation to slow CSS fades.
-- Viewport: the page is laid out at exactly 448 CSS px wide and 280 tall (360 for full): window.innerWidth/innerHeight report that, so design in CSS px at that size, and 100vw/100vh equal it. The device sets the viewport itself (your own viewport meta is removed) and scales the page to the card. devicePixelRatio reads about 1.22; ignore it.
+- Viewport: the page is laid out at exactly $cardW CSS px wide and $cardH tall ($fullH for full): window.innerWidth/innerHeight report that, so design in CSS px at that size, and 100vw/100vh equal it. The device sets the viewport itself (your own viewport meta is removed) and scales the page to the card. devicePixelRatio reads about $ratio; ignore it.
 - Fonts: only the system's: Noto Sans CJK JP for Japanese, Roboto for Latin (font-family: sans-serif). No web fonts or network at all. Emoji render as Noto Color Emoji.
 - Not drawn: scrollbars, hover, focus rings; the page gets no touches (the owner's swipes flip the stack).
 
 ### Formats
 - zip (best): index.html at the top, plus its own CSS, JS, images and data.json. Up to 4 MiB zipped, 12 MiB unzipped, 100 files.
-- single-file HTML, or a PNG/JPEG picture at 448x280 or 448x360.
+- single-file HTML, or a PNG/JPEG picture at ${picW}x$picH or ${picW}x$picFullH.
 - Pages run offline from the device: no CDNs, web fonts or network fetches. Keep everything in the zip. Use the system sans-serif font.
 
 ### Frame and data
@@ -391,7 +401,7 @@ Template:
 ```html
 <!doctype html><meta charset="utf-8">
 <style>
-html,body{margin:0;width:448px;height:280px;overflow:hidden}
+html,body{margin:0;width:${cardW}px;height:${cardH}px;overflow:hidden}
 body{background:rgba(20,28,48,.5);color:#fff;font:22px/1.35 sans-serif;text-shadow:0 1px 3px rgba(0,0,0,.4)}
 h1{font-size:30px;margin:20px 24px 8px}
 ul{margin:0 24px;padding-left:1em}
@@ -416,4 +426,5 @@ Widgets on the same side form a stack, like on iPhone: the owner swipes up or do
 
 ### Good widgets
 Things worth a glance at a time of day: today's weather, the day's plan, a countdown, a short news digest, a word for the day. One idea per widget. A soft, calm look that suits your scene; no bright full-white backgrounds, no flashing or fast animation (slow fades are fine)."""
+    }
 }

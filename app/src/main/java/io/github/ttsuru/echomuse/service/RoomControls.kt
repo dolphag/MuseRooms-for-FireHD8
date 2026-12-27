@@ -3,6 +3,7 @@ package io.github.ttsuru.echomuse.service
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
+import io.github.ttsuru.echomuse.screen.ScreenGeometry
 import java.io.File
 import jp.nuits.muse.protocol.Command
 import jp.nuits.muse.protocol.CommandFailure
@@ -10,6 +11,7 @@ import jp.nuits.muse.protocol.JsonType
 import jp.nuits.muse.protocol.LinkSession
 import jp.nuits.muse.protocol.NoiseHeader
 import jp.nuits.muse.protocol.Parameter
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -138,10 +140,10 @@ object RoomControls {
     private fun actionNames() = actionsDir().listFiles()?.filterNot { it.name.startsWith(".") }?.map { it.nameWithoutExtension }?.sorted() ?: emptyList()
 
     /** Commands for the scene; [guard] throws when the link no longer belongs to the pairing. */
-    fun commands(session: LinkSession, guard: () -> Unit): List<Command> = listOf(
+    fun commands(session: LinkSession, geo: ScreenGeometry = ScreenGeometry.current, guard: () -> Unit): List<Command> = listOf(
         Command(
             name = "display.set_scene",
-            description = "Show a scene you made on this VM on the Echo Show standby screen (panel 960x480; scenes are 1440x480 panoramas that pan): " +
+            description = "Show a scene you made on this VM on the Echo Show standby screen (${panel(geo)}; scenes are ${geo.sceneW}x${geo.sceneH} panoramas that pan): " +
                 "a picture, a seamless looping video, or a single-file three.js HTML page.",
             required = mapOf(
                 "path" to Parameter(JsonType.STRING,
@@ -207,7 +209,7 @@ object RoomControls {
             name = "scene.brief",
             description = "Get the full brief for making your home scene for the Echo Show screen. Read it before building or changing a scene.",
         ) {
-            JSONObject().put("brief", BRIEF)
+            JSONObject().put("brief", brief(geo))
         },
         Command(
             name = "scene.list",
@@ -239,12 +241,22 @@ object RoomControls {
         return path
     }
 
-    /** Scenes and clips are 1440x480 panoramas (3:1), so they can pan; a little rounding is allowed. */
-    private fun checkWide(w: Int, h: Int) {
-        if (kotlin.math.abs(w.toFloat() / h - 3f) > 0.03f) {
-            throw CommandFailure("wrong_size", "This is ${w}x$h. Scenes and clips must be 1440x480 (3:1): remake it as a wide panorama, see scene.brief")
-        }
+    /**
+     * Scenes and clips are panoramas one and a half screens wide (1440x480, 3:1, on a 960x480
+     * screen), so they can pan; a little rounding is allowed.
+     */
+    private fun checkWide(w: Int, h: Int, geo: ScreenGeometry = ScreenGeometry.current) {
+        if (!geo.sceneShapeOk(w, h)) throw CommandFailure("wrong_size", wrongSize(w, h, geo))
     }
+
+    internal fun wrongSize(w: Int, h: Int, geo: ScreenGeometry): String =
+        "This is ${w}x$h. Scenes and clips must be ${geo.sceneW}x${geo.sceneH} (${geo.sceneRatioText}): remake it as a wide panorama, see scene.brief"
+
+    /** The screen as the scene commands name it, e.g. "panel 960x480". */
+    internal fun panel(geo: ScreenGeometry) = "panel ${geo.widthPx}x${geo.heightPx}"
+
+    /** What set_scene reports about the screen. */
+    internal fun screenNote(geo: ScreenGeometry) = "${geo.widthPx}x${geo.heightPx} panel, filled by height; wider scenes pan"
 
     private fun checkVideo(file: File): JSONObject {
         val r = MediaMetadataRetriever()
@@ -350,7 +362,7 @@ object RoomControls {
                 info
             }
             return info.put("saved", if (night) "night" else "day").put("shown_now", _background.value.file == File(d, "$prefix$ext")).put("kind", kind.name.lowercase()).put("bytes", got.size)
-                .put("screen", "960x480 panel, filled by height; wider scenes pan")
+                .put("screen", screenNote(ScreenGeometry.current))
         } finally {
             downloading.unlock()
         }
@@ -452,28 +464,57 @@ Standby shows a scene you make, full screen, with a clock and (in calls) caption
 - When asked for your room, home or a new look for it, call `scene.brief` first and follow it, then show the result with `display.set_scene`.
 - Play reactions with `scene.action` (e.g. come, jump, wave), naturally and not on every reply. `scene.list` shows the scene and saved actions; `display.clear_scene` restores the avatar."""
 
-    /** The full brief for making a scene, returned by scene.brief so the guide stays short. */
-    const val BRIEF = """Make your home for the Echo Show standby screen.
+    /**
+     * The full brief for making a scene, returned by scene.brief so the guide stays short. Every
+     * size and position comes from this screen's [geo]; on a 960x480 screen it is the brief the
+     * app always sent.
+     */
+    fun brief(geo: ScreenGeometry = ScreenGeometry.current): String {
+        val scene = "${geo.sceneW}x${geo.sceneH}"
+        val screen = "${geo.widthPx}x${geo.heightPx}"
+        val centre = geo.sceneW / 2
+        val half = geo.scenePx(170)
+        val head = geo.scenePx(100)
+        val headTop = geo.scenePx(43)
+        val feet = geo.scenePx(449)
+        val tall = geo.scenePx(406)
+        // Scene x of a screen box in design units, with the scene's left edge [o] px off the screen's.
+        fun xs(b: io.github.ttsuru.echomuse.screen.Box, o: Int) = "x ${geo.px(b.x) + o}-${geo.px(b.right) + o}"
+        fun ys(b: io.github.ttsuru.echomuse.screen.Box) = "y ${geo.px(b.y)}-${geo.px(b.bottom)}"
+        fun shows(o: Int) = "shows x $o-${o + geo.widthPx}"
+        val mark = geo.mark
+        val clock = geo.clockBox
+        // On the right nothing holds the top left for the clock, so it mirrors without the mark's room.
+        val rightClock = clock.shifted(-io.github.ttsuru.echomuse.screen.ScreenGeometry.MARK_ROOM).mirrored(geo.designW)
+        val card = geo.widgetBox(full = false)
+        val full = geo.widgetBox(full = true)
+        val (cardW, cardH) = geo.widgetPx(full = false)
+        val (fullW, fullH) = geo.widgetPx(full = true)
+        val home = geo.sceneOffset(0f)
+        val left = geo.sceneOffset(geo.widgetShiftPx)
+        val right = geo.sceneOffset(-geo.widgetShiftPx)
+        val call = geo.sceneOffset(-geo.callShiftPx)
+        return """Make your home for the Echo Show standby screen.
 
 Screen
-- The panel is 960x480. Every scene and clip is exactly 1440x480 (3:1); other sizes are refused.
+- The panel is $screen. Every scene and clip is exactly $scene (${geo.sceneRatioText}); other sizes are refused.
 - One wide panorama: you in the centre, and the room and background continue seamlessly to the left and right: the same room, floor, walls and light all the way across, with no borders, blank areas or repeated copies.
-- The panel shows a 960 px slice. The middle slice must look complete on its own: you whole, with a comfortable margin. Give both sides something gentle to see (a window, a shelf, a plant).
+- The panel shows a ${geo.widthPx} px slice. The middle slice must look complete on its own: you whole, with a comfortable margin. Give both sides something gentle to see (a window, a shelf, a plant).
 - No text, buttons or captions in the scene.
 
 How the screen works
 - Home: the view is centred, with only the Muse mark and a small clock at top left; nothing else sits on the scene.
-- A tap on you starts a call; only the width of you (x 550-890) does that, so stay inside it.
-- The home screen rests in three places; the owner swipes sideways (or taps beside you) to move. Centre: just you. Left: the camera slides 230 px so you stand right of centre, beside the widgets (panels you made). Right: you stand left of centre, as in a call, beside a card with the last conversation; a tap there talks. A minute untouched slides back. Widgets you schedule show the same way on their own.
+- A tap on you starts a call; only the width of you (x ${centre - half}-${centre + half}) does that, so stay inside it.
+- The home screen rests in three places; the owner swipes sideways (or taps beside you) to move. Centre: just you. Left: the camera slides ${geo.widgetShiftPx.roundToInt()} px so you stand right of centre, beside the widgets (panels you made). Right: you stand left of centre, as in a call, beside a card with the last conversation; a tap there talks. A minute untouched slides back. Widgets you schedule show the same way on their own.
 - In a call the camera slides so you stand left of centre, with captions on the right.
 
-Where things go (x, y in the 1440x480 panorama)
-- You: centre x 720, within x 550-890, head within x 620-820, fully in frame top to bottom.
-- Framing, the same in every scene and clip: a full-body shot, head to feet. A small gap above your head (head top at about y 43); your feet on the floor a little above the bottom edge (about y 449). You are about 406 px tall. Not lower or smaller (a big empty wall above you looks wrong), and never cropped: head, ears and feet always in frame. In a move that rises (a jump, a stretch) stay the same size: make the move smaller rather than shrinking yourself; coming closer to the top for a moment is fine as long as nothing is cut.
-- Home (shows x 240-1200): Muse mark x 268-324, y 24-80; clock x 332-632, y 10-130.
-- Left widget (shows x 10-970): mark x 38-94 and clock x 102-402, y 10-130, with a 448x280 card at x 32-480, y 178-458; or a 448x360 full panel at x 32-480, y 98-458 with no clock.
-- Right widget (shows x 470-1430): the same mirrored: card x 960-1408, y 178-458, clock x 1100-1400, y 10-130, or full panel x 960-1408, y 98-458. Mark x 498-554, y 24-80.
-- Call (shows x 474-1434): you stand at x 720 in the middle of the left half; the conversation sits on a frosted card at x 964-1412, y 22-458, where a right widget would be.
+Where things go (x, y in the $scene panorama)
+- You: centre x $centre, within x ${centre - half}-${centre + half}, head within x ${centre - head}-${centre + head}, fully in frame top to bottom.
+- Framing, the same in every scene and clip: a full-body shot, head to feet. A small gap above your head (head top at about y $headTop); your feet on the floor a little above the bottom edge (about y $feet). You are about $tall px tall. Not lower or smaller (a big empty wall above you looks wrong), and never cropped: head, ears and feet always in frame. In a move that rises (a jump, a stretch) stay the same size: make the move smaller rather than shrinking yourself; coming closer to the top for a moment is fine as long as nothing is cut.
+- Home (${shows(home)}): Muse mark ${xs(mark, home)}, ${ys(mark)}; clock ${xs(clock, home)}, ${ys(clock)}.
+- Left widget (${shows(left)}): mark ${xs(mark, left)} and clock ${xs(clock, left)}, ${ys(clock)}, with a ${cardW}x$cardH card at ${xs(card, left)}, ${ys(card)}; or a ${fullW}x$fullH full panel at ${xs(full, left)}, ${ys(full)} with no clock.
+- Right widget (${shows(right)}): the same mirrored: card ${xs(card.mirrored(geo.designW), right)}, ${ys(card)}, clock ${xs(rightClock, right)}, ${ys(rightClock)}, or full panel ${xs(full.mirrored(geo.designW), right)}, ${ys(full)}. Mark ${xs(mark, right)}, ${ys(mark)}.
+- Call (${shows(call)}): you stand at x $centre in the middle of the left half; the conversation sits on a frosted card at ${xs(geo.glass, call)}, ${ys(geo.glass)}, where a right widget would be.
 - Keep your face and anything important out of these areas; the room itself runs on behind them, so keep the floor and walls there calm and open.
 
 Look
@@ -483,21 +524,21 @@ Look
 
 Form: video made with your video generation
 - You can make at most 6 videos in one go, so build the room in rounds. First round, day only, exactly these 6: the main loop, connecting (or waking), listening, thinking (or working), speaking and sleeping. Make nothing else in that round. One-shot clips and the night versions come later, each in a round of up to 6, when the owner asks.
-- A seamless looping H.264 MP4, exactly 1440x480, about 5-10 seconds, of you relaxing in the room. Show it with display.set_scene.
+- A seamless looping H.264 MP4, exactly $scene, about 5-10 seconds, of you relaxing in the room. Show it with display.set_scene.
 - The room must not shift between videos. Follow "Keeping every clip aligned" below for every clip.
-- With the same camera, room, framing and 1440x480 size (no zooming in, no close-ups, no other places unless asked), make short clips and save each with scene.add_action:
+- With the same camera, room, framing and $scene size (no zooming in, no close-ups, no other places unless asked), make short clips and save each with scene.add_action:
   - connecting (or waking), listening, thinking (or working), speaking: seamless loops the device plays automatically during calls, in that state.
   - sleeping: a calm seamless loop of you asleep in the room, dimmer light. The device plays it while your VM is suspended, so make it now; you cannot run then.
   - walk, jump, wave, shopping, or any name you like: one-shot clips, inserted into the main loop. scene.action plays one exactly once, then the main loop comes back by itself: it never loops, and there is no stop. To show it again, call scene.action again after it ends. They do not need to loop.
   - How the device plays them: the main loop (display.set_scene) loops all the time; a state loop replaces it while the call is in that state, looping, and the main loop returns after; a one-shot plays once on top, then whichever loop is due carries on.
-- When you walk or move about, the camera follows you: the room slides past behind you while you stay in the centre (x 720) at the same size. Never walk off-centre, toward the camera or out of frame. For example, walk a few steps to the left (the room slides right), turn, and walk back, so by the last frame the room is back where the main loop shows it.
+- When you walk or move about, the camera follows you: the room slides past behind you while you stay in the centre (x $centre) at the same size. Never walk off-centre, toward the camera or out of frame. For example, walk a few steps to the left (the room slides right), turn, and walk back, so by the last frame the room is back where the main loop shows it.
 - Every clip really moves (breathing, blinking, small gestures at least); a still picture saved as a video is refused.
 - Use the generated video as it comes out (only the even shift and the size conversion in "Keeping every clip aligned" are allowed): never cut yourself out and paste onto a background, never composite, overlay or stitch layers, and never fake motion by moving or scaling a still. Generate you and the room together in one shot, in every scene and clip; compositing looks wrong on this screen.
 - Make every clip, loops included, begin and end on the main loop's own pose: the first and last frames look like a frame of the main loop (same place, size and pose, nothing extra in your hands). Bring props in and put them away inside the clip. The device switches with almost no blend, so a clip that starts in another pose shows a jump.
 
 Keeping every clip aligned (reference, generate, measure, correct)
 1. One reference frame. Take the main loop's first frame as the reference for every clip, and keep it fixed. Extract it in full colour (never greyscale: anything generated from a grey reference comes out washed out), and check its mean saturation matches the main loop before using it.
-2. Generate toward it. Give the reference as both the first and the last frame of each clip (image-to-video), so the room and pose start and end on the same picture. Say the camera is locked (no pan, zoom or dolly), and give your size in numbers: head top at about y 43, feet at about y 449, about 406 px tall in the 1440x480 frame. Without numbers the generator pulls back or makes you bigger.
+2. Generate toward it. Give the reference as both the first and the last frame of each clip (image-to-video), so the room and pose start and end on the same picture. Say the camera is locked (no pan, zoom or dolly), and give your size in numbers: head top at about y $headTop, feet at about y $feet, about $tall px tall in the $scene frame. Without numbers the generator pulls back or makes you bigger.
 3. Measure every clip once made, on its first and last frames against the reference:
    - Room: phase correlation on the left and right background bands only (leave out the middle where you are), giving the offset (dx, dy) in pixels.
    - You: the bounding box gives height, head top and feet; separate your body by its colour and measure its width.
@@ -505,7 +546,7 @@ Keeping every clip aligned (reference, generate, measure, correct)
 4. Correct by the kind of offset:
    - The whole room moved evenly (for example speaking 6 px down): translate the whole video by that amount back to (0, 0), filling the edge by stretching the edge pixels.
    - Only one side is off (for example the right by 4 px): a translate cannot fix it; accept it and note it.
-   - You are a different size, or the saturation is off: do not scale or recolour, generate the clip again. Scaling the whole frame breaks the room. The only scaling allowed is the even conversion of the generator's output (for example 21:9) to 1440x480: the same factor both ways, then crop; never stretch.
+   - You are a different size, or the saturation is off: do not scale or recolour, generate the clip again. Scaling the whole frame breaks the room. The only scaling allowed is the even conversion of the generator's output (for example 21:9) to $scene: the same factor both ways, then crop; never stretch.
 5. Never: cut yourself out and paste onto the room (hands turn see-through, edges look wrong); make a loop by playing it backwards (snow rises); fake motion by moving a still.
 6. Loops: join the end to the start with a 0.4 s crossfade.
 
@@ -514,9 +555,10 @@ Day and night (a later round, when asked)
 - For clips, save night versions too with -night added to the name (listening-night, wave-night); where there is none, the day clip plays at night.
 
 Other forms
-- A 1440x480 picture works too. A single-file three.js HTML page also works (it receives window events muse-state with detail.phase and muse-action with detail.name), but the device GPU is weak, so prefer video.
+- A $scene picture works too. A single-file three.js HTML page also works (it receives window events muse-state with detail.phase and muse-action with detail.name), but the device GPU is weak, so prefer video.
 
 Finish
-- Check a full 1440x480 frame and its middle 960x480 before showing: head top about y 43, feet about y 449, about 406 px tall, the same size as in the main loop, and the room offset from the reference measured as above. Remake anything that is not, rather than reusing an old file.
+- Check a full $scene frame and its middle $screen before showing: head top about y $headTop, feet about y $feet, about $tall px tall, the same size as in the main loop, and the room offset from the reference measured as above. Remake anything that is not, rather than reusing an old file.
 - Remake the scene and clips when your look changes."""
+    }
 }
