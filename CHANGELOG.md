@@ -71,7 +71,8 @@ so everything is under Unreleased. For every difference from
 
 - The now-playing card: one line each for the title, artist and phone; words too long for it rest,
   glide to the end and fade back to the start. The elapsed time and the track's length sit at the
-  ends of a longer, thicker bar; the art is a little smaller. The playlist button moved to the
+  ends of a longer, thicker bar, with the same gap above it as below it; the art fills the room
+  above. The playlist button moved to the
   control row, fades between the track and what plays next, and shows only the tracks after the
   current one; a step to the next track slides the list up. It hides when the playing track is not
   in the phone's queue (an iPhone can send another playlist than the one playing).
