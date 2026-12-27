@@ -29,6 +29,11 @@ so everything is under Unreleased. For every difference from
 
 ### Added
 
+- Quick actions: "Hey Muse" and then only a set phrase runs on the device and closes the call.
+  Besides the music controls, "天気予報を表示して" shows a saved widget by its topic for a minute and
+  "ウィジェット閉じて" closes it. Muse registers more phrases with `quick.add` (up to five steps of
+  music, volume, brightness and widget commands); `quick.list` and `quick.remove` manage them. The
+  settings have a switch and a list to remove phrases.
 - While the phone is connected, the now-playing card stays in the left stack even when nothing plays,
   to play from the screen. When Muse plays or changes the music the card comes forward over a look
   the owner chose earlier; when Muse pauses it the card goes and the scene returns to the centre.

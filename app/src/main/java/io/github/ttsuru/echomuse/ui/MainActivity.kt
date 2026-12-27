@@ -61,6 +61,7 @@ import android.widget.TextView
 import android.widget.Toast
 import io.github.ttsuru.echomuse.service.USER_LINE
 import io.github.ttsuru.echomuse.service.ChatAction
+import io.github.ttsuru.echomuse.service.QuickActions
 import io.github.ttsuru.echomuse.service.ChatTargets
 import io.github.ttsuru.muse.protocol.CommandFailure
 import java.io.File
@@ -820,6 +821,7 @@ class MainActivity : Activity() {
     private lateinit var phoneButton: TextView
     private lateinit var phoneRequiredSwitch: android.widget.Switch
     private lateinit var phoneAutoSwitch: android.widget.Switch
+    private lateinit var quickSwitch: android.widget.Switch
     private lateinit var chatLabel: TextView
     private var chatDialog: AlertDialog? = null
     private lateinit var modeButtons: List<TextView>
@@ -995,7 +997,18 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             EchoMuseRuntime.state.map { it.callPhase == CallPhase.IDLE }.distinctUntilChanged().collect { idle -> if (idle) askWidgetHosts() }
         }
         uiScope.launch { MuseBusy.at.collect { updateMuseMark(EchoMuseRuntime.state.value, markShown) } }
-        uiScope.launch { WidgetControls.shown.collect { updateWidget() } }
+        uiScope.launch {
+            WidgetControls.shown.collect { shown ->
+                // A widget asked for by name ("天気予報を表示して") comes forward over a look chosen earlier.
+                if (shown != null && !callEngaged) {
+                    stackPick = null
+                    sideLook = null
+                    centreLook = false
+                    if (talkLook) setTalkLook(false)
+                }
+                updateWidget()
+            }
+        }
         uiScope.launch {
             var wasPlaying = false
             BluetoothMusic.state.collect { s ->
@@ -1030,8 +1043,13 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 if (at == 0L) return@collect
                 stackPick = null
                 npQueueShown = false
-                // A look the owner chose earlier (centre, the talk card) gives way to the card.
-                if (!callEngaged) { centreLook = false; sideLook = null; if (talkLook) setTalkLook(false) }
+                // A look the owner chose earlier (centre, the talk card) gives way to the card,
+                // and so does a left widget shown by name before: the music was asked for last.
+                if (!callEngaged) {
+                    centreLook = false; sideLook = null; if (talkLook) setTalkLook(false)
+                    val shown = WidgetControls.shown.value
+                    if (shown != null && WidgetControls.widgets.value.firstOrNull { it.name == shown.name }?.right != true) WidgetControls.hideShown()
+                }
                 // Another request while the card shows keeps it up a while longer.
                 if (callEngaged) { musicAskedInCall = true; callWidgetDismissed = null; scheduleMusicCardAway() }
                 updateWidget()
@@ -1760,7 +1778,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             centreLook || talkLook -> null
             sideLook == true -> WidgetControls.forSide(true, nowMs, now)
             sideLook == false -> leftWidget(nowMs, now)
-            else -> nowPlayingWidget() ?: askedWidget(nowMs, now) ?: WidgetControls.current(nowMs, now) ?: memoWidget()
+            // What was asked for last comes first: a widget shown by name, then the music.
+            else -> askedWidget(nowMs, now) ?: nowPlayingWidget() ?: WidgetControls.current(nowMs, now) ?: memoWidget()
         }
         if (stackPick != null && SystemClock.elapsedRealtime() - lastInteractionMs > SIDE_LOOK_MS) stackPick = null
         val due = base?.let { b -> stackPick?.let { p -> stackFor(b.right).firstOrNull { it.name == p } } ?: b }
@@ -3032,6 +3051,10 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         ).mapValues { (level, name) ->
             sensitivity.option(name) { EchoMuseRuntime.setWakeSensitivity(level) }
         }
+        quickSwitch = museSwitch(getString(R.string.settings_row_quick)) { QuickActions.setEnabled(it) }
+        quickSwitch.isChecked = QuickActions.enabled.value
+        row(getString(R.string.settings_row_quick)).addView(quickSwitch, 90, 60)
+        row(getString(R.string.settings_row_quick_list)).option(getString(R.string.settings_action_show)) { showQuickActions() }
         val modes = row(getString(R.string.settings_row_call_mode))
         modeButtons = listOf(getString(R.string.settings_mode_voice), getString(R.string.settings_mode_video)).mapIndexed { index, name ->
             modes.option(name) {
@@ -3362,6 +3385,69 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     }
 
     /** Every host each widget asked for, with a switch; a change applies at once, to that widget only. */
+    /** The quick actions Muse registered: phrase, what it does, and a button to remove it. */
+    private fun showQuickActions() {
+        val card = MuseCard(640)
+        card.text(getString(R.string.settings_row_quick_list), 26, bold = true)
+        if (QuickActions.actions.value.isEmpty()) {
+            card.text(getString(R.string.dialog_quick_none), 19, 0xD9FFFFFF.toInt(), top = 14)
+            card.buttons(card.button(getString(R.string.cd_close), true) { card.dialog.dismiss() })
+            card.show(cancelable = true)
+            return
+        }
+        card.text(getString(R.string.dialog_quick_lead), 17, 0x99FFFFFF.toInt(), top = 10)
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        fun fill() {
+            list.removeAllViews()
+            val actions = QuickActions.actions.value
+            if (actions.isEmpty()) {
+                list.addView(label(getString(R.string.dialog_quick_none), card.s(19)).apply {
+                    gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                    setTextColor(0xD9FFFFFF.toInt())
+                }, LinearLayout.LayoutParams(MATCH_PARENT, card.s(56)))
+            }
+            actions.forEach { a ->
+                val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+                val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
+                texts.addView(label(a.phrase, card.s(20), true).apply {
+                    gravity = Gravity.START; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+                })
+                texts.addView(label(a.steps.joinToString("・") { quickStepName(it) }, card.s(15)).apply {
+                    gravity = Gravity.START; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+                    setTextColor(0x99FFFFFF.toInt())
+                })
+                row.addView(texts, LinearLayout.LayoutParams(0, card.s(64), 1f))
+                row.addView(label(getString(R.string.action_remove), card.s(17), true).apply {
+                    setPadding(card.s(20), 0, card.s(20), 0)
+                    background = roundedBg(0x12FFFFFF, card.s(22).toFloat(), 0x2BFFFFFF, 1)
+                    // Laid out again from the start, so the card fits what is left.
+                    setOnClickListener { QuickActions.remove(a.phrase); card.dialog.dismiss(); showQuickActions() }
+                }, LinearLayout.LayoutParams(WRAP_CONTENT, card.s(44)))
+                list.addView(row)
+            }
+        }
+        fill()
+        val scroll = android.widget.ScrollView(this).apply { addView(list); isVerticalScrollBarEnabled = false }
+        card.body.addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, minOf(card.s(250), maxOf(1, QuickActions.actions.value.size) * card.s(64)))
+            .apply { topMargin = card.s(12) })
+        card.buttons(card.button(getString(R.string.cd_close), true) { card.dialog.dismiss() })
+        card.show(cancelable = true)
+    }
+
+    /** A step of a quick action in a few words, for the list. */
+    private fun quickStepName(step: QuickActions.Step): String = when (step.command) {
+        "media.play" -> getString(R.string.quick_step_play)
+        "media.pause" -> getString(R.string.quick_step_pause)
+        "media.next" -> getString(R.string.quick_step_next)
+        "media.previous" -> getString(R.string.quick_step_previous)
+        "media.restart" -> getString(R.string.quick_step_restart)
+        "audio.set_volume" -> getString(R.string.quick_step_volume, step.params.optInt("percent"))
+        "display.set_brightness" -> getString(R.string.quick_step_brightness, step.params.optInt("percent"))
+        "widget.show" -> getString(R.string.quick_step_widget, step.params.optString("name"))
+        "widget.hide" -> getString(R.string.quick_step_widget_hide)
+        else -> step.command
+    }
+
     private fun showWidgetHosts() {
         val widgets = WidgetControls.widgets.value.filter { it.hosts.requested.isNotEmpty() }
         val card = MuseCard(640)
@@ -4057,6 +4143,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         wakeSwitch.isChecked = st.wakeWordEnabled
         phoneRequiredSwitch.isChecked = st.phoneRequired
         phoneAutoSwitch.isChecked = st.phoneAutoConnect
+        quickSwitch.isChecked = QuickActions.enabled.value
         phoneAutoSwitch.alpha = if (st.phoneCanReach) 1f else 0.45f
         sensitivityButtons.forEach { (level, button) -> button.selectOption(level == st.wakeSensitivity) }
         modeButtons.forEachIndexed { i, button -> button.selectOption((i == 1) == st.videoCallEnabled) }

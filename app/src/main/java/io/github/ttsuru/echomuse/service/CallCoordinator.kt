@@ -12,8 +12,8 @@ internal class CallCoordinator(
     private val silenceTimer: CallSilenceTimer,
     /** The user's first words were only an end word ("never mind"): close the call. */
     private val onEndWord: () -> Unit = {},
-    /** The user's first words were only a music control ("next song"); true when the device took it. */
-    private val onQuickMusic: (String) -> Boolean = { false },
+    /** The user's first words were only a quick action ("next song"); true when the device took it. */
+    private val onQuickAction: (String) -> Boolean = { false },
     /** Muse started working on what was said, the first time in this call. */
     private val onThinking: () -> Unit = {},
     private val playReady: () -> Unit,
@@ -70,8 +70,8 @@ internal class CallCoordinator(
             is VoiceCallEvent.UserTranscript -> {
                 val cleaned = sanitizeDisplayText(ev.text)
                 // "Hey Muse, next song": the device runs it and the call closes without the card.
-                if (!transcript.hasUserLine && cleaned.isNotBlank() && onQuickMusic(cleaned)) {
-                    CallDiagnostics.record("call", "quick_music")
+                if (!transcript.hasUserLine && cleaned.isNotBlank() && onQuickAction(cleaned)) {
+                    CallDiagnostics.record("call", "quick_action")
                     return
                 }
                 // "Hey Muse ... never mind": the first words being only an end word close

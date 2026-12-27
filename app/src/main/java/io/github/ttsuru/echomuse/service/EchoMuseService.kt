@@ -277,6 +277,7 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a ${Sc
 - Supports `sound.play` to play an MP3 file stored on this VM (up to 512 KiB and 30 seconds).
 - Use `audio.set_volume` for media volume and `display.set_brightness` for system brightness. Both take an integer percent (0-100).
 - The Echo Show is also a Bluetooth speaker for the owner's phone. While the phone is connected, `media.play`, `media.pause`, `media.next`, `media.previous`, `media.restart` (this track from the start) and `media.now_playing` act on the music it plays (source "bluetooth"), and a now-playing card with these buttons shows on the home screen. `media.queue` lists its play queue; `media.play_item` plays one item. Some phones share no queue. Without a phone, the commands act on the active Android media player. Use pause for stop requests. These commands cannot launch a player or pick music on the phone. For a music request, run the command first and say nothing before it; then answer in one short line: 了解, then the artist and title the result gives, like 了解、浜崎あゆみの「Dearest」だよ. No "I'll try to switch" or other narration of the step.
+- Quick actions: "Hey Muse" and then only a set phrase runs on the device and closes the call without you: music controls, showing a widget by topic (天気予報を表示して), and phrases registered with `quick.add` (e.g. おやすみ → media.pause + display.set_brightness). Offer to register one when the owner repeats a simple request.
 - On permission_required, explain the requested access and ask the user to allow it and return to Echo Muse. On permission_pending, wait for the user. Do not repeat the command or claim success. The device retries once on return and displays the result locally.
 
 ## More features
@@ -301,6 +302,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         WidgetControls.load(ctx)
         WidgetControls.hideShown()
         NoticeControls.load(ctx)
+        QuickActions.forget()
         _state.update { it.copy(pinnedNotice = "") }
         // The muse.ai panel's sign-in belongs to the owner too. CookieManager wants the main thread.
         android.os.Handler(android.os.Looper.getMainLooper()).post {
@@ -334,6 +336,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                 WidgetControls.load(ctx)
                 WidgetControls.inCall = { _state.value.callPhase != CallPhase.IDLE }
                 NoticeControls.load(ctx)
+                QuickActions.load(ctx)
                 watchNetwork(ctx)
                 // A call that starts while Muse rests (wake word, or Muse calling) wakes it.
                 scope.launch {
@@ -1249,7 +1252,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                 val events = CallCoordinator(
                     _state, { isCallGenActive(callGen) }, silenceTimer,
                     onEndWord = { scope.launch { hangupCall("end_word") } },
-                    onQuickMusic = { said -> byWake && quickMusic(said, callStartedAt, callGen) },
+                    onQuickAction = { said -> byWake && quickAction(said, callStartedAt, callGen, ownerKey) },
                     onThinking = { if (byWake) playEngageChime(callGen) },
                 ) {
                     // After the wake word the user may still be speaking: no sound, nothing cut.
@@ -1458,19 +1461,37 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
     }
 
     /**
-     * "Hey Muse, next song" while the phone's music is connected: runs the control and closes
-     * the call. False when [said] is not only a music control, so the conversation goes on.
+     * "Hey Muse" and then only a quick action ("次の曲", "天気予報を表示して", a phrase the owner
+     * registered): closes the call and runs it. False when [said] is something else, so the
+     * conversation goes on.
      */
-    private fun quickMusic(said: String, callStartedAt: Long, callGen: Long): Boolean {
-        if (!BluetoothMusic.state.value.active) return false
-        val name = QuickMusic.match(said) ?: return false
-        Log.i(TAG, "Quick music: $name")
-        val run = QuickMusic.deviceMayRun(name, callStartedAt)
+    private fun quickAction(said: String, callStartedAt: Long, callGen: Long, ownerKey: String): Boolean {
+        val widgets = WidgetControls.widgets.value.sortedBy { it.stamp }.map { it.name }
+        val match = QuickActions.match(said, BluetoothMusic.state.value.active, widgets) as? QuickActions.Match.Steps ?: return false
+        Log.i(TAG, "Quick action: ${match.steps.joinToString { it.command }}")
+        // Muse hears the same words and may send the music command too: only one of them runs it.
+        val runs = match.steps.map { step -> !step.command.startsWith("media.") || QuickMusic.deviceMayRun(step.command, callStartedAt) }
         scope.launch {
-            hangupCall("quick_music", expectedCall = callGen)
-            if (run) withContext(Dispatchers.IO) { runCatching { BluetoothMusic.execute(name, JSONObject()) } }
+            hangupCall("quick_action", expectedCall = callGen)
+            withContext(Dispatchers.IO) {
+                match.steps.forEachIndexed { i, step ->
+                    if (!runs[i]) return@forEachIndexed
+                    runCatching { runQuickStep(step, ownerKey) }.onFailure { Log.w(TAG, "Quick step ${step.command} failed: ${it.message}") }
+                }
+            }
         }
         return true
+    }
+
+    private fun runQuickStep(step: QuickActions.Step, ownerKey: String) {
+        when (step.command) {
+            "widget.show" -> {
+                val seconds = step.params.optInt("seconds", QuickActions.WIDGET_SECONDS).coerceIn(5, 12 * 60 * 60)
+                WidgetControls.showFor(step.params.optString("name"), seconds)
+            }
+            "widget.hide" -> WidgetControls.hideShown()
+            else -> executeDeviceCommand(step.command, step.params, ownerKey)
+        }
     }
 
     fun hangupCall(reason: String = "user_hangup", expectedCall: Long? = null) {
@@ -2116,6 +2137,8 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         } + NoticeControls.commands {
             if (store?.matchesPairing(ownerKey) != true) throw CommandFailure("unpaired", "unpaired")
         } + SpaceControls.commands {
+            if (store?.matchesPairing(ownerKey) != true) throw CommandFailure("unpaired", "unpaired")
+        } + QuickActions.commands {
             if (store?.matchesPairing(ownerKey) != true) throw CommandFailure("unpaired", "unpaired")
         } + MediaControls.descriptions.map { (name, description) ->
             Command(name = name, description = description, required = MediaControls.required[name].orEmpty()) { params ->

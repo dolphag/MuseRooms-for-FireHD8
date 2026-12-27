@@ -18,6 +18,7 @@ Echo Museは、Amazon Echo Show 5をMuseのスマートディスプレイにす�
 | [上のボタン](top-button.md) | 本体上部のマイクのボタンを短く押すと、画面が休みます。 |
 | [設定した端末がつながっているときだけ話す](phone-gate.md) | 設定したスマートフォンやタブレットがBluetoothで接続している間だけ、会話を始められるようにできます。スイッチで切り替えます。 |
 | [Bluetoothで流す音楽](bluetooth-music.md) | 端末からBluetoothで流す音楽を、待機画面のカードに表示します。Museから再生、一時停止、曲送り、再生キューの確認ができます。 |
+| [クイックアクション](quick-actions.md) | 「Hey Muse」のあとに決まった言葉だけを言うと、会話を開かずに操作します。音楽の操作、ウィジェットの表示、Museに頼んで登録した言葉が使えます。 |
 | キオスク | システムバーを消し、設定を1つの画面にまとめました。しばらく操作しないと休み、Wi-Fiが戻るとすぐに再接続します。 |
 
 フォーク元からの変更の一覧は[fork-changes.md](fork-changes.md)にあります。
@@ -84,6 +85,7 @@ adb shell am start -n jp.nuits.echomuse/io.github.ttsuru.echomuse.ui.MainActivit
 | [top-button.md](top-button.md) | 上のボタン |
 | [phone-gate.md](phone-gate.md) | 設定した端末がつながっているときだけ話す |
 | [bluetooth-music.md](bluetooth-music.md) | Bluetoothで流す音楽。再生中のカード、Museのコマンド、ジャケット写真 |
+| [quick-actions.md](quick-actions.md) | クイックアクション。「Hey Muse」のあとの決まった言葉 |
 | [CHANGELOG.md](../../CHANGELOG.md) | このフォークのリリースごとの変更履歴（英語） |
 | [fork-changes.md](fork-changes.md) | フォーク元からの変更の一覧 |
 | [sdk.md](sdk.md) | SDKの取り込み方と、バージョンの上げ方 |

@@ -47,7 +47,7 @@
 | 通話中は画面を左右に分け、Museが表示したウィジェットを片側に出す | `ui/MainActivity.kt` |
 | 終話ボタンを右下に表示する。通話が終わる数秒前から、色で知らせる | `ui/MainActivity.kt` |
 | 「さようなら」などの終わりの言葉だけを言うと、通話を終える | `service/EndWords.kt` |
-| 「Hey Muse、次の曲」のように音楽の操作だけを言うと、会話の画面を開かずに操作して通話を終える（[bluetooth-music.md](bluetooth-music.md)） | `service/QuickMusic.kt` |
+| 「Hey Muse、次の曲」「天気予報を表示して」のように決まった言葉だけを言うと、会話の画面を開かずに操作して通話を終える。言葉はMuseに頼んで登録もできる（[quick-actions.md](quick-actions.md)） | `service/QuickActions.kt`、`service/QuickMusic.kt` |
 | 送信できなかった通話終了の通知を、あとで再送する（フォーク元のPR #39から） | `service/PendingEndCalls.kt` |
 | 接続の前にペアリング情報を読み込んでおき、通話を早く始める | `service/EchoMuseService.kt` |
 | 設定した端末がBluetoothで接続している間だけ話せるように、スイッチで切り替えられる（[phone-gate.md](phone-gate.md)） | `service/PhoneGate.kt` |

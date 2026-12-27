@@ -92,6 +92,15 @@ Open muse.ai (your web app, with the owner's spaces) full screen on the Echo Sho
 - optional url: A muse.ai address or path, if you know the page; default the muse.ai home page.
 ## display.close_muse
 Close muse.ai on the Echo Show and return to the home screen.
+## quick.add
+Register a quick action: when the owner says "Hey Muse" and then only this phrase, the device runs the steps and closes the call at once, without the conversation. Steps run in order; commands allowed: media.play, media.pause, media.next, media.previous, media.restart, audio.set_volume, display.set_brightness, widget.show, widget.hide. The same phrase replaces the old one. Music controls (次の曲, 止めて) and showing a widget by its topic (天気予報を表示して) work without registering.
+- required phrase: What the owner says after Hey Muse, e.g. おやすみ (up to 24 characters).
+- required steps: Up to 5 objects {"command": name, "params": {...}}, e.g. [{"command":"media.pause"},{"command":"display.set_brightness","params":{"percent":10}}]. widget.show takes name and seconds (default 60).
+## quick.list
+List the registered quick actions and whether quick actions are on (the owner switches them in the settings).
+## quick.remove
+Remove a registered quick action by its phrase.
+- required phrase: The phrase as registered.
 ## media.play
 Play or resume music: the phone's over Bluetooth while one is connected, else the active Android media player.
 ## media.pause

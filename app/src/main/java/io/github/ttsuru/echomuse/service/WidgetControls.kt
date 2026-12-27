@@ -69,6 +69,13 @@ object WidgetControls {
 
     /** Hides the widget shown by widget.show, e.g. when the owner taps it away. */
     fun hideShown() { _shown.value = null }
+
+    /** Shows a saved widget for [seconds], as widget.show does; false when there is none by [name]. */
+    fun showFor(name: String, seconds: Int): Boolean {
+        if (_widgets.value.none { it.name == name }) return false
+        _shown.value = Shown(name, System.currentTimeMillis() + seconds * 1000L)
+        return true
+    }
     val shown: StateFlow<Shown?> = _shown
     private var dir: File? = null
 

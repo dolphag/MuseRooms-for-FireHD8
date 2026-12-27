@@ -230,4 +230,19 @@
     <string name="setup_done_help">・「Hey Muse」と話しかけると、会話が始まります。\n・「バイバイ」か「おしまい」で、会話が終わります。\n・左上のMuseのマークで、設定を開きます。</string>
     <string name="setup_new_header">新しい設定</string>
     <string name="setup_done_update_title">新しい設定は以上です</string>
+    <string name="settings_row_quick">クイックアクション</string>
+    <string name="settings_row_quick_list">登録した言葉</string>
+    <string name="settings_action_show">見る</string>
+    <string name="action_remove">削除</string>
+    <string name="dialog_quick_lead">「Hey Muse」のあとに言葉だけを言うと、その操作をします。</string>
+    <string name="dialog_quick_none">まだ登録した言葉はありません。\n\nMuseに「「おやすみ」で音楽を止めて画面を暗くして」のように頼むと、「Hey Muse、おやすみ」で実行できるようになります。</string>
+    <string name="quick_step_play">音楽を再生</string>
+    <string name="quick_step_pause">音楽を止める</string>
+    <string name="quick_step_next">次の曲</string>
+    <string name="quick_step_previous">前の曲</string>
+    <string name="quick_step_restart">今の曲を最初から</string>
+    <string name="quick_step_volume">音量%1$d%%</string>
+    <string name="quick_step_brightness">明るさ%1$d%%</string>
+    <string name="quick_step_widget">%1$sを表示</string>
+    <string name="quick_step_widget_hide">ウィジェットを閉じる</string>
 </resources>

@@ -14,7 +14,7 @@ internal object CallDiagnostics {
         "user_hangup", "back_button", "remote_stop", "remote_end", "overall_timeout", "input_overflow",
         "received", "started", "dropped", "ok", "failed", "timeout", "cancelled", "invalid_params",
         "unsupported", "busy", "unpaired", "disconnected", "invalid_chats", "invalid_name", "unknown_chat",
-        "duplicate_chat", "confirmation_required", "create_unconfirmed", "vm_changed", "storage_error", "user_transcript", "end_word", "quick_music", "phone_away",
+        "duplicate_chat", "confirmation_required", "create_unconfirmed", "vm_changed", "storage_error", "user_transcript", "end_word", "quick_action", "phone_away",
     )
 
     internal fun message(operation: String, event: String): String? {

@@ -89,6 +89,9 @@ class DeviceControlsTest {
                 "notice.remove",
                 "display.open_muse",
                 "display.close_muse",
+                "quick.add",
+                "quick.list",
+                "quick.remove",
             ),
             names,
         )
