@@ -92,12 +92,17 @@ Open muse.ai (your web app, with the owner's spaces) full screen on the Echo Sho
 ## display.close_muse
 Close muse.ai on the Echo Show and return to the home screen.
 ## media.play
-Play or resume the active Android media player.
+Play or resume music: the phone's over Bluetooth while one is connected, else the active Android media player.
 ## media.pause
-Pause the active Android media player.
+Pause the phone's Bluetooth music, or the active Android media player.
 ## media.next
-Skip to the next track in the active player.
+Skip to the next track on the phone over Bluetooth, or in the active player.
 ## media.previous
-Skip to the previous track in the active player.
+Skip to the previous track on the phone over Bluetooth, or in the active player.
 ## media.now_playing
-Get playback state, track title and artist from the active player when available.
+Get playback state, title, artist and album, and position when known. source is bluetooth for the phone's music.
+## media.queue
+List the play queue (playlist) of the phone's Bluetooth music, or of the active player: items numbered from 1, the current one marked. available=false when the player does not share one.
+## media.play_item
+Play one item of the play queue by its index from media.queue.
+- required index: The item's index in media.queue, from 1.

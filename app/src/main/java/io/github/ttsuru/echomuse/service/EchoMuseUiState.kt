@@ -62,6 +62,8 @@ data class EchoMuseUiState(
     /** How long a call waits through silence before hanging up: 0 short, 1 standard, 2 long. */
     val silenceLength: Int = 1,
     /** The phone that must be connected over Bluetooth for talk; empty when talk is always allowed. */
+    /** The "talk only while the set device is connected" switch. */
+    val phoneRequired: Boolean = false,
     val phoneName: String = "",
     val phoneConnected: Boolean = false,
     /** Resting after idle time still hears the wake word; resting from the top button does not. */

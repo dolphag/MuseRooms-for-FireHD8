@@ -104,13 +104,15 @@
 
     <string name="settings_title">設定</string>
     <string name="settings_row_chat">会話先</string>
-    <string name="settings_row_phone">話せるのはスマホがあるとき</string>
-    <string name="settings_phone_none">使わない</string>
+    <string name="settings_row_phone">端末</string>
+    <string name="settings_phone_none">未設定</string>
     <string name="settings_phone_connected">%1$s（つながっています）</string>
     <string name="settings_phone_away">%1$s（つながっていません）</string>
-    <string name="dialog_phone_title">このスマホが Bluetooth でつながっている間だけ話せます</string>
+    <string name="settings_row_phone_required">設定した端末がつながっているときだけ話す</string>
+    <string name="dialog_phone_title">この端末がBluetoothでつながっている間だけ話せます</string>
+    <string name="dialog_phone_empty">Bluetoothの設定で端末をペアリングすると、ここに表示されます。</string>
     <string name="dialog_phone_bluetooth_settings">Bluetooth の設定</string>
-    <string name="standby_phone_away">スマートフォンにつながっていません</string>
+    <string name="standby_phone_away">設定した端末がつながっていません</string>
     <string name="settings_row_call_mode">通話モード</string>
     <string name="settings_mode_voice">音声</string>
     <string name="settings_mode_video">映像</string>
@@ -187,4 +189,8 @@
     <string name="settings_silence_short">短め</string>
     <string name="settings_silence_standard">標準</string>
     <string name="settings_silence_long">長め</string>
+    <string name="np_play">再生</string>
+    <string name="np_pause">一時停止</string>
+    <string name="np_next">次の曲</string>
+    <string name="np_previous">前の曲</string>
 </resources>

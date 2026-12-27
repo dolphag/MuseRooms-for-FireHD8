@@ -16,7 +16,8 @@ Echo Museは、Amazon Echo Show 5をMuseのスマートディスプレイにす�
 | [ウィジェット](widgets.md) | Museが作成し、待機画面に表示する小さなパネルです。 |
 | [お知らせ](notices.md) | 毎朝のニュースのまとめなど、決まった時刻にMuseが作り直すウィジェットです。 |
 | [上のボタン](top-button.md) | 本体上部のマイクのボタンを短く押すと、画面が休みます。 |
-| [スマホがあるときだけ話す](phone-gate.md) | 選んだスマホがBluetoothで接続している間だけ、会話を始められるように設定できます。 |
+| [設定した端末がつながっているときだけ話す](phone-gate.md) | 設定したスマートフォンやタブレットがBluetoothで接続している間だけ、会話を始められるようにできます。スイッチで切り替えます。 |
+| [Bluetoothで流す音楽](bluetooth-music.md) | 端末からBluetoothで流す音楽を、待機画面のカードに表示します。Museから再生、一時停止、曲送り、再生キューの確認ができます。 |
 | キオスク | システムバーを消し、設定を1つの画面にまとめました。しばらく操作しないと休み、Wi-Fiが戻るとすぐに再接続します。 |
 
 フォーク元からの変更の一覧は[fork-changes.md](fork-changes.md)にあります。
@@ -76,7 +77,8 @@ adb shell am start -n jp.nuits.echomuse/io.github.ttsuru.echomuse.ui.MainActivit
 | [widgets.md](widgets.md) | ウィジェット |
 | [notices.md](notices.md) | 毎日のお知らせ |
 | [top-button.md](top-button.md) | 上のボタン |
-| [phone-gate.md](phone-gate.md) | スマホが接続している間だけ話す |
+| [phone-gate.md](phone-gate.md) | 設定した端末がつながっているときだけ話す |
+| [bluetooth-music.md](bluetooth-music.md) | Bluetoothで流す音楽。再生中のカード、Museのコマンド、ジャケット写真 |
 | [CHANGELOG.md](../../CHANGELOG.md) | このフォークのリリースごとの変更履歴（英語） |
 | [fork-changes.md](fork-changes.md) | フォーク元からの変更の一覧 |
 | [sdk.md](sdk.md) | SDKの取り込み方と、バージョンの上げ方 |

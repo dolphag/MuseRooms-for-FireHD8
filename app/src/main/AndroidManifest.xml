@@ -25,6 +25,11 @@
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />
     <uses-feature android:name="android.hardware.microphone" android:required="true" />
 
+    <!-- The Bluetooth app's media browser service: the phone's music when it plays through the Echo Show. -->
+    <queries>
+        <package android:name="com.android.bluetooth" />
+    </queries>
+
     <application
         android:allowBackup="false"
         android:icon="@drawable/ic_launcher"

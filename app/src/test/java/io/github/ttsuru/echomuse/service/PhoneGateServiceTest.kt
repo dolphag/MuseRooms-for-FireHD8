@@ -24,10 +24,12 @@ class PhoneGateServiceTest {
         runtime.attachStoreForTest(store, dir, initialState = EchoMuseUiState())
         runtime.refreshStateFromDisk()
         assertTrue(state.isPaired)
+        runtime.setPhoneRequired(true)
     }
 
     @After fun detach() {
         runtime.setPhone(null)
+        runtime.setPhoneRequired(false)
         runtime.attachStoreForTest(null, initialState = EchoMuseUiState())
         dir.deleteRecursively()
     }
@@ -47,6 +49,16 @@ class PhoneGateServiceTest {
         assertEquals(CallPhase.IDLE, state.callPhase)
         // Blocked before any other check: no error is shown, the standby notice explains it.
         assertEquals("", state.errorMessage)
+    }
+
+    @Test fun theSwitchOffLetsTalkAndKeepsTheDevice() {
+        runtime.setPhone(phone)
+        runtime.setPhoneRequired(false)
+        assertFalse(state.phoneRequired)
+        assertEquals("Test phone", state.phoneName)
+        // Past the gate: it stops at the microphone check instead.
+        assertFalse(runtime.startVoiceCall())
+        assertEquals("Microphone permission is not granted", state.errorMessage)
     }
 
     @Test fun thePhoneConnectingOpensTheGateAndLeavingClosesIt() {

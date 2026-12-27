@@ -16,7 +16,8 @@ No prebuilt APKs are distributed. Build the app yourself and install it on your 
 | [Widgets](docs/ja/widgets.md) | Small panels that Muse makes and shows on the standby screen. |
 | [Notices](docs/ja/notices.md) | Widgets that Muse rebuilds at a set time every day, such as a morning news summary. |
 | [Top button](docs/ja/top-button.md) | A short press of the microphone button on top puts the screen to sleep. |
-| [Talk only with your phone](docs/ja/phone-gate.md) | An optional setting: calls can start only while a chosen phone is connected over Bluetooth. |
+| [Talk only while your device is connected](docs/ja/phone-gate.md) | An optional switch: calls can start only while the phone or tablet you set is connected over Bluetooth. |
+| [Bluetooth music](docs/ja/bluetooth-music.md) | Music from your phone over Bluetooth shows on a now-playing card, and Muse can play, pause, skip and read the play queue. |
 | Kiosk | No system bars, all settings on one screen, automatic sleep after idle time, and quick reconnection when Wi-Fi returns. |
 
 Every change from the original is listed in [docs/ja/fork-changes.md](docs/ja/fork-changes.md) (Japanese).
@@ -77,7 +78,8 @@ After pairing, the standby screen appears. Say "Hey Muse" or tap the screen to t
 | [docs/ja/widgets.md](docs/ja/widgets.md) | Widgets |
 | [docs/ja/notices.md](docs/ja/notices.md) | Daily notices |
 | [docs/ja/top-button.md](docs/ja/top-button.md) | The top button |
-| [docs/ja/phone-gate.md](docs/ja/phone-gate.md) | Talking only while your phone is connected |
+| [docs/ja/phone-gate.md](docs/ja/phone-gate.md) | Talking only while the device you set is connected |
+| [docs/ja/bluetooth-music.md](docs/ja/bluetooth-music.md) | Music over Bluetooth: the now-playing card, Muse's commands and cover art |
 | [CHANGELOG.md](CHANGELOG.md) | Changes in this fork, by release |
 | [docs/ja/fork-changes.md](docs/ja/fork-changes.md) | Every change from nuitsjp/echo-muse |
 | [docs/ja/sdk.md](docs/ja/sdk.md) | How the app takes in the SDK, and how to update it |

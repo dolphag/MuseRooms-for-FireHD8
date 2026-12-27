@@ -8,6 +8,8 @@ import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.service.notification.NotificationListenerService
 import jp.nuits.muse.protocol.CommandFailure
+import jp.nuits.muse.protocol.JsonType
+import jp.nuits.muse.protocol.Parameter
 import org.json.JSONObject
 
 // Android grants session access to enabled notification listeners. No notification callbacks are needed.
@@ -15,18 +17,28 @@ class MediaAccessService : NotificationListenerService()
 
 internal object MediaControls {
     val descriptions = mapOf(
-        "media.play" to "Play or resume the active Android media player.",
-        "media.pause" to "Pause the active Android media player.",
-        "media.next" to "Skip to the next track in the active player.",
-        "media.previous" to "Skip to the previous track in the active player.",
-        "media.now_playing" to "Get playback state, track title and artist from the active player when available.",
+        "media.play" to "Play or resume music: the phone's over Bluetooth while one is connected, else the active Android media player.",
+        "media.pause" to "Pause the phone's Bluetooth music, or the active Android media player.",
+        "media.next" to "Skip to the next track on the phone over Bluetooth, or in the active player.",
+        "media.previous" to "Skip to the previous track on the phone over Bluetooth, or in the active player.",
+        "media.now_playing" to "Get playback state, title, artist and album, and position when known. source is bluetooth for the phone's music.",
+        "media.queue" to "List the play queue (playlist) of the phone's Bluetooth music, or of the active player: items numbered from 1, the current one marked. available=false when the player does not share one.",
+        "media.play_item" to "Play one item of the play queue by its index from media.queue.",
     )
+
+    /** Parameters of the commands that take any. */
+    val required: Map<String, Map<String, Parameter>> = mapOf(
+        "media.play_item" to mapOf("index" to Parameter(JsonType.INTEGER, "The item's index in media.queue, from 1.")),
+    )
+
+    /** Commands that only make sense with a queue: without a player they report no session rather than ask for access. */
+    val queueCommands = setOf("media.queue", "media.play_item")
 
     fun hasAccess(context: Context): Boolean =
         context.getSystemService(NotificationManager::class.java)
             ?.isNotificationListenerAccessGranted(ComponentName(context, MediaAccessService::class.java)) == true
 
-    fun execute(context: Context, name: String): JSONObject {
+    fun execute(context: Context, name: String, params: JSONObject = JSONObject()): JSONObject {
         val manager = context.getSystemService(MediaSessionManager::class.java)
             ?: throw CommandFailure("unavailable", "media service unavailable")
         val controller = try {
@@ -49,6 +61,29 @@ internal object MediaControls {
             return payload.put("state", status)
                 .put("title", metadata?.getString(MediaMetadata.METADATA_KEY_TITLE))
                 .put("artist", metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST))
+        }
+        if (name in queueCommands) {
+            val queue = controller.queue.orEmpty().map { item ->
+                QueueEntry(
+                    title = item.description.title?.toString().orEmpty(),
+                    artist = item.description.subtitle?.toString()?.takeIf { it.isNotBlank() },
+                    queueId = item.queueId,
+                )
+            }
+            if (name == "media.queue") {
+                val current = BluetoothMusicModel.currentIndex(
+                    queue, state?.activeQueueItemId, controller.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE),
+                    controller.metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST),
+                )
+                return BluetoothMusicModel.queueJson(queue, current, controller.queueTitle?.toString())
+                    .put("package", controller.packageName)
+            }
+            val (index, entry) = BluetoothMusicModel.pickEntry(queue, params)
+            if (state != null && state.actions and PlaybackState.ACTION_SKIP_TO_QUEUE_ITEM == 0L) {
+                throw CommandFailure("unsupported", "player does not support $name")
+            }
+            controller.transportControls.skipToQueueItem(entry.queueId ?: throw CommandFailure("unsupported", "player does not support $name"))
+            return payload.put("index", index).put("title", entry.title).put("result", "sent")
         }
         if (state == null) throw CommandFailure("unavailable", "playback state unavailable")
         if ((name == "media.play" && state.state == PlaybackState.STATE_PLAYING) ||

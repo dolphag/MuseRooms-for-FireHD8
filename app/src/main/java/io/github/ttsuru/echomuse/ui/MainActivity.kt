@@ -85,6 +85,8 @@ import io.github.ttsuru.echomuse.service.RoomControls
 import io.github.ttsuru.echomuse.service.SpaceControls
 import io.github.ttsuru.echomuse.service.Widget
 import io.github.ttsuru.echomuse.service.WidgetControls
+import io.github.ttsuru.echomuse.service.BluetoothMusic
+import io.github.ttsuru.echomuse.service.BluetoothMusicModel
 import io.github.ttsuru.echomuse.service.RoomCue
 import io.github.ttsuru.echomuse.service.SceneKind
 import io.github.ttsuru.echomuse.service.ErrorSeverity
@@ -815,6 +817,7 @@ class MainActivity : Activity() {
     private lateinit var wakeSwitch: android.widget.Switch
     private lateinit var chatButton: TextView
     private lateinit var phoneButton: TextView
+    private lateinit var phoneRequiredSwitch: android.widget.Switch
     private lateinit var chatLabel: TextView
     private var chatDialog: AlertDialog? = null
     private lateinit var modeButtons: List<TextView>
@@ -858,6 +861,8 @@ class MainActivity : Activity() {
         /** How long a side the owner tapped stays in view untouched. */
         private const val SIDE_LOOK_MS = 60_000L
         private const val MEMO_NAME = "memo"
+        /** The now-playing card's name in the stack; widget names Muse gives cannot hold "#". */
+        private const val NOW_PLAYING_NAME = "#now_playing"
         private val MEMO_PAGE = """<!doctype html><meta charset="utf-8">
 <style>
 html,body{margin:0;width:100%;height:100%;overflow:hidden}
@@ -940,6 +945,8 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         uiScope.launch { WidgetControls.widgets.collect { updateWidget() } }
         uiScope.launch { MuseBusy.at.collect { updateMuseMark(EchoMuseRuntime.state.value, markShown) } }
         uiScope.launch { WidgetControls.shown.collect { updateWidget() } }
+        uiScope.launch { BluetoothMusic.state.collect { bindNowPlaying(); updateWidget() } }
+        uiScope.launch { BluetoothMusic.art.collect { bindNowPlaying() } }
         uiScope.launch {
             SpaceControls.open.collect { req ->
                 lastInteractionMs = SystemClock.elapsedRealtime()
@@ -969,6 +976,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
                 driftChrome()
                 updateChromeInk()
                 updateWidget()
+                if (widgetShown?.name == NOW_PLAYING_NAME) bindNowPlaying()
                 updateCallWidget(callEngaged && EchoMuseRuntime.state.value.let { it.effectiveStage == ScreenStage.CALL && !it.videoCallEnabled })
                 if (System.currentTimeMillis() / 1000 % 30 == 0L) RoomControls.refreshTime()
                 if (callEngaged) refreshGlass()
@@ -1580,11 +1588,13 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
                 return true
             }
         })
-        // Over the page: widgets have no buttons, so the card takes the touches for the stack.
+        // Over the page: widget pages have no buttons, so the card takes the touches for the stack.
         widgetCard.addView(View(context).apply {
             elevation = 1f
             setOnTouchListener { _, ev -> flips.onTouchEvent(ev) }
         }, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        // Above that, the now-playing card: its buttons take their taps, and the rest falls through to the stack.
+        widgetCard.addView(buildNowPlayingCard(geo.widgetBox(full = false)), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         stackDots = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -1648,8 +1658,9 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         val base = when {
             !home -> null
             centreLook || talkLook -> null
-            sideLook != null -> WidgetControls.forSide(sideLook == true, nowMs, now) ?: memoWidget().takeIf { sideLook == false }
-            else -> WidgetControls.current(nowMs, now) ?: memoWidget()
+            sideLook == true -> WidgetControls.forSide(true, nowMs, now)
+            sideLook == false -> leftWidget(nowMs, now)
+            else -> askedWidget(nowMs, now) ?: nowPlayingWidget() ?: WidgetControls.current(nowMs, now) ?: memoWidget()
         }
         if (stackPick != null && SystemClock.elapsedRealtime() - lastInteractionMs > SIDE_LOOK_MS) stackPick = null
         val due = base?.let { b -> stackPick?.let { p -> stackFor(b.right).firstOrNull { it.name == p } } ?: b }
@@ -1665,9 +1676,148 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         applyClockVisibility()
     }
 
-    /** One side's stack; on the left the memo card (display.card's note) comes first. */
+    /** One side's stack; on the left the now-playing card and the memo card (display.card's note) come first. */
     private fun stackFor(right: Boolean): List<Widget> =
-        if (right) WidgetControls.stack(true) else listOfNotNull(memoWidget()) + WidgetControls.stack(false)
+        if (right) WidgetControls.stack(true) else listOfNotNull(nowPlayingWidget(), memoWidget()) + WidgetControls.stack(false)
+
+    /** The widget Muse asked for with widget.show, while it is due. */
+    private fun askedWidget(nowMs: Long, now: java.time.LocalTime): Widget? =
+        WidgetControls.current(nowMs, now)?.takeIf { w -> WidgetControls.shown.value?.name == w.name }
+
+    /** The left side's widget: one Muse asked for there, the phone's music, the side's widget, or the memo. */
+    private fun leftWidget(nowMs: Long, now: java.time.LocalTime): Widget? =
+        askedWidget(nowMs, now)?.takeIf { !it.right } ?: nowPlayingWidget()
+            ?: WidgetControls.forSide(false, nowMs, now) ?: memoWidget()
+
+    private var nowPlayingEntry: Widget? = null
+
+    /** The phone's Bluetooth music as an entry of the left stack, while it plays and for a while after. */
+    private fun nowPlayingWidget(): Widget? {
+        if (!BluetoothMusicModel.cardVisible(BluetoothMusic.state.value, SystemClock.elapsedRealtime())) return null
+        // The card is drawn natively and kept up to date by bindNowPlaying, so its stamp never changes.
+        return nowPlayingEntry ?: Widget(NOW_PLAYING_NAME, File(cacheDir, "now-playing"), html = false,
+            from = null, to = null, stamp = 0L).also { nowPlayingEntry = it }
+    }
+
+    private lateinit var nowPlayingCard: FrameLayout
+    private lateinit var npArt: ImageView
+    private lateinit var npArtNote: TextView
+    private lateinit var npTitle: TextView
+    private lateinit var npArtist: TextView
+    private lateinit var npDetail: TextView
+    private lateinit var npTrack: View
+    private lateinit var npProgress: View
+    private lateinit var npPlay: ImageView
+
+    /**
+     * The now-playing card, laid out in [box] (design units): cover art (or a plain note) with the
+     * title, artist and time beside it, a thin progress line, and previous, play/pause and next.
+     */
+    private fun buildNowPlayingCard(box: io.github.ttsuru.echomuse.screen.Box): FrameLayout = FrameLayout(this).apply {
+        visibility = View.GONE
+        elevation = 2f
+        // The memo card's translucent fill (rgba(20,28,48,.5)).
+        setBackgroundColor(0x80141C30.toInt())
+        nowPlayingCard = this
+        fun at(v: View, x: Int, y: Int, w: Int, h: Int) =
+            addView(v, FrameLayout.LayoutParams(w, h).apply { leftMargin = x; topMargin = y })
+        val pad = 24
+        val buttonH = 64
+        val buttonsY = box.h - 18 - buttonH
+        val barY = buttonsY - 14
+        val art = (barY - 14 - pad).coerceAtMost(box.w * 2 / 5).coerceAtLeast(40)
+        npArtNote = label("\u266A", art * 2 / 5).apply {
+            background = roundedBg(0x33FFFFFF, 14f)
+            setTextColor(0xCCFFFFFF.toInt())
+        }
+        at(npArtNote, pad, pad, art, art)
+        npArt = ImageView(context).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            clipToOutline = true
+            outlineProvider = roundedOutline(14f)
+            visibility = View.GONE
+        }
+        at(npArt, pad, pad, art, art)
+        val textX = pad + art + 18
+        val textW = box.w - textX - pad
+        npTitle = label("", 26, true).apply {
+            gravity = Gravity.START or Gravity.TOP
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+            setLineSpacing(0f, 1.1f)
+        }
+        at(npTitle, textX, pad + 2, textW, 64)
+        npArtist = label("", 20).apply {
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            setTextColor(0xE6FFFFFF.toInt())
+        }
+        at(npArtist, textX, pad + 72, textW, 28)
+        npDetail = label("", 16).apply {
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            setTextColor(0xB3FFFFFF.toInt())
+        }
+        at(npDetail, textX, pad + 104, textW, 24)
+        npTrack = View(context).apply { background = roundedBg(0x40FFFFFF, 2f) }
+        at(npTrack, pad, barY, box.w - 2 * pad, 4)
+        npProgress = View(context).apply { background = roundedBg(Color.WHITE, 2f); pivotX = 0f }
+        at(npProgress, pad, barY, box.w - 2 * pad, 4)
+        fun button(icon: Int, label: Int, size: Int, action: () -> Unit) = ImageView(context).apply {
+            setImageResource(icon)
+            contentDescription = getString(label)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            val inset = size / 5
+            setPadding(inset, inset, inset, inset)
+            setOnClickListener {
+                lastInteractionMs = SystemClock.elapsedRealtime()
+                // Binder calls to the Bluetooth app: off the main thread.
+                uiScope.launch(Dispatchers.IO) { runCatching(action) }
+            }
+        }
+        val small = 56
+        val gap = 28
+        val mid = box.w / 2
+        at(button(R.drawable.ic_np_previous, R.string.np_previous, small) { BluetoothMusic.previous() },
+            mid - buttonH / 2 - gap - small, buttonsY + (buttonH - small) / 2, small, small)
+        npPlay = button(R.drawable.ic_np_play, R.string.np_play, buttonH) { BluetoothMusic.togglePlay() }.apply {
+            background = roundedBg(0x33FFFFFF, buttonH / 2f)
+        }
+        at(npPlay, mid - buttonH / 2, buttonsY, buttonH, buttonH)
+        at(button(R.drawable.ic_np_next, R.string.np_next, small) { BluetoothMusic.next() },
+            mid + buttonH / 2 + gap, buttonsY + (buttonH - small) / 2, small, small)
+    }
+
+    /** Fills the now-playing card from the phone's music; a second's tick moves its time on. */
+    private fun bindNowPlaying() {
+        if (!::nowPlayingCard.isInitialized) return
+        val s = BluetoothMusic.state.value
+        val now = SystemClock.elapsedRealtime()
+        if (npTitle.text.toString() != s.title.orEmpty()) npTitle.text = s.title.orEmpty()
+        val artist = s.artist ?: s.album
+        npArtist.text = artist.orEmpty()
+        npArtist.visibility = if (artist.isNullOrBlank()) View.INVISIBLE else View.VISIBLE
+        npDetail.text = BluetoothMusicModel.cardDetail(s, now)
+        val pos = BluetoothMusicModel.position(s, now)
+        val dur = s.durationMs?.takeIf { it > 0L }
+        val known = pos != null && dur != null
+        npTrack.visibility = if (known) View.VISIBLE else View.INVISIBLE
+        npProgress.visibility = npTrack.visibility
+        if (known) npProgress.scaleX = (pos!!.toFloat() / dur!!).coerceIn(0f, 1f)
+        val playing = s.playback == "playing" || s.playback == "buffering"
+        val icon = if (playing) R.drawable.ic_np_pause else R.drawable.ic_np_play
+        if (npPlay.tag != icon) {
+            npPlay.tag = icon
+            npPlay.setImageResource(icon)
+            npPlay.contentDescription = getString(if (playing) R.string.np_pause else R.string.np_play)
+        }
+        val art = BluetoothMusic.art.value
+        if (npArt.drawable.let { (it as? android.graphics.drawable.BitmapDrawable)?.bitmap } !== art) npArt.setImageBitmap(art)
+        npArt.visibility = if (art != null) View.VISIBLE else View.GONE
+        npArtNote.visibility = if (art != null) View.GONE else View.VISIBLE
+    }
 
     private var memoText = ""
     private var memoCache: Widget? = null
@@ -1844,7 +1994,8 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         }
         sideLook = when {
             sideLook == right -> null // a second tap on the same side brings the view back
-            (WidgetControls.forSide(right, System.currentTimeMillis(), java.time.LocalTime.now()) ?: memoWidget().takeIf { !right }) != null -> right
+            (if (right) WidgetControls.forSide(true, System.currentTimeMillis(), java.time.LocalTime.now())
+            else leftWidget(System.currentTimeMillis(), java.time.LocalTime.now())) != null -> right
             else -> sideLook
         }
         if (sideLook != null) centreLook = false
@@ -1878,7 +2029,17 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
     }
 
     private fun loadWidget(w: Widget) {
-        widgetWeb = bindWidget(widgetCard, widgetImage, widgetWeb, w)
+        val music = w.name == NOW_PLAYING_NAME
+        nowPlayingCard.visibility = if (music) View.VISIBLE else View.GONE
+        if (!music) {
+            widgetWeb = bindWidget(widgetCard, widgetImage, widgetWeb, w)
+            return
+        }
+        // Drawn natively: put away the page or picture the card showed before.
+        widgetWeb?.let { it.loadUrl("about:blank"); it.visibility = View.GONE }
+        widgetImage.tag = null
+        widgetImage.setImageDrawable(null)
+        bindNowPlaying()
     }
 
     /** Shows [w] in [card]: HTML in a WebView made on first use (returned), a picture in [image]. */
@@ -2413,24 +2574,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         }
 
         section(getString(R.string.settings_section_talk))
-        wakeSwitch = android.widget.Switch(context).apply {
-            contentDescription = getString(R.string.cd_wake_listening)
-            // On reads at a glance: Muse blue with a white knob; off is a dim grey track.
-            thumbTintList = android.content.res.ColorStateList(
-                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(Color.WHITE, 0xFFB0B6C0.toInt()))
-            // The stock track is see-through, which sinks any tint; a solid pill of our own instead.
-            fun pill(color: Int) = android.graphics.drawable.GradientDrawable().apply {
-                setColor(color)
-                cornerRadius = 17f
-                setSize(76, 34)
-            }
-            trackDrawable = android.graphics.drawable.StateListDrawable().apply {
-                addState(intArrayOf(android.R.attr.state_checked), pill(MUSE_BLUE))
-                addState(intArrayOf(), pill(0x40FFFFFF))
-            }
-            switchMinWidth = 76
-            setOnClickListener { EchoMuseRuntime.setWakeWordEnabled(isChecked) }
-        }
+        wakeSwitch = museSwitch(getString(R.string.cd_wake_listening)) { EchoMuseRuntime.setWakeWordEnabled(it) }
         row(getString(R.string.settings_row_wake)).addView(wakeSwitch, 90, 60)
         val sensitivity = row(getString(R.string.settings_row_sensitivity))
         sensitivityButtons = mapOf(
@@ -2455,8 +2599,18 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
         }
-        // Talk only while the owner's phone is connected over Bluetooth.
-        phoneButton = row(getString(R.string.settings_row_phone)).option("") { showPhonePicker() }.apply {
+        // Talk only while the device the owner set is connected over Bluetooth.
+        phoneRequiredSwitch = museSwitch(getString(R.string.settings_row_phone_required)) { on ->
+            // Turning it on with no device set asks for one; cancelling leaves it off.
+            if (on && EchoMuseRuntime.phoneAddress() == null) {
+                phoneRequiredSwitch.isChecked = false
+                showPhonePicker(turnOn = true)
+            } else {
+                EchoMuseRuntime.setPhoneRequired(on)
+            }
+        }
+        row(getString(R.string.settings_row_phone_required)).addView(phoneRequiredSwitch, 90, 60)
+        phoneButton = row(getString(R.string.settings_row_phone)).option("") { showPhonePicker(turnOn = false) }.apply {
             maxWidth = 520
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
@@ -2525,16 +2679,39 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             .showChatDialog()
     }
 
-    private fun showPhonePicker() {
+    /** A settings switch: Muse blue with a white knob when on, a dim grey track when off. */
+    private fun museSwitch(description: String, onChange: (Boolean) -> Unit) = android.widget.Switch(this).apply {
+        contentDescription = description
+        // On reads at a glance: Muse blue with a white knob; off is a dim grey track.
+        thumbTintList = android.content.res.ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(Color.WHITE, 0xFFB0B6C0.toInt()))
+        // The stock track is see-through, which sinks any tint; a solid pill of our own instead.
+        fun pill(color: Int) = android.graphics.drawable.GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = 17f
+            setSize(76, 34)
+        }
+        trackDrawable = android.graphics.drawable.StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_checked), pill(MUSE_BLUE))
+            addState(intArrayOf(), pill(0x40FFFFFF))
+        }
+        switchMinWidth = 76
+        setOnClickListener { onChange(isChecked) }
+    }
+
+    /** Picks the device the switch waits for; [turnOn] also turns the switch on once one is picked. */
+    private fun showPhonePicker(turnOn: Boolean) {
         val phones = EchoMuseRuntime.bondedPhones()
         val current = EchoMuseRuntime.phoneAddress()
-        val labels = (listOf(getString(R.string.settings_phone_none)) + phones.map { it.name }).toTypedArray()
-        val checked = phones.indexOfFirst { it.address.equals(current, ignoreCase = true) } + 1
+        val labels = phones.map { it.name }.toTypedArray()
+        val checked = phones.indexOfFirst { it.address.equals(current, ignoreCase = true) }
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle(getString(R.string.dialog_phone_title))
+            .apply { if (phones.isEmpty()) setMessage(getString(R.string.dialog_phone_empty)) }
             .setSingleChoiceItems(labels, checked) { dialog, index ->
                 dialog.dismiss()
-                EchoMuseRuntime.setPhone(phones.getOrNull(index - 1))
+                EchoMuseRuntime.setPhone(phones[index])
+                if (turnOn) EchoMuseRuntime.setPhoneRequired(true)
             }
             // Pair a phone first in the Bluetooth settings; it then shows in this list.
             .setNeutralButton(getString(R.string.dialog_phone_bluetooth_settings)) { _, _ ->
@@ -2911,7 +3088,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         val hasAvatar = st.errorSeverity == ErrorSeverity.NONE && st.avatarAssets.hasAnyMedia
         // Tapping Muse starts a call, so the pill only appears when something needs attention.
         val outage = offlineLong(st)
-        val phoneAway = st.phoneName.isNotEmpty() && !st.phoneConnected
+        val phoneAway = st.phoneRequired && st.phoneName.isNotEmpty() && !st.phoneConnected
         val notice = when {
             st.errorSeverity == ErrorSeverity.AUTH_REQUIRED -> st.errorMessage.ifEmpty { getString(R.string.standby_action_repair) }
             // The device sends a pending call end again on its own; no button for that.
@@ -3098,6 +3275,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             else -> getString(R.string.settings_phone_away, st.phoneName)
         } + "  ▾"
         wakeSwitch.isChecked = st.wakeWordEnabled
+        phoneRequiredSwitch.isChecked = st.phoneRequired
         sensitivityButtons.forEach { (level, button) -> button.selectOption(level == st.wakeSensitivity) }
         modeButtons.forEachIndexed { i, button -> button.selectOption((i == 1) == st.videoCallEnabled) }
         silenceButtons.forEachIndexed { i, button -> button.selectOption(i == st.silenceLength) }

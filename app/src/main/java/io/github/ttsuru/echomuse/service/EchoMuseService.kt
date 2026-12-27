@@ -273,7 +273,7 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a ${Sc
 - Supports `display.card` to pin or clear a short reminder or status note on the ambient clock screen.
 - Supports `sound.play` to play an MP3 file stored on this VM (up to 512 KiB and 30 seconds).
 - Use `audio.set_volume` for media volume and `display.set_brightness` for system brightness. Both take an integer percent (0-100).
-- Use `media.play`, `media.pause`, `media.next`, `media.previous`, and `media.now_playing` for the active Android media player. Use pause for stop requests. These commands cannot launch a player.
+- The Echo Show is also a Bluetooth speaker for the owner's phone. While the phone is connected, `media.play`, `media.pause`, `media.next`, `media.previous` and `media.now_playing` act on the music it plays (source "bluetooth"), and a now-playing card with these buttons shows on the home screen. `media.queue` lists its play queue; `media.play_item` plays one item. Some phones share no queue. Without a phone, the commands act on the active Android media player. Use pause for stop requests. These commands cannot launch a player or pick music on the phone.
 - On permission_required, explain the requested access and ask the user to allow it and return to Echo Muse. On permission_pending, wait for the user. Do not repeat the command or claim success. The device retries once on return and displays the result locally.
 
 ## More features
@@ -350,8 +350,13 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         callPrefs()?.getInt("silence_length", 1)?.let { v -> _state.update { it.copy(silenceLength = v) } }
         if (phoneWatcher == null) {
             phoneWatcher = PhoneWatcher(ctx, ::onPhoneConnection).also { it.start() }
-            applyPhone(callPrefs()?.getString("phone_address", null), callPrefs()?.getString("phone_name", null))
+            val prefs = callPrefs()
+            val address = prefs?.getString("phone_address", null)
+            // Before the switch existed, setting a device turned the gate on.
+            applyPhoneRequired(prefs?.getBoolean("phone_required", address != null) ?: false)
+            applyPhone(address, prefs?.getString("phone_name", null))
         }
+        BluetoothMusic.start(ctx)
         ensureBackgroundLoops()
     }
 
@@ -603,7 +608,18 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
     /** Devices bonded to the Echo Show, for the "talk only while this phone is connected" choice. */
     fun bondedPhones(): List<BondedPhone> = phoneWatcher?.bonded().orEmpty()
 
-    /** Talk only while [phone] is connected over Bluetooth; null talks at any time. */
+    /** The switch: talk only while the set device is connected. */
+    fun setPhoneRequired(on: Boolean) {
+        callPrefs()?.edit()?.putBoolean("phone_required", on)?.apply()
+        applyPhoneRequired(on)
+    }
+
+    private fun applyPhoneRequired(on: Boolean) {
+        synchronized(phoneGate) { phoneGate.enabled = on }
+        _state.update { it.copy(phoneRequired = on) }
+    }
+
+    /** The device the switch waits for; null clears it. */
     fun setPhone(phone: BondedPhone?) {
         callPrefs()?.edit()?.apply {
             if (phone == null) remove("phone_address").remove("phone_name")
@@ -1519,7 +1535,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
             var lastTaken: Boolean? = null
             delay(PHONE_REACH_FIRST_MS)
             while (isActive) {
-                val target = synchronized(phoneGate) { phoneGate.address?.takeIf { !phoneGate.connected } }
+                val target = synchronized(phoneGate) { phoneGate.address?.takeIf { phoneGate.enabled && !phoneGate.connected } }
                 if (target != null) {
                     val taken = phoneWatcher?.connect(target) == true
                     if (taken != lastTaken) Log.i(TAG, "reaching out to the phone: ${if (taken) "asked" else "not possible"}")
@@ -2011,7 +2027,9 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         } + SpaceControls.commands {
             if (store?.matchesPairing(ownerKey) != true) throw CommandFailure("unpaired", "unpaired")
         } + MediaControls.descriptions.map { (name, description) ->
-            Command(name = name, description = description) { params -> invokeGuarded(name, params) }
+            Command(name = name, description = description, required = MediaControls.required[name].orEmpty()) { params ->
+                invokeGuarded(name, params)
+            }
         }
     }
 

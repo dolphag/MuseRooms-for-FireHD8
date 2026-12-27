@@ -32,9 +32,16 @@ internal class DeviceCommandHandler(
                 if (ownerKey == null || store()?.matchesPairing(ownerKey) != true) {
                     throw CommandFailure("unpaired", "unpaired")
                 }
+                // The phone's music over Bluetooth first; it needs no notification access.
+                BluetoothMusic.execute(name, params)?.let { return it }
                 val ctx = appContext() ?: throw CommandFailure("unavailable", "device unavailable")
-                if (!MediaControls.hasAccess(ctx)) throw CommandPermissions.missingAccess()
-                MediaControls.execute(ctx, name)
+                if (!MediaControls.hasAccess(ctx)) {
+                    if (name in MediaControls.queueCommands) {
+                        throw CommandFailure("no_active_media_session", "No phone is connected over Bluetooth and no player is active")
+                    }
+                    throw CommandPermissions.missingAccess()
+                }
+                MediaControls.execute(ctx, name, params)
             }
             "audio.set_volume", "display.set_brightness" -> {
                 val value = (params.opt("percent") as? Number)?.toDouble()

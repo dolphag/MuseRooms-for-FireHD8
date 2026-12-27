@@ -49,7 +49,9 @@
 | 「さようなら」などの終わりの言葉だけを言うと、通話を終える | `service/EndWords.kt` |
 | 送信できなかった通話終了の通知を、あとで再送する（フォーク元のPR #39から） | `service/PendingEndCalls.kt` |
 | 接続の前にペアリング情報を読み込んでおき、通話を早く始める | `service/EchoMuseService.kt` |
-| 選んだスマホがBluetoothで接続している間だけ話せるように設定できる（[phone-gate.md](phone-gate.md)） | `service/PhoneGate.kt` |
+| 設定した端末がBluetoothで接続している間だけ話せるように、スイッチで切り替えられる（[phone-gate.md](phone-gate.md)） | `service/PhoneGate.kt` |
+| 端末からBluetoothで流す音楽を再生中のカードに表示し、Museから操作と再生キューの確認ができる（[bluetooth-music.md](bluetooth-music.md)） | `service/BluetoothMusic.kt`、`service/BluetoothMusicModel.kt`、`service/MediaControls.kt` |
+| Bluetoothのジャケット写真（AVRCPのカバーアート）を有効にするオーバーレイ | `device/bt-coverart-overlay/` |
 | 接続時と切断時の音を`res/raw`から鳴らす。音のファイルはリポジトリに含めていない | `audio/AndroidAudioEngine.kt` |
 
 ## 上のボタンと休む画面
@@ -76,7 +78,7 @@
 | 内容 | 場所 |
 | --- | --- |
 | 設定はMuseのマークから開く。ホーム画面のボタンは削除した | `ui/MainActivity.kt` |
-| 項目をまとめて並べた。自動で休むまでの時間（オフも選べる）、無音で終了するまでの時間、「Hey Muse」で会話を始めるかどうか、話せるスマホを設定できる | `ui/MainActivity.kt`、`res/values*/strings.xml` |
+| 項目をまとめて並べた。自動で休むまでの時間（オフも選べる）、無音で終了するまでの時間、「Hey Muse」で会話を始めるかどうか、設定した端末がつながっているときだけ話すスイッチと端末 | `ui/MainActivity.kt`、`res/values*/strings.xml` |
 
 ## SDKと依存関係
 
@@ -94,7 +96,7 @@
 | 内容 | 場所 |
 | --- | --- |
 | GitHub Actionsでビルド、テスト、lintを実行する。アクションはメジャーバージョンで指定し、コミットはlockfileで固定する。依存関係はDependabotで更新する | `.github/` |
-| テストを追加した。対象は、スマホのゲート、終わりの言葉、再送、ウィジェットのzip、お知らせの予定など | `app/src/test/` |
+| テストを追加した。対象は、端末のゲート、Bluetoothの音楽、終わりの言葉、再送、ウィジェットのzip、お知らせの予定など | `app/src/test/` |
 | READMEは英語、ほかの文書は日本語で`docs/ja/`に置く。作業の決まりはAGENTS.mdに書いた | `README.md`、`docs/ja/`、`AGENTS.md` |
 | フォーク元にあったWebサイトとCloudflareへのデプロイは、フォーク元で別のリポジトリに移ったため、このリポジトリにはない | — |
 

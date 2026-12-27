@@ -1,0 +1,429 @@
+package io.github.ttsuru.echomuse.service
+
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothProfile
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.MediaMetadata
+import android.media.browse.MediaBrowser
+import android.media.session.MediaController
+import android.media.session.MediaSession
+import android.media.session.PlaybackState
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+
+/**
+ * Music the owner's phone plays through the Echo Show over Bluetooth. The Echo Show is an A2DP sink
+ * and AVRCP controller; the Bluetooth app publishes the phone's player as a media browser service.
+ * Echo Muse binds to that service, so it needs no notification access to read or control the music.
+ *
+ * All Android objects are used on the main thread, except transport calls, which are binder calls.
+ */
+// It holds only the application context, which lives as long as the process.
+@SuppressLint("StaticFieldLeak")
+internal object BluetoothMusic {
+    private const val TAG = "EchoMuseBtMusic"
+    private val SERVICE = ComponentName(
+        "com.android.bluetooth", "com.android.bluetooth.avrcpcontroller.BluetoothMediaBrowserService",
+    )
+    /** BluetoothProfile.A2DP_SINK, hidden in the public SDK. */
+    private const val A2DP_SINK = 11
+    /** BluetoothA2dpSink and BluetoothAvrcpController connection changes; both classes are hidden. */
+    private const val ACTION_SINK_STATE = "android.bluetooth.a2dp-sink.profile.action.CONNECTION_STATE_CHANGED"
+    private const val ACTION_AVRCP_STATE = "android.bluetooth.avrcp-controller.profile.action.CONNECTION_STATE_CHANGED"
+    private const val RETRY_MIN_MS = 2_000L
+    private const val RETRY_MAX_MS = 60_000L
+    /** Cover art is decoded down to about this size: the card shows it at well under 200 px. */
+    private const val ART_PX = 400
+
+    private val _state = MutableStateFlow(BluetoothMusicState())
+    val state: StateFlow<BluetoothMusicState> = _state
+    private val _art = MutableStateFlow<Bitmap?>(null)
+    /** The current track's cover art, when the phone sends one. */
+    val art: StateFlow<Bitmap?> = _art
+
+    private val main by lazy { Handler(Looper.getMainLooper()) }
+    private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var context: Context? = null
+    private var browser: MediaBrowser? = null
+    @Volatile private var controller: MediaController? = null
+    @Volatile private var sink: BluetoothProfile? = null
+    private var retryMs = RETRY_MIN_MS
+    private var loggedFailure = false
+    /** The now-playing folder's items, for phones whose session has no queue. */
+    private var browseQueue: List<QueueEntry> = emptyList()
+    private val subscribed = mutableSetOf<String>()
+    /** The art now shown or being loaded: a bitmap from the metadata, or the URI it is read from. */
+    private var artKey: Any? = null
+
+    fun start(ctx: Context) {
+        val app = ctx.applicationContext
+        main.post {
+            if (context != null) return@post
+            context = app
+            registerReceiver(app)
+            ensureSink(app)
+            connect()
+        }
+    }
+
+    // ---- Commands ----
+
+    /**
+     * Runs media command [name] on the phone's music. Returns null when no phone is connected,
+     * so the caller can use the Android media player instead.
+     */
+    fun execute(name: String, params: JSONObject): JSONObject? {
+        val s = _state.value
+        val c = controller
+        if (!s.active || c == null) return null
+        val now = SystemClock.elapsedRealtime()
+        when (name) {
+            "media.now_playing" -> return BluetoothMusicModel.nowPlayingJson(s, now)
+            "media.queue" -> return BluetoothMusicModel.queueJson(s.queue, current(s), s.queueTitle)
+                .put("source", "bluetooth").put("device", s.device)
+        }
+        val payload = JSONObject().put("source", "bluetooth").put("device", s.device)
+        val controls = c.transportControls
+        when (name) {
+            "media.play" -> {
+                if (s.playback == "playing") return payload.put("result", "already in requested state")
+                controls.play()
+            }
+            "media.pause" -> {
+                if (s.playback == "paused") return payload.put("result", "already in requested state")
+                controls.pause()
+            }
+            "media.next" -> controls.skipToNext()
+            "media.previous" -> controls.skipToPrevious()
+            "media.play_item" -> {
+                val (index, entry) = BluetoothMusicModel.pickEntry(s.queue, params)
+                when {
+                    entry.queueId != null -> controls.skipToQueueItem(entry.queueId)
+                    entry.mediaId != null -> controls.playFromMediaId(entry.mediaId, null)
+                    else -> throw jp.nuits.muse.protocol.CommandFailure("unsupported", "the phone cannot play this item")
+                }
+                payload.put("index", index).put("title", entry.title)
+            }
+            else -> return null
+        }
+        return payload.put("result", "sent")
+    }
+
+    /** The card's play/pause button. */
+    fun togglePlay() {
+        val c = controller ?: return
+        if (_state.value.playback == "playing") c.transportControls.pause() else c.transportControls.play()
+    }
+
+    fun next() { controller?.transportControls?.skipToNext() }
+    fun previous() { controller?.transportControls?.skipToPrevious() }
+
+    private fun current(s: BluetoothMusicState) =
+        BluetoothMusicModel.currentIndex(s.queue, s.activeQueueId, s.title, s.artist)
+
+    // ---- The browser service and its session ----
+
+    private val connection = object : MediaBrowser.ConnectionCallback() {
+        override fun onConnected() {
+            val b = browser ?: return
+            val ctx = context ?: return
+            val c = try {
+                MediaController(ctx, b.sessionToken)
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "no session from the Bluetooth media service: ${e.javaClass.simpleName}")
+                drop(); retryLater(); return
+            }
+            controller = c
+            c.registerCallback(sessionCallback, main)
+            retryMs = RETRY_MIN_MS
+            loggedFailure = false
+            Log.i(TAG, "connected to the Bluetooth media service")
+            publish()
+            browse()
+        }
+
+        override fun onConnectionSuspended() {
+            Log.i(TAG, "the Bluetooth media service went away")
+            drop(); retryLater()
+        }
+
+        override fun onConnectionFailed() {
+            if (!loggedFailure) Log.w(TAG, "cannot connect to the Bluetooth media service; retrying")
+            loggedFailure = true
+            drop(); retryLater()
+        }
+    }
+
+    private val sessionCallback = object : MediaController.Callback() {
+        override fun onPlaybackStateChanged(state: PlaybackState?) = publish()
+        override fun onMetadataChanged(metadata: MediaMetadata?) = publish()
+        override fun onQueueChanged(queue: MutableList<MediaSession.QueueItem>?) = publish()
+        override fun onQueueTitleChanged(title: CharSequence?) = publish()
+        override fun onSessionDestroyed() {
+            Log.i(TAG, "the Bluetooth media session ended")
+            drop(); retryLater()
+        }
+    }
+
+    private val retry = Runnable { connect() }
+
+    private fun connect() {
+        val ctx = context ?: return
+        if (browser != null) return
+        val b = MediaBrowser(ctx, SERVICE, connection, null)
+        browser = b
+        try {
+            b.connect()
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "cannot bind the Bluetooth media service: ${e.javaClass.simpleName}")
+            drop(); retryLater()
+        }
+    }
+
+    private fun retryLater() {
+        main.removeCallbacks(retry)
+        main.postDelayed(retry, retryMs)
+        retryMs = (retryMs * 2).coerceAtMost(RETRY_MAX_MS)
+    }
+
+    /** Bluetooth or a phone just came up: try now rather than at the next backoff step. */
+    private fun reconnectNow() {
+        retryMs = RETRY_MIN_MS
+        if (browser == null) {
+            main.removeCallbacks(retry)
+            connect()
+        } else if (controller != null) {
+            browse(fresh = true)
+        }
+    }
+
+    private fun drop() {
+        controller?.unregisterCallback(sessionCallback)
+        controller = null
+        browser?.let { b -> runCatching { b.disconnect() } }
+        browser = null
+        subscribed.clear()
+        browseQueue = emptyList()
+        publish()
+    }
+
+    /**
+     * Reads the phone's now-playing folder from the browse tree. The root lists one folder per
+     * connected phone (or the players and the now-playing folder directly); only those and the
+     * now-playing folders under them are opened, so the phone's library is not walked.
+     */
+    private fun browse(fresh: Boolean = false) {
+        if (fresh) {
+            browser?.let { b -> for (id in subscribed) runCatching { b.unsubscribe(id) } }
+            subscribed.clear()
+            browseQueue = emptyList()
+        }
+        val b = browser?.takeIf { it.isConnected } ?: return
+        subscribe(b, b.root, Folder.ROOT)
+    }
+
+    private enum class Folder { ROOT, PHONE, NOW_PLAYING }
+
+    private fun subscribe(b: MediaBrowser, id: String, kind: Folder) {
+        if (!subscribed.add(id)) return
+        try {
+            b.subscribe(id, object : MediaBrowser.SubscriptionCallback() {
+                override fun onChildrenLoaded(parentId: String, children: MutableList<MediaBrowser.MediaItem>) {
+                    if (browser !== b) return
+                    if (kind == Folder.NOW_PLAYING) {
+                        browseQueue = children.filter { it.isPlayable }.map { item ->
+                            QueueEntry(
+                                title = item.description.title?.toString().orEmpty(),
+                                artist = item.description.subtitle?.toString()?.takeIf { it.isNotBlank() },
+                                mediaId = item.mediaId,
+                            )
+                        }
+                        publish()
+                        return
+                    }
+                    for (child in children) {
+                        if (!child.isBrowsable) continue
+                        val childId = child.mediaId ?: continue
+                        when {
+                            BluetoothMusicModel.isNowPlayingFolder(childId, child.description.title?.toString()) ->
+                                subscribe(b, childId, Folder.NOW_PLAYING)
+                            // Under the root: one folder per phone. Below that, only now playing is opened.
+                            kind == Folder.ROOT -> subscribe(b, childId, Folder.PHONE)
+                        }
+                    }
+                }
+            })
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "cannot browse a Bluetooth folder: ${e.javaClass.simpleName}")
+        }
+    }
+
+    // ---- State ----
+
+    private fun publish() {
+        val c = controller
+        val md = c?.metadata
+        val ps = c?.playbackState
+        val sessionQueue = c?.queue.orEmpty().map { item ->
+            QueueEntry(
+                title = item.description.title?.toString().orEmpty(),
+                artist = item.description.subtitle?.toString()?.takeIf { it.isNotBlank() },
+                queueId = item.queueId,
+            )
+        }
+        val playback = BluetoothMusicModel.playbackName(ps?.state)
+        val phone = phoneDevice(playback)
+        fun text(vararg keys: String) = keys.firstNotNullOfOrNull { k -> md?.getString(k)?.takeIf { it.isNotBlank() } }
+        val next = BluetoothMusicState(
+            session = c != null,
+            phoneConnected = phone.first,
+            device = phone.second,
+            playback = playback,
+            title = text(MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
+                ?: md?.description?.title?.toString()?.takeIf { it.isNotBlank() },
+            artist = text(MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_ALBUM_ARTIST, MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE),
+            album = text(MediaMetadata.METADATA_KEY_ALBUM),
+            durationMs = md?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.takeIf { it > 0L },
+            positionMs = ps?.let { p -> p.position.takeIf { it >= 0L && p.state != PlaybackState.STATE_NONE } },
+            positionAt = ps?.lastPositionUpdateTime ?: 0L,
+            speed = ps?.playbackSpeed?.takeIf { it > 0f } ?: 1f,
+            hasArt = _art.value != null,
+            queue = sessionQueue.ifEmpty { if (c != null) browseQueue else emptyList() },
+            queueTitle = c?.queueTitle?.toString(),
+            activeQueueId = ps?.activeQueueItemId?.takeIf { it != MediaSession.QueueItem.UNKNOWN_ID.toLong() },
+        )
+        _state.update { BluetoothMusicModel.advance(it, next, SystemClock.elapsedRealtime()) }
+        loadArt(if (next.active) md else null)
+    }
+
+    /**
+     * Whether a phone is connected as an audio source, and its name. Without the A2DP sink profile
+     * (not ready yet), a session that is playing or paused counts as connected.
+     */
+    @SuppressLint("MissingPermission")
+    private fun phoneDevice(playback: String): Pair<Boolean, String?> {
+        val proxy = sink ?: return (playback == "playing" || playback == "paused" || playback == "buffering") to null
+        return try {
+            val device = proxy.connectedDevices.firstOrNull() ?: return false to null
+            true to (device.name?.takeIf { it.isNotBlank() } ?: device.address)
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "cannot read the A2DP sink connections: ${e.javaClass.simpleName}")
+            (playback == "playing" || playback == "paused") to null
+        }
+    }
+
+    private fun ensureSink(ctx: Context) {
+        if (sink != null) return
+        val adapter = BluetoothAdapter.getDefaultAdapter() ?: return
+        runCatching {
+            adapter.getProfileProxy(ctx, object : BluetoothProfile.ServiceListener {
+                override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
+                    main.post { sink = proxy; publish() }
+                }
+                override fun onServiceDisconnected(profile: Int) {
+                    main.post { sink = null; publish() }
+                }
+            }, A2DP_SINK)
+        }.onFailure { Log.w(TAG, "no A2DP sink profile: ${it.javaClass.simpleName}") }
+    }
+
+    private val receiver = object : BroadcastReceiver() {
+        override fun onReceive(ctx: Context, intent: Intent) {
+            when (intent.action) {
+                ACTION_SINK_STATE, ACTION_AVRCP_STATE -> {
+                    val connected = intent.getIntExtra(BluetoothProfile.EXTRA_STATE, -1) == BluetoothProfile.STATE_CONNECTED
+                    // A phone that left takes its folders with it; one that came brings new ones.
+                    if (connected) reconnectNow() else browse(fresh = true)
+                    publish()
+                }
+                BluetoothAdapter.ACTION_STATE_CHANGED ->
+                    if (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1) == BluetoothAdapter.STATE_ON) {
+                        ensureSink(ctx.applicationContext)
+                        reconnectNow()
+                    }
+            }
+        }
+    }
+
+    private fun registerReceiver(ctx: Context) {
+        val filter = IntentFilter().apply {
+            addAction(ACTION_SINK_STATE)
+            addAction(ACTION_AVRCP_STATE)
+            addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
+        }
+        // Sent by the Bluetooth app, so the receiver has to be exported.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ctx.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
+        } else {
+            ctx.registerReceiver(receiver, filter)
+        }
+    }
+
+    // ---- Cover art ----
+
+    /** Cover art from the metadata: a bitmap, else a URI read off the main thread. */
+    private fun loadArt(md: MediaMetadata?) {
+        val bitmap = md?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+            ?: md?.getBitmap(MediaMetadata.METADATA_KEY_ART)
+            ?: md?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+            ?: md?.description?.iconBitmap
+        if (bitmap != null) {
+            if (artKey !== bitmap) { artKey = bitmap; setArt(bitmap) }
+            return
+        }
+        val uri = listOf(
+            MediaMetadata.METADATA_KEY_ALBUM_ART_URI, MediaMetadata.METADATA_KEY_ART_URI, MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI,
+        ).firstNotNullOfOrNull { k -> md?.getString(k)?.takeIf { it.isNotBlank() } }
+            ?: md?.description?.iconUri?.toString()?.takeIf { it.isNotBlank() }
+        if (uri == null) {
+            if (artKey != null) { artKey = null; setArt(null) }
+            return
+        }
+        if (uri == artKey) return
+        artKey = uri
+        setArt(null)
+        val ctx = context ?: return
+        io.launch {
+            val decoded = decode(ctx, uri)
+            main.post { if (artKey == uri) setArt(decoded) }
+        }
+    }
+
+    private fun setArt(bitmap: Bitmap?) {
+        _art.value = bitmap
+        _state.update { it.copy(hasArt = bitmap != null) }
+    }
+
+    private fun decode(ctx: Context, uri: String): Bitmap? = try {
+        val u = Uri.parse(uri)
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        ctx.contentResolver.openInputStream(u)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= ART_PX && bounds.outHeight / (sample * 2) >= ART_PX) sample *= 2
+        ctx.contentResolver.openInputStream(u)?.use {
+            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
+        }
+    } catch (e: Exception) {
+        Log.w(TAG, "cannot read the cover art: ${e.javaClass.simpleName}")
+        null
+    }
+}

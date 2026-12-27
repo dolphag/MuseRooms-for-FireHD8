@@ -21,7 +21,11 @@ so everything is under Unreleased. For every difference from
   hang-up button.
 - End words: saying only a goodbye ends the call.
 - The top button rests the screen; a long press mutes the mic. The screen also rests after idle time.
-- Talk only while a chosen phone is connected over Bluetooth (optional).
+- Talk only while the device you set (a phone or tablet) is connected over Bluetooth, turned on and
+  off with a switch in Settings.
+- Bluetooth music: music from a phone shows on a now-playing card with play/pause and skip buttons,
+  and Muse can read the track and play queue (`media.queue`, `media.play_item`) and control playback.
+- An overlay that turns on AVRCP cover art in the Bluetooth stack (`device/bt-coverart-overlay/`).
 - Settings grouped on one screen, opened from the Muse mark.
 - GitHub Actions CI, a lockfile for the actions, and Dependabot.
 - The screen layout and the sizes Muse is told to make (scenes, clips, widgets) come from the
