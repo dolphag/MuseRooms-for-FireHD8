@@ -110,7 +110,7 @@
     <string name="settings_phone_away">%1$s（つながっていません）</string>
     <string name="dialog_phone_title">このスマホが Bluetooth でつながっている間だけ話せます</string>
     <string name="dialog_phone_bluetooth_settings">Bluetooth の設定</string>
-    <string name="standby_phone_away">スマホがつながっていないので話せません</string>
+    <string name="standby_phone_away">スマートフォンにつながっていません</string>
     <string name="settings_row_call_mode">通話モード</string>
     <string name="settings_mode_voice">音声</string>
     <string name="settings_mode_video">映像</string>

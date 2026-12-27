@@ -111,7 +111,7 @@
     <string name="settings_phone_away">%1$s (not connected)</string>
     <string name="dialog_phone_title">Talk only while this phone is connected over Bluetooth</string>
     <string name="dialog_phone_bluetooth_settings">Bluetooth settings</string>
-    <string name="standby_phone_away">Phone not connected, so talk is off</string>
+    <string name="standby_phone_away">Not connected to your phone</string>
     <string name="settings_row_call_mode">Call mode</string>
     <string name="settings_mode_voice">Voice</string>
     <string name="settings_mode_video">Video</string>
