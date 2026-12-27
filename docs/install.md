@@ -48,15 +48,19 @@ When you finish, the standby screen appears. Say "Hey Muse" or tap the screen to
 
 ## Update
 
-When the release APK is installed and the app is the device owner (kiosk), the app updates itself. It checks GitHub Releases for a new version 3 minutes after it starts and then every 6 hours. When there is a new version, it downloads the APK, installs it and starts again. It never installs during a conversation; it waits for the conversation to end.
+The app checks GitHub Releases for a new version 3 minutes after it starts and then every 6 hours. When there is one, the standby screen shows "New version vX.Y.Z" at the bottom. Tap it to open the settings.
+
+In the settings, "Update" under "Connection" shows the current version and its date, or the new version and its date. "Check" checks now, and "Update" installs the new version. The app starts again when it is done. It never installs during a conversation; it waits for the conversation to end. You can also ask Muse "is there an update?" or "update the app" (`echomuse.update`).
+
+When "Automatic updates" is "Daily", the app installs a new version by itself at the set time (3:00 at first). It is "Daily" at first. Set it to "Off" to get only the notice.
+
+The app can update itself only when the release APK is installed and the app is the device owner (kiosk). In an app you built yourself, or one that is not the device owner, "Update" and "Automatic updates" cannot be pressed.
 
 The app installs the APK only when all of these hold. If any one fails, it does not install it.
 
 - The APK's SHA-256 matches the release's `SHA256SUMS`.
 - The APK is this app, and its version is newer.
 - The APK is signed with the same certificate as the installed app.
-
-You can turn automatic updates off with "Automatic updates" under "Connection" in the settings. Debug builds, and an app that is not the device owner, do not update by themselves.
 
 To update by hand, install the APK of the new version over the old one with the same command. Pairing, settings, room videos and widgets stay as they are.
 

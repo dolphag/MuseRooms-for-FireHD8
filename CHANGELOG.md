@@ -8,10 +8,11 @@ All notable changes to this fork are recorded here. The format follows
 
 ## [Unreleased]
 
-- The app updates itself from GitHub Releases: it checks 3 minutes after start and every 6 hours,
-  and installs a newer release only when its SHA-256 matches SHA256SUMS and it is signed with the
-  same certificate. It waits for a call to end. Needs the release APK as the device owner; it can be
-  turned off in settings (Automatic updates).
+- Updates from GitHub Releases: the app checks 3 minutes after start and every 6 hours, shows a newer
+  version on the standby screen, and installs it from the settings (Check, Update), by asking Muse
+  (`echomuse.update`), or by itself daily at a set time (3:00 by default; can be off). It installs
+  only when the SHA-256 matches SHA256SUMS and the APK is signed with the same certificate, and waits
+  for a call to end. Only the release APK as the device owner can update itself.
 
 ## [0.1.2] - 2026-12-28
 

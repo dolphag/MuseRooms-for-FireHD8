@@ -55,7 +55,7 @@ adb shell am broadcast -n jp.nuits.echomuse/io.github.ttsuru.echomuse.service.Ad
 | `ACTION_START_CALL`, `ACTION_HANGUP`, `ACTION_TOGGLE_WAKEWORD` | Start or end a conversation. Turn listening for "Hey Muse" on or off |
 | `ACTION_KIOSK_ON`, `ACTION_KIOSK_OFF`, `ACTION_KIOSK_REMOVE_OWNER` | The kiosk ([kiosk.md](kiosk.md)) |
 | `ACTION_RESET_PIN` | Clears the settings passcode |
-| `ACTION_CHECK_UPDATE` | Checks for a new version now and installs it if there is one (release builds only) |
+| `ACTION_CHECK_UPDATE` | Checks for a new version now. With `--ez install true`, also installs it if there is one (installing works in release builds only) |
 | `ACTION_PREVIEW_UI --es mode <name>` | Puts the screen into a sample state. `standby`, `clock` (fixed time), `conversation`, `now_playing`, `speaking`, `thinking`, `warning`, `setup1` to `setup4` and more. `reset` goes back |
 | `ACTION_PREVIEW_LOCALE --es locale en-US` | Debug builds only. Sets the app's display language apart from the device and restarts the app. An empty value goes back to the device's language |
 | `ACTION_MIC_TAP`, `ACTION_WAKE_TEST` | Debug builds only. Writes out the last 8 seconds of sound the wake word detector heard. Has the detector read a WAV file and returns the score |

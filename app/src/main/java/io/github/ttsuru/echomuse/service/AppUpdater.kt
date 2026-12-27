@@ -30,30 +30,51 @@ import java.security.MessageDigest
 /**
  * Keeps the app up to date from the repository's GitHub Releases, without a computer.
  *
- * Now and then it reads the latest release. When its version is newer, it downloads the APK and
- * SHA256SUMS, and installs the APK only when the checksum matches, the package is this app, the
- * version code is higher and the signing certificate is the one this app is signed with. It
- * installs only while no call runs; as the device owner the app installs without asking. After
- * the install, [BootReceiver] starts the new version (MY_PACKAGE_REPLACED).
+ * Now and then it reads the latest release; a newer one shows on the standby screen ([available]).
+ * It installs when the owner taps Update in the settings, or by itself at the hour the owner set
+ * ([autoOn], [autoHour]). It downloads the APK and SHA256SUMS, and installs the APK only when the checksum
+ * matches, the package is this app, the version code is higher and the signing certificate is the
+ * one this app is signed with. It installs only while no call runs; as the device owner the app
+ * installs without asking. After the install, [BootReceiver] starts the new version
+ * (MY_PACKAGE_REPLACED).
  */
 object AppUpdater {
     private const val TAG = "AppUpdater"
     private const val RELEASES = "https://api.github.com/repos/${BuildConfig.UPDATE_REPOSITORY}/releases/latest"
     private const val FIRST_CHECK_MS = 3 * 60_000L
     private const val CHECK_EVERY_MS = 6 * 60 * 60_000L
+    private const val TICK_MS = 60_000L
+    /** The hour automatic updates install at, until the owner picks another (or off). */
+    const val DEFAULT_HOUR = 3
+    const val OFF = -1
     private const val IDLE_POLL_MS = 30_000L
     private const val MAX_APK = 64L * 1024 * 1024
     private const val MAX_SUMS = 64 * 1024
     private const val FREE_MARGIN = 32L * 1024 * 1024
     private const val TIMEOUT_MS = 30_000
     private const val PREFS = "app_update"
-    private const val KEY_AUTO = "auto"
+    private const val KEY_HOUR = "auto_hour"
+    private const val KEY_ON = "auto_on"
+    private const val KEY_DAY = "auto_day"
     private const val STATUS_ACTION = "jp.nuits.echomuse.UPDATE_STATUS"
 
-    data class Release(val version: String, val apkUrl: String, val apkName: String, val sumsUrl: String)
+    data class Release(val version: String, val apkUrl: String, val apkName: String, val sumsUrl: String, val date: String = "")
 
-    private val _auto = MutableStateFlow(true)
-    val auto: StateFlow<Boolean> = _auto
+    /** A newer version and the day it was released ("2026-12-28", or empty). */
+    data class Found(val version: String, val date: String)
+
+    private val _autoOn = MutableStateFlow(true)
+    /** Whether a newer release installs by itself every day at [autoHour]. */
+    val autoOn: StateFlow<Boolean> = _autoOn
+    private val _autoHour = MutableStateFlow(DEFAULT_HOUR)
+    /** The hour (0-23) a newer release installs by itself while [autoOn]. */
+    val autoHour: StateFlow<Int> = _autoHour
+    private val _available = MutableStateFlow<Found?>(null)
+    /** The newer version found by the last check, shown on the standby screen. */
+    val available: StateFlow<Found?> = _available
+    private val _working = MutableStateFlow(false)
+    /** True while it checks, downloads or installs. */
+    val working: StateFlow<Boolean> = _working
     private var prefs: SharedPreferences? = null
     private var appContext: Context? = null
     private val running = Mutex()
@@ -61,36 +82,81 @@ object AppUpdater {
 
     fun load(ctx: Context) {
         appContext = ctx.applicationContext
-        prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).also { _auto.value = it.getBoolean(KEY_AUTO, true) }
+        prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).also {
+            _autoOn.value = it.getBoolean(KEY_ON, true)
+            _autoHour.value = it.getInt(KEY_HOUR, DEFAULT_HOUR).takeIf { h -> h in 0..23 } ?: DEFAULT_HOUR
+        }
         File(ctx.cacheDir, "update").deleteRecursively()
     }
 
-    fun setAuto(on: Boolean) {
-        _auto.value = on
-        prefs?.edit()?.putBoolean(KEY_AUTO, on)?.apply()
+    fun setAutoOn(on: Boolean) {
+        _autoOn.value = on
+        prefs?.edit()?.putBoolean(KEY_ON, on)?.apply()
     }
 
-    /** Checks a few minutes after start, then every six hours, while automatic updates are on. */
+    fun setAutoHour(hour: Int) {
+        if (hour !in 0..23) return
+        _autoHour.value = hour
+        prefs?.edit()?.putInt(KEY_HOUR, hour)?.apply()
+    }
+
+    /** Whether this app can update itself: a release build that is the device owner. */
+    fun canUpdate(): Boolean = !BuildConfig.DEBUG && appContext?.let { isDeviceOwner(it) } == true
+
+    /**
+     * Checks a few minutes after start and then every six hours; at the hour the owner set, once
+     * a day, installs a newer release.
+     */
     fun start(scope: CoroutineScope, busy: () -> Boolean) {
         if (loop != null) return
         // A debug build is signed with another key: a release could never replace it.
         if (BuildConfig.DEBUG) return
         loop = scope.launch {
             delay(FIRST_CHECK_MS)
+            var lastCheck = 0L
             while (true) {
-                if (_auto.value) runCatching { check(busy) }.onFailure { note("failed: ${it.message}") }
-                delay(CHECK_EVERY_MS)
+                val now = System.currentTimeMillis()
+                if (now - lastCheck >= CHECK_EVERY_MS) {
+                    lastCheck = now
+                    runCatching { check() }.onFailure { note("check failed: ${it.message}") }
+                }
+                val today = java.time.LocalDate.now().toString()
+                if (autoDue(if (_autoOn.value) _autoHour.value else OFF, java.time.LocalTime.now(), prefs?.getString(KEY_DAY, null), today)) {
+                    prefs?.edit()?.putString(KEY_DAY, today)?.apply()
+                    runCatching { update(busy) }.onFailure { note("update failed: ${it.message}") }
+                }
+                delay(TICK_MS)
             }
         }
     }
 
-    /** One check, and an install when a valid newer release is found. Returns what happened. */
-    suspend fun check(busy: () -> Boolean): String = running.withLock {
+    /** True in the set hour, once a day. */
+    fun autoDue(hour: Int, now: java.time.LocalTime, lastDay: String?, today: String): Boolean =
+        hour in 0..23 && now.hour == hour && lastDay != today
+
+    /** Reads the latest release; sets [available] when it is newer. Returns it, or null. */
+    suspend fun check(): Release? {
+        _working.value = true
+        try {
+            val release = parseRelease(get(RELEASES, 256 * 1024).toString(Charsets.UTF_8))
+            val newer = release?.takeIf { isNewer(it.version, BuildConfig.VERSION_NAME) }
+            _available.value = newer?.let { Found(it.version, it.date) }
+            if (newer != null) note("found ${newer.version}")
+            return newer
+        } finally { _working.value = running.isLocked }
+    }
+
+    /** Installs a valid newer release, if there is one. Returns what happened. */
+    suspend fun update(busy: () -> Boolean): String = running.withLock {
+        _working.value = true
+        try { doUpdate(busy) } finally { _working.value = false }
+    }
+
+    private suspend fun doUpdate(busy: () -> Boolean): String {
         val ctx = appContext ?: return "not ready"
         if (!isDeviceOwner(ctx)) return note("skipped: not the device owner, so it cannot install by itself")
-        val release = parseRelease(get(RELEASES, 256 * 1024).toString(Charsets.UTF_8))
-            ?: return note("no release APK found")
-        if (!isNewer(release.version, BuildConfig.VERSION_NAME)) return "up to date (${BuildConfig.VERSION_NAME})"
+        val release = check() ?: return "up to date (${BuildConfig.VERSION_NAME})"
+        _working.value = true
         val sums = get(release.sumsUrl, MAX_SUMS).toString(Charsets.UTF_8)
         val want = checksumFor(sums, release.apkName) ?: return note("${release.version}: no checksum for ${release.apkName}")
         val dir = File(ctx.cacheDir, "update").apply { deleteRecursively(); mkdirs() }
@@ -121,7 +187,7 @@ object AppUpdater {
         (ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager).isDeviceOwnerApp(ctx.packageName)
 
     /** The release's version and assets, or null when it has no APK or no SHA256SUMS. */
-    fun parseRelease(json: String): Release? {
+    fun parseRelease(json: String, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Release? {
         val o = runCatching { JSONObject(json) }.getOrNull() ?: return null
         if (o.optBoolean("draft") || o.optBoolean("prerelease")) return null
         val version = o.optString("tag_name").removePrefix("v")
@@ -140,7 +206,11 @@ object AppUpdater {
             }
         }
         val (apkName, apkUrl) = apk ?: return null
-        return Release(version, apkUrl, apkName, sums ?: return null)
+        // GitHub gives the time in UTC; the day is the device's (a release at 0:30 in Tokyo is that day).
+        val date = runCatching {
+            java.time.Instant.parse(o.optString("published_at")).atZone(zone).toLocalDate().toString()
+        }.getOrDefault("")
+        return Release(version, apkUrl, apkName, sums ?: return null, date)
     }
 
     /** "1.2.3" as numbers; null for anything else. */

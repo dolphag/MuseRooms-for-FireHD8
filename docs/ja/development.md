@@ -53,7 +53,7 @@ adb shell am broadcast -n jp.nuits.echomuse/io.github.ttsuru.echomuse.service.Ad
 | `ACTION_START_CALL`、`ACTION_HANGUP`、`ACTION_TOGGLE_WAKEWORD` | 会話を始める、終える。「Hey Muse」の待ち受けを切り替える |
 | `ACTION_KIOSK_ON`、`ACTION_KIOSK_OFF`、`ACTION_KIOSK_REMOVE_OWNER` | キオスク（[kiosk.md](kiosk.md)） |
 | `ACTION_RESET_PIN` | 設定のパスコードを消す |
-| `ACTION_CHECK_UPDATE` | 新しいバージョンを今すぐ確かめ、あれば入れる（リリースビルドのみ） |
+| `ACTION_CHECK_UPDATE` | 新しいバージョンを今すぐ確かめる。`--ez install true`で、あれば入れる（入れるのはリリースビルドのみ） |
 | `ACTION_PREVIEW_UI --es mode <名前>` | 画面の見た目を見本の状態にする。`standby`、`clock`（時刻を固定）、`conversation`、`now_playing`、`speaking`、`thinking`、`warning`、`setup1`〜`setup4`など。`reset`で戻す |
 | `ACTION_PREVIEW_LOCALE --es locale en-US` | デバッグビルドだけ。アプリの表示言語を端末と別にして、アプリを再起動する。空の値で端末の言語に戻す |
 | `ACTION_MIC_TAP`、`ACTION_WAKE_TEST` | デバッグビルドだけ。ウェイクワードの検出器が聞いた直前8秒の音を書き出す。WAVを検出器に読ませて点数を返す |

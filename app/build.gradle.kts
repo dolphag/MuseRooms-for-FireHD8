@@ -3,6 +3,10 @@ plugins {
 }
 
 val museGadgetSdkVersion = libs.versions.museGadget.get()
+// The day of the commit this build is made from (shown beside the version in the settings).
+val commitDate: String = runCatching {
+    providers.exec { commandLine("git", "log", "-1", "--format=%cs") }.standardOutput.asText.get().trim()
+}.getOrDefault("").takeIf { Regex("\\d{4}-\\d{2}-\\d{2}").matches(it) } ?: ""
 
 android {
     namespace = "io.github.ttsuru.echomuse"
@@ -18,6 +22,7 @@ android {
         buildConfigField("String", "MUSE_GADGET_SDK_VERSION", "\"$museGadgetSdkVersion\"")
         // Where the app looks for new versions (GitHub Releases).
         buildConfigField("String", "UPDATE_REPOSITORY", "\"ttsuru/echo-muse\"")
+        buildConfigField("String", "BUILD_DATE", "\"$commitDate\"")
     }
 
     buildFeatures {

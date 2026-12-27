@@ -67,6 +67,7 @@ import io.github.ttsuru.muse.protocol.CommandFailure
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import io.github.ttsuru.echomuse.service.AppUpdater
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -851,7 +852,13 @@ class MainActivity : Activity() {
     private lateinit var phoneRequiredSwitch: android.widget.Switch
     private lateinit var phoneAutoSwitch: android.widget.Switch
     private lateinit var quickSwitch: android.widget.Switch
-    private lateinit var updateSwitch: android.widget.Switch
+    private lateinit var updateStatus: TextView
+    private lateinit var updateButton: TextView
+    private lateinit var checkButton: TextView
+    private lateinit var autoUpdateButton: TextView
+    private lateinit var autoRepeatButton: TextView
+    private var updateRow: View? = null
+    private var settingsScroll: ScrollView? = null
     private lateinit var chatLabel: TextView
     private var chatDialog: AlertDialog? = null
     private lateinit var modeButtons: List<TextView>
@@ -1028,6 +1035,11 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             }
         }
         uiScope.launch { WidgetControls.widgets.collect { updateWidget(); askWidgetHosts() } }
+        // A newer version found: the standby pill says so, and the settings row follows.
+        uiScope.launch {
+            kotlinx.coroutines.flow.combine(AppUpdater.available, AppUpdater.working, AppUpdater.autoHour, AppUpdater.autoOn) { _, _, _, _ -> }
+                .collect { renderUpdate(); renderState(EchoMuseRuntime.state.value) }
+        }
         // A tap or "Hey Muse" while the device the owner set is away: the edge glows red once.
         uiScope.launch { EchoMuseRuntime.talkRefused.collect { perimeterView.flash(MARK_MUTED) } }
         // A request that came during a call is asked about once the call is over.
@@ -3217,6 +3229,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             addView(body, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
         place(scroll, 0, 88, geo.designW, geo.designH - 88)
+        settingsScroll = scroll
         fun section(title: String) {
             body.addView(label(title, 16, true).apply {
                 gravity = Gravity.START or Gravity.BOTTOM
@@ -3369,24 +3382,17 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             overlay.visibility = View.GONE
             showTokenInputDialog()
         }
-        // Two lines, like the quick actions row: the name, and the version it is on now.
-        updateSwitch = museSwitch(getString(R.string.settings_row_auto_update)) { io.github.ttsuru.echomuse.service.AppUpdater.setAuto(it) }
-        updateSwitch.isChecked = io.github.ttsuru.echomuse.service.AppUpdater.auto.value
-        row(getString(R.string.settings_row_auto_update)).apply {
-            (getChildAt(0) as TextView).apply {
-                text = android.text.SpannableStringBuilder(getString(R.string.settings_row_auto_update)).apply {
-                    append("\n")
-                    val start = length
-                    append(getString(R.string.settings_auto_update_hint, "v" + io.github.ttsuru.echomuse.BuildConfig.VERSION_NAME))
-                    setSpan(android.text.style.AbsoluteSizeSpan(16), start, length, 0)
-                    setSpan(android.text.style.ForegroundColorSpan(0x99FFFFFF.toInt()), start, length, 0)
-                }
-                setLineSpacing(4f, 1f)
-            }
-            layoutParams = (layoutParams as LinearLayout.LayoutParams).apply { height = 88 }
-            (getChildAt(0).layoutParams as LinearLayout.LayoutParams).height = 88
-            addView(updateSwitch, 90, 60)
-        }
+        // The version it is on or a newer one, then Check and Update.
+        val update = row(getString(R.string.settings_row_update))
+        updateRow = update
+        updateStatus = label("", 17).apply { setTextColor(0xFFB4C1DF.toInt()) }
+        update.addView(updateStatus)
+        checkButton = update.option(getString(R.string.settings_action_check)) { onCheckButton() }
+        updateButton = update.option(getString(R.string.settings_action_update)) { onUpdateButton() }
+        // Off or daily, and apart from it the hour a newer version installs by itself.
+        val auto = row(getString(R.string.settings_row_auto_update))
+        autoRepeatButton = auto.option("") { showAutoRepeatPicker() }
+        autoUpdateButton = auto.option("") { showAutoUpdatePicker() }
         row(getString(R.string.settings_action_system_settings)).option(getString(R.string.settings_action_open)) {
             overlay.visibility = View.GONE
             io.github.ttsuru.echomuse.kiosk.Kiosk.openSystemSettings(this@MainActivity)
@@ -3843,6 +3849,97 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 applyChat(state.pairedOwnerKey, keys[index])
             }
             .setNeutralButton(getString(R.string.dialog_chat_new_button)) { _, _ -> showNewChat(state.pairedOwnerKey) }
+            .setNegativeButton(getString(R.string.dialog_cancel), null)
+            .showChatDialog()
+    }
+
+    private fun updateNotice(): String =
+        AppUpdater.available.value?.let { getString(R.string.standby_update_available, it.version) } ?: ""
+
+    /** "v1.0.0 (2026/12/28)" in the screen's language; the version alone without a day. */
+    private fun versionAndDay(version: String, day: String): String {
+        val date = runCatching { java.time.LocalDate.parse(day) }.getOrNull() ?: return "v$version"
+        val text = date.format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)
+            .withLocale(resources.configuration.locales[0]))
+        return getString(R.string.settings_version_day, version, text)
+    }
+
+    private fun renderUpdate() {
+        if (!::updateStatus.isInitialized) return
+        val u = AppUpdater
+        val found = u.available.value
+        updateStatus.text = when {
+            u.working.value -> getString(R.string.settings_update_checking)
+            found != null -> getString(R.string.settings_update_available, versionAndDay(found.version, found.date))
+            else -> getString(R.string.settings_update_latest,
+                versionAndDay(io.github.ttsuru.echomuse.BuildConfig.VERSION_NAME, io.github.ttsuru.echomuse.BuildConfig.BUILD_DATE))
+        }
+        updateStatus.setTextColor(if (found != null) Color.WHITE else 0xFFB4C1DF.toInt())
+        // Check whenever nothing runs; Update only with a newer version and where it can install
+        // (a release build as the device owner).
+        val idle = !u.working.value
+        checkButton.isEnabled = idle
+        checkButton.alpha = if (idle) 1f else 0.45f
+        val usable = idle && found != null && u.canUpdate()
+        updateButton.isEnabled = usable
+        updateButton.alpha = if (usable) 1f else 0.45f
+        val on = u.autoOn.value
+        autoRepeatButton.text = getString(if (on) R.string.settings_auto_update_daily else R.string.settings_auto_update_off) + "  ▾"
+        autoUpdateButton.text = getString(R.string.settings_auto_update_at, u.autoHour.value) + "  ▾"
+        // A build that cannot install by itself (built here, or not the device owner) offers neither;
+        // the hour matters only while it is on.
+        val can = u.canUpdate()
+        autoRepeatButton.isEnabled = can
+        autoRepeatButton.alpha = if (can) 1f else 0.45f
+        autoUpdateButton.isEnabled = can && on
+        autoUpdateButton.alpha = if (can && on) 1f else 0.45f
+    }
+
+    private fun onUpdateButton() {
+        val found = AppUpdater.available.value ?: return
+        if (!AppUpdater.canUpdate()) { showCommandResult(getString(R.string.settings_update_cannot)); return }
+        showCommandResult(getString(R.string.settings_update_started, found.version))
+        EchoMuseRuntime.updateAppAsync()
+    }
+
+    private fun onCheckButton() {
+        val u = AppUpdater
+        uiScope.launch {
+            val r = runCatching { withContext(Dispatchers.IO) { u.check() } }
+            showCommandResult(when {
+                r.isFailure -> getString(R.string.settings_update_failed)
+                r.getOrNull() == null -> getString(R.string.settings_update_none)
+                else -> r.getOrNull()!!.let { getString(R.string.settings_update_available, versionAndDay(it.version, it.date)) }
+            })
+        }
+    }
+
+    /** Off or daily: whether a newer version installs by itself at the set hour. */
+    private fun showAutoRepeatPicker() {
+        val labels = arrayOf(getString(R.string.settings_auto_update_off), getString(R.string.settings_auto_update_daily))
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle(getString(R.string.settings_row_auto_update))
+            .setSingleChoiceItems(labels, if (AppUpdater.autoOn.value) 1 else 0) { dialog, index ->
+                dialog.dismiss()
+                AppUpdater.setAutoOn(index == 1)
+                renderUpdate()
+            }
+            .setNegativeButton(getString(R.string.dialog_cancel), null)
+            .showChatDialog()
+    }
+
+    /** The hour of the day a newer version installs by itself (not during a call). */
+    private fun showAutoUpdatePicker() {
+        val u = AppUpdater
+        val hours = (0..23).toList()
+        val labels = hours.map { getString(R.string.settings_auto_update_at, it) }.toTypedArray()
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle(getString(R.string.dialog_auto_update_title))
+            .setSingleChoiceItems(labels, hours.indexOf(u.autoHour.value).coerceAtLeast(0)) { dialog, index ->
+                dialog.dismiss()
+                u.setAutoHour(hours[index])
+                renderUpdate()
+            }
             .setNegativeButton(getString(R.string.dialog_cancel), null)
             .showChatDialog()
     }
@@ -4318,21 +4415,25 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             room.centred -> getString(R.string.standby_room_hint)
             phoneAway -> getString(R.string.standby_phone_away)
             !hasAvatar -> getString(R.string.standby_action_tap_to_talk)
-            else -> nowPlayingNotice()
+            // The track playing comes first; a newer version waits behind it.
+            else -> nowPlayingNotice().ifEmpty { updateNotice() }
         }
         val musicNotice = notice.isNotEmpty() && notice == nowPlayingNotice()
+        val updateShown = notice.isNotEmpty() && notice == updateNotice()
         musicNoticeShown = musicNotice
-        // Only a real notice keeps the widgets away; the track name, also while it fades out, does not.
-        realNoticeShown = notice.isNotEmpty() && !musicNotice
+        // Only a real notice keeps the widgets away; the track name (also while it fades out) and a
+        // newer version, which may wait for days, do not.
+        realNoticeShown = notice.isNotEmpty() && !musicNotice && !updateShown
         // Going away, the pill keeps its words and colours while it fades: emptied, it would shrink
         // to a white dot first.
         if (notice.isNotEmpty() && talk.text != notice) {
             talk.text = notice
             talk.setPadding(24, 0, 24, 0)
-            val calm = blocked || phoneAway || room.centred || musicNotice
+            val calm = blocked || phoneAway || room.centred || musicNotice || updateShown
             talk.background = roundedBg(if (calm) 0x33000000 else mint, 26f, if (calm) 0x40FFFFFF else 0, if (calm) 1 else 0)
             talk.setTextColor(if (calm) Color.WHITE else ink)
             if (musicNotice) talk.icon(R.drawable.ic_music_note, 24, Color.WHITE)
+            else if (updateShown) talk.icon(R.drawable.ic_update, 24, Color.WHITE)
             else if (!hasAvatar && st.errorSeverity == ErrorSeverity.NONE && !blocked && !phoneAway) talk.icon(R.drawable.ic_mic, 28, ink)
             else talk.setCompoundDrawables(null, null, null, null)
         }
@@ -4341,6 +4442,13 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             when {
                 // The track on the notice line: its card comes up, to play from the screen.
                 musicNotice -> { bringNowPlaying(); updateWidget() }
+                // A newer version: the settings, at the update row (behind the passcode, as always).
+                updateShown -> withOwner {
+                    ownerUnlocked = true
+                    renderSettings(EchoMuseRuntime.state.value)
+                    setSettingsShown(true)
+                    settingsScroll?.post { updateRow?.let { settingsScroll?.smoothScrollTo(0, it.top - 120) } }
+                }
                 st.errorSeverity == ErrorSeverity.AUTH_REQUIRED -> EchoMuseRuntime.openSetupStep(2)
                 outage || st.errorSeverity == ErrorSeverity.NETWORK_WARNING -> EchoMuseRuntime.reconnectNow()
                 // Refused while the device is away; the refusal flashes the edge red.
@@ -4521,7 +4629,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         phoneRequiredSwitch.isChecked = st.phoneRequired
         phoneAutoSwitch.isChecked = st.phoneAutoConnect
         quickSwitch.isChecked = QuickActions.enabled.value
-        updateSwitch.isChecked = io.github.ttsuru.echomuse.service.AppUpdater.auto.value
+        renderUpdate()
         phoneAutoSwitch.alpha = if (st.phoneCanReach) 1f else 0.45f
         sensitivityButtons.forEach { (level, button) -> button.selectOption(level == st.wakeSensitivity) }
         modeButtons.forEachIndexed { i, button -> button.selectOption((i == 1) == st.videoCallEnabled) }

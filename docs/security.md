@@ -16,7 +16,7 @@ This page explains what Echo Muse sends, what it stores, and what it protects. I
 
 - The device talks to Muse directly, with the Muse Gadget SDK protocol. It checks the TLS certificate and refuses connections that go through a compromised certificate authority.
 - The app does not send crash reports or usage data.
-- For automatic updates, the app asks GitHub (`api.github.com` and `github.com`) for a new version every 6 hours. It sends only plain HTTPS requests. You can turn this off in the settings. Before it installs anything, it checks the checksum and the signing certificate ([install.md](install.md#update)).
+- For updates, the app asks GitHub (`api.github.com` and `github.com`) for a new version every 6 hours. It sends only plain HTTPS requests. Before it installs anything, it checks the checksum and the signing certificate ([install.md](install.md#update)).
 
 ## What the app stores
 

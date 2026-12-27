@@ -19,6 +19,15 @@ class AppUpdaterTest {
         assertFalse(AppUpdater.isNewer("0.01.3", "0.1.2"))
     }
 
+    @Test fun autoHourOncePerDay() {
+        val three = java.time.LocalTime.of(3, 20)
+        assertTrue(AppUpdater.autoDue(3, three, null, "2026-12-28"))
+        assertTrue(AppUpdater.autoDue(3, three, "2026-12-27", "2026-12-28"))
+        assertFalse(AppUpdater.autoDue(3, three, "2026-12-28", "2026-12-28"))
+        assertFalse(AppUpdater.autoDue(3, java.time.LocalTime.of(4, 0), null, "2026-12-28"))
+        assertFalse(AppUpdater.autoDue(AppUpdater.OFF, three, null, "2026-12-28"))
+    }
+
     @Test fun checksumLines() {
         val a = "a".repeat(64)
         val b = "b".repeat(64)
@@ -33,9 +42,11 @@ class AppUpdaterTest {
 
     @Test fun releaseAssets() {
         val base = "https://github.com/ttsuru/echo-muse/releases/download/v0.1.3/"
-        val json = """{"tag_name":"v0.1.3","draft":false,"prerelease":false,"assets":[
+        val json = """{"tag_name":"v0.1.3","draft":false,"prerelease":false,"published_at":"2026-12-27T15:37:08Z","assets":[
             ${asset("echo-muse-v0.1.3.apk", base + "echo-muse-v0.1.3.apk")},${asset("SHA256SUMS", base + "SHA256SUMS")}]}"""
-        val r = AppUpdater.parseRelease(json)!!
+        val r = AppUpdater.parseRelease(json, java.time.ZoneId.of("Asia/Tokyo"))!!
+        assertEquals("2026-12-28", r.date)
+        assertEquals("2026-12-27", AppUpdater.parseRelease(json, java.time.ZoneOffset.UTC)!!.date)
         assertEquals("0.1.3", r.version)
         assertEquals("echo-muse-v0.1.3.apk", r.apkName)
         assertEquals(base + "SHA256SUMS", r.sumsUrl)

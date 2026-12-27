@@ -304,6 +304,13 @@ object EchoMuseRuntime {
         }
     }
 
+    private fun updateBusy(): Boolean = isCallActive || _state.value.callPhase != CallPhase.IDLE
+
+    /** Installs a newer release now (Update in the settings); it waits for a call to end. */
+    suspend fun updateApp(): String = AppUpdater.update { updateBusy() }
+
+    fun updateAppAsync() { scope.launch { runCatching { updateApp() } } }
+
     private val isCallActive: Boolean
         get() = activeCallGen != 0L
 
@@ -388,7 +395,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                 NoticeControls.load(ctx)
                 QuickActions.load(ctx)
                 AppUpdater.load(ctx)
-                AppUpdater.start(scope) { isCallActive || _state.value.callPhase != CallPhase.IDLE }
+                AppUpdater.start(scope) { updateBusy() }
                 CallVolume.recover(ctx)
                 CallVolume.syncVoice(ctx)
                 watchNetwork(ctx)
@@ -2268,6 +2275,25 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                 description = "Report muse-gadget-android sdk_version, uptime, JVM memory usage, and Hey Muse wake-word status on Echo Show 5.",
             ) { params -> invokeGuarded("echomuse.health", params) },
             Command(
+                name = "echomuse.update",
+                description = "The Echo Muse app version, whether a newer one is out on GitHub, and the automatic update time. With install=true, updates now: it installs after this call ends, then the app restarts. Install only when the owner asks.",
+                optional = mapOf("install" to Parameter(JsonType.BOOLEAN, "true to update now (the owner asked).")),
+                timeoutMs = 60_000L,
+            ) { params ->
+                val found = AppUpdater.check()
+                val result = JSONObject()
+                    .put("current", io.github.ttsuru.echomuse.BuildConfig.VERSION_NAME).put("current_date", io.github.ttsuru.echomuse.BuildConfig.BUILD_DATE)
+                    .put("available", found?.version ?: JSONObject.NULL).put("available_date", found?.date ?: JSONObject.NULL)
+                    .put("automatic", if (AppUpdater.autoOn.value) "daily at %d:00".format(AppUpdater.autoHour.value) else "off")
+                if (params.optBoolean("install", false)) {
+                    if (found == null) return@Command result.put("installing", false).put("note", "already the latest version")
+                    if (!AppUpdater.canUpdate()) throw CommandFailure("unavailable", "This build cannot update itself (only the release APK installed as the device owner can)")
+                    updateAppAsync()
+                    result.put("installing", true).put("note", "installs when this call ends; the app then restarts")
+                }
+                result
+            },
+            Command(
                 name = "display.card",
                 description = "Pin or clear a short text note on the Echo Show 5 home screen. It shows as a memo card at the front of the left widget stack until cleared. For richer or daily content (news, weather), make a widget and a notice instead (echomuse.guide topics widgets, notices).",
                 required = mapOf(
@@ -2585,11 +2611,13 @@ class AdminCommandReceiver : BroadcastReceiver() {
                 resultCode = 0
             }
             "jp.nuits.echomuse.ACTION_CHECK_UPDATE" -> {
-                // Checks GitHub Releases now and installs a valid newer version (release builds).
+                // Checks GitHub Releases now; --ez install true also installs a valid newer version.
+                val install = intent.getBooleanExtra("install", false)
                 val pending = goAsync()
                 kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
                     try {
-                        pending.resultData = "OK: " + AppUpdater.check { EchoMuseRuntime.state.value.callPhase != CallPhase.IDLE }
+                        pending.resultData = "OK: " + if (install) EchoMuseRuntime.updateApp()
+                            else AppUpdater.check()?.let { "found ${it.version}" } ?: "up to date"
                         pending.resultCode = 0
                     } catch (e: Exception) {
                         pending.resultCode = 1

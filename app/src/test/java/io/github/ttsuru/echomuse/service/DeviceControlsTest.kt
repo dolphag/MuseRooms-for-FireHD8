@@ -60,6 +60,7 @@ class DeviceControlsTest {
                 "sound.play",
                 "echomuse.guide",
                 "echomuse.health",
+                "echomuse.update",
                 "display.card",
                 "audio.set_volume",
                 "display.set_brightness",
