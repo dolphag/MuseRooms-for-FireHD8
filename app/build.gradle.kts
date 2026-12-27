@@ -27,8 +27,24 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // Release signing comes from the environment (the release workflow sets it from secrets):
+    // ECHO_MUSE_KEYSTORE is the keystore's path, ECHO_MUSE_KEY_PASSWORD its password. Without
+    // them the release APK is left unsigned.
+    val releaseKeystore = System.getenv("ECHO_MUSE_KEYSTORE")?.takeIf { it.isNotBlank() }
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("ECHO_MUSE_KEY_PASSWORD")
+                keyAlias = "echo-muse"
+                keyPassword = System.getenv("ECHO_MUSE_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

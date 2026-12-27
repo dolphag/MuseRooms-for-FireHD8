@@ -47,14 +47,18 @@ end event (`user_hangup`, `idle_timeout`, `end_word`, `quick_action`, `remote_st
 - `README.md` is English. Other documents are Japanese and live in `docs/ja/`, with
   `docs/ja/README.md` as the Japanese README. (`docs/muse-protocol-scope.md` is an English document
   from the original repository.)
+- The two READMEs stay short: what it is, screenshots, devices, installing the release APK, and links.
+  Details go to documents for people who use it (`install.md`, `user-guide.md`, `kiosk.md`, the topic
+  pages) and for developers (`development.md`, `sdk.md`, `fork-changes.md`). Recommend the release APK
+  to people who only use it.
 - Write Japanese plainly, for people: short sentences, who does what. Say "バージョン", not "版", and
   "アドバタイズ" for BLE advertising, not "広告". Write 「リポジトリ」, 「フォーク」 and 「フォーク元」 (not repo, fork, 本家),
   use です・ます調, and put no half-width space between Japanese and English words or inline code
   (「BLEで」, 「`GadgetService`が」). Use the technical term a developer expects (接続, 再接続, 応答 …).
 - Keep the documents true to the code. A change that alters behaviour, a setting, a command, a
   script, a default or a version updates every document that describes it in the same commit:
-  `README.md` and `docs/ja/README.md`, `docs/ja/user-guide.md`, `docs/ja/security.md`, the topic page
-  in `docs/ja/`, and `CHANGELOG.md`. Before committing, search the documents for the old wording
+  `README.md` and `docs/ja/README.md`, `docs/ja/user-guide.md`, `docs/ja/install.md`, `docs/ja/kiosk.md`,
+  `docs/ja/development.md`, `docs/ja/security.md`, the topic page in `docs/ja/`, and `CHANGELOG.md`. Before committing, search the documents for the old wording
   (`grep -rn`) and fix every hit, both languages. When you find a document that no longer matches
   the code, fix it even if your change did not cause it.
 
@@ -92,6 +96,11 @@ end event (`user_hangup`, `idle_timeout`, `end_word`, `quick_action`, `remote_st
 ## GitHub Actions and Dependabot
 
 - `.github/workflows/ci.yml` builds, tests and lints on every push to `main` and every pull request.
+- `.github/workflows/release.yml` runs on a `vX.Y.Z` tag: it checks that `versionName` and a
+  `## [X.Y.Z]` section of CHANGELOG.md match the tag, builds the release APK signed with the key in
+  the `RELEASE_KEYSTORE_BASE64` and `RELEASE_KEY_PASSWORD` secrets, and publishes a GitHub Release.
+  To release: raise `versionCode` and `versionName`, move Unreleased into a dated section, commit,
+  then push the tag. The key is never committed.
 - Workflows name actions by major version only (`actions/checkout@v7`). The commit each one runs is
   pinned in `.github/workflows/actions.lock`. After changing any `uses:` line, run
   `gh actions-lock --no-narrow` (extension `github/gh-actions-lock`) and commit the lockfile with it.

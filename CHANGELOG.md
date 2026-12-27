@@ -1,12 +1,16 @@
 # Changelog
 
 All notable changes to this fork are recorded here. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The app has not been released yet,
-so everything is under Unreleased. For every difference from
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releases are on
+[GitHub Releases](https://github.com/ttsuru/echo-muse/releases). For every difference from
 [nuitsjp/echo-muse](https://github.com/nuitsjp/echo-muse), see
 [docs/ja/fork-changes.md](docs/ja/fork-changes.md) (Japanese).
 
 ## [Unreleased]
+
+## [0.1.0] - 2026-12-27
+
+The first release of this fork.
 
 ### Security
 
@@ -29,6 +33,11 @@ so everything is under Unreleased. For every difference from
 
 ### Added
 
+- Documents split for people who use it (`docs/ja/install.md`, recommending the release APK, and
+  `docs/ja/kiosk.md` for a dedicated device) and for developers (`docs/ja/development.md`); the
+  READMEs are short, with screenshots.
+- Releases: a tag builds the signed release APK in GitHub Actions and publishes it with its
+  SHA-256 sum (`.github/workflows/release.yml`).
 - Screenshots in the README (English and Japanese). The UI preview has a sample clock
   (`ACTION_PREVIEW_UI --es mode clock`) and an English sample conversation; debug builds can show
   the app in another language for screenshots (`ACTION_PREVIEW_LOCALE --es locale en-US`).

@@ -1,6 +1,6 @@
 # 使い方
 
-Echo Showを使う人に向けた説明です。インストールとペアリングは[README](README.md)を参照してください。
+Echo Showを使う人に向けた説明です。インストールとペアリングは[install.md](install.md)、専用の機械にする手順は[kiosk.md](kiosk.md)を参照してください。
 
 ## はじめに
 

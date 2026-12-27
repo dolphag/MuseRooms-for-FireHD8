@@ -1,0 +1,82 @@
+# 開発
+
+Echo Museを自分でビルドしたり、変更したりする人に向けた説明です。使うだけなら、[install.md](install.md)の手順でリリースのAPKを入れてください。作業の決まり（コミット、文書、公開リポジトリでの注意）は[AGENTS.md](../../AGENTS.md)にあります。
+
+## ビルド
+
+Git、JDK 17以降、Android SDK（`platforms;android-35`）が必要です。`ANDROID_HOME`を設定するか、`local.properties`に`sdk.dir=<場所>`と書いてください。SDKのネイティブライブラリはビルド済みのものをJitPackから取得するので、NDKは不要です。
+
+```sh
+git clone https://github.com/ttsuru/echo-muse.git
+cd echo-muse
+./gradlew :app:testDebugUnitTest :app:assembleDebug
+adb install -r -g app/build/outputs/apk/debug/app-debug.apk
+adb shell appops set jp.nuits.echomuse SYSTEM_ALERT_WINDOW allow
+```
+
+SDKをJitPackではなく手元のcloneからビルドするときは、`local.properties`に`museGadgetSdkDir=../muse-gadget-android`と書きます。詳しくは[sdk.md](sdk.md)を参照してください。
+
+自分でビルドしたAPKは、ビルドした人の鍵で署名されます。リリースのAPKとは署名が違うので、互いに上書きインストールできません。乗り換えるときは、[install.md](install.md)の「自分でビルドしたAPKから乗り換える」を参照してください。
+
+Metaの音（`res/raw/earcon_*.wav`）と公式のアイコン（`app/src/debug/`）は、リポジトリに入れていません。手元に置いたときだけ、そのビルドで使います。置かなくてもビルドできます。
+
+## フォルダ構成
+
+| 場所 | 中身 |
+| --- | --- |
+| `app/src/main/java/io/github/ttsuru/echomuse/service/` | 常駐サービス。接続、通話、ウェイクワード、端末のコマンド |
+| `app/src/main/java/io/github/ttsuru/echomuse/ui/` | 画面。待機、部屋、ウィジェット、設定 |
+| `app/src/main/java/io/github/ttsuru/echomuse/screen/` | 端末の画面サイズから計算するサイズと位置。Museに作らせるもののサイズにも使います |
+| `app/src/main/java/io/github/ttsuru/echomuse/kiosk/` | キオスク（デバイスオーナーの方針） |
+| `app/src/main/java/io/github/ttsuru/echomuse/audio/` | 合図の音と、音声処理の部品 |
+| `gradle/libs.versions.toml` | 依存関係のバージョン。SDKは`museGadget` |
+| `scripts/` | SDKトークンの登録（`set-sdk-token.*`）、WebViewの入れ替え（`install-webview.sh`）、上のボタンのキーレイアウト |
+| `device/` | システムに置くオーバーレイ。システムバー、音量パネル、ジャケット写真。使い方は[kiosk.md](kiosk.md) |
+| `.github/workflows/` | CI（`ci.yml`）とリリース（`release.yml`） |
+| `docs/ja/` | 日本語の文書 |
+
+アプリの表示言語は端末の言語に従います。標準は英語で、日本語の文字列は`res/values-ja/`にあります。
+
+Museとの接続は、[ttsuru/muse-gadget-android](https://github.com/ttsuru/muse-gadget-android)の`GadgetService`が担当します。公式のSDKの動作と名前に合わせた、単体で使えるフォークです。公式のSDKと違うところは[muse-sdk-gaps.md](muse-sdk-gaps.md)、フォーク元からの変更は[fork-changes.md](fork-changes.md)にあります。
+
+## ADBからの操作
+
+アプリは、ADBからのブロードキャストを受け付けます。受け取るのはADB（`com.android.shell`）とシステムからだけです。
+
+```sh
+adb shell am broadcast -n jp.nuits.echomuse/io.github.ttsuru.echomuse.service.AdminCommandReceiver -a <アクション>
+```
+
+| アクション（`jp.nuits.echomuse.`のあと） | すること |
+| --- | --- |
+| `ACTION_SET_TOKEN`、`ACTION_START_PAIRING`、`ACTION_STOP_PAIRING` | SDKトークンの登録とペアリング（`scripts/set-sdk-token.*`が使います） |
+| `ACTION_START_CALL`、`ACTION_HANGUP`、`ACTION_TOGGLE_WAKEWORD` | 会話を始める、終える。「Hey Muse」の待ち受けを切り替える |
+| `ACTION_KIOSK_ON`、`ACTION_KIOSK_OFF`、`ACTION_KIOSK_REMOVE_OWNER` | キオスク（[kiosk.md](kiosk.md)） |
+| `ACTION_RESET_PIN` | 設定のパスコードを消す |
+| `ACTION_PREVIEW_UI --es mode <名前>` | 画面の見た目を見本の状態にする。`standby`、`clock`（時刻を固定）、`conversation`、`now_playing`、`speaking`、`thinking`、`warning`、`setup1`〜`setup4`など。`reset`で戻す |
+| `ACTION_PREVIEW_LOCALE --es locale en-US` | デバッグビルドだけ。アプリの表示言語を端末と別にして、アプリを再起動する。空の値で端末の言語に戻す |
+| `ACTION_MIC_TAP`、`ACTION_WAKE_TEST` | デバッグビルドだけ。ウェイクワードの検出器が聞いた直前8秒の音を書き出す。WAVを検出器に読ませて点数を返す |
+| `ACTION_BROWSER`、`ACTION_OPEN_MUSE` | ブラウザの操作を、Museを通さずに試す（`ACTION_BROWSER`はデバッグビルドだけ） |
+
+READMEのスクリーンショットは、`ACTION_PREVIEW_UI`の`clock`、`now_playing`、`conversation`と`ACTION_PREVIEW_LOCALE`を使って、見本の時刻と内容で撮っています。
+
+## リリースの出し方
+
+リリースは、GitHub Actions（`.github/workflows/release.yml`）が作ります。`vX.Y.Z`のタグをpushすると、次のことをします。
+
+1. `app/build.gradle.kts`の`versionName`と、`CHANGELOG.md`の`## [X.Y.Z]`の節が、タグと合っているかを確かめます。
+2. テストを実行し、リリース用のAPKをビルドして、Secretsの鍵で署名します。
+3. GitHub Releaseを作り、APKと`SHA256SUMS`を付けます。説明文は`CHANGELOG.md`のその節です。
+
+出す人がすること：
+
+1. `versionCode`を1つ上げ、`versionName`を新しいバージョンにします。
+2. `CHANGELOG.md`の`## [Unreleased]`の内容を、日付つきの`## [X.Y.Z] - YYYY-MM-DD`の節に移します。
+3. コミットしてpushし、タグをpushします。
+
+   ```sh
+   git tag -a vX.Y.Z -m "vX.Y.Z"
+   git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push ttsuru main vX.Y.Z
+   ```
+
+署名の鍵は、リポジトリのSecretsの`RELEASE_KEYSTORE_BASE64`（鍵ファイルをbase64にしたもの）と`RELEASE_KEY_PASSWORD`に入れています。鍵の名前は`echo-muse`です。鍵はリポジトリに入れません。鍵をなくすと、次のリリースを上書きインストールできなくなるので、管理する人が保管しておきます。
