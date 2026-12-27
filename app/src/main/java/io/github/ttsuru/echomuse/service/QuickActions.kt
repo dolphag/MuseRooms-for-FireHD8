@@ -57,7 +57,7 @@ object QuickActions {
         "audio.set_volume", "display.set_brightness", "widget.show", "widget.hide",
         "audio.volume_up", "audio.volume_down", "display.brightness_up", "display.brightness_down",
     )
-    private const val MAX_ACTIONS = 30
+    private const val MAX_ACTIONS = 100
     private const val MAX_STEPS = 5
     private const val MAX_PHRASE = 24
     /** How long a widget asked for this way stays, unless the action says otherwise. */
