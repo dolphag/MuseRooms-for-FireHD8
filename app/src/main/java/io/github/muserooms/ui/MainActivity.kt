@@ -2255,25 +2255,49 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         updateWidget()
     }
 
-    /** The card settles in from slightly smaller while it fades in, and recedes the same way. */
+    /** Which way the shown widget card came in from, so that it leaves the same way. */
+    private var widgetOut = 1f
+    /** Which way is out for the widget card: +1 for a right widget, -1 for a left one. */
+    private fun widgetOutward(): Float {
+        widgetShown?.let { return if (it.right) 1f else -1f }
+        val lp = widgetCard.layoutParams as FrameLayout.LayoutParams
+        val parentW = (widgetCard.parent as? View)?.width?.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+        return if (lp.leftMargin + lp.width / 2 > parentW / 2) 1f else -1f
+    }
+
+    /**
+     * Like the conversation card, the widget card slides in from its own screen edge as it fades in,
+     * and slides back out to that edge as it fades out. The stack dots beside it move with it.
+     */
     private fun showWidgetCard(show: Boolean) {
         if (show == widgetCardShown) return
         widgetCardShown = show
-        widgetCard.animate().cancel()
+        if (show) widgetOut = widgetOutward()
+        val shift = CARD_SLIDE_PX * widgetOut
+        val moving = listOf<View>(widgetCard, stackDots)
+        moving.forEach { it.animate().cancel() }
         if (show) {
+            moving.forEach { it.translationX = shift }
             widgetCard.alpha = 0f
-            widgetCard.scaleX = 0.94f
-            widgetCard.scaleY = 0.94f
+            widgetCard.scaleX = 1f
+            widgetCard.scaleY = 1f
             widgetCard.visibility = View.VISIBLE
             // When the clock is moving out of the way, the card waits until it has faded.
-            widgetCard.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(620L)
-                .setStartDelay(if (chromeMoving) 360L else 0L)
-                .setInterpolator(android.view.animation.PathInterpolator(0.2f, 0.9f, 0.25f, 1f)).withEndAction(null).start()
+            val delay = if (chromeMoving) 360L else 0L
+            val ease = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
+            stackDots.animate().translationX(0f).setDuration(CARD_SLIDE_MS).setStartDelay(delay).setInterpolator(ease)
+                .withEndAction(null).start()
+            widgetCard.animate().alpha(1f).translationX(0f).setDuration(CARD_SLIDE_MS)
+                .setStartDelay(delay).setInterpolator(ease).withEndAction(null).start()
         } else {
-            widgetCard.animate().alpha(0f).scaleX(0.96f).scaleY(0.96f).setDuration(380L).setStartDelay(0L)
-                .setInterpolator(android.view.animation.PathInterpolator(0.4f, 0f, 1f, 1f))
+            val away = android.view.animation.AccelerateInterpolator(1.5f)
+            stackDots.animate().translationX(shift).setDuration(CARD_SLIDE_MS * 2 / 3).setStartDelay(0L).setInterpolator(away)
+                .withEndAction { stackDots.translationX = 0f }.start()
+            widgetCard.animate().alpha(0f).translationX(shift).setDuration(CARD_SLIDE_MS * 2 / 3).setStartDelay(0L)
+                .setInterpolator(away)
                 .withEndAction {
                     widgetCard.visibility = View.GONE
+                    widgetCard.translationX = 0f
                     // A hidden page would keep its timers and renderer (tens of MB) alive; drop it.
                     widgetWeb?.let {
                         widgetCard.removeView(it)
