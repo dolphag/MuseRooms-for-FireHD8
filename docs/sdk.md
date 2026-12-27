@@ -8,11 +8,11 @@ For the SDK itself, see the documents in the SDK's repository.
 
 | Document | Contents |
 | --- | --- |
-| [README (Japanese)](https://github.com/muserooms/muse-gadget-android/blob/main/docs/ja/README.md) | Overview, getting started |
-| [guide.md](https://github.com/muserooms/muse-gadget-android/blob/main/docs/ja/guide.md) | How to use it |
-| [protocol-spec.md](https://github.com/muserooms/muse-gadget-android/blob/main/docs/ja/protocol-spec.md) | A summary of Meta's official specification |
-| [conformance.md](https://github.com/muserooms/muse-gadget-android/blob/main/docs/ja/conformance.md) | How closely the SDK matches the official one |
-| [fork-changes.md](https://github.com/muserooms/muse-gadget-android/blob/main/docs/ja/fork-changes.md) | Changes from the upstream repository, renamed items, how to bring in new versions of the upstream repository |
+| [README](https://github.com/muserooms/muse-gadget-android/blob/main/README.md) | Overview, getting started |
+| [guide.md](https://github.com/muserooms/muse-gadget-android/blob/main/docs/guide.md) | How to use it |
+| [protocol-spec.md](https://github.com/muserooms/muse-gadget-android/blob/main/docs/protocol-spec.md) | A summary of Meta's official specification |
+| [conformance.md](https://github.com/muserooms/muse-gadget-android/blob/main/docs/conformance.md) | How closely the SDK matches the official one |
+| [fork-changes.md](https://github.com/muserooms/muse-gadget-android/blob/main/docs/fork-changes.md) | Changes from the upstream repository, renamed items, how to bring in new versions of the upstream repository |
 
 Where this app differs from the official one is listed in [muse-sdk-gaps.md](muse-sdk-gaps.md).
 
