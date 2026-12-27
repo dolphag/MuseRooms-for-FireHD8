@@ -98,6 +98,16 @@ internal class PhoneWatcher(private val context: Context, private val onEvent: (
         }
     }
 
+    /**
+     * The Bluetooth app stopped (it crashed or was restarted): its profiles dropped every connection,
+     * and no disconnect broadcast says so. Without this the set phone would stay "connected" and
+     * "Connect automatically" would never reach out again.
+     */
+    private fun bluetoothGone() {
+        val had = synchronized(profiles) { profiles.values.any { it.isNotEmpty() }.also { profiles.clear() } }
+        if (had) onEvent(null, false)
+    }
+
     fun start() {
         if (registered) return
         context.registerReceiver(receiver, IntentFilter().apply {
@@ -173,7 +183,7 @@ internal class PhoneWatcher(private val context: Context, private val onEvent: (
                 sink = proxy
                 reportConnected(proxy, A2DP_SINK)
             }
-            override fun onServiceDisconnected(profile: Int) { sink = null }
+            override fun onServiceDisconnected(profile: Int) { sink = null; bluetoothGone() }
         }, A2DP_SINK)
     }
 
