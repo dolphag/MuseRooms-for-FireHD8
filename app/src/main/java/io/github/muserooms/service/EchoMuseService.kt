@@ -337,7 +337,7 @@ A smart display running Muse Rooms on LineageOS 18.1 with a ${ScreenGeometry.cur
 - On permission_required, explain the requested access and ask the user to allow it and return to Muse Rooms. On permission_pending, wait for the user. Do not repeat the command or claim success. The device retries once on return and displays the result locally.
 
 ## More features
-Each has its own guide; read it with `muserooms.guide` before you first use the feature.
+When you enter Muse Rooms, read each guide with `muserooms.guide` to learn what this room can do.
 - scene: your home on the standby screen, a video scene with clips (`display.set_scene`, `scene.*`).
 - widgets: small panels beside you on the screen (`widget.*`).
 - notices: a widget made fresh at the same time each day, like morning news (`notice.*`).

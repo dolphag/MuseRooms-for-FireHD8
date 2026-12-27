@@ -8,6 +8,7 @@ All notable changes to this fork are recorded here. The format follows
 
 ## [Unreleased]
 
+- On entering Muse Rooms, Muse reads each feature guide to learn what the room can do.
 - The clock picks white or deep ink as soon as the room behind changes, and turns deep ink only on a
   really bright wall; each has a strong edge in the other colour so the time always reads.
 - The room brief shows Muse an example pair of base pictures (with Jolly, the default Muse character)
