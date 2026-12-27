@@ -94,7 +94,7 @@
     <string name="standby_action_reconnect">Reconnect</string>
     <string name="standby_action_unmute_top">Turn on mic with top button</string>
     <string name="standby_avatar_loading">Getting Muse ready…</string>
-    <string name="standby_room_hint">Ask Muse to \"make the room\".</string>
+    <string name="standby_room_hint">Ask Muse to \"make a room in Muse Rooms\".</string>
     <string name="standby_action_tap_to_talk">Tap to talk</string>
     <string name="standby_mic_off">Mic OFF</string>
     <string name="standby_long_press_wifi">\nLong-press for Wi-Fi settings</string>
