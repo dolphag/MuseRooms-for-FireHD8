@@ -1093,6 +1093,10 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
+        if (pinOverlay != null) {
+            closePinPad()
+            return
+        }
         if (::settingsOverlay.isInitialized && settingsOverlay.visibility == View.VISIBLE) {
             setSettingsShown(false)
             return
@@ -1132,6 +1136,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
 
     private fun setSettingsShown(shown: Boolean) {
         settingsOverlay.visibility = if (shown) View.VISIBLE else View.GONE
+        if (!shown) ownerUnlocked = false
         renderState(EchoMuseRuntime.state.value)
     }
 
@@ -1265,8 +1270,11 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         museMark.setOnClickListener {
             if (EchoMuseRuntime.state.value.effectiveStage == ScreenStage.CALL) return@setOnClickListener
             lastInteractionMs = SystemClock.elapsedRealtime()
-            renderSettings(EchoMuseRuntime.state.value)
-            setSettingsShown(true)
+            withOwner {
+                ownerUnlocked = true
+                renderSettings(EchoMuseRuntime.state.value)
+                setSettingsShown(true)
+            }
         }
         rootFrame.addView(settingsOverlay, canvasParams(settingsOverlay))
         rootFrame.addView(perimeterView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
@@ -2770,6 +2778,14 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             overlay.visibility = View.GONE
             EchoMuseRuntime.openSetupStep(2)
         }
+        val pinRow = row(getString(R.string.settings_row_pin))
+        pinStatus = label("", 17).apply { setTextColor(0xFFB4C1DF.toInt()) }
+        pinRow.addView(pinStatus)
+        pinButton = pinRow.option(getString(R.string.settings_action_change)) { setNewPin() }
+        pinClearButton = pinRow.option(getString(R.string.settings_action_pin_clear)) {
+            ownerPin.clear()
+            renderSettings(EchoMuseRuntime.state.value)
+        }
         val token = row(getString(R.string.settings_row_token))
         tokenStatus = label("", 17).apply { setTextColor(0xFFB4C1DF.toInt()) }
         token.addView(tokenStatus)
@@ -2784,6 +2800,138 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
     }
 
     private var hostsDialog: android.app.Dialog? = null
+
+    private val ownerPin by lazy { io.github.ttsuru.echomuse.service.OwnerPin.of(this) }
+    /** True while the settings the owner opened are on screen. */
+    private var ownerUnlocked = false
+    private lateinit var pinStatus: TextView
+    private lateinit var pinButton: TextView
+    private lateinit var pinClearButton: TextView
+
+    /**
+     * Runs [action] when the person at the screen is taken to be the owner: the settings are open
+     * already, the device set for the phone switch is connected, or the PIN is entered. With no PIN
+     * set it runs at once (the settings then ask for one). Returns true when [action] ran now.
+     */
+    private fun withOwner(action: () -> Unit): Boolean {
+        val st = EchoMuseRuntime.state.value
+        if (ownerUnlocked || (st.phoneName.isNotEmpty() && st.phoneConnected) || !ownerPin.isSet) {
+            action()
+            return true
+        }
+        showPinPad(getString(R.string.dialog_pin_title), getString(R.string.dialog_pin_lead)) { pin ->
+            when (val res = ownerPin.check(pin)) {
+                io.github.ttsuru.echomuse.service.OwnerPin.Result.Ok -> { action(); null }
+                io.github.ttsuru.echomuse.service.OwnerPin.Result.Wrong -> getString(R.string.dialog_pin_wrong)
+                is io.github.ttsuru.echomuse.service.OwnerPin.Result.Wait ->
+                    getString(R.string.dialog_pin_wait, ((res.ms + 999) / 1000).toInt())
+            }
+        }
+        return false
+    }
+
+    /** Asks for a new PIN twice and saves it. */
+    private fun setNewPin() {
+        showPinPad(getString(R.string.dialog_pin_new_title), getString(R.string.dialog_pin_new_lead)) { first ->
+            if (!io.github.ttsuru.echomuse.service.OwnerPin.isValid(first)) return@showPinPad getString(R.string.dialog_pin_length)
+            showPinPad(getString(R.string.dialog_pin_new_title), getString(R.string.dialog_pin_again_lead)) { second ->
+                if (second != first) return@showPinPad getString(R.string.dialog_pin_mismatch)
+                ownerPin.set(first)
+                renderSettings(EchoMuseRuntime.state.value)
+                null
+            }
+            null
+        }
+    }
+
+    private var pinOverlay: View? = null
+
+    private fun closePinPad(view: View? = pinOverlay) {
+        view ?: return
+        rootFrame.removeView(view)
+        if (pinOverlay === view) pinOverlay = null
+        // A widget's hosts may still wait for an answer (the pad was cancelled): ask again shortly.
+        uiScope.launch { kotlinx.coroutines.delay(800); if (pinOverlay == null) askWidgetHosts() }
+    }
+
+    /**
+     * A full-screen PIN pad: the text on the left, large keys on the right. [onPin] gets each PIN
+     * entered and returns null to close the pad, or a message to show before the next try.
+     */
+    private fun showPinPad(title: String, lead: String, onPin: (String) -> String?) {
+        closePinPad()
+        val k = geo.scale
+        fun s(v: Int) = (v * k).toInt()
+        val pin = StringBuilder()
+        val overlay = FrameLayout(this).apply {
+            // The same ground as the settings, so it reads as part of them.
+            setBackgroundColor(0xFF11172E.toInt())
+            isClickable = true   // nothing behind it takes a tap
+        }
+        val columns = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(s(72), s(24), s(104), s(24))
+        }
+        val left = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        fun leftText(value: String, size: Int, color: Int, bold: Boolean = false, top: Int = 0) =
+            label(value, s(size), bold).apply {
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                setTextColor(color)
+                setLineSpacing(0f, 1.25f)
+            }.also { left.addView(it, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = s(top) }) }
+        leftText(title, 30, Color.WHITE, bold = true)
+        leftText(lead, 20, 0xD9FFFFFF.toInt(), top = 14)
+        val dots = leftText("", 26, Color.WHITE, bold = true, top = 30).apply { letterSpacing = 0.35f }
+        val message = leftText("", 19, 0xFFFFB4A8.toInt(), top = 12)
+        fun showDots() { dots.text = if (pin.isEmpty()) "–" else "●".repeat(pin.length) }
+        showDots()
+        val keys = android.widget.GridLayout(this).apply { columnCount = 3 }
+        // Round keys, like a phone's keypad, drawn like the settings' buttons; OK in Muse blue.
+        fun key(text: String, filled: Boolean = false, onTap: () -> Unit) {
+            keys.addView(label(text, s(if (filled) 24 else 30), true).apply {
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    if (filled) setColor(MUSE_BLUE) else {
+                        setColor(0x12FFFFFF)
+                        setStroke(maxOf(1, s(1)), 0x2BFFFFFF)
+                    }
+                }
+                setOnClickListener { lastInteractionMs = SystemClock.elapsedRealtime(); onTap() }
+            }, android.widget.GridLayout.LayoutParams().apply {
+                width = s(84); height = s(84)
+                setMargins(s(14), s(8), s(14), s(8))
+            })
+        }
+        fun digit(d: Char) {
+            if (pin.length < 8) pin.append(d)
+            message.text = ""
+            showDots()
+        }
+        ('1'..'9').forEach { d -> key(d.toString()) { digit(d) } }
+        key("⌫") { if (pin.isNotEmpty()) pin.setLength(pin.length - 1); showDots() }
+        key("0") { digit('0') }
+        key("OK", filled = true) {
+            val entered = pin.toString()
+            pin.setLength(0)
+            showDots()
+            val answer = onPin(entered)
+            if (answer == null) closePinPad(overlay) else message.text = answer
+        }
+        columns.addView(left, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginEnd = s(32) })
+        columns.addView(keys)
+        overlay.addView(columns, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        // The Muse mark where it sits on every screen.
+        overlay.addView(ImageView(this).apply {
+            setImageBitmap(markBitmap(MUSE_BLUE, false))
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }, FrameLayout.LayoutParams(s(geo.mark.w), s(geo.mark.h)).apply { setMargins(s(geo.mark.x), s(geo.mark.y), 0, 0) })
+        overlay.addView(
+            roundButton(R.drawable.ic_close, getString(R.string.dialog_cancel)) { closePinPad(overlay) },
+            FrameLayout.LayoutParams(s(54), s(54), Gravity.TOP or Gravity.END).apply { setMargins(0, s(20), s(20), 0) },
+        )
+        rootFrame.addView(overlay, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        pinOverlay = overlay
+    }
 
     /** A dialog drawn as a card in the screen's own style: a dark translucent panel with rounded corners. */
     private inner class MuseCard(width: Int) {
@@ -2846,7 +2994,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
      * The answer holds for that widget only.
      */
     private fun askWidgetHosts() {
-        if (hostsDialog?.isShowing == true || chatDialog?.isShowing == true) return
+        if (hostsDialog?.isShowing == true || chatDialog?.isShowing == true || pinOverlay != null) return
         if (EchoMuseRuntime.state.value.callPhase != CallPhase.IDLE) return
         val w = WidgetControls.widgets.value.firstOrNull { it.hosts.pending.isNotEmpty() } ?: return
         val hosts = w.hosts.pending
@@ -2863,7 +3011,11 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         card.text(getString(R.string.dialog_widget_hosts_note), 17, 0x99FFFFFF.toInt(), top = 18)
         card.buttons(
             card.button(getString(R.string.dialog_widget_hosts_deny), false) { answer(false) },
-            card.button(getString(R.string.dialog_widget_hosts_allow), true) { answer(true) },
+            card.button(getString(R.string.dialog_widget_hosts_allow), true) {
+                // The PIN pad covers the screen, so this card closes first; a cancelled pad asks again later.
+                card.dialog.dismiss()
+                withOwner { uiScope.launch(Dispatchers.IO) { WidgetControls.decideHosts(w.name, hosts, true) } }
+            },
         )
         card.dialog.setOnDismissListener { if (hostsDialog === it) hostsDialog = null }
         hostsDialog = card.show(cancelable = false)
@@ -3021,8 +3173,9 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             setSelection(text.length)
             typeface = Typeface.MONOSPACE
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_ACTION_DONE
+            // Hidden like a password, and kept out of the keyboard's learning.
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
             setSingleLine(true)
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -3312,7 +3465,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             ScreenStage.CALL -> renderCall(st)
             ScreenStage.SETUP -> renderSetup(st)
         }
-        if (settingsOverlay.visibility == View.VISIBLE) renderSettings(st)
+        if (settingsOverlay.visibility == View.VISIBLE) renderSettings(st) else ownerUnlocked = false
     }
 
     private var offlineSince = 0L
@@ -3539,6 +3692,11 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         silenceButtons.forEachIndexed { i, button -> button.selectOption(i == st.silenceLength) }
         val sleepMinutes = if (autoDimEnabled()) autoDimMinutes() else 0
         autoDimButtons.forEach { (minutes, button) -> button.selectOption(minutes == sleepMinutes) }
+        val pinSet = ownerPin.isSet
+        pinStatus.text = getString(if (pinSet) R.string.settings_pin_set else R.string.settings_pin_unset)
+        pinStatus.setTextColor(if (pinSet) 0xFFB4C1DF.toInt() else 0xFFFFB4A8.toInt())
+        pinButton.text = getString(if (pinSet) R.string.settings_action_change else R.string.settings_action_pin_set)
+        pinClearButton.visibility = if (pinSet) View.VISIBLE else View.GONE
         tokenStatus.text = if (st.hasSdkToken) getString(R.string.settings_token_registered) else getString(R.string.settings_token_unregistered)
         pairStatus.text = st.bleName + " • " + if (st.isPaired) st.linkStatusText else getString(R.string.settings_pair_disconnected)
     }

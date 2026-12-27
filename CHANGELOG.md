@@ -8,6 +8,18 @@ so everything is under Unreleased. For every difference from
 
 ## [Unreleased]
 
+### Security
+
+- The settings open only for the owner: at once while the device set for the phone switch is
+  connected, otherwise after a passcode of 4 to 8 digits. Allowing a widget's hosts asks the same.
+  The passcode is kept as a salted PBKDF2 hash; wrong tries make the next wait longer (30 s,
+  doubling up to 15 minutes). ADB can remove it (`ACTION_RESET_PIN`).
+- While the kiosk is on, Settings cannot factory-reset the device, boot to safe mode, add or switch
+  users, or allow unknown sources.
+- The phone switch counts the device as connected only while its A2DP or AVRCP profile is
+  connected, not on a bare Bluetooth link, which a device copying the phone's address could raise.
+- The SDK token field hides what is typed and keeps it out of the keyboard's learning.
+
 ### Added
 
 - Kiosk mode for the Echo Show 5 1st generation (`checkers`) on LineageOS 18.1, with an overlay

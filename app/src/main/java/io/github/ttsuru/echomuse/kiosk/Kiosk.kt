@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.UserManager
 import android.provider.Settings
 import android.util.Log
 import io.github.ttsuru.echomuse.ui.MainActivity
@@ -25,6 +26,19 @@ object Kiosk {
     private const val PREFS = "kiosk"
     private const val KEY_ENABLED = "enabled"
     const val SETTINGS_PACKAGE = "com.android.settings"
+
+    /**
+     * What nobody may do from Settings while the kiosk is on. Debugging is not on the list: setting
+     * DISALLOW_DEBUGGING_FEATURES turns ADB off at once, and ADB is how the owner manages the device.
+     * Unknown sources do not cover ADB installs.
+     */
+    private val RESTRICTIONS = listOf(
+        UserManager.DISALLOW_FACTORY_RESET,
+        UserManager.DISALLOW_SAFE_BOOT,
+        UserManager.DISALLOW_ADD_USER,
+        UserManager.DISALLOW_USER_SWITCH,
+        UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES,
+    )
 
     private fun admin(ctx: Context) = ComponentName(ctx, KioskAdminReceiver::class.java)
     private fun dpm(ctx: Context) = ctx.getSystemService(DevicePolicyManager::class.java)
@@ -55,7 +69,9 @@ object Kiosk {
                     addCategory(Intent.CATEGORY_DEFAULT)
                 }
                 d.addPersistentPreferredActivity(a, home, ComponentName(ctx, MainActivity::class.java))
+                RESTRICTIONS.forEach { d.addUserRestriction(a, it) }
             } else {
+                RESTRICTIONS.forEach { d.clearUserRestriction(a, it) }
                 // Removing this app from the allowlist ends lock task for its task.
                 d.setLockTaskPackages(a, arrayOf())
                 d.setStatusBarDisabled(a, false)

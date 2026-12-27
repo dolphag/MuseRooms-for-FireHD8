@@ -52,20 +52,45 @@ internal class PhoneGate {
 /** A device the owner can pick: bonded to the Echo Show. */
 data class BondedPhone(val address: String, val name: String)
 
-/** Watches Bluetooth connections for [PhoneGate] and lists bonded devices. */
+/**
+ * Watches Bluetooth connections for [PhoneGate] and lists bonded devices.
+ *
+ * A device counts as connected only while its audio (A2DP) or media control (AVRCP) profile is
+ * connected. Both need the bond's key. A bare Bluetooth link (ACL) does not count: it comes up before
+ * any authentication, so another device that copies the phone's address could raise it.
+ */
 internal class PhoneWatcher(private val context: Context, private val onEvent: (address: String?, connected: Boolean) -> Unit) {
     private var registered = false
+    /** Profiles connected per device address (upper case). */
+    private val profiles = HashMap<String, MutableSet<Int>>()
+
+    private fun update(address: String, profile: Int, connected: Boolean) {
+        val key = address.uppercase()
+        val now = synchronized(profiles) {
+            val set = profiles.getOrPut(key) { HashSet() }
+            if (connected) set.add(profile) else set.remove(profile)
+            set.isNotEmpty()
+        }
+        onEvent(key, now)
+    }
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context, intent: Intent) {
+            @Suppress("DEPRECATION")
+            val device = intent.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE)
+            val state = intent.getIntExtra(android.bluetooth.BluetoothProfile.EXTRA_STATE, -1)
             when (intent.action) {
-                BluetoothDevice.ACTION_ACL_CONNECTED, BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
-                    @Suppress("DEPRECATION")
-                    val device = intent.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE) ?: return
-                    onEvent(device.address, intent.action == BluetoothDevice.ACTION_ACL_CONNECTED)
+                ACTION_SINK_STATE -> device?.let { update(it.address, A2DP_SINK, state == android.bluetooth.BluetoothProfile.STATE_CONNECTED) }
+                ACTION_AVRCP_STATE -> device?.let { update(it.address, AVRCP_CONTROLLER, state == android.bluetooth.BluetoothProfile.STATE_CONNECTED) }
+                BluetoothDevice.ACTION_ACL_DISCONNECTED -> device?.let {
+                    synchronized(profiles) { profiles.remove(it.address.uppercase()) }
+                    onEvent(it.address.uppercase(), false)
                 }
                 BluetoothAdapter.ACTION_STATE_CHANGED ->
-                    if (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1) == BluetoothAdapter.STATE_OFF) onEvent(null, false)
+                    if (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1) == BluetoothAdapter.STATE_OFF) {
+                        synchronized(profiles) { profiles.clear() }
+                        onEvent(null, false)
+                    }
             }
         }
     }
@@ -73,12 +98,14 @@ internal class PhoneWatcher(private val context: Context, private val onEvent: (
     fun start() {
         if (registered) return
         context.registerReceiver(receiver, IntentFilter().apply {
-            addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
+            addAction(ACTION_SINK_STATE)
+            addAction(ACTION_AVRCP_STATE)
             addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
             addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
         })
         registered = true
         ensureSink()
+        ensureAvrcp()
     }
 
     @SuppressLint("MissingPermission")
@@ -91,16 +118,40 @@ internal class PhoneWatcher(private val context: Context, private val onEvent: (
         emptyList()
     }
 
-    /** Whether [address] holds a Bluetooth connection now. Broadcasts keep it current after this. */
+    /**
+     * Whether [address] has its audio or media control profile connected now. Broadcasts keep it
+     * current after this; a profile that is not ready yet reports its devices when it is.
+     */
     @SuppressLint("MissingPermission")
     fun isConnected(address: String): Boolean = try {
         val adapter = BluetoothAdapter.getDefaultAdapter()
         val device = adapter?.takeIf { it.isEnabled }?.getRemoteDevice(address.uppercase())
-        // BluetoothDevice.isConnected() is not in the public SDK on Android 11, but apps may call it.
-        device != null && BluetoothDevice::class.java.getMethod("isConnected").invoke(device) == true
+        device != null && listOfNotNull(sink, avrcp).any {
+            it.getConnectionState(device) == android.bluetooth.BluetoothProfile.STATE_CONNECTED
+        }
     } catch (e: Exception) {
         Log.w(TAG, "cannot read the phone's connection: ${e.javaClass.simpleName}")
         false
+    }
+
+    @Volatile private var avrcp: android.bluetooth.BluetoothProfile? = null
+
+    private fun ensureAvrcp() {
+        if (avrcp != null) return
+        val adapter = BluetoothAdapter.getDefaultAdapter() ?: return
+        adapter.getProfileProxy(context, object : android.bluetooth.BluetoothProfile.ServiceListener {
+            override fun onServiceConnected(profile: Int, proxy: android.bluetooth.BluetoothProfile) {
+                avrcp = proxy
+                reportConnected(proxy, AVRCP_CONTROLLER)
+            }
+            override fun onServiceDisconnected(profile: Int) { avrcp = null }
+        }, AVRCP_CONTROLLER)
+    }
+
+    /** A profile just became ready: report the devices it already has. */
+    @SuppressLint("MissingPermission")
+    private fun reportConnected(proxy: android.bluetooth.BluetoothProfile, profile: Int) {
+        runCatching { proxy.connectedDevices }.getOrNull()?.forEach { update(it.address, profile, true) }
     }
 
     @Volatile private var sink: android.bluetooth.BluetoothProfile? = null
@@ -113,7 +164,10 @@ internal class PhoneWatcher(private val context: Context, private val onEvent: (
         if (sink != null) return
         val adapter = BluetoothAdapter.getDefaultAdapter() ?: return
         adapter.getProfileProxy(context, object : android.bluetooth.BluetoothProfile.ServiceListener {
-            override fun onServiceConnected(profile: Int, proxy: android.bluetooth.BluetoothProfile) { sink = proxy }
+            override fun onServiceConnected(profile: Int, proxy: android.bluetooth.BluetoothProfile) {
+                sink = proxy
+                reportConnected(proxy, A2DP_SINK)
+            }
             override fun onServiceDisconnected(profile: Int) { sink = null }
         }, A2DP_SINK)
     }
@@ -121,7 +175,7 @@ internal class PhoneWatcher(private val context: Context, private val onEvent: (
     /**
      * Reach out to the phone: an iPhone does not always come back to the Echo Show on its own. Uses the
      * A2DP sink profile's connect(), which Android 11 keeps out of the public SDK. Returns whether the
-     * request was taken; the connection itself shows up later as ACL_CONNECTED.
+     * request was taken; the connection itself shows up later as the profile's state change.
      */
     @SuppressLint("MissingPermission")
     fun connect(address: String): Boolean {
@@ -149,7 +203,10 @@ internal class PhoneWatcher(private val context: Context, private val onEvent: (
 
     private companion object {
         const val TAG = "EchoMusePhone"
-        /** BluetoothProfile.A2DP_SINK, hidden in the public SDK. */
+        /** BluetoothProfile.A2DP_SINK and AVRCP_CONTROLLER, hidden in the public SDK. */
         const val A2DP_SINK = 11
+        const val AVRCP_CONTROLLER = 12
+        const val ACTION_SINK_STATE = "android.bluetooth.a2dp-sink.profile.action.CONNECTION_STATE_CHANGED"
+        const val ACTION_AVRCP_STATE = "android.bluetooth.avrcp-controller.profile.action.CONNECTION_STATE_CHANGED"
     }
 }

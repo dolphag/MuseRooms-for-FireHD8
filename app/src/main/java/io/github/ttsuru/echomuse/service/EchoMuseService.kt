@@ -2278,6 +2278,12 @@ class AdminCommandReceiver : BroadcastReceiver() {
                 }
                 resultCode = 0
             }
+            "jp.nuits.echomuse.ACTION_RESET_PIN" -> {
+                // For an owner who forgot the settings PIN: needs ADB, like every action here.
+                OwnerPin.of(context).clear()
+                resultCode = 0
+                resultData = "OK: settings PIN removed"
+            }
             "jp.nuits.echomuse.ACTION_PREVIEW_UI" -> {
                 val mode = intent.getStringExtra("mode") ?: "reset"
                 EchoMuseRuntime.applyUiPreview(mode)
