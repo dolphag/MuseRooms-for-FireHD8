@@ -5,6 +5,7 @@ import io.github.ttsuru.muse.protocol.CommandFailure
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -181,5 +182,15 @@ class BluetoothMusicModelTest {
         assertEquals(listOf(0, 1, 2, 3), BluetoothMusicModel.queueWindow(10, current = null, rows = 4))
         assertTrue(BluetoothMusicModel.queueWindow(0, current = null, rows = 4).isEmpty())
         assertTrue(BluetoothMusicModel.queueWindow(5, current = 1, rows = 0).isEmpty())
+    }
+
+    @Test fun cardFrontOnlyForAWhile() {
+        val s = BluetoothMusicState(session = true, phoneConnected = true, playback = "playing", title = "Song", artist = "Band")
+        assertTrue(BluetoothMusicModel.cardFront(s, 1_000L, 1_000L + BluetoothMusicModel.CARD_FRONT_MS))
+        assertFalse(BluetoothMusicModel.cardFront(s, 20_000L, 15_000L))
+        assertFalse(BluetoothMusicModel.cardFront(s.copy(title = null), 1_000L, 16_000L))
+        assertEquals(BluetoothMusicModel.trackKey(s), BluetoothMusicModel.trackKey(s.copy(playback = "paused")))
+        assertNotEquals(BluetoothMusicModel.trackKey(s), BluetoothMusicModel.trackKey(s.copy(title = "Other")))
+        assertNull(BluetoothMusicModel.trackKey(s.copy(title = " ")))
     }
 }

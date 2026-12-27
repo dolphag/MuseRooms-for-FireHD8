@@ -1011,22 +1011,39 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         }
         uiScope.launch {
             var wasPlaying = false
+            var lastTrack: String? = null
             BluetoothMusic.state.collect { s ->
                 // Music starting puts its card at the front: drop a page the owner flipped to earlier.
                 val playing = s.active && s.playback == "playing"
-                if (playing && !wasPlaying) {
+                val track = BluetoothMusicModel.trackKey(s)
+                val newTrack = playing && wasPlaying && track != null && lastTrack != null && track != lastTrack
+                if (playing && !wasPlaying || newTrack) {
                     stackPick = null; npQueueShown = false
-                    // Started from the phone too: the card comes forward over a centre look left by a voice pause.
-                    if (!callEngaged && BluetoothMusic.voicePaused.value.not()) centreLook = false
+                    // Started from the phone too: the card comes forward over a centre look left by a voice pause,
+                    // for a while; then the scene comes back to the centre.
+                    if (!callEngaged && BluetoothMusic.voicePaused.value.not()) bringNowPlaying()
                 }
-                // Muse's music loop, when it has one, starts and stops with the music.
-                if (playing != wasPlaying) renderState(EchoMuseRuntime.state.value)
+                if (track != null) lastTrack = track
+                // Muse's music loop, when it has one, starts and stops with the music; the notice
+                // line names the track.
+                if (playing != wasPlaying || newTrack) renderState(EchoMuseRuntime.state.value)
                 wasPlaying = playing
                 bindNowPlaying()
                 updateWidget()
             }
         }
         uiScope.launch { BluetoothMusic.art.collect { bindNowPlaying() } }
+        uiScope.launch {
+            // "プレイリストを開いて": the card comes forward on its list page.
+            BluetoothMusic.queueAsked.collect { at ->
+                if (at == 0L || callEngaged) return@collect
+                bringNowPlaying()
+                lastInteractionMs = SystemClock.elapsedRealtime()
+                npQueueShown = true
+                bindNowPlaying()
+                updateWidget()
+            }
+        }
         uiScope.launch {
             // Muse paused the music: the card goes and the scene comes back to the centre.
             BluetoothMusic.voicePaused.collect { paused ->
@@ -1050,7 +1067,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 // A look the owner chose earlier (centre, the talk card) gives way to the card,
                 // and so does a left widget shown by name before: the music was asked for last.
                 if (!callEngaged) {
-                    centreLook = false; sideLook = null; if (talkLook) setTalkLook(false)
+                    bringNowPlaying()
                     val shown = WidgetControls.shown.value
                     if (shown != null && WidgetControls.widgets.value.firstOrNull { it.name == shown.name }?.right != true) WidgetControls.hideShown()
                 }
@@ -1813,6 +1830,47 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             ?: WidgetControls.forSide(false, nowMs, now) ?: memoWidget()
 
     private var nowPlayingEntry: Widget? = null
+    /** Until when the music card stays at the front by itself (elapsedRealtime). */
+    private var npFrontUntil = 0L
+    private val npAway = Runnable { nowPlayingAway() }
+
+    /**
+     * The track playing from the phone, for the notice line while the scene is in the centre
+     * (no card shown): "title · artist". Empty otherwise.
+     */
+    private fun nowPlayingNotice(): String {
+        if (widgetShown != null) return ""
+        val s = BluetoothMusic.state.value
+        if (!s.active || s.playback != "playing") return ""
+        val title = s.title?.trim().orEmpty().ifEmpty { return "" }
+        return listOfNotNull(title, s.artist?.trim()?.takeIf { it.isNotEmpty() }).joinToString("  ·  ")
+    }
+
+    /** The music card to the front for [BluetoothMusicModel.CARD_FRONT_MS], over a look chosen earlier. */
+    private fun bringNowPlaying() {
+        npFrontUntil = SystemClock.elapsedRealtime() + BluetoothMusicModel.CARD_FRONT_MS
+        centreLook = false; sideLook = null; stackPick = null
+        if (talkLook) setTalkLook(false)
+        rootFrame.removeCallbacks(npAway)
+        rootFrame.postDelayed(npAway, BluetoothMusicModel.CARD_FRONT_MS + 50)
+    }
+
+    /** Its time is up: back to the centre, unless the owner is still using the card. */
+    private fun nowPlayingAway() {
+        val now = SystemClock.elapsedRealtime()
+        if (widgetShown?.name != NOW_PLAYING_NAME || stackPick != null) { updateWidget(); return }
+        val idle = now - lastInteractionMs
+        if (idle < BluetoothMusicModel.CARD_FRONT_MS) {
+            npFrontUntil = lastInteractionMs + BluetoothMusicModel.CARD_FRONT_MS
+            rootFrame.postDelayed(npAway, BluetoothMusicModel.CARD_FRONT_MS - idle + 50)
+            updateWidget()
+            return
+        }
+        npQueueShown = false
+        centreLook = true
+        lastInteractionMs = now
+        updateWidget()
+    }
 
     /**
      * The phone's Bluetooth music as an entry of the left stack. [front]: whether it comes to the
@@ -1821,7 +1879,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
      */
     private fun nowPlayingWidget(front: Boolean = true): Widget? {
         val s = BluetoothMusic.state.value
-        val shown = if (front) BluetoothMusicModel.cardVisible(s, SystemClock.elapsedRealtime()) &&
+        val shown = if (front) BluetoothMusicModel.cardFront(s, SystemClock.elapsedRealtime(), npFrontUntil) &&
             !(BluetoothMusic.voicePaused.value && s.playback != "playing")
         else s.active
         if (!shown) return null
@@ -3450,9 +3508,13 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         val music = listOf(
             R.string.quick_say_next to R.string.quick_also_next, R.string.quick_say_previous to R.string.quick_also_previous,
             R.string.quick_say_play to R.string.quick_also_play, R.string.quick_say_pause to R.string.quick_also_pause,
-            R.string.quick_say_restart to R.string.quick_also_restart,
+            R.string.quick_say_restart to R.string.quick_also_restart, R.string.quick_say_queue to R.string.quick_also_queue,
         )
         QuickActions.musicKeys.zip(music).forEach { (key, texts) -> builtIn(key, getString(texts.first), getString(texts.second)) }
+
+        heading(getString(R.string.dialog_quick_device))
+        builtIn(QuickActions.VOLUME_KEY, getString(R.string.quick_say_volume), getString(R.string.quick_also_volume))
+        builtIn(QuickActions.BRIGHTNESS_KEY, getString(R.string.quick_say_brightness), getString(R.string.quick_also_brightness))
 
         heading(getString(R.string.dialog_quick_widgets))
         WidgetControls.widgets.value.sortedBy { it.stamp }.forEach { w ->
@@ -3538,6 +3600,11 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         "media.next" -> getString(R.string.quick_step_next)
         "media.previous" -> getString(R.string.quick_step_previous)
         "media.restart" -> getString(R.string.quick_step_restart)
+        "media.show_queue" -> getString(R.string.quick_say_queue)
+        "audio.volume_up" -> getString(R.string.quick_step_volume_up)
+        "audio.volume_down" -> getString(R.string.quick_step_volume_down)
+        "display.brightness_up" -> getString(R.string.quick_step_brighter)
+        "display.brightness_down" -> getString(R.string.quick_step_darker)
         "audio.set_volume" -> getString(R.string.quick_step_volume, step.params.optInt("percent"))
         "display.set_brightness" -> getString(R.string.quick_step_brightness, step.params.optInt("percent"))
         "widget.show" -> getString(R.string.quick_step_widget, step.params.optString("name"))
@@ -3867,6 +3934,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         }
         if (st.callPhase == CallPhase.IDLE || stage != ScreenStage.CALL) { callEngaged = false; engageAt = 0L }
         else if (st.videoCallEnabled) callEngaged = true
+        // A short request Muse may run as a quick action: the card waits; the call may just close.
+        else if (st.quickPending) engageAt = 0L
         else if (!callEngaged && (st.callPhase == CallPhase.THINKING || st.callPhase == CallPhase.SPEAKING ||
                 st.transcriptText.isNotBlank())) {
             // A short wait first: "Hey Muse ... never mind" ends the call within it, so the card
@@ -4047,20 +4116,24 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             room.centred -> getString(R.string.standby_room_hint)
             phoneAway -> getString(R.string.standby_phone_away)
             !hasAvatar -> getString(R.string.standby_action_tap_to_talk)
-            else -> ""
+            else -> nowPlayingNotice()
         }
+        val musicNotice = notice.isNotEmpty() && notice == nowPlayingNotice()
         if (talk.text != notice) {
             talk.text = notice
             talk.setPadding(24, 0, 24, 0)
-            val calm = blocked || phoneAway || room.centred
+            val calm = blocked || phoneAway || room.centred || musicNotice
             talk.background = roundedBg(if (calm) 0x33000000 else mint, 26f, if (calm) 0x40FFFFFF else 0, if (calm) 1 else 0)
             talk.setTextColor(if (calm) Color.WHITE else ink)
-            if (!hasAvatar && st.errorSeverity == ErrorSeverity.NONE && !blocked && !phoneAway) talk.icon(R.drawable.ic_mic, 28, ink)
+            if (musicNotice) talk.icon(R.drawable.ic_music_note, 24, Color.WHITE)
+            else if (!hasAvatar && st.errorSeverity == ErrorSeverity.NONE && !blocked && !phoneAway) talk.icon(R.drawable.ic_mic, 28, ink)
             else talk.setCompoundDrawables(null, null, null, null)
         }
         talk.fadeTo(notice.isNotEmpty(), rise = 8f)
         talk.setOnClickListener {
             when {
+                // The track on the notice line: its card comes up, to play from the screen.
+                musicNotice -> { bringNowPlaying(); updateWidget() }
                 st.errorSeverity == ErrorSeverity.AUTH_REQUIRED -> EchoMuseRuntime.openSetupStep(2)
                 outage || st.errorSeverity == ErrorSeverity.NETWORK_WARNING -> EchoMuseRuntime.reconnectNow()
                 // Refused while the device is away; the refusal flashes the edge red.

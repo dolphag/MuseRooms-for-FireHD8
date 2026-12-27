@@ -24,6 +24,7 @@ internal object MediaControls {
         "media.restart" to "Play the current track again from the start. Use this for 最初から or もう一度この曲; media.previous always goes to the track before.",
         "media.now_playing" to "Get playback state, title, artist and album, and position when known. source is bluetooth for the phone's music.",
         "media.queue" to "List the play queue (playlist) of the phone's Bluetooth music, or of the active player: items numbered from 1, the current one marked. available=false when the player does not share one.",
+        "media.show_queue" to "Open the play queue (playlist) on the screen: the music card's list page, for the phone's Bluetooth music. Use this for プレイリストを開いて / 見せて; media.queue only reads it.",
         "media.play_item" to "Play one item of the play queue by its index from media.queue. Call it at once, saying nothing first; afterwards answer in one line: 了解, then the artist and title it returns.",
     )
 
@@ -86,6 +87,7 @@ internal object MediaControls {
             controller.transportControls.skipToQueueItem(entry.queueId ?: throw CommandFailure("unsupported", "player does not support $name"))
             return payload.put("index", index).put("title", entry.title).put("result", "sent")
         }
+        if (name == "media.show_queue") throw CommandFailure("unavailable", "the list shows for the phone's Bluetooth music only")
         if (state == null) throw CommandFailure("unavailable", "playback state unavailable")
         if ((name == "media.play" && state.state == PlaybackState.STATE_PLAYING) ||
             (name == "media.pause" && state.state == PlaybackState.STATE_PAUSED)

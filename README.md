@@ -18,7 +18,7 @@ No prebuilt APKs are distributed. Build the app yourself and install it on your 
 | [Top button](docs/ja/top-button.md) | A short press of the microphone button on top puts the screen to sleep. |
 | [Talk only while your device is connected](docs/ja/phone-gate.md) | An optional switch: calls can start only while the phone or tablet you set is connected over Bluetooth. |
 | [Bluetooth music](docs/ja/bluetooth-music.md) | Music from your phone over Bluetooth shows on a now-playing card, and Muse can play, pause, skip and read the play queue. |
-| [Quick actions](docs/ja/quick-actions.md) | "Hey Muse" and then only a set phrase ("next song", "show the weather", or one you registered through Muse) runs on the device without opening the conversation. |
+| [Quick actions](docs/ja/quick-actions.md) | "Hey Muse" and then a short request ("next song", "volume down a little", "show the weather", or one you registered through Muse), in any wording or in English, runs on the device without opening the conversation. |
 | Kiosk | No system bars, all settings on one screen, automatic sleep after idle time, and quick reconnection when Wi-Fi returns. |
 
 Every change from the original is listed in [docs/ja/fork-changes.md](docs/ja/fork-changes.md) (Japanese).

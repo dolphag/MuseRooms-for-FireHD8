@@ -35,7 +35,9 @@ object QuickActions {
      * the settings: music.next and the other music controls, widget.any ("ウィジェット表示して"),
      * widget.hide, and widget:NAME for each saved widget.
      */
-    val musicKeys = listOf("music.next", "music.previous", "music.play", "music.pause", "music.restart")
+    val musicKeys = listOf("music.next", "music.previous", "music.play", "music.pause", "music.restart", "music.show_queue")
+    const val VOLUME_KEY = "volume"
+    const val BRIGHTNESS_KEY = "brightness"
     const val WIDGET_ANY = "widget.any"
     const val WIDGET_HIDE = "widget.hide"
     fun widgetKey(name: String) = "widget:$name"
@@ -51,8 +53,9 @@ object QuickActions {
 
     /** Commands a registered action may use: quick, local, and safe to repeat. */
     val allowed = setOf(
-        "media.play", "media.pause", "media.next", "media.previous", "media.restart",
+        "media.play", "media.pause", "media.next", "media.previous", "media.restart", "media.show_queue",
         "audio.set_volume", "display.set_brightness", "widget.show", "widget.hide",
+        "audio.volume_up", "audio.volume_down", "display.brightness_up", "display.brightness_down",
     )
     private const val MAX_ACTIONS = 30
     private const val MAX_STEPS = 5
@@ -124,10 +127,6 @@ object QuickActions {
     // ---- Matching ----
 
     private val tails = listOf("お願いします", "お願い", "ください", "ちょうだい", "して", "です", "ね", "よ")
-    private val showVerbs = listOf("を表示して", "表示して", "を表示", "表示", "を見せて", "見せて", "みせて", "を出して", "出して", "だして", "を開いて", "開いて", "ひらいて", "show")
-    private val hideVerbs = listOf("を閉じて", "閉じて", "とじて", "を消して", "消して", "けして", "を隠して", "隠して", "しまって", "を非表示", "非表示", "閉じる", "hide", "close")
-    private val genericWidget = setOf("ウィジェット", "ウイジェット", "ヴィジェット", "ウィジット", "ウィジェト", "widget", "")
-    // Verbs and words go through EndWords.normalise too; none of them holds a ー.
 
     /** Japanese words for what a widget is about, and parts of a widget name they stand for. */
     private val topics = mapOf(
@@ -139,6 +138,9 @@ object QuickActions {
         "電車" to listOf("train", "transit"), "運行" to listOf("train", "transit"), "ゴミ" to listOf("garbage", "trash"),
         "ごみ" to listOf("garbage", "trash"), "献立" to listOf("menu", "recipe"), "レシピ" to listOf("recipe"),
         "メモ" to listOf("memo", "note"), "やること" to listOf("todo", "task"), "タスク" to listOf("task", "todo"),
+        "weather" to listOf("weather"), "forecast" to listOf("weather", "forecast"), "news" to listOf("news"),
+        "calendar" to listOf("calendar"), "schedule" to listOf("schedule", "calendar"), "clock" to listOf("clock"),
+        "train" to listOf("train"), "stocks" to listOf("stock"), "todo" to listOf("todo", "task"),
     )
 
     /** What to say for a widget: what the owner calls it, else a topic word its name holds (ニュース for morning-news). */
@@ -164,37 +166,31 @@ object QuickActions {
         val k = key(said)
         if (k.isEmpty()) return null
         _actions.value.firstOrNull { key(it.phrase) == k }?.let { return Match.Steps(it.phrase, it.steps) }
-        if (musicActive) QuickMusic.match(said)?.let { command ->
-            if (builtInOn("music." + command.removePrefix("media."))) return Match.Steps(command, listOf(Step(command, JSONObject())))
-        }
-        return widgetMatch(QuickMusic.stripWake(EndWords.normalise(said)), widgets.filter { builtInOn(widgetKey(it.name)) }, builtInOn(WIDGET_ANY), builtInOn(WIDGET_HIDE))
+        return builtIn(said, musicActive, widgets.filter { builtInOn(widgetKey(it.name)) }, builtInOn(WIDGET_ANY), builtInOn(WIDGET_HIDE))
     }
 
-    internal fun widgetMatch(t0: String, widgets: List<WidgetRef>, anyOn: Boolean = true, hideOn: Boolean = true): Match? {
-        var t = t0
-        for (tail in listOf("お願いします", "お願い", "ください", "ちょうだい")) if (t.endsWith(tail)) { t = t.removeSuffix(tail); break }
-        hideVerbs.firstOrNull { t.endsWith(it) }?.let { verb ->
-            val target = t.removeSuffix(verb).removeSuffix("の")
-            if (hideOn && (target in genericWidget || widgetFor(target, widgets) != null)) return Match.Steps("widget.hide", listOf(Step("widget.hide", JSONObject())))
-            return null
+    /** The built-in phrases: music controls and widgets, read by [QuickIntent] in any wording. */
+    internal fun builtIn(said: String, musicActive: Boolean, widgets: List<WidgetRef>, anyOn: Boolean = true, hideOn: Boolean = true): Match? {
+        val intent = QuickIntent.parse(said, widgets, normalTopics) ?: return null
+        val command = intent.act.command
+        return when (intent.act) {
+            QuickIntent.Act.SHOW -> {
+                val name = intent.widget ?: widgets.lastOrNull()?.name?.takeIf { anyOn } ?: return null
+                Match.Steps(command, listOf(Step(command, JSONObject().put("name", name))))
+            }
+            QuickIntent.Act.HIDE -> if (hideOn) Match.Steps(command, listOf(Step(command, JSONObject()))) else null
+            QuickIntent.Act.VOLUME_UP, QuickIntent.Act.VOLUME_DOWN ->
+                if (builtInOn(VOLUME_KEY)) Match.Steps(command, listOf(Step(command, JSONObject().put("small", intent.small)))) else null
+            QuickIntent.Act.BRIGHTER, QuickIntent.Act.DARKER ->
+                if (builtInOn(BRIGHTNESS_KEY)) Match.Steps(command, listOf(Step(command, JSONObject().put("small", intent.small)))) else null
+            else -> if (musicActive && builtInOn("music." + command.removePrefix("media."))) Match.Steps(command, listOf(Step(command, JSONObject()))) else null
         }
-        val verb = showVerbs.firstOrNull { t.endsWith(it) && t.length > it.length } ?: return null
-        val target = t.removeSuffix(verb).removeSuffix("の")
-        val name = if (target in genericWidget) widgets.lastOrNull()?.name?.takeIf { anyOn } else widgetFor(target, widgets)
-        name ?: return null
-        return Match.Steps("widget.show", listOf(Step("widget.show", JSONObject().put("name", name))))
     }
 
-    /** The saved widget [target] names: its own name, or a topic word its name holds. */
-    internal fun widgetFor(target: String, widgets: List<WidgetRef>): String? {
-        if (target.isEmpty()) return null
-        // What the owner calls it first (widget.save's words), then its name, then a topic word.
-        widgets.lastOrNull { w -> w.words.any { EndWords.normalise(it) == target } }?.let { return it.name }
-        val plain = target.lowercase()
-        widgets.firstOrNull { it.name == plain || it.name.replace("-", "").replace("_", "") == plain }?.let { return it.name }
-        val keys = normalTopics[target] ?: normalTopics.entries.firstOrNull { target.contains(it.key) }?.value ?: return null
-        return widgets.lastOrNull { w -> keys.any { w.name.contains(it) } }?.name
-    }
+    /** As [builtIn] for widgets only, on words already normalised; for tests. */
+    internal fun widgetMatch(t0: String, widgets: List<WidgetRef>, anyOn: Boolean = true, hideOn: Boolean = true): Match? =
+        (builtIn(t0, musicActive = false, widgets = widgets, anyOn = anyOn, hideOn = hideOn) as? Match.Steps)
+            ?.takeIf { it.steps.all { s -> s.command.startsWith("widget.") } }
 
     // ---- Muse's commands ----
 
@@ -207,7 +203,7 @@ object QuickActions {
                 "Register on your own when the owner asks for the same simple thing a second time, then tell them in one line: 次からは「Hey Muse、おやすみ」でできるよ.",
             required = mapOf(
                 "phrase" to Parameter(JsonType.STRING, "What the owner says after Hey Muse, e.g. おやすみ (up to $MAX_PHRASE characters)."),
-                "steps" to Parameter(JsonType.ARRAY, "Up to $MAX_STEPS objects {\"command\": name, \"params\": {...}}, e.g. [{\"command\":\"media.pause\"},{\"command\":\"display.set_brightness\",\"params\":{\"percent\":10}}]. widget.show takes name and seconds (default $WIDGET_SECONDS)."),
+                "steps" to Parameter(JsonType.ARRAY, "Up to $MAX_STEPS objects {\"command\": name, \"params\": {...}}, e.g. [{\"command\":\"media.pause\"},{\"command\":\"display.set_brightness\",\"params\":{\"percent\":10}}]. widget.show takes name and seconds (default $WIDGET_SECONDS); audio.volume_up/down and display.brightness_up/down step from where it is (small: true for a little)."),
             ),
         ) { params ->
             guard()

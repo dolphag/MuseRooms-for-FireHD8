@@ -76,6 +76,12 @@ data class EchoMuseUiState(
     val callPhase: CallPhase = CallPhase.IDLE,
     val transcriptText: String = "",
     val hangupSeconds: Int = 0,
+    /**
+     * The first words after the wake word were a short request the device could not read itself:
+     * for a moment the screen keeps the conversation card closed, in case Muse runs it as a
+     * quick action and the call closes.
+     */
+    val quickPending: Boolean = false,
     val pinnedNotice: String = "",
     val nightDimEnabled: Boolean = false,
     val videoCallEnabled: Boolean = false,

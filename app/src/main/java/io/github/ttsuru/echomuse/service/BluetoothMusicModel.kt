@@ -49,6 +49,8 @@ data class BluetoothMusicState(
 object BluetoothMusicModel {
     /** How long the now-playing card stays after playback stops being "playing". */
     const val CARD_LINGER_MS = 2 * 60_000L
+    /** How long the card stays at the front when the music starts or the track changes; then the centre. */
+    const val CARD_FRONT_MS = 15_000L
     /** The most queue items media.queue returns at once. */
     const val QUEUE_MAX = 50
     const val NO_QUEUE_NOTE = "The phone does not share its play queue over Bluetooth. Only the current track is known."
@@ -75,6 +77,15 @@ object BluetoothMusicModel {
     }
 
     /** Whether the now-playing card belongs on the home screen at [now]. */
+    /** What names the track, to see it change: title and artist. */
+    fun trackKey(s: BluetoothMusicState): String? = s.title?.takeIf { it.isNotBlank() }?.let { "$it\u0000${s.artist.orEmpty()}" }
+
+    /**
+     * Whether the card comes to the front by itself at [now]: while it may show at all, and only
+     * until [frontUntil] (set when the music starts, the track changes, or it is asked for).
+     */
+    fun cardFront(s: BluetoothMusicState, now: Long, frontUntil: Long): Boolean = now < frontUntil && cardVisible(s, now)
+
     fun cardVisible(s: BluetoothMusicState, now: Long): Boolean {
         if (!s.active || s.title.isNullOrBlank()) return false
         if (s.playback == "playing" || s.playback == "buffering") return true

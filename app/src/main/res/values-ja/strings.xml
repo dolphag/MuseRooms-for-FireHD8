@@ -261,6 +261,17 @@
     <string name="quick_also_play">再生します。「再生」「音楽かけて」でも</string>
     <string name="quick_also_pause">一時停止します。「一時停止」「ストップ」でも</string>
     <string name="quick_also_restart">今の曲を最初から流します。「頭から」でも</string>
+    <string name="quick_say_queue">プレイリストを開いて</string>
+    <string name="quick_also_queue">音楽カードの曲のリストを開きます。「キューを見せて」でも</string>
+    <string name="dialog_quick_device">音量と画面</string>
+    <string name="quick_say_volume">音量を上げて／下げて</string>
+    <string name="quick_also_volume">少しずつ変えます。「ちょっと」を付けると小さく。「大きくして」「うるさい」でも</string>
+    <string name="quick_say_brightness">画面を明るく／暗く</string>
+    <string name="quick_also_brightness">少しずつ変えます。「ちょっと」を付けると小さく</string>
+    <string name="quick_step_volume_up">音量を上げる</string>
+    <string name="quick_step_volume_down">音量を下げる</string>
+    <string name="quick_step_brighter">画面を明るくする</string>
+    <string name="quick_step_darker">画面を暗くする</string>
     <string name="settings_row_quick_hint">「Hey Muse、次の曲」のように、言葉だけで操作します</string>
     <string name="dialog_quick_title">クイックアクションで使える言葉</string>
     <string name="dialog_quick_music">音楽（スマホの音楽を流しているとき）</string>

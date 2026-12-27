@@ -29,6 +29,15 @@ so everything is under Unreleased. For every difference from
 
 ### Added
 
+- Quick actions read varied wording: the device finds what to do and what to do it on in any order
+  ("音楽ちょっと止めて", "Stop the music"), and refuses questions. "音量ちょっと下げて" and "画面を明るくして"
+  step the volume and brightness; "プレイリストを開いて" opens the music card's list (new
+  `media.show_queue`). When the device cannot read a short request, the card waits 3.5 s, and if
+  Muse runs one music, volume, brightness or widget command for it, the call closes too.
+- `device/volume-panel-overlay/` turns off Android's volume panel, so a volume change from the phone
+  shows only Echo Muse's display.
+- While music plays, the now-playing card shows for 15 s when it starts or the track changes, then
+  the scene returns to the centre and the notice line names the track; tapping it brings the card back.
 - The quick action list shows there is more to scroll: the bottom melts into the card, a chevron
   beside the close button nudges, and the top fades once scrolled.
 - Widgets carry what the owner calls them (`widget.save`'s `words`, or `widget.words` later), so

@@ -262,6 +262,17 @@
     <string name="quick_also_play">Plays. Also \"play\", \"resume\"</string>
     <string name="quick_also_pause">Pauses. Also \"pause\"</string>
     <string name="quick_also_restart">Plays this track from the start</string>
+    <string name="quick_say_queue">Open the playlist</string>
+    <string name="quick_also_queue">Opens the list page of the music card. Also "show the queue"</string>
+    <string name="dialog_quick_device">Volume and screen</string>
+    <string name="quick_say_volume">Volume up / down</string>
+    <string name="quick_also_volume">A step at a time; "a little" for a smaller step. Also "louder", "too loud"</string>
+    <string name="quick_say_brightness">Screen brighter / darker</string>
+    <string name="quick_also_brightness">A step at a time; "a little" for a smaller step</string>
+    <string name="quick_step_volume_up">Volume up</string>
+    <string name="quick_step_volume_down">Volume down</string>
+    <string name="quick_step_brighter">Screen brighter</string>
+    <string name="quick_step_darker">Screen darker</string>
     <string name="settings_row_quick_hint">Say \"Hey Muse, next song\" and it just happens</string>
     <string name="dialog_quick_title">Quick action phrases</string>
     <string name="dialog_quick_music">Music (while the phone plays)</string>

@@ -42,7 +42,7 @@ internal class DeviceCommandHandler(
                 BluetoothMusic.execute(name, params)?.let { return it }
                 val ctx = appContext() ?: throw CommandFailure("unavailable", "device unavailable")
                 if (!MediaControls.hasAccess(ctx)) {
-                    if (name in MediaControls.queueCommands) {
+                    if (name in MediaControls.queueCommands || name == "media.show_queue") {
                         throw CommandFailure("no_active_media_session", "No phone is connected over Bluetooth and no player is active")
                     }
                     throw CommandPermissions.missingAccess()

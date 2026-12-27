@@ -105,6 +105,12 @@ internal object BluetoothMusic {
             "media.now_playing" -> return BluetoothMusicModel.nowPlayingJson(s, now)
             "media.queue" -> return BluetoothMusicModel.queueJson(s.queue, current(s), s.queueTitle)
                 .put("source", "bluetooth").put("device", s.device)
+            "media.show_queue" -> {
+                val out = JSONObject().put("source", "bluetooth").put("device", s.device)
+                if (s.queue.isEmpty()) return out.put("available", false).put("result", "the phone shares no list")
+                _queueAsked.value = now
+                return out.put("result", "shown").put("count", s.queue.size)
+            }
         }
         val payload = JSONObject().put("source", "bluetooth").put("device", s.device)
         val controls = c.transportControls
@@ -214,6 +220,9 @@ internal object BluetoothMusic {
     fun previous() { controller?.transportControls?.skipToPrevious() }
 
     /** When Muse last started or changed the music (elapsedRealtime); the screen shows the card then. */
+    private val _queueAsked = MutableStateFlow(0L)
+    /** When the list was asked for on the screen (media.show_queue); 0: never. */
+    val queueAsked: StateFlow<Long> = _queueAsked
     private val _asked = MutableStateFlow(0L)
     val asked: StateFlow<Long> = _asked
 

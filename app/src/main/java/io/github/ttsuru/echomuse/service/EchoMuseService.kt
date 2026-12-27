@@ -189,6 +189,18 @@ object EchoMuseRuntime {
     private var nextCallGen: Long = 0L
     @Volatile
     private var activeCallGen: Long = 0L
+
+    /**
+     * The call whose first words were a short request the device could not read (0: none), and
+     * until when: if Muse runs one quick-capable command for it, the device closes the call.
+     */
+    @Volatile private var quickCandidateGen = 0L
+    @Volatile private var quickCandidateUntil = 0L
+    /** What Muse may run for such a request; the call closes once it has. */
+    private val museQuickCommands = setOf(
+        "media.play", "media.pause", "media.next", "media.previous", "media.restart", "media.play_item",
+        "media.show_queue", "audio.set_volume", "display.set_brightness",
+    )
     @Volatile
     private var activeCallOwnerKey: String = ""
     private var activeCallJob: Job? = null
@@ -212,6 +224,10 @@ object EchoMuseRuntime {
     private const val READY_CHIME_MUTE_MS = 190L
     /** As the screen's wait before the conversation card opens after the wake word. */
     private const val ENGAGE_CHIME_DELAY_MS = 800L
+    /** How long the card stays closed for a request Muse may run; then the conversation shows. */
+    private const val QUICK_HOLD_MS = 3_500L
+    /** How long after the words a command from Muse still counts as their quick action. */
+    private const val QUICK_MUSE_WINDOW_MS = 10_000L
     private const val PENDING_END_CALL_TTL_MS = 10 * 60_000L
     // Each check is a request to the VM; the avatar also syncs after every call.
     private const val AVATAR_SYNC_INTERVAL_MS = 5 * 60_000L
@@ -1254,6 +1270,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                     onEndWord = { scope.launch { hangupCall("end_word") } },
                     onQuickAction = { said -> byWake && quickAction(said, callStartedAt, callGen, ownerKey) },
                     onThinking = { if (byWake) playEngageChime(callGen) },
+                    onTalk = { endQuickCandidate(callGen, keep = true) },
                 ) {
                     // After the wake word the user may still be speaking: no sound, nothing cut.
                     if (!byWake) {
@@ -1454,6 +1471,8 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
     private fun playEngageChime(callGen: Long) {
         scope.launch {
             delay(ENGAGE_CHIME_DELAY_MS)
+            // While a request may still close the call, no connect sound.
+            while (isCallGenActive(callGen) && _state.value.quickPending) delay(100L)
             if (!isCallGenActive(callGen) || _state.value.callPhase != CallPhase.THINKING) return@launch
             preRollBuffer.muteUntil(SystemClock.elapsedRealtime() + EarconPlayer.wakeChimeDurationMs() + 70L)
             EarconPlayer.playWakeChime()
@@ -1470,7 +1489,11 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         val match = QuickActions.match(said, BluetoothMusic.state.value.active, widgets) as? QuickActions.Match.Steps
         // Debug builds only: how the first words arrived, to see why one did not match. Never in a release.
         if (io.github.ttsuru.echomuse.BuildConfig.DEBUG) Log.d(TAG, "Quick check: \"${EndWords.normalise(said).take(40)}\" -> ${match?.steps?.joinToString { it.command } ?: "none"}")
-        if (match == null) return false
+        if (match == null) {
+            // Not read here, but short like a request: Muse may run it; then the call closes too.
+            if (QuickActions.enabled.value && QuickIntent.mayBeRequest(said)) startQuickCandidate(callGen)
+            return false
+        }
         Log.i(TAG, "Quick action: ${match.steps.joinToString { it.command }}")
         // Muse hears the same words and may send the music command too: only one of them runs it.
         val runs = match.steps.map { step -> !step.command.startsWith("media.") || QuickMusic.deviceMayRun(step.command, callStartedAt) }
@@ -1486,6 +1509,33 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         return true
     }
 
+    private fun startQuickCandidate(callGen: Long) {
+        quickCandidateGen = callGen
+        quickCandidateUntil = SystemClock.elapsedRealtime() + QUICK_MUSE_WINDOW_MS
+        _state.update { if (isCallGenActive(callGen)) it.copy(quickPending = true) else it }
+        scope.launch {
+            delay(QUICK_HOLD_MS)
+            endQuickCandidate(callGen, keep = true)
+        }
+    }
+
+    /** The screen may open the card again; [keep]: Muse may still close the call with a quick command. */
+    private fun endQuickCandidate(callGen: Long, keep: Boolean) {
+        if (!keep && quickCandidateGen == callGen) quickCandidateGen = 0L
+        if (_state.value.quickPending) _state.update { it.copy(quickPending = false) }
+    }
+
+    /** Muse ran [name] for the call's first words: when it is a quick command, close the call. */
+    private fun museRanQuick(name: String) {
+        val gen = quickCandidateGen
+        if (gen == 0L || name !in museQuickCommands && !name.startsWith("widget.")) return
+        if (gen != activeCallGen || SystemClock.elapsedRealtime() > quickCandidateUntil) { quickCandidateGen = 0L; return }
+        quickCandidateGen = 0L
+        Log.i(TAG, "Quick action by Muse: $name")
+        CallDiagnostics.record("call", "quick_action")
+        scope.launch { hangupCall("quick_action", expectedCall = gen) }
+    }
+
     private fun runQuickStep(step: QuickActions.Step, ownerKey: String) {
         when (step.command) {
             "widget.show" -> {
@@ -1493,6 +1543,24 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                 WidgetControls.showFor(step.params.optString("name"), seconds)
             }
             "widget.hide" -> WidgetControls.hideShown()
+            "audio.volume_up", "audio.volume_down" -> {
+                val audio = appContext?.getSystemService(android.media.AudioManager::class.java) ?: return
+                val stream = android.media.AudioManager.STREAM_MUSIC
+                val max = audio.getStreamMaxVolume(stream)
+                // About a fifth of the range, a tenth for "a little"; at least one step.
+                val by = maxOf(1, max / if (step.params.optBoolean("small")) 10 else 5)
+                val now = audio.getStreamVolume(stream)
+                val next = (if (step.command == "audio.volume_up") now + by else now - by).coerceIn(0, max)
+                deviceCommands.executeDeviceCommand("audio.set_volume", JSONObject().put("percent", (next * 100 + max / 2) / max), ownerKey, quick = true)
+            }
+            "display.brightness_up", "display.brightness_down" -> {
+                val ctx = appContext ?: return
+                val level = android.provider.Settings.System.getInt(ctx.contentResolver, android.provider.Settings.System.SCREEN_BRIGHTNESS, 128)
+                val percent = level * 100 / 255
+                val delta = if (step.params.optBoolean("small")) 10 else 25
+                val next = (if (step.command == "display.brightness_up") percent + delta else percent - delta).coerceIn(1, 100)
+                deviceCommands.executeDeviceCommand("display.set_brightness", JSONObject().put("percent", next), ownerKey, quick = true)
+            }
             else -> deviceCommands.executeDeviceCommand(step.command, step.params, ownerKey, quick = true)
         }
     }
@@ -2156,7 +2224,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
             throw CommandPermissions.pendingError()
         }
         return try {
-            executeDeviceCommand(name, params, ownerKey)
+            executeDeviceCommand(name, params, ownerKey).also { museRanQuick(name) }
         } catch (e: CommandFailure) {
             if (e.code != CommandPermissions.REQUIRED) throw e
             val requested = withContext(Dispatchers.Main.immediate) {

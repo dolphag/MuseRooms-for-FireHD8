@@ -14,7 +14,7 @@ class QuickMusicTest {
         val cases = mapOf(
             "次の曲" to "media.next", "次の曲。" to "media.next", "次の曲にして" to "media.next", "次の曲お願い" to "media.next",
             "スキップ" to "media.next", "Next song." to "media.next",
-            "前の曲" to "media.previous", "前の曲に戻して" to null, "ひとつ前" to "media.previous", "前の曲にしてください" to "media.previous",
+            "前の曲" to "media.previous", "前の曲に戻して" to "media.previous", "ひとつ前" to "media.previous", "前の曲にしてください" to "media.previous",
             "音楽再生" to "media.play", "音楽かけて" to "media.play", "再生して" to "media.play",
             "止めて" to "media.pause", "音楽止めて" to "media.pause", "一時停止" to "media.pause", "ストップ" to "media.pause",
             "最初から" to "media.restart", "音楽を止めて" to "media.pause", "Play music." to "media.play", "プレイミュージック" to "media.play",

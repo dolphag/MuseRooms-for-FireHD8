@@ -16,6 +16,8 @@ internal class CallCoordinator(
     private val onQuickAction: (String) -> Boolean = { false },
     /** Muse started working on what was said, the first time in this call. */
     private val onThinking: () -> Unit = {},
+    /** Muse started speaking, or the user said more: not a quick action any more. */
+    private val onTalk: () -> Unit = {},
     private val playReady: () -> Unit,
 ) {
     private val transcript = CallTranscript()
@@ -54,6 +56,7 @@ internal class CallCoordinator(
                 }
             }
             is VoiceCallEvent.TranscriptDelta -> {
+                onTalk()
                 val text = transcript.update(ev.responseId, sanitizeDisplayText(ev.text), final = false)
                 // The silence timer reads Muse's reply only, not the user's lines around it.
                 silenceTimer.reply(transcript.lastReply.takeLast(32))
@@ -82,6 +85,7 @@ internal class CallCoordinator(
                     onEndWord()
                 }
                 if (cleaned.isNotEmpty() && !endWord) {
+                    if (transcript.hasUserLine) onTalk()
                     CallDiagnostics.record("call", "user_transcript")
                     val text = transcript.addUser(ev.itemId, cleaned)
                     updateCall { it.copy(transcriptText = text) }
