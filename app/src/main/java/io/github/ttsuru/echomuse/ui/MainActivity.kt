@@ -1014,7 +1014,11 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             BluetoothMusic.state.collect { s ->
                 // Music starting puts its card at the front: drop a page the owner flipped to earlier.
                 val playing = s.active && s.playback == "playing"
-                if (playing && !wasPlaying) { stackPick = null; npQueueShown = false }
+                if (playing && !wasPlaying) {
+                    stackPick = null; npQueueShown = false
+                    // Started from the phone too: the card comes forward over a centre look left by a voice pause.
+                    if (!callEngaged && BluetoothMusic.voicePaused.value.not()) centreLook = false
+                }
                 // Muse's music loop, when it has one, starts and stops with the music.
                 if (playing != wasPlaying) renderState(EchoMuseRuntime.state.value)
                 wasPlaying = playing
@@ -3000,7 +3004,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         place(label(getString(R.string.settings_title), 30, true).apply {
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
         }, 40, 24, 400, 54)
-        place(roundButton(R.drawable.ic_close, getString(R.string.cd_close)) { overlay.visibility = View.GONE }, geo.designW - 94, 24, 54, 54)
+        // Through setSettingsShown, so the room (paused under the settings) plays again.
+        place(roundButton(R.drawable.ic_close, getString(R.string.cd_close)) { setSettingsShown(false) }, geo.designW - 94, 24, 54, 54)
         // Rows in three groups (talking, screen, connection), scrolling under the title.
         val body = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -3345,13 +3350,16 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             setOnClickListener { lastInteractionMs = SystemClock.elapsedRealtime(); action() }
         }
 
-        /** The buttons, right-aligned along the bottom. */
-        fun buttons(vararg views: TextView) {
-            val row = LinearLayout(this@MainActivity).apply { gravity = Gravity.END }
+        /** The buttons, right-aligned along the bottom; [centre] (a hint such as a chevron) sits mid-row. */
+        fun buttons(vararg views: TextView, centre: View? = null, top: Int = 24) {
+            val row = LinearLayout(this@MainActivity).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
             views.forEachIndexed { i, v ->
                 row.addView(v, LinearLayout.LayoutParams(WRAP_CONTENT, s(52)).apply { if (i > 0) marginStart = s(14) })
             }
-            body.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = s(24) })
+            val holder = FrameLayout(this@MainActivity)
+            holder.addView(row, FrameLayout.LayoutParams(MATCH_PARENT, s(52)))
+            centre?.let { holder.addView(it, FrameLayout.LayoutParams(s(34), s(34), Gravity.CENTER)) }
+            body.addView(holder, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = s(top) })
         }
 
         fun show(cancelable: Boolean): android.app.Dialog = dialog.apply {
@@ -3406,8 +3414,10 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
      */
     private fun showQuickActions() {
         val card = MuseCard(680)
-        card.text(getString(R.string.dialog_quick_title), 26, bold = true)
-        card.text(getString(R.string.dialog_quick_lead), 17, 0x99FFFFFF.toInt(), top = 10)
+        // As much of the card as possible goes to the list: a tighter frame and header.
+        card.body.setPadding(card.s(36), card.s(22), card.s(36), card.s(20))
+        card.text(getString(R.string.dialog_quick_title), 24, bold = true)
+        card.text(getString(R.string.dialog_quick_lead), 16, 0x99FFFFFF.toInt(), top = 4)
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val rowH = card.s(62)
         fun heading(text: String) = list.addView(label(text, card.s(15), true).apply {
@@ -3471,14 +3481,54 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             entry(a.phrase, a.steps.joinToString("・") { quickStepName(it) }, remove, card.s(90))
         }
 
-        // No bar over the text; the faded bottom edge and the cut row say there is more.
-        val scroll = android.widget.ScrollView(this).apply {
-            addView(list); isVerticalScrollBarEnabled = false
-            isVerticalFadingEdgeEnabled = true; setFadingEdgeLength(card.s(36))
-        }
-        card.body.addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, card.s(232)).apply { topMargin = card.s(4) })
-        card.buttons(card.button(getString(R.string.cd_close), true) { card.dialog.dismiss() })
+        val chevron = ImageView(this).apply { setImageResource(R.drawable.ic_chevron_down) }
+        card.body.addView(scrollWithHints(list, card, chevron), LinearLayout.LayoutParams(MATCH_PARENT, card.s(282)).apply { topMargin = card.s(4) })
+        card.buttons(card.button(getString(R.string.cd_close), true) { card.dialog.dismiss() }, centre = chevron, top = 10)
         card.show(cancelable = true)
+    }
+
+    /**
+     * [content] in a scroll box that shows when there is more: the text melts into the card's
+     * colour at the bottom with a small chevron, and at the top once scrolled. No scroll bar.
+     */
+    private fun scrollWithHints(content: View, card: MuseCard, chevron: ImageView): View {
+        val frame = FrameLayout(this)
+        val scroll = android.widget.ScrollView(this).apply {
+            addView(content); isVerticalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER
+        }
+        frame.addView(scroll, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        val bg = 0x141C30
+        fun fade(down: Boolean) = View(this).apply {
+            background = android.graphics.drawable.GradientDrawable(
+                if (down) android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM
+                else android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
+                intArrayOf(bg, 0xB3000000.toInt() or bg, 0xF5000000.toInt() or bg))
+            isClickable = false
+        }
+        val bottom = fade(true)
+        val top = fade(false).apply { alpha = 0f }
+        frame.addView(bottom, FrameLayout.LayoutParams(MATCH_PARENT, card.s(56), Gravity.BOTTOM))
+        frame.addView(top, FrameLayout.LayoutParams(MATCH_PARENT, card.s(36), Gravity.TOP))
+        chevron.alpha = 0.85f
+        // A slow nudge, so the chevron is seen.
+        val nudge = android.animation.ObjectAnimator.ofFloat(chevron, View.TRANSLATION_Y, 0f, card.s(5).toFloat()).apply {
+            duration = 900L; repeatMode = android.animation.ValueAnimator.REVERSE; repeatCount = android.animation.ValueAnimator.INFINITE
+            interpolator = android.view.animation.AccelerateDecelerateInterpolator()
+        }
+        fun update() {
+            val more = scroll.canScrollVertically(1)
+            bottom.animate().alpha(if (more) 1f else 0f).setDuration(200L).start()
+            chevron.animate().alpha(if (more) 0.85f else 0f).setDuration(200L).start()
+            top.animate().alpha(if (scroll.canScrollVertically(-1)) 1f else 0f).setDuration(200L).start()
+            if (more && !nudge.isStarted) nudge.start() else if (!more) nudge.cancel()
+        }
+        scroll.setOnScrollChangeListener { _, _, _, _, _ -> update() }
+        scroll.viewTreeObserver.addOnGlobalLayoutListener { update() }
+        frame.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {}
+            override fun onViewDetachedFromWindow(v: View) { nudge.cancel() }
+        })
+        return frame
     }
 
     /** A step of a quick action in a few words, for the list. */

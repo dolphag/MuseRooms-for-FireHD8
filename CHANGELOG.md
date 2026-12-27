@@ -29,6 +29,8 @@ so everything is under Unreleased. For every difference from
 
 ### Added
 
+- The quick action list shows there is more to scroll: the bottom melts into the card, a chevron
+  beside the close button nudges, and the top fades once scrolled.
 - Widgets carry what the owner calls them (`widget.save`'s `words`, or `widget.words` later), so
   "Hey Muse, 天気予報を表示して" shows one without registering. The settings list every phrase by
   music, widgets and those registered with Muse; each built-in phrase can be switched off. Muse
@@ -113,3 +115,8 @@ so everything is under Unreleased. For every difference from
 ### Removed
 
 - The standby motion from the original app, replaced by Muse's room.
+
+### Fixed
+
+- Closing the settings with the close button left the room's video paused until something else
+  redrew the screen; it now plays again at once.
