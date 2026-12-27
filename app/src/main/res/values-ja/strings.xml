@@ -74,6 +74,9 @@
     <string name="cd_back_to_standby">待機へ戻る</string>
     <string name="browser_address_hint">検索またはアドレスを入力</string>
     <string name="cd_back">戻る</string>
+    <string name="browser_hand_to_muse">Museに任せる</string>
+    <string name="browser_take_over">自分で操作</string>
+    <string name="browser_muse_working">Museが操作中 · %1$s</string>
     <string name="cd_close">閉じる</string>
     <string name="cd_wake_listening">Hey Muse の音声待受</string>
     <string name="cd_mic_off">マイクOFF</string>

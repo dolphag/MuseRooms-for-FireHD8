@@ -1082,6 +1082,11 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             }
         }
         uiScope.launch {
+            io.github.ttsuru.echomuse.service.BrowserControls.control.collect {
+                musePanel.setMuseWorking(it == io.github.ttsuru.echomuse.service.BrowserControls.Control.MUSE)
+            }
+        }
+        uiScope.launch {
             SpaceControls.open.collect { req ->
                 lastInteractionMs = SystemClock.elapsedRealtime()
                 if (autoDimmed) restoreFromAutoDim()
@@ -1379,7 +1384,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             }
             override suspend fun back(): Boolean = withContext(Dispatchers.Main) {
                 lastInteractionMs = SystemClock.elapsedRealtime()
-                musePanel.isOpen && musePanel.back()
+                musePanel.isOpen && musePanel.back(fromMuse = true)
             }
             override suspend fun settle(maxMs: Long) = withContext(Dispatchers.Main) { musePanel.settle(maxMs) }
         }

@@ -36,7 +36,9 @@ so everything is under Unreleased. For every difference from
   and `display.close_browser` (were `display.open_muse` and `display.close_muse`).
   Muse can use it too: `browser.read` gives the page's text and numbered links, buttons and fields;
   `browser.click`, `browser.type`, `browser.scroll` and `browser.back` act on them, shown on the screen.
-  It never types into a password field. Debug builds can try them from ADB (`ACTION_BROWSER`).
+  While Muse works it, a blue frame covers the page and takes no touches; the bar's take-over button
+  (or back) gives it to the person, and Muse's actions are refused until they press Let Muse do it.
+  Muse idle for 45 s gives it back. It never types into a password field. Debug builds can try them from ADB (`ACTION_BROWSER`).
   Its bar has the settings screen's look (colour, round outlined back and close buttons), and it
   fades out on close before the page goes.
 - During a call the phone's music really goes down (to about a third) and comes back after. Android's

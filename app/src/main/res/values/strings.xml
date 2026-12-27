@@ -75,6 +75,9 @@
     <string name="cd_back_to_standby">Back to standby</string>
     <string name="browser_address_hint">Search or type an address</string>
     <string name="cd_back">Back</string>
+    <string name="browser_hand_to_muse">Let Muse do it</string>
+    <string name="browser_take_over">Take over</string>
+    <string name="browser_muse_working">Muse is working · %1$s</string>
     <string name="cd_close">Close</string>
     <string name="cd_wake_listening">Hey Muse voice standby</string>
     <string name="cd_mic_off">Mic OFF</string>

@@ -40,4 +40,30 @@ class BrowserControlsTest {
         assertTrue(js.contains("text.slice(100,100+500)"))
         assertTrue(js.contains("type!=='password'"))
     }
+
+    @Test fun museTakesTheBrowserWhenItActs() {
+        BrowserControls.reset()
+        assertEquals(BrowserControls.Control.PERSON, BrowserControls.control.value)
+        BrowserControls.museActs(now = 1_000L)
+        assertEquals(BrowserControls.Control.MUSE, BrowserControls.control.value)
+        // Idle for a while: the person may use it again.
+        BrowserControls.checkIdle(now = 1_000L + BrowserControls.MUSE_IDLE_MS - 1)
+        assertEquals(BrowserControls.Control.MUSE, BrowserControls.control.value)
+        BrowserControls.checkIdle(now = 1_000L + BrowserControls.MUSE_IDLE_MS)
+        assertEquals(BrowserControls.Control.PERSON, BrowserControls.control.value)
+    }
+
+    @Test fun takingOverRefusesMuseUntilHandedBack() {
+        BrowserControls.reset()
+        BrowserControls.museActs(now = 1L)
+        BrowserControls.takeOver()
+        assertEquals(BrowserControls.Control.PERSON, BrowserControls.control.value)
+        val refused = runCatching { BrowserControls.museActs(now = 2L) }.exceptionOrNull() as? CommandFailure
+        assertEquals("person_in_control", refused?.code)
+        BrowserControls.handToMuse(now = 3L)
+        assertEquals(BrowserControls.Control.MUSE, BrowserControls.control.value)
+        BrowserControls.museActs(now = 4L)
+        BrowserControls.reset()
+        assertFalse(BrowserControls.personHolds)
+    }
 }

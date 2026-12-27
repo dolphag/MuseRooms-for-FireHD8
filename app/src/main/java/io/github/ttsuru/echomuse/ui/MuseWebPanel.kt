@@ -20,6 +20,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import io.github.ttsuru.echomuse.service.SpaceControls
+import io.github.ttsuru.echomuse.service.BrowserControls
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.TextView
@@ -54,6 +55,17 @@ class MuseWebPanel(
         }
     }
     private val progress = View(context)
+    /** Take over / let Muse do it, between the address and close. */
+    private val control = TextView(context)
+    /** Over the page while Muse works it: a blue frame that takes the touches. */
+    private val museFrame = View(context)
+    private var museWorking = false
+    private val idleCheck = object : Runnable {
+        override fun run() {
+            BrowserControls.checkIdle()
+            if (museWorking) postDelayed(this, 2_000L)
+        }
+    }
     /** A video's full screen, over the bar and pages, while one plays so. */
     private var fullView: View? = null
     private var fullDone: WebChromeClient.CustomViewCallback? = null
@@ -133,21 +145,84 @@ class MuseWebPanel(
                 true
             }
         }
-        // The address centred over the screen, between back and close.
-        val addressW = geo.px(600)
-        addView(address, LayoutParams(addressW, size).apply { leftMargin = (geo.widthPx - addressW) / 2; topMargin = top })
+        // Back, the address, the control button and close, 8 apart.
+        val gap = geo.px(8)
+        val controlW = geo.px(150)
+        val closeLeft = geo.widthPx - geo.px(12) - size
+        val controlLeft = closeLeft - gap - controlW
+        val addressLeft = geo.px(12) + size + gap
+        addView(address, LayoutParams(controlLeft - gap - addressLeft, size).apply { leftMargin = addressLeft; topMargin = top })
+        control.apply {
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, geo.pxF(15f))
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            maxLines = 1
+            setOnClickListener {
+                if (museWorking) BrowserControls.takeOver() else BrowserControls.handToMuse()
+            }
+        }
+        addView(control, LayoutParams(controlW, size).apply { leftMargin = controlLeft; topMargin = top })
+        museFrame.apply {
+            background = GradientDrawable().apply {
+                setColor(0x141A6EF0)
+                setStroke(geo.px(3), MUSE_BLUE)
+            }
+            isClickable = true
+            visibility = View.GONE
+            // A touch on the page while Muse works points at the take-over button.
+            setOnClickListener {
+                control.animate().cancel()
+                control.scaleX = 1.12f; control.scaleY = 1.12f
+                control.animate().scaleX(1f).scaleY(1f).setDuration(260L).start()
+            }
+        }
+        addView(museFrame, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT).apply { topMargin = bar })
+        showControl()
         // A thin line under the bar while a page loads.
         progress.setBackgroundColor(MUSE_BLUE)
         progress.visibility = View.INVISIBLE
         addView(progress, LayoutParams(0, geo.px(2)).apply { topMargin = bar - geo.px(2) })
         addView(button(R.drawable.ic_close, context.getString(R.string.cd_close)) { onClose() },
-            LayoutParams(size, size).apply { leftMargin = geo.widthPx - geo.px(12) - size; topMargin = top })
+            LayoutParams(size, size).apply { leftMargin = closeLeft; topMargin = top })
         CookieManager.getInstance().setAcceptCookie(true)
     }
 
     private fun showLabel() {
         if (address.hasFocus()) return
-        address.setText(SpaceControls.label(stack.lastOrNull()?.url))
+        val site = SpaceControls.label(stack.lastOrNull()?.url)
+        address.setText(if (museWorking) context.getString(R.string.browser_muse_working, site) else site)
+    }
+
+    /** Muse works the browser ([muse]) or the person does: the frame, the button and the address follow. */
+    fun setMuseWorking(muse: Boolean) {
+        if (museWorking == muse) return
+        museWorking = muse
+        if (muse) {
+            endTyping()
+            museFrame.alpha = 0f
+            museFrame.visibility = View.VISIBLE
+            museFrame.animate().alpha(1f).setDuration(220L).start()
+            removeCallbacks(idleCheck)
+            postDelayed(idleCheck, 2_000L)
+        } else {
+            museFrame.animate().alpha(0f).setDuration(220L).withEndAction { museFrame.visibility = View.GONE }.start()
+            removeCallbacks(idleCheck)
+        }
+        address.isClickable = !muse
+        showControl()
+        showLabel()
+    }
+
+    private fun showControl() {
+        val r = geo.pxF(20f)
+        if (museWorking) {
+            control.setText(R.string.browser_take_over)
+            control.background = GradientDrawable().apply { cornerRadius = r; setColor(MUSE_BLUE) }
+        } else {
+            control.setText(R.string.browser_hand_to_muse)
+            control.background = outline(r)
+        }
     }
 
     private fun endTyping() {
@@ -175,6 +250,7 @@ class MuseWebPanel(
 
     fun open(url: String) {
         shown = true
+        BrowserControls.reset()
         removeCallbacks(teardown)
         exitFullScreen()
         endTyping()
@@ -203,8 +279,10 @@ class MuseWebPanel(
     private var loading = false
 
     /** Leaves typing or a video's full screen, closes a popup, steps back a page, or returns false at the first page. */
-    fun back(): Boolean {
+    fun back(fromMuse: Boolean = false): Boolean {
         if (fullView != null) { exitFullScreen(); return true }
+        // The person pressing back while Muse works takes the browser over.
+        if (museWorking && !fromMuse) { BrowserControls.takeOver(); return true }
         if (address.hasFocus()) { endTyping(); return true }
         val top = stack.lastOrNull() ?: return false
         return when {
@@ -223,6 +301,7 @@ class MuseWebPanel(
      */
     fun release(fadeMs: Long = 0L) {
         shown = false
+        BrowserControls.reset()
         exitFullScreen()
         endTyping()
         removeCallbacks(teardown)
