@@ -50,6 +50,12 @@ end event (`user_hangup`, `idle_timeout`, `end_word`, `remote_stop`, `remote_end
   "アドバタイズ" for BLE advertising, not "広告". Write 「リポジトリ」, 「フォーク」 and 「フォーク元」 (not repo, fork, 本家),
   use です・ます調, and put no half-width space between Japanese and English words or inline code
   (「BLEで」, 「`GadgetService`が」). Use the technical term a developer expects (接続, 再接続, 応答 …).
+- Keep the documents true to the code. A change that alters behaviour, a setting, a command, a
+  script, a default or a version updates every document that describes it in the same commit:
+  `README.md` and `docs/ja/README.md`, `docs/ja/user-guide.md`, `docs/ja/security.md`, the topic page
+  in `docs/ja/`, and `CHANGELOG.md`. Before committing, search the documents for the old wording
+  (`grep -rn`) and fix every hit, both languages. When you find a document that no longer matches
+  the code, fix it even if your change did not cause it.
 
 ## Code and commits
 
