@@ -41,7 +41,7 @@ import org.json.JSONObject
 // It holds only the application context, which lives as long as the process.
 @SuppressLint("StaticFieldLeak")
 internal object BluetoothMusic {
-    private const val TAG = "EchoMuseBtMusic"
+    private const val TAG = "MuseRoomsBtMusic"
     /** A phone's "previous" goes to the start of the track after about this far into it. */
     private const val PHONE_RESTART_MS = 3_000L
     private const val RESTART_WAIT_MS = 1_500L

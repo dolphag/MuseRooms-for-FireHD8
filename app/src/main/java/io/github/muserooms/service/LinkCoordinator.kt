@@ -168,7 +168,7 @@ internal class LinkCoordinator(
                 runJob.start()
                 try {
                     candidate.waitTransportReady(20_000L)
-                    Log.i("EchoMuse", "Voice Noise session prewarmed in ${SystemClock.elapsedRealtime() - startedAt}ms (vm=${curTarget.vmId})")
+                    Log.i("MuseRooms", "Voice Noise session prewarmed in ${SystemClock.elapsedRealtime() - startedAt}ms (vm=${curTarget.vmId})")
                 } catch (e: Exception) {
                     synchronized(prewarmLock) {
                         // A call may have taken ownership while this launcher was being cancelled.

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds EchoMuseNoBars.apk (a static overlay on "android") into the given output folder.
+# Builds MuseRoomsNoBars.apk (a static overlay on "android") into the given output folder.
 # Usage: device/nobars-overlay/build.sh <out-dir>
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
@@ -12,6 +12,6 @@ mkdir -p "$out"
 "$bt/aapt2" link -o "$out/unsigned.apk" -I "$jar" --manifest "$here/AndroidManifest.xml" "$out/res.zip"
 "$bt/zipalign" -f 4 "$out/unsigned.apk" "$out/aligned.apk"
 "$bt/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android \
-  --out "$out/EchoMuseNoBars.apk" "$out/aligned.apk"
+  --out "$out/MuseRoomsNoBars.apk" "$out/aligned.apk"
 rm -f "$out/res.zip" "$out/unsigned.apk" "$out/aligned.apk"
-echo "$out/EchoMuseNoBars.apk"
+echo "$out/MuseRoomsNoBars.apk"

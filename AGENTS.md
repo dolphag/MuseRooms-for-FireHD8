@@ -36,7 +36,7 @@ This repository is public.
 ## The device
 
 The owner uses the Echo Show while you work. Before `adb install`, a restart, or anything that
-touches the screen, check the last `EchoMuseChat: call` line in logcat and go ahead only if it is an
+touches the screen, check the last `MuseRoomsChat: call` line in logcat and go ahead only if it is an
 end event (`user_hangup`, `idle_timeout`, `end_word`, `quick_action`, `remote_stop`, `remote_end`, `overall_timeout`,
 `failed`, `timeout`). An empty log is not a pass: take a screenshot first.
 

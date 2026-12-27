@@ -8,6 +8,14 @@ All notable changes to this fork are recorded here. The format follows
 
 ## [Unreleased]
 
+- No more Echo Muse names inside the app: the service is `MuseRoomsService`, log tags start with
+  `MuseRooms`, and the notification channel is new (the old one is removed). The key that keeps the
+  SDK token and the pairing encrypted is renamed too: on the first start, secrets sealed with the old
+  key move to the new one, and the old key is deleted. Nothing to re-enter.
+- The device overlays are `MuseRoomsNoBars`, `MuseRoomsVolumePanel` and `MuseRoomsBtCoverArt`; the
+  install steps remove the old `EchoMuse…` folders.
+- Release signing reads `MUSE_ROOMS_KEYSTORE` and `MUSE_ROOMS_KEY_PASSWORD`, and uses the keystore's
+  only key whatever its name.
 - A quick request that Muse answers with `widget.show` or `widget.hide` now closes the call, as music
   commands do.
 - A quick request in one call no longer keeps the talk card closed in the next call.

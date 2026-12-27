@@ -80,6 +80,6 @@ READMEのスクリーンショットは、`ACTION_PREVIEW_UI`の`clock`、`now_p
    git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin main vX.Y.Z
    ```
 
-署名の鍵は、リポジトリのSecretsの`RELEASE_KEYSTORE_BASE64`（鍵ファイルをbase64にしたもの）と`RELEASE_KEY_PASSWORD`に入れています。鍵の名前は`echo-muse`です。鍵はリポジトリに入れません。鍵をなくすと、次のリリースを上書きインストールできなくなるので、管理する人が保管しておきます。アプリの自動アップデートも、署名の証明書が同じAPKしか入れません。鍵を変えると、配布済みの端末には自動で届かなくなります。
+署名の鍵は、リポジトリのSecretsの`RELEASE_KEYSTORE_BASE64`（鍵ファイルをbase64にしたもの）と`RELEASE_KEY_PASSWORD`に入れています。ビルドは、その鍵ファイルにある1つの鍵で署名します。鍵はリポジトリに入れません。鍵をなくすと、次のリリースを上書きインストールできなくなるので、管理する人が保管しておきます。アプリの自動アップデートも、署名の証明書が同じAPKしか入れません。鍵を変えると、配布済みの端末には自動で届かなくなります。
 
 アプリが新しいバージョンを探すリポジトリは、`app/build.gradle.kts`の`UPDATE_REPOSITORY`（`muserooms/android`）です。フォークして自分で配るときは、ここを変えます。

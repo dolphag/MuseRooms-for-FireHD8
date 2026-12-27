@@ -35,7 +35,7 @@ class RoomView @JvmOverloads constructor(
         const val CLIP_SWAP_MS = 140L
         /** How often the watchdog checks that the clip is still moving. */
         const val WATCH_MS = 3_000L
-        const val TAG = "EchoMuseRoom"
+        const val TAG = "MuseRoomsRoom"
         /** The round frame's size in design units. */
         const val CIRCLE = 400
         /** The centred circle: 288 units across from y 80, clear of the notice line under it (y 400). */

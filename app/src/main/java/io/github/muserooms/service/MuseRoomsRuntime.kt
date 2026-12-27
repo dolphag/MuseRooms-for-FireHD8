@@ -46,6 +46,7 @@ import io.github.muserooms.muse.audio.SoundPlayer
 import io.github.muserooms.muse.audio.soundPlayCommand
 import io.github.muserooms.muse.ble.AndroidBlePairingServer
 import io.github.muserooms.muse.protocol.sendChat
+import io.github.muserooms.muse.protocol.AndroidKeystoreSealer
 import io.github.muserooms.muse.protocol.AvatarAssets
 import io.github.muserooms.muse.protocol.AvatarSync
 import io.github.muserooms.muse.protocol.CallSilenceTimer
@@ -55,7 +56,6 @@ import io.github.muserooms.muse.protocol.DeviceDescription
 import io.github.muserooms.muse.protocol.GadgetIdentity
 import io.github.muserooms.muse.protocol.GadgetService
 import io.github.muserooms.muse.protocol.GadgetStateStore
-import io.github.muserooms.muse.protocol.AndroidKeystoreSealer
 import io.github.muserooms.muse.protocol.JsonType
 import io.github.muserooms.muse.protocol.LinkOutcome
 import io.github.muserooms.muse.protocol.LinkSession
@@ -84,7 +84,7 @@ import java.util.concurrent.atomic.AtomicReference
 
 @SuppressLint("StaticFieldLeak")
 object MuseRoomsRuntime {
-    private const val TAG = "EchoMuse"
+    private const val TAG = "MuseRooms"
     private val runtimeExceptionHandler = CoroutineExceptionHandler { _, throwable ->
         Log.e(TAG, "Unhandled background coroutine exception", throwable)
     }
@@ -416,6 +416,8 @@ When you enter Muse Rooms, read each guide with `muserooms.guide` to learn what 
                 }
                 val dir = File(ctx.filesDir, "musegadget")
                 storeDir = dir
+                // Secrets sealed before the app was renamed move to the new key first.
+                SecretKeyMove.run(dir)
                 // What Muse made for this owner goes when the pairing does, so the next owner never sees it.
                 // Device settings (display, calls, kiosk) stay with the device.
                 store = GadgetStateStore(
@@ -424,7 +426,7 @@ When you enter Muse Rooms, read each guide with `muserooms.guide` to learn what 
                         File(ctx.filesDir, "room"), File(ctx.filesDir, "widgets"), File(ctx.filesDir, "notices.json"),
                     ),
                     // The SDK token and the device's tokens stay encrypted on disk, with a key kept in Android Keystore.
-                    sealer = AndroidKeystoreSealer("echomuse-secrets"),
+                    sealer = AndroidKeystoreSealer(SecretKeyMove.ALIAS),
                     onOwnerGone = { scope.launch { forgetOwnerData(ctx) } },
                 )
             }
@@ -1176,7 +1178,7 @@ When you enter Muse Rooms, read each guide with `muserooms.guide` to learn what 
 
         val launchedJob = scope.launch {
             val pm = appContext?.getSystemService(Context.POWER_SERVICE) as? PowerManager
-            val wl = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "echomuse:voicecall")?.apply {
+            val wl = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "muserooms:voicecall")?.apply {
                 acquire(CALL_WAKE_LOCK_MS)
             }
             @Suppress("DEPRECATION")
@@ -1184,7 +1186,7 @@ When you enter Muse Rooms, read each guide with `muserooms.guide` to learn what 
                 PowerManager.SCREEN_BRIGHT_WAKE_LOCK or
                     PowerManager.ACQUIRE_CAUSES_WAKEUP or
                     PowerManager.ON_AFTER_RELEASE,
-                "echomuse:callscreen",
+                "muserooms:callscreen",
             )?.apply {
                 acquire(CALL_WAKE_LOCK_MS)
             }
@@ -1514,7 +1516,7 @@ When you enter Muse Rooms, read each guide with `muserooms.guide` to learn what 
                 PowerManager.SCREEN_BRIGHT_WAKE_LOCK or
                     PowerManager.ACQUIRE_CAUSES_WAKEUP or
                     PowerManager.ON_AFTER_RELEASE,
-                "echomuse:wakeword_wakeup",
+                "muserooms:wakeword_wakeup",
             )
             pulse?.acquire(10_000L)
         } catch (_: Exception) {

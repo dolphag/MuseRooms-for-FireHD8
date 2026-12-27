@@ -22,7 +22,7 @@ import io.github.muserooms.kiosk.KioskAdminReceiver
  * KIOSK_REMOVE_OWNER.
  */
 object Kiosk {
-    private const val TAG = "EchoMuseKiosk"
+    private const val TAG = "MuseRoomsKiosk"
     private const val PREFS = "kiosk"
     private const val KEY_ENABLED = "enabled"
     const val SETTINGS_PACKAGE = "com.android.settings"

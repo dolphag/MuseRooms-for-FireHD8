@@ -65,24 +65,27 @@ Even in full screen, swiping from the top or bottom edge makes Android's status 
 
 | Bar | How |
 | --- | --- |
-| Top (status bar) | Put an overlay that sets the height to 0 (`device/nobars-overlay/`) in `/system/product/overlay/EchoMuseNoBars/`. |
+| Top (status bar) | Put an overlay that sets the height to 0 (`device/nobars-overlay/`) in `/system/product/overlay/MuseRoomsNoBars/`. |
 | Bottom (navigation bar) | The gesture navigation overlay takes priority, so the overlay above alone does not remove it. Turn off LineageOS's "Navigation hint" setting, which turns on the overlay that LineageOS already has for setting the bottom bar height to 0 (nohint). |
 
 ```sh
-device/nobars-overlay/build.sh /tmp/nobars        # builds EchoMuseNoBars.apk
+device/nobars-overlay/build.sh /tmp/nobars        # builds MuseRoomsNoBars.apk
 adb root
-adb push /tmp/nobars/EchoMuseNoBars.apk /data/local/tmp/
+adb push /tmp/nobars/MuseRoomsNoBars.apk /data/local/tmp/
 adb shell 'mount -o rw,remount / &&
-  mkdir -p /system/product/overlay/EchoMuseNoBars &&
-  cp /data/local/tmp/EchoMuseNoBars.apk /system/product/overlay/EchoMuseNoBars/ &&
-  chmod 755 /system/product/overlay/EchoMuseNoBars &&
-  chmod 644 /system/product/overlay/EchoMuseNoBars/EchoMuseNoBars.apk &&
-  chcon -R u:object_r:system_file:s0 /system/product/overlay/EchoMuseNoBars &&
+  rm -rf /system/product/overlay/EchoMuseNoBars &&
+  mkdir -p /system/product/overlay/MuseRoomsNoBars &&
+  cp /data/local/tmp/MuseRoomsNoBars.apk /system/product/overlay/MuseRoomsNoBars/ &&
+  chmod 755 /system/product/overlay/MuseRoomsNoBars &&
+  chmod 644 /system/product/overlay/MuseRoomsNoBars/MuseRoomsNoBars.apk &&
+  chcon -R u:object_r:system_file:s0 /system/product/overlay/MuseRoomsNoBars &&
   mount -o ro,remount /'
 adb shell content insert --uri content://lineagesettings/system \
   --bind name:s:navigation_bar_hint --bind value:s:0
 adb reboot
 ```
+
+The `rm -rf` line removes the same overlay under its old name (`EchoMuseNoBars`), which versions before 0.2.2 used.
 
 To check that it took effect, run `adb shell dumpsys window | grep "InsetsSource type=ITYPE_"`. If the frame height of the status bar and the navigation bar is 0, it took effect.
 

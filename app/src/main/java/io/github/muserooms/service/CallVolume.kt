@@ -16,7 +16,7 @@ import android.util.Log
  * they stay as loud.
  */
 object CallVolume {
-    private const val TAG = "EchoMuseVolume"
+    private const val TAG = "MuseRoomsVolume"
     /** What Muse's voice and the chimes play as: its own volume stream, apart from the music. */
     const val VOICE_USAGE = AudioAttributes.USAGE_VOICE_COMMUNICATION
     private const val VOICE_STREAM = AudioManager.STREAM_VOICE_CALL

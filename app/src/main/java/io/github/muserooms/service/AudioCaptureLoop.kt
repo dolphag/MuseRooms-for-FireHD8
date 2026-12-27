@@ -58,7 +58,7 @@ internal class AudioCaptureLoop(
     @Volatile private var captureRate: Int? = null
 
     internal companion object {
-        private const val TAG = "EchoMuse"
+        private const val TAG = "MuseRooms"
 
         /**
          * The first reason the wake word is not being listened for, or null while it is. The reason

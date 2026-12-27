@@ -204,7 +204,7 @@ internal class PhoneWatcher(private val context: Context, private val onEvent: (
     }
 
     private companion object {
-        const val TAG = "EchoMusePhone"
+        const val TAG = "MuseRoomsPhone"
         /** BluetoothProfile.A2DP_SINK and AVRCP_CONTROLLER, hidden in the public SDK. */
         const val A2DP_SINK = 11
         const val AVRCP_CONTROLLER = 12

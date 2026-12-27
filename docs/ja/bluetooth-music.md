@@ -51,18 +51,21 @@ iPhoneは、曲の始めから数秒たっていると、「前の曲」を「�
 端末の側で音量を変えると、Echo Showの音量も変わり、画面にMuse Roomsの音量の表示が出ます。LineageOS 18.1のBluetoothは、このときAndroidの音量パネルも出すので、そのままでは2つが重なります。Androidの音量パネルを出さないようにするには、SystemUIの設定`enable_volume_ui`をfalseにするオーバーレイ（`device/volume-panel-overlay/`）を入れます。ヘッドホンの音量の警告は、そのまま出ます。
 
 ```sh
-device/volume-panel-overlay/build.sh /tmp/volpanel    # EchoMuseVolumePanel.apk を作る
+device/volume-panel-overlay/build.sh /tmp/volpanel    # MuseRoomsVolumePanel.apk を作る
 adb root
-adb push /tmp/volpanel/EchoMuseVolumePanel.apk /data/local/tmp/
+adb push /tmp/volpanel/MuseRoomsVolumePanel.apk /data/local/tmp/
 adb shell 'mount -o rw,remount / &&
-  mkdir -p /system/product/overlay/EchoMuseVolumePanel &&
-  cp /data/local/tmp/EchoMuseVolumePanel.apk /system/product/overlay/EchoMuseVolumePanel/ &&
-  chmod 755 /system/product/overlay/EchoMuseVolumePanel &&
-  chmod 644 /system/product/overlay/EchoMuseVolumePanel/EchoMuseVolumePanel.apk &&
-  chcon -R u:object_r:system_file:s0 /system/product/overlay/EchoMuseVolumePanel &&
+  rm -rf /system/product/overlay/EchoMuseVolumePanel &&
+  mkdir -p /system/product/overlay/MuseRoomsVolumePanel &&
+  cp /data/local/tmp/MuseRoomsVolumePanel.apk /system/product/overlay/MuseRoomsVolumePanel/ &&
+  chmod 755 /system/product/overlay/MuseRoomsVolumePanel &&
+  chmod 644 /system/product/overlay/MuseRoomsVolumePanel/MuseRoomsVolumePanel.apk &&
+  chcon -R u:object_r:system_file:s0 /system/product/overlay/MuseRoomsVolumePanel &&
   mount -o ro,remount /'
 adb reboot
 ```
+
+`rm -rf`の行は、0.2.2より前のバージョンで使っていた古い名前（`EchoMuseVolumePanel`）の同じオーバーレイを消します。
 
 再起動のあと、`adb shell cmd overlay lookup com.android.systemui com.android.systemui:bool/enable_volume_ui`が`false`を返せば有効になっています。
 
@@ -71,18 +74,21 @@ adb reboot
 LineageOS 18.1のBluetoothは、初期設定ではジャケット写真（AVRCPのカバーアート）を受け取りません。受け取るには、Bluetoothのアプリの設定`avrcp_controller_enable_cover_art`をtrueにするオーバーレイ（`device/bt-coverart-overlay/`）を入れます。ジャケット写真が実際に届くかは、端末がカバーアートを送るかどうかにもよります。
 
 ```sh
-device/bt-coverart-overlay/build.sh /tmp/btcoverart    # EchoMuseBtCoverArt.apk を作る
+device/bt-coverart-overlay/build.sh /tmp/btcoverart    # MuseRoomsBtCoverArt.apk を作る
 adb root
-adb push /tmp/btcoverart/EchoMuseBtCoverArt.apk /data/local/tmp/
+adb push /tmp/btcoverart/MuseRoomsBtCoverArt.apk /data/local/tmp/
 adb shell 'mount -o rw,remount / &&
-  mkdir -p /system/product/overlay/EchoMuseBtCoverArt &&
-  cp /data/local/tmp/EchoMuseBtCoverArt.apk /system/product/overlay/EchoMuseBtCoverArt/ &&
-  chmod 755 /system/product/overlay/EchoMuseBtCoverArt &&
-  chmod 644 /system/product/overlay/EchoMuseBtCoverArt/EchoMuseBtCoverArt.apk &&
-  chcon -R u:object_r:system_file:s0 /system/product/overlay/EchoMuseBtCoverArt &&
+  rm -rf /system/product/overlay/EchoMuseBtCoverArt &&
+  mkdir -p /system/product/overlay/MuseRoomsBtCoverArt &&
+  cp /data/local/tmp/MuseRoomsBtCoverArt.apk /system/product/overlay/MuseRoomsBtCoverArt/ &&
+  chmod 755 /system/product/overlay/MuseRoomsBtCoverArt &&
+  chmod 644 /system/product/overlay/MuseRoomsBtCoverArt/MuseRoomsBtCoverArt.apk &&
+  chcon -R u:object_r:system_file:s0 /system/product/overlay/MuseRoomsBtCoverArt &&
   mount -o ro,remount /'
 adb reboot
 ```
+
+`rm -rf`の行は、0.2.2より前のバージョンで使っていた古い名前（`EchoMuseBtCoverArt`）の同じオーバーレイを消します。
 
 再起動のあと、`adb shell dumpsys bluetooth_manager | grep "Cover Artwork"`が`True`を返せば有効になっています。
 

@@ -81,7 +81,7 @@ check_apk() {
 
 # Stops unless the last call line in the log is an end, as AGENTS.md asks before touching the device.
 check_no_call() {
-    last=$(run_adb logcat -d -s EchoMuseChat 2>/dev/null | grep ' call ' | tail -1 || true)
+    last=$(run_adb logcat -d -s MuseRoomsChat 2>/dev/null | grep ' call ' | tail -1 || true)
     if [ -z "$last" ]; then
         say "No call in the log since it was last cleared; check the screen shows no call."
         printf 'Continue? [y/N] ' >&2; read -r ans; [ "$ans" = y ] || die "Stopped."

@@ -1326,7 +1326,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 restKeyMuted = MuseRoomsRuntime.state.value.hardwareMicMuted
             } else if (event.action == KeyEvent.ACTION_UP && restKeyDown != 0L) {
                 val short = event.eventTime - restKeyDown < REST_PRESS_MS
-                android.util.Log.i("EchoMuseRest", "top button held ${event.eventTime - restKeyDown} ms (muted at press: $restKeyMuted)")
+                android.util.Log.i("MuseRoomsRest", "top button held ${event.eventTime - restKeyDown} ms (muted at press: $restKeyMuted)")
                 restKeyDown = 0L
                 // A short press rests or wakes the screen, mic on or not. While muted the device also
                 // turns its red light off and keeps the mic cut: muted and asleep.
@@ -1569,7 +1569,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         val same = due?.name == widgetShown?.name && due?.stamp == widgetShown?.stamp
         if (!same) {
             // Debug builds only: why the card changed, to follow a flicker.
-            if (io.github.muserooms.BuildConfig.DEBUG) android.util.Log.d("EchoMuseWidget",
+            if (io.github.muserooms.BuildConfig.DEBUG) android.util.Log.d("MuseRoomsWidget",
                 "show ${due?.name} (was ${widgetShown?.name}) home=$home stage=${st.effectiveStage} engaged=$callEngaged " +
                     "centre=$centreLook side=$sideLook talk=$talkLook front=${npFrontUntil - SystemClock.elapsedRealtime()} " +
                     "play=${BluetoothMusic.state.value.playback} active=${BluetoothMusic.state.value.active} pill=${talk.visibility == View.VISIBLE}/music=$musicNoticeShown/real=$realNoticeShown")
@@ -2310,11 +2310,11 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 }
                 // A page that cannot load (its files gone) shows nothing rather than the browser's error page.
                 override fun onReceivedHttpError(view: android.webkit.WebView, req: android.webkit.WebResourceRequest, res: android.webkit.WebResourceResponse) {
-                    android.util.Log.w("EchoMuseWidget", "Widget request ${req.url.scheme}://${req.url.host}${req.url.path} got HTTP ${res.statusCode}")
+                    android.util.Log.w("MuseRoomsWidget", "Widget request ${req.url.scheme}://${req.url.host}${req.url.path} got HTTP ${res.statusCode}")
                     if (req.isForMainFrame) dropBrokenWidget(view)
                 }
                 override fun onReceivedError(view: android.webkit.WebView, req: android.webkit.WebResourceRequest, err: android.webkit.WebResourceError) {
-                    android.util.Log.w("EchoMuseWidget", "Widget request ${req.url.scheme}://${req.url.host}${req.url.path} failed: ${err.description}")
+                    android.util.Log.w("MuseRoomsWidget", "Widget request ${req.url.scheme}://${req.url.host}${req.url.path} failed: ${err.description}")
                     if (req.isForMainFrame) dropBrokenWidget(view)
                 }
             }
@@ -3866,7 +3866,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         val idleStandby = st.effectiveStage == ScreenStage.STANDBY && st.callPhase == CallPhase.IDLE &&
             settingsOverlay.visibility != View.VISIBLE
         if (!idleStandby) {
-            if (now - lastInteractionMs > 5_000L) android.util.Log.i("EchoMuseRest", "idle timer reset: busy (${st.effectiveStage} ${st.callPhase})")
+            if (now - lastInteractionMs > 5_000L) android.util.Log.i("MuseRoomsRest", "idle timer reset: busy (${st.effectiveStage} ${st.callPhase})")
             lastInteractionMs = now
             if (autoDimmed) restoreFromAutoDim()
             return
@@ -3875,7 +3875,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         if (now - lastInteractionMs >= autoDimMinutes() * 60_000L) {
             // After a while untouched Muse goes to sleep, as with the top button, but still hears its name.
             autoDimmed = true
-            android.util.Log.i("EchoMuseRest", "resting after ${autoDimMinutes()} idle minutes")
+            android.util.Log.i("MuseRoomsRest", "resting after ${autoDimMinutes()} idle minutes")
             MuseRoomsRuntime.setResting(true, listens = true)
         }
     }

@@ -27,7 +27,7 @@ internal object CallDiagnostics {
         val message = message(operation, event) ?: return
         if (recent.size == 48) recent.removeFirst()
         recent.addLast("${Instant.now()} $message")
-        Log.i("EchoMuseChat", message)
+        Log.i("MuseRoomsChat", message)
     }
 
     /** A fixed status line (no user data) kept with the call events for the dump. */

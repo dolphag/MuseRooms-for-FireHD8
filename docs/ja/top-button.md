@@ -63,24 +63,27 @@ adb shell pm disable-user --user 0 com.android.launcher3
 
 | バー | 方法 |
 | --- | --- |
-| 上（ステータスバー） | 高さを0にするオーバーレイ（`device/nobars-overlay/`）を`/system/product/overlay/EchoMuseNoBars/`に置きます。 |
+| 上（ステータスバー） | 高さを0にするオーバーレイ（`device/nobars-overlay/`）を`/system/product/overlay/MuseRoomsNoBars/`に置きます。 |
 | 下（ナビゲーションバー） | ジェスチャー方式のオーバーレイが優先されるため、上のオーバーレイだけでは消えません。LineageOSの「ナビゲーションの目印」の設定をオフにして、LineageOSに元からある、下のバーの高さを0にするオーバーレイ（nohint）を有効にします。 |
 
 ```sh
-device/nobars-overlay/build.sh /tmp/nobars        # EchoMuseNoBars.apk を作る
+device/nobars-overlay/build.sh /tmp/nobars        # MuseRoomsNoBars.apk を作る
 adb root
-adb push /tmp/nobars/EchoMuseNoBars.apk /data/local/tmp/
+adb push /tmp/nobars/MuseRoomsNoBars.apk /data/local/tmp/
 adb shell 'mount -o rw,remount / &&
-  mkdir -p /system/product/overlay/EchoMuseNoBars &&
-  cp /data/local/tmp/EchoMuseNoBars.apk /system/product/overlay/EchoMuseNoBars/ &&
-  chmod 755 /system/product/overlay/EchoMuseNoBars &&
-  chmod 644 /system/product/overlay/EchoMuseNoBars/EchoMuseNoBars.apk &&
-  chcon -R u:object_r:system_file:s0 /system/product/overlay/EchoMuseNoBars &&
+  rm -rf /system/product/overlay/EchoMuseNoBars &&
+  mkdir -p /system/product/overlay/MuseRoomsNoBars &&
+  cp /data/local/tmp/MuseRoomsNoBars.apk /system/product/overlay/MuseRoomsNoBars/ &&
+  chmod 755 /system/product/overlay/MuseRoomsNoBars &&
+  chmod 644 /system/product/overlay/MuseRoomsNoBars/MuseRoomsNoBars.apk &&
+  chcon -R u:object_r:system_file:s0 /system/product/overlay/MuseRoomsNoBars &&
   mount -o ro,remount /'
 adb shell content insert --uri content://lineagesettings/system \
   --bind name:s:navigation_bar_hint --bind value:s:0
 adb reboot
 ```
+
+`rm -rf`の行は、0.2.2より前のバージョンで使っていた古い名前（`EchoMuseNoBars`）の同じオーバーレイを消します。
 
 反映されたかは、`adb shell dumpsys window | grep "InsetsSource type=ITYPE_"`で確認できます。ステータスバーとナビゲーションバーのframeの高さが0になっていれば反映されています。
 

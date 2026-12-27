@@ -19,7 +19,9 @@ class MuseRoomsService : Service() {
     }
 
     companion object {
-        const val CHANNEL_ID = "echomuse_resident"
+        const val CHANNEL_ID = "muserooms_resident"
+        /** The channel before the app was renamed: removed so the settings show one. */
+        private const val LEGACY_CHANNEL_ID = "echomuse_resident"
         const val NOTIFICATION_ID = 1001
 
         fun start(context: Context) {
@@ -70,6 +72,7 @@ class MuseRoomsService : Service() {
             setShowBadge(false)
         }
         nm.createNotificationChannel(ch)
+        runCatching { nm.deleteNotificationChannel(LEGACY_CHANNEL_ID) }
     }
 
     private fun buildNotification(): Notification {

@@ -1,3 +1,5 @@
+import java.security.KeyStore
+
 plugins {
     alias(libs.plugins.android.application)
 }
@@ -35,16 +37,18 @@ android {
     }
 
     // Release signing comes from the environment (the release workflow sets it from secrets):
-    // ECHO_MUSE_KEYSTORE is the keystore's path, ECHO_MUSE_KEY_PASSWORD its password. Without
-    // them the release APK is left unsigned.
-    val releaseKeystore = System.getenv("ECHO_MUSE_KEYSTORE")?.takeIf { it.isNotBlank() }
+    // MUSE_ROOMS_KEYSTORE is the keystore's path, MUSE_ROOMS_KEY_PASSWORD its password. The key is
+    // the keystore's only one. Without them the release APK is left unsigned.
+    val releaseKeystore = System.getenv("MUSE_ROOMS_KEYSTORE")?.takeIf { it.isNotBlank() }
+    val releasePassword = System.getenv("MUSE_ROOMS_KEY_PASSWORD").orEmpty()
     signingConfigs {
         if (releaseKeystore != null) {
             create("release") {
                 storeFile = file(releaseKeystore)
-                storePassword = System.getenv("ECHO_MUSE_KEY_PASSWORD")
-                keyAlias = "echo-muse"
-                keyPassword = System.getenv("ECHO_MUSE_KEY_PASSWORD")
+                storePassword = releasePassword
+                keyAlias = KeyStore.getInstance(file(releaseKeystore), releasePassword.toCharArray())
+                    .aliases().toList().single()
+                keyPassword = releasePassword
             }
         }
     }

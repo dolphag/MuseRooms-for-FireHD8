@@ -14,7 +14,7 @@ internal object MicGate {
         if (now - checkedAt < 300L) return last
         checkedAt = now
         val next = runCatching { file.readText().trim() == "1" }.getOrNull()
-        if (next != last && last != null) android.util.Log.i("EchoMuse", "Mic switch state now ${if (next == true) "muted" else "on"}")
+        if (next != last && last != null) android.util.Log.i("MuseRooms", "Mic switch state now ${if (next == true) "muted" else "on"}")
         last = next
         return last
     }

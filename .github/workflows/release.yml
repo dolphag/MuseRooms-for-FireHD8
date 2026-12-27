@@ -29,13 +29,13 @@ jobs:
       - name: Test and build the signed release APK
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-          ECHO_MUSE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          MUSE_ROOMS_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           test -n "$RELEASE_KEYSTORE_BASE64" || { echo "The RELEASE_KEYSTORE_BASE64 secret is not set"; exit 1; }
-          export ECHO_MUSE_KEYSTORE="$RUNNER_TEMP/release.jks"
-          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 -d > "$ECHO_MUSE_KEYSTORE"
+          export MUSE_ROOMS_KEYSTORE="$RUNNER_TEMP/release.jks"
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 -d > "$MUSE_ROOMS_KEYSTORE"
           ./gradlew --no-daemon testDebugUnitTest assembleRelease
-          rm -f "$ECHO_MUSE_KEYSTORE"
+          rm -f "$MUSE_ROOMS_KEYSTORE"
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}

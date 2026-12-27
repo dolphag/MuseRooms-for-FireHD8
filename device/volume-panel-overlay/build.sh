@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds EchoMuseVolumePanel.apk (a static overlay on com.android.systemui) into the given output folder.
+# Builds MuseRoomsVolumePanel.apk (a static overlay on com.android.systemui) into the given output folder.
 # Usage: device/volume-panel-overlay/build.sh <out-dir>
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
@@ -12,6 +12,6 @@ mkdir -p "$out"
 "$bt/aapt2" link -o "$out/unsigned.apk" -I "$jar" --manifest "$here/AndroidManifest.xml" "$out/res.zip"
 "$bt/zipalign" -f 4 "$out/unsigned.apk" "$out/aligned.apk"
 "$bt/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android \
-  --out "$out/EchoMuseVolumePanel.apk" "$out/aligned.apk"
+  --out "$out/MuseRoomsVolumePanel.apk" "$out/aligned.apk"
 rm -f "$out/res.zip" "$out/unsigned.apk" "$out/aligned.apk"
-echo "$out/EchoMuseVolumePanel.apk"
+echo "$out/MuseRoomsVolumePanel.apk"
