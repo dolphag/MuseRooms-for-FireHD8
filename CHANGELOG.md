@@ -125,6 +125,8 @@ so everything is under Unreleased. For every difference from
 
 ### Changed
 
+- A network error lights the screen's edge red instead of amber, so it is not mistaken for the
+  hang-up countdown, which stays amber.
 - Muse makes loops that join without a fade: the reference frame starts and ends each loop (or it is
   cut where the motion comes back), and the join is checked, instead of a 0.4 s crossfade that showed
   two of Muse at once. Loops made before keep their fade until Muse makes them again.

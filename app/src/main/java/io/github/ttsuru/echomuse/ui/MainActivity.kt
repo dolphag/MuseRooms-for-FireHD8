@@ -117,7 +117,6 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
         LISTENING,
         THINKING,
         SPEAKING,
-        WARNING,
         ERROR,
     }
 
@@ -224,7 +223,6 @@ class PerimeterFrameView(context: android.content.Context) : View(context) {
         SignalMode.LISTENING -> 0xFF00D4FF.toInt()
         SignalMode.THINKING -> 0xFFA78BFA.toInt()
         SignalMode.SPEAKING -> 0xFF34D399.toInt()
-        SignalMode.WARNING -> 0xFFF59E0B.toInt()
         SignalMode.ERROR -> 0xFFEF4444.toInt()
     }
 
@@ -4031,8 +4029,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             st.callPhase == CallPhase.LISTENING -> PerimeterFrameView.SignalMode.LISTENING
             st.callPhase == CallPhase.THINKING -> PerimeterFrameView.SignalMode.THINKING
             st.callPhase == CallPhase.SPEAKING -> PerimeterFrameView.SignalMode.SPEAKING
-            st.errorSeverity == ErrorSeverity.AUTH_REQUIRED -> PerimeterFrameView.SignalMode.ERROR
-            st.errorSeverity == ErrorSeverity.NETWORK_WARNING -> PerimeterFrameView.SignalMode.WARNING
+            // Errors are red; amber is kept for the hang-up countdown, so the two never read alike.
+            st.errorSeverity != ErrorSeverity.NONE -> PerimeterFrameView.SignalMode.ERROR
             else -> PerimeterFrameView.SignalMode.OFF
         }
         perimeterView.setSignal(sig, applyLowBrightness)
