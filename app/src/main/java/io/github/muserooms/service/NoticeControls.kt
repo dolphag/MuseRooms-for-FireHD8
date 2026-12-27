@@ -27,7 +27,6 @@ object NoticeControls {
     private const val LATE_LIMIT_MINUTES = 60L
     private const val MAX_NOTICES = 8
     private const val MAX_REQUEST = 600
-    private val NAME = Regex("[a-z0-9_-]{1,32}")
 
     data class Notice(
         val name: String,
@@ -187,7 +186,7 @@ object NoticeControls {
         .put("request", n.request).put("last_run", n.lastRun?.toString())
 
     private fun fromJson(o: JSONObject): Notice? {
-        val name = o.optString("name").takeIf { NAME.matches(it) } ?: return null
+        val name = o.optString("name").takeIf { CommandArgs.isName(it) } ?: return null
         val at = parseTime(o.optString("time")) ?: return null
         val until = parseTime(o.optString("until")) ?: at.plusHours(3)
         val days = runCatching { parseDays(o.optString("days")) }.getOrDefault(emptySet())
@@ -195,14 +194,9 @@ object NoticeControls {
         return Notice(name, at, until, days, o.optString("side", "left"), o.optString("size", "card"), o.optString("request"), last)
     }
 
-    private fun checkName(raw: String): String {
-        val name = raw.trim().lowercase()
-        if (!NAME.matches(name)) throw CommandFailure("invalid_params", "Use a name of lowercase letters, digits, - or _")
-        return name
-    }
+    private fun checkName(raw: String): String = CommandArgs.name(raw)
 
-    private fun parseTime(raw: String): LocalTime? =
-        raw.trim().takeIf { it.isNotEmpty() }?.let { runCatching { LocalTime.parse(if (it.length == 4) "0$it" else it) }.getOrNull() }
+    private fun parseTime(raw: String): LocalTime? = CommandArgs.time(raw)
 
     internal fun parseDays(raw: String): Set<DayOfWeek> {
         val parts = raw.split(',', ' ').map { it.trim().lowercase() }.filter { it.isNotEmpty() }

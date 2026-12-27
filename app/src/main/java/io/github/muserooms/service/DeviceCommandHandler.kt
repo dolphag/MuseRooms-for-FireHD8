@@ -12,6 +12,9 @@ import io.github.muserooms.muse.protocol.CommandFailure
 import io.github.muserooms.muse.protocol.GadgetStateStore
 import org.json.JSONObject
 
+/** Whether the saved pairing is still [owner]'s: a command from an earlier owner must not run. */
+internal fun GadgetStateStore.matchesPairing(owner: String): Boolean = loadPairing()?.pairingId == owner
+
 internal class DeviceCommandHandler(
     private val _state: MutableStateFlow<EchoMuseUiState>,
     private val store: () -> GadgetStateStore?,
@@ -19,13 +22,10 @@ internal class DeviceCommandHandler(
     private val closeSoundPlayer: () -> Unit,
     private val savePinned: (ownerKey: String, text: String) -> Unit = { _, _ -> },
 ) {
-    private fun GadgetStateStore.matchesPairing(owner: String) = loadPairing()?.pairingId == owner
-
     internal fun executeDeviceCommand(
         name: String,
         params: JSONObject,
         ownerKey: String? = null,
-        onBeforeStateUpdateForTest: (() -> Unit)? = null,
         /** A quick action the device runs itself: not Muse's copy of it, so never skipped as one. */
         quick: Boolean = false,
     ): JSONObject {
@@ -81,7 +81,6 @@ internal class DeviceCommandHandler(
                         !Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
                     ) throw CommandFailure("failed", "could not set manual brightness")
                     payload.put("percent", value.toInt()).put("level", level)
-                        .put("night_dim_enabled", _state.value.nightDimEnabled)
                 }
                 payload
             }
@@ -102,7 +101,6 @@ internal class DeviceCommandHandler(
                     throw CommandFailure("unpaired", "unpaired")
                 }
                 val text = sanitizeDisplayText(params.optString("text", "")).trim().take(200)
-                onBeforeStateUpdateForTest?.invoke()
                 var accepted = true
                 _state.update { prev ->
                     val ownerValid = ownerKey == null ||

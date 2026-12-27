@@ -60,7 +60,6 @@
     <string name="error_call_timeout">通話処理がタイムアウトしました</string>
     <string name="error_call_failed">通話エラー: %1$s</string>
     <string name="error_disconnected_short">切断されました</string>
-    <string name="error_token_rejected_retry">サーバーがトークンを拒否しました。しばらくしてから再試行します</string>
     <string name="error_token_refresh_temp">トークンを一時的に更新できませんでした。再試行します</string>
     <string name="error_remote_unpaired">Muse側でペアリングが解除されました</string>
     <string name="error_device_token_rejected">デバイストークンが拒否されました。ペアリングし直してください</string>
@@ -69,9 +68,6 @@
 
     <string name="standby_date_pattern">M月d日　EEEE</string>
     <string name="cd_settings">設定</string>
-    <string name="cd_night_mode">夜間モード</string>
-    <string name="cd_normal_brightness">通常の明るさ</string>
-    <string name="cd_talk_with_muse">Museと話す</string>
     <string name="cd_back_to_standby">待機へ戻る</string>
     <string name="browser_address_hint">検索またはアドレスを入力</string>
     <string name="cd_back">戻る</string>
@@ -84,33 +80,19 @@
     <string name="cd_mic_on">マイクオン</string>
 
     <string name="suspended_title">Museは休止中です</string>
-    <string name="suspended_subtitle">スマホかパソコンで公式サイトを開いてください</string>
     <string name="suspended_hint">ほかの端末でMuseを開くと再開します</string>
-    <string name="suspended_footer">同じアカウントでログインしてください。復帰後、自動で再接続します</string>
 
     <string name="standby_chat_load_error">会話先を読み込めません</string>
     <string name="standby_action_repair">ペアリングし直す</string>
-    <string name="standby_action_reconnect">再接続</string>
-    <string name="standby_action_unmute_top">本体の上のボタンでマイクをオン</string>
     <string name="standby_avatar_loading">Museを読み込んでいます</string>
     <string name="standby_room_hint">Museに「Muse Roomsに部屋を作って」と頼んでみてください</string>
     <string name="standby_action_tap_to_talk">タップして話す</string>
-    <string name="standby_mic_off">マイクオフ</string>
-    <string name="standby_long_press_wifi">\n長押しでWi-Fi設定</string>
 
     <string name="call_jump_latest">↓ 最新へ</string>
-    <string name="call_barge_in">割り込む</string>
     <string name="call_hangup">終了</string>
-    <string name="call_mode_voice">音声通話</string>
     <string name="call_mode_video_live">映像通話・LIVE</string>
     <string name="call_mode_video">映像通話</string>
-    <string name="call_phase_connecting">接続中</string>
-    <string name="call_phase_waking">起動しています（通常5〜15秒）</string>
     <string name="call_phase_countdown">あと%1$d秒で終わります。話すと続きます</string>
-    <string name="call_phase_listening">聞いています</string>
-    <string name="call_phase_thinking">考えています</string>
-    <string name="call_phase_speaking">%1$sが話しています</string>
-    <string name="call_prompt_speak">どうぞ、話してください</string>
 
     <string name="settings_title">設定</string>
     <string name="settings_row_chat">会話先</string>

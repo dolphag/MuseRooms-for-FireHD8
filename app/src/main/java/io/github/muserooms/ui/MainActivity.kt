@@ -29,7 +29,6 @@ import android.graphics.RectF
 import android.graphics.SurfaceTexture
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -680,7 +679,6 @@ class MainActivity : Activity() {
     /** The widget picked by flipping the stack, until the owner leaves it for a while. */
     private var stackPick: String? = null
     private var widgetShown: Widget? = null
-    private var museOpened = 0L
 
     private lateinit var micState: TextView
     private lateinit var talk: TextView
@@ -688,9 +686,10 @@ class MainActivity : Activity() {
     private val fadeTargets = HashMap<View, Boolean>()
     private var chromeDrift = 0
     private var lastScenePhase = ""
-    private var compactClock: Boolean? = null
+    /** Whether [layoutChrome] has placed the clock once. */
+    private var chromeLaidOut = false
 
-    /** Over a scene Muse made, the clock gets small; otherwise it is large. */
+    /** Which side the clock, date and widget are on, and whether a full-column widget hides the clock. */
     private var chromeRight = false
     private var chromeFull = false
 
@@ -698,9 +697,9 @@ class MainActivity : Activity() {
      * Lays out the home screen chrome. With [right] the whole of it mirrors: clock, date and
      * widget on the right, the buttons on the left, so a widget can sit on either side of Muse.
      */
-    private fun applyClockStyle(compact: Boolean, right: Boolean = chromeRight, full: Boolean = chromeFull) {
-        if (compactClock == compact && chromeRight == right && chromeFull == full) return
-        compactClock = compact
+    private fun layoutChrome(right: Boolean = chromeRight, full: Boolean = chromeFull) {
+        if (chromeLaidOut && chromeRight == right && chromeFull == full) return
+        chromeLaidOut = true
         chromeRight = right
         chromeFull = full
         fun View.at(x: Int, y: Int, w: Int, h: Int) {
@@ -712,15 +711,11 @@ class MainActivity : Activity() {
         val trail = if (right) Gravity.START else Gravity.END
         clockTextView.gravity = lead or Gravity.CENTER_VERTICAL
         dateTextView.gravity = lead or Gravity.CENTER_VERTICAL
-        pinnedNoticeView.gravity = lead or Gravity.TOP
         chatLabel.gravity = trail or Gravity.CENTER_VERTICAL
         micState.gravity = trail or Gravity.CENTER_VERTICAL
         // The Muse mark always holds the top left, so on the left the clock starts after it.
         val inset = if (right) 0 else ScreenGeometry.MARK_ROOM
-        // There is always a room behind (Muse's or the empty one), so the clock is always the small one.
-        clockTextView.setTextSize(TypedValue.COMPLEX_UNIT_PX, 60f)
         clockTextView.at(30 + inset, 16, 300, 70)
-        dateTextView.setTextSize(TypedValue.COMPLEX_UNIT_PX, 19f)
         dateTextView.at(34 + inset, 84, 300, 28)
         // At the trailing side, measured from the far edge (470 and 600 at 960).
         chatLabel.at(geo.designW - 490, 28, 250, 54)
@@ -737,8 +732,6 @@ class MainActivity : Activity() {
         val clockShown = if (chromeFull || talkLook) View.INVISIBLE else View.VISIBLE
         clockTextView.visibility = clockShown
         dateTextView.visibility = clockShown
-        // The pinned note shows as the memo card in the widget stack instead.
-        pinnedNoticeView.visibility = View.GONE
     }
 
     /** Moves the chrome to the other side with a quick fade out and back in. */
@@ -746,13 +739,13 @@ class MainActivity : Activity() {
         if (chromeRight == right && chromeFull == full) return
         if (chromeMoving) return
         chromeMoving = true
-        val views = listOf(clockTextView, dateTextView, pinnedNoticeView, chatLabel, micState)
+        val views = listOf(clockTextView, dateTextView, chatLabel, micState)
         // Out where it was, then in where it goes: never a slide across the scene.
         views.forEach { it.animate().cancel(); it.animate().alpha(0f).setDuration(320L).start() }
         clockTextView.postDelayed({
             chromeMoving = false
             // Read the wish again: a widget may have come or gone during the fade.
-            applyClockStyle(compactClock ?: true, widgetShown?.right ?: right, widgetShown?.full ?: full)
+            layoutChrome(widgetShown?.right ?: right, widgetShown?.full ?: full)
             views.forEach { it.animate().alpha(1f).setDuration(480L).start() }
         }, 360L)
     }
@@ -768,7 +761,7 @@ class MainActivity : Activity() {
      */
     private fun updateChromeInk() {
         if (callEngaged) return
-        if (compactClock != true || standbyContainer.visibility != View.VISIBLE) return
+        if (!chromeLaidOut || standbyContainer.visibility != View.VISIBLE) return
         // A new room behind: decide afresh every second for a few seconds (its first frames may
         // still be coming), from that room alone, not from the colour the last room left.
         val key = room.sceneKey
@@ -806,7 +799,7 @@ class MainActivity : Activity() {
                 val text = eval.evaluate(t, Color.WHITE, ink) as Int
                 // A close, strong edge in the opposite colour, so the time reads on any part of a room.
                 val halo = eval.evaluate(t, CLOCK_SHADOW, CLOCK_HALO) as Int
-                for (v in listOf(clockTextView, dateTextView, pinnedNoticeView, chatLabel)) {
+                for (v in listOf(clockTextView, dateTextView, chatLabel)) {
                     v.setTextColor(text)
                     v.setShadowLayer(8f, 0f, 1f * (1f - t), halo)
                 }
@@ -817,7 +810,6 @@ class MainActivity : Activity() {
     private lateinit var clockTextView: TextView
     private val dateFormat by lazy { DateTimeFormatter.ofPattern(getString(R.string.standby_date_pattern), Locale.getDefault()) }
     private lateinit var dateTextView: TextView
-    private lateinit var pinnedNoticeView: TextView
 
     private lateinit var callHeaderText: TextView
     private lateinit var callLiveVideoView: TextureView
@@ -1163,7 +1155,6 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 if (autoDimmed) restoreFromAutoDim()
                 if (req != null) {
                     musePanel.open(req.url)
-                    museOpened = req.stamp
                 } else {
                     // The page stays while the panel fades out, then goes.
                     musePanel.release(fadeMs = 420L)
@@ -1788,26 +1779,19 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     // The room (RoomView) sits behind this; standby only adds the clock and a few quiet controls.
     private fun buildStandbyLayout() = FrameLayout(this).apply {
         fun TextView.soften() = setShadowLayer(8f, 0f, 1f, CLOCK_SHADOW)
-        clockTextView = label("", 128).apply {
+        // Always the small clock at the top left: there is always a room behind it.
+        clockTextView = label("", 60).apply {
             typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
             letterSpacing = -0.03f
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
             soften()
         }
         place(clockTextView, 40, 22, 520, 140)
-        dateTextView = label("", 26).apply {
+        dateTextView = label("", 19).apply {
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
             soften()
         }
         place(dateTextView, 48, 158, 500, 40)
-        pinnedNoticeView = label("", 20).apply {
-            gravity = Gravity.START or Gravity.TOP
-            setLineSpacing(0f, 1.1f)
-            maxLines = 2
-            ellipsize = TextUtils.TruncateAt.END
-            soften()
-        }
-        place(pinnedNoticeView, 48, 204, 520, 56)
         talk = label("", 19, true).apply {
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
@@ -2446,7 +2430,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     /** While the owner drags the scene, the clock and the widget step aside; they come back once it rests. */
     private fun hideHomeForDrag(on: Boolean) {
         homeDragging = on
-        val chrome = listOf(clockTextView, dateTextView, pinnedNoticeView, chatLabel, micState)
+        val chrome = listOf(clockTextView, dateTextView, chatLabel, micState)
         if (on) {
             chrome.forEach { it.animate().cancel(); it.animate().alpha(0f).setDuration(160L).setStartDelay(0L).start() }
             // The widget goes away outright once a drag starts; where the scene comes to rest
@@ -4303,7 +4287,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 lastLiveVideoH = 0
             }
         }
-        val applyLowBrightness = (st.nightDimEnabled || st.resting && stage == ScreenStage.STANDBY) && stage != ScreenStage.CALL
+        val applyLowBrightness = (st.resting && stage == ScreenStage.STANDBY) && stage != ScreenStage.CALL
         dimScrimView.visibility = if (applyLowBrightness) View.VISIBLE else View.GONE
         if (lastAppliedDimBrightness != applyLowBrightness) {
             lastAppliedDimBrightness = applyLowBrightness
@@ -4533,12 +4517,9 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             micState.setTextColor(0xFFFF949A.toInt())
             micState.setCompoundDrawables(null, null, null, null)
         }
-        // Connection state shows on the Muse mark, so the notice line is only for real notices.
-        if (pinnedNoticeView.text.toString() != st.pinnedNotice) pinnedNoticeView.text = st.pinnedNotice
-        // Always the small clock at the top left: there is a room behind it, Muse's or the empty one.
-        if (!chromeMoving) applyClockStyle(true, chromeRight)
+        if (!chromeMoving) layoutChrome(chromeRight)
         // The empty room is white: deep ink from the first frame, not after the next brightness check.
-        if (!room.hasScene && compactClock == true && !callEngaged) setChromeInk(dark = true)
+        if (!room.hasScene && chromeLaidOut && !callEngaged) setChromeInk(dark = true)
     }
 
     private fun renderCall(st: EchoMuseUiState) {

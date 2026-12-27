@@ -128,9 +128,6 @@ object EchoMuseRuntime {
         val seq: Long,
     )
 
-    private fun GadgetStateStore.matchesPairing(pairingId: String): Boolean =
-        loadPairing()?.pairingId == pairingId
-
     private fun obtainSoundPlayer(): SoundPlayer = synchronized(soundPlayerLock) {
         val current = soundPlayer
         if (current != null && current.state != SoundPlayer.State.CLOSED) {
@@ -463,7 +460,6 @@ When you enter Muse Rooms, read each guide with `muserooms.guide` to learn what 
     /** Wi-Fi came up but the kick had to wait (a call, the debounce); try again when that clears. */
     @Volatile private var networkKickPending = false
     private val networkKickLock = Any()
-    private var micLogAt = 0L
 
     /**
      * When Wi-Fi comes (back), connect at once instead of waiting out the link loop's
@@ -565,18 +561,12 @@ When you enter Muse Rooms, read each guide with `muserooms.guide` to learn what 
         }
     }
 
-    fun refreshStateFromDisk() = refreshStateFromDiskInternal(null)
-
-    internal fun refreshStateFromDiskInternal(
-        onDuringDiskLoadForTest: (() -> Unit)? = null,
-        onBeforeAvatarReconcileForTest: (() -> Unit)? = null,
-    ) {
+    fun refreshStateFromDisk() {
         val st = store ?: return
         val baseDir = storeDir
         val ident = st.loadOrCreateIdentity()
         val token = try { st.loadSdkToken() } catch (_: Exception) { null }
         val initialPairing = st.loadPairing()
-        onBeforeAvatarReconcileForTest?.invoke()
         val (reconciledOwner, cachedAvatar) = if (baseDir != null) {
             AvatarSync.reconcileAndLoadCache(baseDir) {
                 st.loadPairing()?.pairingId ?: ""
@@ -600,7 +590,6 @@ When you enter Muse Rooms, read each guide with `muserooms.guide` to learn what 
         } else {
             ""
         }
-        onDuringDiskLoadForTest?.invoke()
 
         _state.update { prev ->
             if ((st.loadPairing()?.pairingId ?: "") != ownerKey) {
@@ -811,10 +800,6 @@ When you enter Muse Rooms, read each guide with `muserooms.guide` to learn what 
         capture.restartAudioLoop()
     }
 
-    fun toggleNightDim() {
-        _state.update { it.copy(nightDimEnabled = !it.nightDimEnabled) }
-    }
-
     fun startBlePairing(timeoutSec: Int = 600, force: Boolean = false) {
         val ctx = appContext ?: return
         val st = store ?: return
@@ -921,29 +906,28 @@ When you enter Muse Rooms, read each guide with `muserooms.guide` to learn what 
     internal fun handleProvisionCommitted() {
         val ownerKey = store?.loadPairing()?.pairingId ?: return
         evictStaleOwnerResources(ownerKey)
-        activeControlLink.updateAndGet { cur ->
-            val liveOwner = store?.loadPairing()?.pairingId ?: ""
-            if (liveOwner.isNotEmpty() && cur?.ownerKey == liveOwner && cur.session.isReadyAndOpen) cur else null
-        }
+        dropStaleControlLink()
         refreshStateFromDisk()
         if (store?.matchesPairing(ownerKey) != true) return
         if (!hasLiveControlSession(ownerKey)) connectNewOwner(ownerKey)
     }
 
-    internal fun handlePairingCompleted(
-        expectedOwnerKey: String? = null,
-        onDuringDiskLoadForTest: (() -> Unit)? = null,
-    ) {
+    /** Forgets the control link unless it is open and belongs to the owner paired now. */
+    private fun dropStaleControlLink() {
+        activeControlLink.updateAndGet { cur ->
+            val liveOwner = store?.loadPairing()?.pairingId ?: ""
+            if (liveOwner.isNotEmpty() && cur?.ownerKey == liveOwner && cur.session.isReadyAndOpen) cur else null
+        }
+    }
+
+    internal fun handlePairingCompleted(expectedOwnerKey: String? = null) {
         val st = store
         val current = st?.loadPairing() ?: return
         val ownerKey = current.pairingId
         if (ownerKey.isEmpty() || (expectedOwnerKey != null && expectedOwnerKey != ownerKey)) return
         evictStaleOwnerResources(ownerKey)
-        activeControlLink.updateAndGet { cur ->
-            val liveOwner = st.loadPairing()?.pairingId ?: ""
-            if (liveOwner.isNotEmpty() && cur?.ownerKey == liveOwner && cur.session.isReadyAndOpen) cur else null
-        }
-        refreshStateFromDiskInternal(onDuringDiskLoadForTest)
+        dropStaleControlLink()
+        refreshStateFromDisk()
         if (!st.matchesPairing(ownerKey)) return
         _state.update { prev ->
             if (!prev.isPaired || prev.pairedOwnerKey != ownerKey || !st.matchesPairing(ownerKey)) {
@@ -2287,10 +2271,12 @@ When you enter Muse Rooms, read each guide with `muserooms.guide` to learn what 
         ownerKey: String,
         player: SoundPlayer,
     ): List<Command> {
+        // Each command first checks that the pairing it was registered for still holds.
+        val stillPaired: () -> Unit = {
+            if (store?.matchesPairing(ownerKey) != true) throw CommandFailure("unpaired", "unpaired")
+        }
         suspend fun invokeGuarded(cmdName: String, params: JSONObject): JSONObject {
-            if (store?.matchesPairing(ownerKey) != true) {
-                throw CommandFailure("unpaired", "unpaired")
-            }
+            stillPaired()
             return dispatchDeviceCommand(cmdName, params, ownerKey)
         }
         val percentParam = mapOf(
@@ -2344,22 +2330,13 @@ When you enter Muse Rooms, read each guide with `muserooms.guide` to learn what 
             ) { params -> invokeGuarded("audio.set_volume", params) },
             Command(
                 name = "display.set_brightness",
-                description = "Set manual system brightness. Zero means minimum, not screen off. Night dim still overrides brightness outside calls.",
+                description = "Set manual system brightness. Zero means minimum, not screen off. While the screen rests (auto dim) it stays dim until someone is back.",
                 required = percentParam,
             ) { params -> invokeGuarded("display.set_brightness", params) },
-        ) + chatCommands(session, ownerKey) + RoomControls.commands(session) {
-            if (store?.matchesPairing(ownerKey) != true) throw CommandFailure("unpaired", "unpaired")
-        } + WidgetControls.commands(session, ran = ::museRanQuick) {
-            if (store?.matchesPairing(ownerKey) != true) throw CommandFailure("unpaired", "unpaired")
-        } + NoticeControls.commands {
-            if (store?.matchesPairing(ownerKey) != true) throw CommandFailure("unpaired", "unpaired")
-        } + SpaceControls.commands {
-            if (store?.matchesPairing(ownerKey) != true) throw CommandFailure("unpaired", "unpaired")
-        } + BrowserControls.commands {
-            if (store?.matchesPairing(ownerKey) != true) throw CommandFailure("unpaired", "unpaired")
-        } + QuickActions.commands {
-            if (store?.matchesPairing(ownerKey) != true) throw CommandFailure("unpaired", "unpaired")
-        } + MediaControls.descriptions.map { (name, description) ->
+        ) + chatCommands(session, ownerKey) + RoomControls.commands(session, guard = stillPaired) +
+            WidgetControls.commands(session, ran = ::museRanQuick, guard = stillPaired) +
+            NoticeControls.commands(guard = stillPaired) + SpaceControls.commands(stillPaired) +
+            BrowserControls.commands(stillPaired) + QuickActions.commands(stillPaired) + MediaControls.descriptions.map { (name, description) ->
             Command(name = name, description = description, required = MediaControls.required[name].orEmpty()) { params ->
                 invokeGuarded(name, params)
             }
@@ -2392,8 +2369,7 @@ When you enter Muse Rooms, read each guide with `muserooms.guide` to learn what 
         name: String,
         params: JSONObject,
         ownerKey: String? = null,
-        onBeforeStateUpdateForTest: (() -> Unit)? = null,
-    ): JSONObject = deviceCommands.executeDeviceCommand(name, params, ownerKey, onBeforeStateUpdateForTest)
+    ): JSONObject = deviceCommands.executeDeviceCommand(name, params, ownerKey)
 
     private fun isNetworkOnline(): Boolean {
         val ctx = appContext ?: return false

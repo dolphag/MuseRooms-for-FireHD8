@@ -202,13 +202,12 @@ internal class AudioCaptureLoop(
                         val cur = _state.value
                         if (woke || cur.wakeListeningActive != shouldDetect || cur.hardwareMicMuted != hwMuted ||
                             cur.micMuteQuiet != muteQuiet) {
-                            val score = if (woke) maxOf(detector.takePeakScore(), nearMiss) else 0f
+                            if (woke) detector.takePeakScore() // starts the next peak afresh
                             _state.update { s ->
                                 s.copy(
                                     wakeListeningActive = shouldDetect,
                                     hardwareMicMuted = hwMuted,
                                     micMuteQuiet = muteQuiet,
-                                    lastWakeScore = if (score > 0f) score else s.lastWakeScore,
                                 )
                             }
                         }
@@ -222,7 +221,7 @@ internal class AudioCaptureLoop(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    Log.w("EchoMuse", "Audio capture loop restarting after error: ${e.message}")
+                    Log.w(TAG, "Audio capture loop restarting after error: ${e.message}")
                     _state.update { it.copy(wakeListeningActive = false) }
                     delay(1500L)
                 } finally {

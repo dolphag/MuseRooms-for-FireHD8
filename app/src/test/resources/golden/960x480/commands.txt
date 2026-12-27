@@ -16,7 +16,7 @@ Pin or clear a short text note on the Echo Show 5 home screen. It shows as a mem
 Set media volume to the nearest supported step. Zero mutes playback.
 - required percent: Absolute percentage from 0 to 100 inclusive.
 ## display.set_brightness
-Set manual system brightness. Zero means minimum, not screen off. Night dim still overrides brightness outside calls.
+Set manual system brightness. Zero means minimum, not screen off. While the screen rests (auto dim) it stays dim until someone is back.
 - required percent: Absolute percentage from 0 to 100 inclusive.
 ## chat.current
 Get the active and next voice and video call destinations on Muse Rooms, including side chats.

@@ -52,9 +52,7 @@ object RoomControls {
     private const val FREE_MARGIN = 32L * 1024 * 1024
     /** Below this average change between frames a clip counts as a still picture. */
     private const val STILL_DIFF = 0.4
-    private val IMAGE_EXT = setOf("png", "jpg", "jpeg", "webp")
     private val VIDEO_EXT = setOf("mp4", "m4v", "webm", "3gp")
-    private val ACTION_NAME = Regex("[a-z0-9_-]{1,32}")
     private val CONTENT_RANGE = Regex("bytes (\\d+)-(\\d+)/(\\d+)")
 
     private val _background = MutableStateFlow(RoomBackground())
@@ -66,7 +64,7 @@ object RoomControls {
 
     private fun kindOf(ext: String) = when (ext.lowercase()) {
         in VIDEO_EXT -> SceneKind.VIDEO
-        in IMAGE_EXT -> SceneKind.IMAGE
+        in CommandArgs.IMAGE_EXT -> SceneKind.IMAGE
         else -> null
     }
 
@@ -196,8 +194,7 @@ object RoomControls {
             required = mapOf("name" to Parameter(JsonType.STRING, "Action name.")),
         ) { params ->
             guard()
-            val name = params.optString("name", "").lowercase()
-            if (!ACTION_NAME.matches(name)) throw CommandFailure("invalid_params", "Use a name of lowercase letters, digits, - or _")
+            val name = CommandArgs.name(params.optString("name", ""))
             actionsDir()
             // At night a saved name-night clip plays instead, as on the home screen.
             val file = actionFile(name)
@@ -228,7 +225,7 @@ object RoomControls {
             required = mapOf("name" to Parameter(JsonType.STRING, "Action name.")),
         ) { params ->
             guard()
-            val name = params.optString("name", "").lowercase()
+            val name = CommandArgs.name(params.optString("name", ""))
             val gone = actionsDir().listFiles()?.filter { it.nameWithoutExtension == name }?.map { it.delete() }?.any { it } == true
             JSONObject().put("removed", gone)
         },
@@ -308,8 +305,7 @@ object RoomControls {
     }
 
     private suspend fun addAction(session: LinkSession, rawName: String, raw: String, guard: () -> Unit): JSONObject {
-        val name = rawName.trim().lowercase()
-        if (!ACTION_NAME.matches(name)) throw CommandFailure("invalid_params", "Use a name of lowercase letters, digits, - or _")
+        val name = CommandArgs.name(rawName)
         val path = checkPath(raw)
         val ext = path.substringAfterLast('.', "").lowercase()
         if (ext !in VIDEO_EXT) throw CommandFailure("unsupported", "Actions are MP4 videos")

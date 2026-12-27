@@ -49,9 +49,7 @@ object WidgetControls {
     private const val MAX_IMAGE = 4 * 1024 * 1024
     private const val MAX_WIDGETS = 12
     private const val MAX_MINUTES = 720
-    private val NAME = Regex("[a-z0-9_-]{1,32}")
     private val HTML_EXT = setOf("html", "htm")
-    private val IMAGE_EXT = setOf("png", "jpg", "jpeg", "webp")
     private const val MAX_ZIP = 4 * 1024 * 1024
     private const val MAX_UNZIPPED = 12L * 1024 * 1024
     private const val MAX_ENTRIES = 100
@@ -95,7 +93,7 @@ object WidgetControls {
             val bundle = f.isDirectory
             val name = if (bundle) f.name else f.nameWithoutExtension
             val page = if (bundle) File(f, "index.html").takeIf { it.isFile } ?: return@mapNotNull null
-                else f.takeIf { it.extension.lowercase() in HTML_EXT + IMAGE_EXT } ?: return@mapNotNull null
+                else f.takeIf { it.extension.lowercase() in HTML_EXT + CommandArgs.IMAGE_EXT } ?: return@mapNotNull null
             val metaFile = File(d, "$name.json")
             val meta = metaFile.takeIf { it.exists() }?.let { runCatching { JSONObject(it.readText()) }.getOrNull() }
             // A new data.json or a new answer about hosts changes the stamp too, so the screen reloads the page.
@@ -261,14 +259,9 @@ object WidgetControls {
             .distinct().take(MAX_WORDS)
     }
 
-    private fun parseTime(raw: String): LocalTime? =
-        raw.trim().takeIf { it.isNotEmpty() }?.let { runCatching { LocalTime.parse(if (it.length == 4) "0$it" else it) }.getOrNull() }
+    private fun parseTime(raw: String): LocalTime? = CommandArgs.time(raw)
 
-    private fun checkName(raw: String): String {
-        val name = raw.trim().lowercase()
-        if (!NAME.matches(name)) throw CommandFailure("invalid_params", "Use a name of lowercase letters, digits, - or _")
-        return name
-    }
+    private fun checkName(raw: String): String = CommandArgs.name(raw)
 
     /** A widget's page size in CSS px, e.g. "448x280" (on a 960x480 screen). */
     internal fun cssSize(geo: ScreenGeometry, full: Boolean): String = geo.widgetCss(full).let { (w, h) -> "${w}x$h" }
@@ -403,7 +396,7 @@ object WidgetControls {
         val ext = path.substringAfterLast('.', "").lowercase()
         val zip = ext == "zip"
         val html = ext in HTML_EXT
-        if (!zip && !html && ext !in IMAGE_EXT) throw CommandFailure("unsupported", "Use a zip with index.html, an HTML page, or a PNG, JPEG or WebP picture")
+        if (!zip && !html && ext !in CommandArgs.IMAGE_EXT) throw CommandFailure("unsupported", "Use a zip with index.html, an HTML page, or a PNG, JPEG or WebP picture")
         val fromRaw = params.optString("from", "")
         val toRaw = params.optString("to", "")
         val from = parseTime(fromRaw)

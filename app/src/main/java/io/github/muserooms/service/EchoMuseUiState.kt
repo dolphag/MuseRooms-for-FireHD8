@@ -74,7 +74,6 @@ data class EchoMuseUiState(
     /** Resting after idle time still hears the wake word; resting from the top button does not. */
     val restListens: Boolean = false,
     val micRms: Int = 0,
-    val lastWakeScore: Float = 0f,
     val callPhase: CallPhase = CallPhase.IDLE,
     val transcriptText: String = "",
     val hangupSeconds: Int = 0,
@@ -85,7 +84,6 @@ data class EchoMuseUiState(
      */
     val quickPending: Boolean = false,
     val pinnedNotice: String = "",
-    val nightDimEnabled: Boolean = false,
     val videoCallEnabled: Boolean = false,
     val avatarAssets: AvatarAssets = AvatarAssets(),
     /** Muse's avatar is being fetched and none is on the device yet (right after pairing). */
