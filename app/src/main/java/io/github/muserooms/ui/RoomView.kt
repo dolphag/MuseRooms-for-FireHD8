@@ -205,6 +205,8 @@ class RoomView @JvmOverloads constructor(
     }
 
     val hasScene: Boolean get() = scene != null
+    /** Changes whenever the room behind changes (another scene, a remade one, or the empty room). */
+    val sceneKey: Long get() = scene?.let { it.path.hashCode().toLong() * 31 + sceneStamp } ?: -1L
 
     /** With no room yet and nothing else on screen, Muse stands in the middle (the notice line says how to get a room). */
     var centred = false

@@ -29,5 +29,7 @@ it is not made or endorsed by Meta.
   - the Muse logo: `app/src/main/res/drawable/ic_wave.png` (the mark on the screen)
   - the app icon: `app/src/main/res/drawable-nodpi/ic_launcher_foreground.webp`, made from a
     picture of Jolly, Muse's character, that Muse made
+  - two example room pictures that Muse made, the second with Jolly (the default Muse character) in it:
+    `docs/images/room-example-empty.png` and `docs/images/room-example-with-muse.png`
   - the connect and disconnect sounds: `app/src/main/res/raw/earcon_connect.wav` and
     `app/src/main/res/raw/earcon_disconnect.wav`

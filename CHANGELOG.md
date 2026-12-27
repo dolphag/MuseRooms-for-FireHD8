@@ -8,6 +8,11 @@ All notable changes to this fork are recorded here. The format follows
 
 ## [Unreleased]
 
+- The clock picks white or deep ink as soon as the room behind changes, and turns deep ink only on a
+  really bright wall; each has a strong edge in the other colour so the time always reads.
+- The room brief shows Muse an example pair of base pictures (with Jolly, the default Muse character)
+  and asks it to put its own avatar in its pictures; the user guide shows the pair too.
+
 ## [0.2.0] - 2026-12-28
 
 - Before Muse makes a room, the home screen shows an empty white room with Muse's avatar in the

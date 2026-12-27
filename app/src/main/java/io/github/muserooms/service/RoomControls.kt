@@ -40,6 +40,9 @@ data class RoomBackground(val file: File? = null, val kind: SceneKind = SceneKin
  */
 object RoomControls {
     /** The empty room a 960x480 screen shows before Muse makes one (also in res/drawable-nodpi/room_empty.webp). */
+    /** An example pair of base pictures a Muse made: the room alone, then with the Muse in it. */
+    const val EXAMPLE_EMPTY_URL = "https://raw.githubusercontent.com/muserooms/android/main/docs/images/room-example-empty.png"
+    const val EXAMPLE_WITH_MUSE_URL = "https://raw.githubusercontent.com/muserooms/android/main/docs/images/room-example-with-muse.png"
     const val EMPTY_ROOM_URL = "https://raw.githubusercontent.com/muserooms/android/main/docs/images/empty-room-base-1440x480.png"
 
     private const val CHUNK = 64 * 1024
@@ -538,7 +541,7 @@ Look
 
 Form: video made with your video generation
 - You can make at most 6 videos in one go, so build the room in rounds. First round, day only, exactly these 6: the main loop, connecting (or waking), listening, thinking (or working), speaking and sleeping. Make nothing else in that round. One-shot clips and the night versions come later, each in a round of up to 6, when the owner asks.
-- Start from two base pictures, each exactly $scene: first the room alone, with no character in it (not even you); show it to the owner and talk it over, and remake it until they are happy. Then the same room with you in it, made from the room picture in one generation, so you and the room are drawn together; never lay your avatar over the room as a transparent or cut-out layer. Keep both and give them to the owner (they can be shared and reused as the base for other rooms). Make no video before the owner says yes to both. The picture with you in it is the reference frame for every video ("Keeping every clip aligned" below).
+- Start from two base pictures, each exactly $scene: first the room alone, with no character in it (not even you); show it to the owner and talk it over, and remake it until they are happy. Then the same room with you in it, made from the room picture in one generation, so you and the room are drawn together; never lay your avatar over the room as a transparent or cut-out layer. Keep both and give them to the owner (they can be shared and reused as the base for other rooms). An example pair, to show the idea only (it shows Jolly, the default Muse character; in yours, put your own avatar as it looks now, not Jolly): $EXAMPLE_EMPTY_URL and $EXAMPLE_WITH_MUSE_URL. Make no video before the owner says yes to both. The picture with you in it is the reference frame for every video ("Keeping every clip aligned" below).
 - A seamless looping H.264 MP4, exactly $scene, about 5-10 seconds, of you relaxing in the room. Show it with display.set_scene.
 - The room must not shift between videos. Follow "Keeping every clip aligned" below for every clip.
 - With the same camera, room, framing and $scene size (no zooming in, no close-ups, no other places unless asked), make short clips and save each with scene.add_action:

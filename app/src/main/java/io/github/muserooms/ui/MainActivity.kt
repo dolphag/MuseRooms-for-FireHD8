@@ -769,17 +769,27 @@ class MainActivity : Activity() {
     private fun updateChromeInk() {
         if (callEngaged) return
         if (compactClock != true || standbyContainer.visibility != View.VISIBLE) return
-        if (System.currentTimeMillis() / 1000 % 3 != 0L) return
+        // A new room behind: decide afresh every second for a few seconds (its first frames may
+        // still be coming), from that room alone, not from the colour the last room left.
+        val key = room.sceneKey
+        val nowMs = SystemClock.elapsedRealtime()
+        if (key != inkSceneKey) { inkSceneKey = key; inkFreshUntil = nowMs + 3_000L }
+        val fresh = nowMs < inkFreshUntil
+        if (!fresh && System.currentTimeMillis() / 1000 % 3 != 0L) return
         // Read the scene where the clock stands now.
         val luma = when {
             chromeRight -> room.cornerLuma(geo.designW - 380, 0, geo.designW, 180, geo.designW, geo.designH)
             else -> room.cornerLuma(spaceW = geo.designW, spaceH = geo.designH)
         } ?: return setChromeInk(dark = false)
+        // Deep ink only on a really bright wall (like the empty white room); white reads well elsewhere.
         when {
-            !darkInk && luma > 0.62f -> setChromeInk(dark = true)
-            darkInk && luma < 0.5f -> setChromeInk(dark = false)
+            fresh -> setChromeInk(dark = luma > INK_DARK_AT)
+            !darkInk && luma > INK_DARK_AT -> setChromeInk(dark = true)
+            darkInk && luma < INK_WHITE_AT -> setChromeInk(dark = false)
         }
     }
+    private var inkSceneKey = Long.MIN_VALUE
+    private var inkFreshUntil = 0L
 
     private fun setChromeInk(dark: Boolean) {
         if (darkInk == dark) return
@@ -794,10 +804,11 @@ class MainActivity : Activity() {
             addUpdateListener {
                 val t = it.animatedValue as Float
                 val text = eval.evaluate(t, Color.WHITE, ink) as Int
-                val halo = eval.evaluate(t, 0x73000000, 0x8CFFFFFF.toInt()) as Int
+                // A close, strong edge in the opposite colour, so the time reads on any part of a room.
+                val halo = eval.evaluate(t, CLOCK_SHADOW, CLOCK_HALO) as Int
                 for (v in listOf(clockTextView, dateTextView, pinnedNoticeView, chatLabel)) {
                     v.setTextColor(text)
-                    v.setShadowLayer(14f, 0f, 2f * (1f - t), halo)
+                    v.setShadowLayer(8f, 0f, 1f * (1f - t), halo)
                 }
             }
             start()
@@ -893,6 +904,12 @@ class MainActivity : Activity() {
         /** How long a side the owner tapped stays in view untouched. */
         private const val SIDE_LOOK_MS = 60_000L
         private const val MEMO_NAME = "memo"
+        /** The clock turns deep ink above this brightness behind it, and white again below the other. */
+        private const val INK_DARK_AT = 0.75f
+        /** The dark edge under the white clock, and the light one around the deep ink clock. */
+        private const val CLOCK_SHADOW = 0xCC000000.toInt()
+        private const val CLOCK_HALO = 0xF2FFFFFF.toInt()
+        private const val INK_WHITE_AT = 0.62f
         /** The how-to card shown before any widget exists; "#" keeps it apart from Muse's names. */
         private const val HOWTO_NAME = "#how_to"
         private val HOWTO_PAGE = """<!doctype html><meta charset="utf-8">
@@ -1765,7 +1782,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
 
     // The room (RoomView) sits behind this; standby only adds the clock and a few quiet controls.
     private fun buildStandbyLayout() = FrameLayout(this).apply {
-        fun TextView.soften() = setShadowLayer(14f, 0f, 2f, 0x73000000)
+        fun TextView.soften() = setShadowLayer(8f, 0f, 1f, CLOCK_SHADOW)
         clockTextView = label("", 128).apply {
             typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
             letterSpacing = -0.03f
