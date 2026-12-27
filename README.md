@@ -33,7 +33,7 @@ The Muse Gadget SDK comes from [ttsuru/muse-gadget-android](https://github.com/t
 | `app/src/main/java/io/github/ttsuru/echomuse/screen/` | Sizes and positions from the device's screen size, also used in what Muse is told to make |
 | `app/src/main/java/io/github/ttsuru/echomuse/audio/` | Chimes and audio helpers |
 | `gradle/libs.versions.toml` | Versions of all dependencies, including the SDK (`museGadget`) |
-| `scripts/set-sdk-token.ps1` | Registers an SDK token and opens BLE pairing over ADB |
+| `scripts/set-sdk-token.sh`, `scripts/set-sdk-token.ps1` | Register an SDK token and open BLE pairing over ADB (macOS/Linux, Windows) |
 | `scripts/gpio-privacy-button.kl` | Key layout for the top button |
 | `device/nobars-overlay/` | Overlay that removes the system bars |
 | `docs/ja/` | Documents in Japanese |
@@ -65,7 +65,9 @@ adb shell am start -n jp.nuits.echomuse/io.github.ttsuru.echomuse.ui.MainActivit
 Sign later builds with the same key. An APK with a different signature can't be installed over the app, and uninstalling the app deletes the pairing.
 
 1. Create an SDK token (`mgst_…`) at [gadgets.muse.ai/settings/sdk-tokens](https://gadgets.muse.ai/settings/sdk-tokens).
-2. Register the token and open pairing, either from the device screen or with `scripts/set-sdk-token.ps1 <token> -OpenPairing`.
+2. Register the token and open pairing, either from the device screen or over ADB with
+   `scripts/set-sdk-token.sh --open-pairing` (macOS, Linux) or `scripts/set-sdk-token.ps1 -OpenPairing`
+   (Windows). Both ask for the token with the input hidden, so it stays out of the shell history.
 3. In the Muse phone app, turn on Settings > Devices > Developer mode > Allow community devices. Then add the `MuseGadget…` device shown on the screen.
 
 After pairing, the standby screen appears. Say "Hey Muse" or tap the screen to talk.

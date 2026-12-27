@@ -33,7 +33,7 @@ Muse Gadget SDKには[ttsuru/muse-gadget-android](https://github.com/ttsuru/muse
 | `app/src/main/java/io/github/ttsuru/echomuse/screen/` | 端末の画面サイズから計算するサイズと位置。Museに作らせるもののサイズにも使います |
 | `app/src/main/java/io/github/ttsuru/echomuse/audio/` | 合図の音と、音声処理の部品 |
 | `gradle/libs.versions.toml` | 依存関係のバージョン。SDKは`museGadget` |
-| `scripts/set-sdk-token.ps1` | ADBでSDKトークンを登録し、BLEのペアリングを始める |
+| `scripts/set-sdk-token.sh`、`scripts/set-sdk-token.ps1` | ADBでSDKトークンを登録し、BLEのペアリングを始める（macOS・Linux用、Windows用） |
 | `scripts/gpio-privacy-button.kl` | 上のボタンのキーレイアウト |
 | `device/nobars-overlay/` | システムバーを消すオーバーレイ |
 | `docs/ja/` | 日本語の文書 |
@@ -65,7 +65,7 @@ adb shell am start -n jp.nuits.echomuse/io.github.ttsuru.echomuse.ui.MainActivit
 2回目以降も同じ署名鍵でビルドしてください。署名の異なるAPKは上書きインストールできません。アンインストールするとペアリングも消えます。
 
 1. [gadgets.muse.ai/settings/sdk-tokens](https://gadgets.muse.ai/settings/sdk-tokens)でSDKトークン（`mgst_…`）を作成します。
-2. 端末の画面か`scripts/set-sdk-token.ps1 <トークン> -OpenPairing`でトークンを登録し、ペアリングを始めます。
+2. 端末の画面か、ADBのスクリプトでトークンを登録し、ペアリングを始めます。macOSとLinuxでは`scripts/set-sdk-token.sh --open-pairing`、Windowsでは`scripts/set-sdk-token.ps1 -OpenPairing`を実行します。どちらも、トークンは入力を伏せて聞くので、シェルの履歴に残りません。
 3. スマホのMuseアプリで「設定 > デバイス > 開発者モード > コミュニティのデバイスを許可」をオンにします。続けて、端末の画面に表示された`MuseGadget…`を追加します。
 
 ペアリングが完了すると待機画面になります。「Hey Muse」と言うか画面をタップすると、会話を始められます。

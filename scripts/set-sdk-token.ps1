@@ -1,5 +1,6 @@
 ﻿param(
-    [Parameter(Mandatory = $true, Position = 0)]
+    # Leave it out to be asked with the input hidden, which keeps the token out of the history.
+    [Parameter(Position = 0)]
     [string]$SdkToken,
 
     [switch]$OpenPairing,
@@ -8,6 +9,10 @@
 )
 
 $ErrorActionPreference = 'Stop'
+if (-not $SdkToken) {
+    $secure = Read-Host -Prompt 'SDK token (mgst_..., input hidden)' -AsSecureString
+    $SdkToken = [System.Net.NetworkCredential]::new('', $secure).Password
+}
 $trimmed = $SdkToken.Trim()
 if ($trimmed -notmatch '^mgst_[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$') {
     throw "Invalid SDK token format. Specify the 48-character mgst_... token issued at gadgets.muse.ai."
