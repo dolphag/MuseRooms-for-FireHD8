@@ -22,7 +22,7 @@ so everything is under Unreleased. For every difference from
 - End words: saying only a goodbye ends the call.
 - The top button rests the screen; a long press mutes the mic. The screen also rests after idle time.
 - Talk only while the device you set (a phone or tablet) is connected over Bluetooth, turned on and
-  off with a switch in Settings.
+  off with a switch in Settings. Trying to talk while it is away flashes the screen edge red once.
 - Bluetooth music: music from a phone shows on a now-playing card with play/pause and skip buttons,
   and Muse can read the track and play queue (`media.queue`, `media.play_item`) and control playback.
   A button on the card swaps the track details for the playlist, showing only the rows that fit.

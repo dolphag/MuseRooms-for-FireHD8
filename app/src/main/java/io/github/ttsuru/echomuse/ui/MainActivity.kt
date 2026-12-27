@@ -946,6 +946,8 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             }
         }
         uiScope.launch { WidgetControls.widgets.collect { updateWidget(); askWidgetHosts() } }
+        // A tap or "Hey Muse" while the device the owner set is away: the edge glows red once.
+        uiScope.launch { EchoMuseRuntime.talkRefused.collect { perimeterView.flash(MARK_MUTED) } }
         // A request that came during a call is asked about once the call is over.
         uiScope.launch {
             EchoMuseRuntime.state.map { it.callPhase == CallPhase.IDLE }.distinctUntilChanged().collect { idle -> if (idle) askWidgetHosts() }
@@ -3371,7 +3373,8 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             when {
                 st.errorSeverity == ErrorSeverity.AUTH_REQUIRED -> EchoMuseRuntime.openSetupStep(2)
                 outage || st.errorSeverity == ErrorSeverity.NETWORK_WARNING -> EchoMuseRuntime.reconnectNow()
-                phoneAway -> Unit
+                // Refused while the device is away; the refusal flashes the edge red.
+                phoneAway -> EchoMuseRuntime.startVoiceCall()
                 else -> if (!blocked) EchoMuseRuntime.startVoiceCall() else flashMicHint()
             }
         }

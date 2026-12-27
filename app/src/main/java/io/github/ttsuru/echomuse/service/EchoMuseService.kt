@@ -617,6 +617,10 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
     }
 
     private val phoneGate = PhoneGate()
+
+    /** A call was refused because the device the owner set is not connected; the screen flashes red. */
+    private val _talkRefused = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val talkRefused: kotlinx.coroutines.flow.SharedFlow<Unit> = _talkRefused
     private var phoneWatcher: PhoneWatcher? = null
 
     fun phoneAddress(): String? = synchronized(phoneGate) { phoneGate.address }
@@ -975,7 +979,10 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         if (threadId != null && threadId.isBlank()) return false
         if (_state.value.suspendedVmId != null) return false
         // The owner's phone is away: nobody may start a conversation until it connects again.
-        if (synchronized(phoneGate) { phoneGate.blocksTalk }) return false
+        if (synchronized(phoneGate) { phoneGate.blocksTalk }) {
+            _talkRefused.tryEmit(Unit)
+            return false
+        }
         val nowElapsed = SystemClock.elapsedRealtime()
         if (nowElapsed < _state.value.postHangupGuardUntilElapsedMs) {
             return false
