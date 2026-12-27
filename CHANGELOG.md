@@ -8,6 +8,8 @@ All notable changes to this fork are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-28
+
 - Muse's room is video (or a picture) only. HTML and three.js scenes are no longer accepted or shown,
   and the scene brief no longer offers them. Widgets are unchanged.
 - Up to 100 quick actions can be registered (was 30).
