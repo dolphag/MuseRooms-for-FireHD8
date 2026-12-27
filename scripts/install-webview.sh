@@ -51,6 +51,8 @@ trusted_cert() {
             want && /T: '\''/ { sub(/.*T: '\''/, ""); sub(/'\''.*/, ""); print; exit }')
     rm -f "$tmp/fr.apk"
     [ -n "$sig" ] || die "The device does not list $PKG as a WebView provider."
+    # The framework stores it without the trailing '=' padding; macOS base64 drops a partial block.
+    while [ $((${#sig} % 4)) -ne 0 ]; do sig="$sig="; done
     printf '%s' "$sig" | base64 -d | shasum -a 256 | cut -d' ' -f1
 }
 

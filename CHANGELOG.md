@@ -133,6 +133,8 @@ so everything is under Unreleased. For every difference from
 
 ### Fixed
 
+- `scripts/install-webview.sh` refused Google's genuine WebView on macOS: the certificate the device
+  trusts is stored without base64 padding, and macOS `base64` dropped its last bytes.
 - Quick actions also match when the words arrive in katakana (プレイミュージック), with the wake word
   in front (ミューズ、次の曲), or spelled ウイジェット. Debug builds log how the first words were matched.
 - "音楽を止めて" and other music phrases with the particle を started a conversation instead of the
