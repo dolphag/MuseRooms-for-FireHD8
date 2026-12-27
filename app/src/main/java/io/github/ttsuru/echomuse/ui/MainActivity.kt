@@ -3727,7 +3727,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         val musicPlaying = BluetoothMusic.state.value.let { it.active && it.playback == "playing" }
         val loopPhase = (if (!callTurned && (phase == "connecting" || phase == "listening")) "idle" else phase).let {
             // While the phone's music plays on standby, Muse's own music loop if it made one.
-            if (it == "idle" && musicPlaying && RoomControls.actionFile("music") != null) "music" else it
+            if (it == "idle" && musicPlaying && musicLoop() != null) "music" else it
         }
         if (loopPhase != lastScenePhase) {
             val phase = loopPhase
@@ -3736,6 +3736,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             val alias = when (phase) { "connecting" -> "waking"; "thinking" -> "working"; else -> null }
             room.setStateLoop(if (phase == "idle") null
                 else if (phase == "sleeping") sleepClip
+                else if (phase == "music") musicLoop()
                 else RoomControls.actionFile(phase) ?: alias?.let { RoomControls.actionFile(it) })
         }
         val assets = st.avatarAssets
@@ -3756,6 +3757,9 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         if (settingsOverlay.visibility == View.VISIBLE) renderSettings(st) else ownerUnlocked = false
         if (resumed) offerNewSetup(st)
     }
+
+    /** Muse's loop for music on standby, saved as "music". */
+    private fun musicLoop(): File? = RoomControls.actionFile("music")
 
     private var offlineSince = 0L
     private val offlineTick = Runnable { renderState(EchoMuseRuntime.state.value) }
