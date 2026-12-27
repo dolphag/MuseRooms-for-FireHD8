@@ -37,6 +37,9 @@ class RoomView @JvmOverloads constructor(
         const val TAG = "EchoMuseRoom"
         /** The round frame's size in design units. */
         const val CIRCLE = 400
+        /** The centred circle: 288 units across from y 48, clear of the notice line under it. */
+        private const val CENTRED_SCALE = 0.72f
+        private const val CENTRED_TOP = 48
     }
 
     private var lastPos = -1
@@ -172,6 +175,16 @@ class RoomView @JvmOverloads constructor(
     }
 
     val hasScene: Boolean get() = scene != null
+
+    /** With no room yet and nothing else on screen, Muse stands in the middle (the notice line says how to get a room). */
+    var centred = false
+        private set
+
+    fun setCentred(on: Boolean) {
+        if (centred == on) return
+        centred = on
+        placeCircle()
+    }
 
     // Nothing inside reacts to touch: a tap on the scene is the screen's "talk" gesture,
     // and a sideways drag looks around a scene wider than the panel.
@@ -488,8 +501,14 @@ class RoomView @JvmOverloads constructor(
         val lp = circle.layoutParams as LayoutParams
         // Centred on the height; in a call at the left, else 40 units in from the right (520, 60 at 960x480).
         val top = (geo.designH - CIRCLE) / 2
-        if (inCall) { lp.leftMargin = geo.px(40); lp.topMargin = geo.px(top) }
-        else { lp.leftMargin = geo.px(geo.designW - CIRCLE - 40); lp.topMargin = geo.px(top + 20) }
+        val k = if (centred && !inCall) CENTRED_SCALE else 1f
+        circle.scaleX = geo.scale * k
+        circle.scaleY = geo.scale * k
+        when {
+            inCall -> { lp.leftMargin = geo.px(40); lp.topMargin = geo.px(top) }
+            centred -> { lp.leftMargin = geo.px(((geo.designW - CIRCLE * k) / 2).toInt()); lp.topMargin = geo.px(CENTRED_TOP) }
+            else -> { lp.leftMargin = geo.px(geo.designW - CIRCLE - 40); lp.topMargin = geo.px(top + 20) }
+        }
         circle.layoutParams = lp
     }
 

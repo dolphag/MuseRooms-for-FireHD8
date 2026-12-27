@@ -1622,7 +1622,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         talk = label("", 19, true).apply {
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
-            maxWidth = 520
+            // Room for a long notice on its one line: the screen less the margins of the mark and clock.
+            maxWidth = 840
             visibility = View.GONE
         }
         // At the bottom centre, away from the clock; only as wide as its words.
@@ -3594,6 +3595,9 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 else RoomControls.actionFile(phase) ?: alias?.let { RoomControls.actionFile(it) })
         }
         val assets = st.avatarAssets
+        // No room yet: on the home screen with nothing beside it, Muse stands in the middle.
+        room.setCentred(!room.hasScene && stage == ScreenStage.STANDBY && !showSuspended && widgetShown == null &&
+            st.errorSeverity == ErrorSeverity.NONE && assets.hasAnyMedia)
         room.setAvatar(loadedStillBitmap, when (st.callPhase) {
             CallPhase.CONNECTING, CallPhase.WAKING_VM -> assets.wakingClip ?: assets.idleClip
             CallPhase.THINKING -> assets.workingClip ?: assets.idleClip
@@ -3649,6 +3653,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 if (st.errorMessage == getString(R.string.error_wifi_disconnected)) R.string.standby_no_wifi else R.string.standby_no_link)
             // A link problem makes hasAvatar false; tapping would only reconnect, so say nothing yet.
             st.errorSeverity != ErrorSeverity.NONE -> ""
+            // No room yet: how to get one, in place of the other notices.
+            room.centred -> getString(R.string.standby_room_hint)
             phoneAway -> getString(R.string.standby_phone_away)
             !hasAvatar -> getString(R.string.standby_action_tap_to_talk)
             else -> ""
@@ -3656,7 +3662,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         if (talk.text != notice) {
             talk.text = notice
             talk.setPadding(24, 0, 24, 0)
-            val calm = blocked || phoneAway
+            val calm = blocked || phoneAway || room.centred
             talk.background = roundedBg(if (calm) 0x33000000 else mint, 26f, if (calm) 0x40FFFFFF else 0, if (calm) 1 else 0)
             talk.setTextColor(if (calm) Color.WHITE else ink)
             if (!hasAvatar && st.errorSeverity == ErrorSeverity.NONE && !blocked && !phoneAway) talk.icon(R.drawable.ic_mic, 28, ink)
@@ -3686,7 +3692,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         }
         // Connection state shows on the Muse mark, so the notice line is only for real notices.
         if (pinnedNoticeView.text.toString() != st.pinnedNotice) pinnedNoticeView.text = st.pinnedNotice
-        if (!chromeMoving) applyClockStyle(room.hasScene || widgetShown != null, chromeRight)
+        if (!chromeMoving) applyClockStyle(room.hasScene || room.centred || widgetShown != null, chromeRight)
     }
 
     private fun renderCall(st: EchoMuseUiState) {

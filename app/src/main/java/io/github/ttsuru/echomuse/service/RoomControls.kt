@@ -460,8 +460,8 @@ object RoomControls {
 
     const val GUIDE = """
 ## Your scene on the screen
-Standby shows a scene you make, full screen, with a clock and (in calls) captions over it. Until then your avatar shows in a circle.
-- When asked for your room, home or a new look for it, call `scene.brief` first and follow it, then show the result with `display.set_scene`.
+Standby shows a scene you make, full screen, with a clock and (in calls) captions over it. Until then your avatar shows in a circle in the middle, over a line asking the owner to say "Echoの部屋を作って" (make the Echo's room).
+- That request, or any ask for your room, home, standby video or a new look for it, means the room videos: call `scene.brief` first and follow it, then show the result with `display.set_scene`. Do not answer with a picture or a description instead.
 - Play reactions with `scene.action` (e.g. come, jump, wave), naturally and not on every reply. `scene.list` shows the scene and saved actions; `display.clear_scene` restores the avatar."""
 
     /**

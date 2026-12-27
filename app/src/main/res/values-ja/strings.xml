@@ -84,6 +84,7 @@
     <string name="standby_action_repair">再ペアリングを開始</string>
     <string name="standby_action_reconnect">再接続</string>
     <string name="standby_action_unmute_top">本体上部のボタンでマイクをON</string>
+    <string name="standby_room_hint">Museに「Echoの部屋を作って」と頼んでみてください</string>
     <string name="standby_action_tap_to_talk">タップして話す</string>
     <string name="standby_mic_off">マイクOFF</string>
     <string name="standby_long_press_wifi">\n長押しでWi-Fi設定</string>

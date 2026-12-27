@@ -30,8 +30,11 @@ so everything is under Unreleased. For every difference from
 ### Added
 
 - A setup in four screens in the settings' style: the SDK token, connecting the Muse app, the
-  passcode, and a done screen with how to talk and the owner's Muse in a round frame. A bar shows the progress. When an update adds a setup
+  passcode, and a done screen with how to talk and the owner's Muse in a round frame. A bar shows
+  the progress. When an update adds a setup
   screen, devices set up earlier see only that screen once after the update.
+- Until Muse has made a room, standby shows Muse in a circle in the middle, and the notice line asks
+  the owner to say "make the Echo's room". Muse's guide treats that request as the room videos.
 - Kiosk mode for the Echo Show 5 1st generation (`checkers`) on LineageOS 18.1, with an overlay
   that removes the system bars and a key layout for the top button.
 - Muse's room: the standby screen plays scenes Muse makes, day and night, with panoramas and
