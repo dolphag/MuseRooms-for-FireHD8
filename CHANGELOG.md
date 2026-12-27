@@ -125,6 +125,8 @@ so everything is under Unreleased. For every difference from
 
 ### Changed
 
+- Muse's room brief no longer asks for quality first: making videos that way used up most of
+  Muse's generation allowance, leaving little for remakes.
 - A network error lights the screen's edge red instead of amber, so it is not mistaken for the
   hang-up countdown, which stays amber.
 - Muse makes loops that join without a fade: the reference frame starts and ends each loop (or it is
@@ -155,12 +157,13 @@ so everything is under Unreleased. For every difference from
 
 ### Fixed
 
+- A call could end mid-reply with "Incomplete AudioTrack write" when the voice track was full; the
+  SDK now waits briefly and keeps the call going (v0.6.4).
 - "Hey Muse" missed often on the Echo Show 5, whose microphone runs only at 16 kHz: Android resampled
   it to 24 kHz by linear interpolation, which cost the detector enough to miss a Japanese "Hey Muse".
   The microphone now opens at its own rate and the SDK resamples it (v0.6.2).
 - A call that waited on a slow name lookup kept the wake word and taps off for minutes after it was
-  hung up. A call still closing after 8 s no longer holds the next one back, and the SDK gives up on
-  a lookup after 10 s, then uses the last addresses found.
+  hung up. A call still closing after 8 s no longer holds the next one back.
 - The wake word sensitivity is kept across restarts; it went back to the default before.
 - `scripts/install-webview.sh` refused Google's genuine WebView on macOS: the certificate the device
   trusts is stored without base64 padding, and macOS `base64` dropped its last bytes.

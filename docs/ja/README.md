@@ -1,4 +1,4 @@
-# echo-muse（checkersのキオスク）
+# echo-muse
 
 [English](../../README.md)
 

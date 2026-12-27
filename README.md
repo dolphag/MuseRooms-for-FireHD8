@@ -1,4 +1,4 @@
-# echo-muse (checkers kiosk)
+# echo-muse
 
 [日本語](docs/ja/README.md)
 

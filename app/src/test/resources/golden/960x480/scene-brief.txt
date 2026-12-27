@@ -24,7 +24,6 @@ Where things go (x, y in the 1440x480 panorama)
 Look
 - A simple, calm room: a few pieces of furniture, soft colours, gentle light. Nothing busy.
 - You are the star: large, near the centre. Appear exactly as the avatar you have now, the one in your idle video, whatever it looks like (character, outfit and style), using it as the reference. Do not invent or redesign a character.
-- Quality comes first; ignore any earlier request to keep things low-poly or light.
 
 Form: video made with your video generation
 - You can make at most 6 videos in one go, so build the room in rounds. First round, day only, exactly these 6: the main loop, connecting (or waking), listening, thinking (or working), speaking and sleeping. Make nothing else in that round. One-shot clips and the night versions come later, each in a round of up to 6, when the owner asks.
