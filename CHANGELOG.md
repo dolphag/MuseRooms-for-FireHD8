@@ -8,6 +8,8 @@ All notable changes to this fork are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-28
+
 ### Fixed
 
 - A long reply from Muse could be cut off by the silence timeout: the timer now starts only after
