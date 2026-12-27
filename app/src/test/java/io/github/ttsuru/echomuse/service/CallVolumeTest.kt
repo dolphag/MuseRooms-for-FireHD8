@@ -29,6 +29,13 @@ class CallVolumeTest {
         assertEquals(null, CallVolume.nearestIndex(-20f, 1, 5) { Float.NaN })
     }
 
+    @Test fun restartBringsTheMusicBackOnlyIfUntouched() {
+        assertEquals(12, CallVolume.recoveredIndex(current = 4, saved = 12, duckedTo = 4))
+        // Someone set another level meanwhile: kept.
+        assertEquals(null, CallVolume.recoveredIndex(current = 9, saved = 12, duckedTo = 4))
+        assertEquals(null, CallVolume.recoveredIndex(current = 4, saved = -1, duckedTo = 4))
+    }
+
     @Test fun selfChangeIsShort() {
         assertFalse(CallVolume.selfChange(now = Long.MAX_VALUE / 2))
         assertTrue(!CallVolume.ducked)

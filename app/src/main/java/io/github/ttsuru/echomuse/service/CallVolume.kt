@@ -25,6 +25,10 @@ object CallVolume {
     const val DUCK_PERCENT = 35
     /** A volume change the app made itself in this window is not shown on screen. */
     private const val SELF_CHANGE_MS = 600L
+    /** Where the level before the call is kept, so a restart during a call still brings it back. */
+    private const val PREFS = "call_volume"
+    private const val KEY_SAVED = "saved"
+    private const val KEY_DUCKED_TO = "ducked_to"
 
     /** The music's level before the call turned it down, while it is down; else null. */
     @Volatile private var saved: Int? = null
@@ -47,6 +51,34 @@ object CallVolume {
         return ((music * voiceMax + musicMax / 2) / musicMax).coerceIn(voiceMin, voiceMax)
     }
 
+    /**
+     * After a restart during a call: the level to bring the music back to, or null. Only when the
+     * music is still at the level the call set ([duckedTo]); someone else's change is kept.
+     */
+    fun recoveredIndex(current: Int, saved: Int, duckedTo: Int): Int? =
+        if (saved >= 0 && current == duckedTo && saved != current) saved else null
+
+    /** The app started: music a call left turned down (the app stopped before it ended) comes back. */
+    fun recover(ctx: Context) {
+        val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val level = prefs.getInt(KEY_SAVED, -1)
+        if (level < 0) return
+        val to = prefs.getInt(KEY_DUCKED_TO, -1)
+        prefs.edit().clear().apply()
+        if (saved != null) return
+        val audio = ctx.getSystemService(AudioManager::class.java) ?: return
+        val back = recoveredIndex(audio.getStreamVolume(MUSIC), level, to) ?: return
+        selfChangeAt = SystemClock.elapsedRealtime()
+        audio.setStreamVolume(MUSIC, back, 0)
+        Log.i(TAG, "music back to its volume after a restart")
+    }
+
+    private fun remember(ctx: Context, level: Int?, to: Int) {
+        val edit = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        if (level == null) edit.clear() else edit.putInt(KEY_SAVED, level).putInt(KEY_DUCKED_TO, to)
+        edit.apply()
+    }
+
     /** The music's own level: the one before the call while it is turned down. */
     fun musicIndex(audio: AudioManager): Int = saved ?: audio.getStreamVolume(MUSIC)
 
@@ -54,7 +86,7 @@ object CallVolume {
     fun setMusicIndex(ctx: Context, index: Int) {
         val audio = ctx.getSystemService(AudioManager::class.java) ?: return
         val i = index.coerceIn(0, audio.getStreamMaxVolume(MUSIC))
-        if (saved != null) saved = i else audio.setStreamVolume(MUSIC, i, 0)
+        if (saved != null) { saved = i; remember(ctx, i, duckedTo) } else audio.setStreamVolume(MUSIC, i, 0)
         syncVoice(ctx)
     }
 
@@ -78,7 +110,7 @@ object CallVolume {
         if (audio.getStreamVolume(VOICE_STREAM) != want) runCatching { audio.setStreamVolume(VOICE_STREAM, want, 0) }
     }
 
-    /** A call starts while the phone's music plays: the music goes down. */
+    /** The phone's music plays during a call (from its start, or started during it): the music goes down. */
     fun duck(ctx: Context) {
         if (saved != null) return
         val audio = ctx.getSystemService(AudioManager::class.java) ?: return
@@ -88,6 +120,7 @@ object CallVolume {
         if (to == level) return
         saved = level
         duckedTo = to
+        remember(ctx, level, to)
         selfChangeAt = SystemClock.elapsedRealtime()
         audio.setStreamVolume(MUSIC, to, 0)
         Log.i(TAG, "music down for the call")
@@ -97,6 +130,7 @@ object CallVolume {
     fun restore(ctx: Context) {
         val level = saved ?: return
         saved = null
+        remember(ctx, null, -1)
         val audio = ctx.getSystemService(AudioManager::class.java) ?: return
         if (audio.getStreamVolume(MUSIC) == duckedTo) {
             selfChangeAt = SystemClock.elapsedRealtime()

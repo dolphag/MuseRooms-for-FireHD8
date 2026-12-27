@@ -353,6 +353,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                 WidgetControls.inCall = { _state.value.callPhase != CallPhase.IDLE }
                 NoticeControls.load(ctx)
                 QuickActions.load(ctx)
+                CallVolume.recover(ctx)
                 CallVolume.syncVoice(ctx)
                 watchNetwork(ctx)
                 // A call that starts while Muse rests (wake word, or Muse calling) wakes it.
@@ -369,6 +370,13 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                         }
                         // A Wi-Fi kick held back by a call runs once the call is over.
                         if (networkKickPending && it.callPhase == CallPhase.IDLE) tryNetworkKick()
+                    }
+                }
+                // Music started during the call (Muse played it, or the phone did) goes down too.
+                scope.launch {
+                    BluetoothMusic.state.collect { m ->
+                        val inCall = _state.value.callPhase != CallPhase.IDLE
+                        if (inCall && m.active && m.playback == "playing" && !CallVolume.ducked) CallVolume.duck(ctx)
                     }
                 }
                 val dir = File(ctx.filesDir, "musegadget")

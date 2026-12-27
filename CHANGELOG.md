@@ -33,6 +33,8 @@ so everything is under Unreleased. For every difference from
   ducking had no effect on Bluetooth music (AAudio), so the music stream itself goes down; Muse's voice
   and the chimes play on the voice call stream, kept as loud as the volume setting (SDK v0.6.0,
   `AndroidPcm24kTrack(usage = ...)`). The volume keys and Muse change the level it comes back to.
+  Music that starts during the call goes down too, and if the app restarts during a call, the music
+  comes back to its level when it starts again.
 - Quick actions read varied wording: the device finds what to do and what to do it on in any order
   ("音楽ちょっと止めて", "Stop the music"), and refuses questions. "音量ちょっと下げて" and "画面を明るくして"
   step the volume and brightness; "プレイリストを開いて" opens the music card's list (new

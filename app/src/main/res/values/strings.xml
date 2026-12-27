@@ -247,7 +247,6 @@
     <string name="quick_step_widget">Show %1$s</string>
     <string name="quick_step_widget_hide">Close the widget</string>
     <string name="dialog_quick_registered">Registered with Muse</string>
-    <string name="dialog_quick_builtin">Built in</string>
     <string name="quick_say_next">Next song</string>
     <string name="quick_say_previous">Previous song</string>
     <string name="quick_say_play">Play music</string>
