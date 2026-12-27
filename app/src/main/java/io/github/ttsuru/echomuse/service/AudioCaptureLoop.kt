@@ -47,16 +47,35 @@ internal class AudioCaptureLoop(
     private val preRollBuffer: PreRollFrameBuffer,
     private val wakeCalls: WakeCallGuard,
     private val isCallActive: () -> Boolean,
-    private val canListen: () -> Boolean,
+    /** Why the service keeps the wake word off right now (a call still closing, an unconfirmed end), or null. */
+    private val serviceBlock: () -> String?,
     private val onWake: (Long) -> Unit,
     /** Each frame handed to a call, so the call input can read it at once. */
     private val onFrame: () -> Unit,
     private val onOverflow: () -> Unit,
 ) {
     private var audioLoopJob: Job? = null
+    @Volatile private var captureRate: Int? = null
 
-    private companion object {
-        const val TAG = "EchoMuse"
+    internal companion object {
+        private const val TAG = "EchoMuse"
+
+        /**
+         * The first reason the wake word is not being listened for, or null while it is. The reason
+         * goes to the log and the service dump, so a deaf device can be explained afterwards.
+         */
+        fun listenBlock(s: EchoMuseUiState, now: Long, callActive: Boolean, service: String?, hwMuted: Boolean): String? = when {
+            callActive -> "call"
+            service != null -> service
+            now < s.postHangupGuardUntilElapsedMs -> "after_hangup"
+            !s.wakeWordEnabled -> "switched_off"
+            s.suspendedVmId != null -> "vm_asleep"
+            !s.isPaired -> "unpaired"
+            s.effectiveStage != ScreenStage.STANDBY -> "screen_${s.effectiveStage.name.lowercase()}"
+            s.resting && !s.restListens -> "resting"
+            hwMuted -> "mic_muted"
+            else -> null
+        }
 
         /** RMS of 16-bit little-endian PCM, for the once-a-minute mic log. */
         fun rms(pcm: ByteArray): Int {
@@ -97,13 +116,22 @@ internal class AudioCaptureLoop(
                 try {
                     val sensitivity = _state.value.wakeSensitivity
                     detector = WakeWordDetector(sensitivity)
-                    record = AndroidMic24kCapture()
+                    val rate = captureRate ?: AndroidMic24kCapture.captureRateFor(AndroidMic24kCapture.nativeInputRate()).also {
+                        // Open the microphone at the rate it really runs at, so Android does not resample
+                        // it by linear interpolation, which costs the wake word detector part of its score.
+                        captureRate = it
+                        Log.i(TAG, "Microphone opened at $it Hz")
+                    }
+                    record = AndroidMic24kCapture(deviceRate = rate)
 
                     val frameShorts = ShortArray(VoiceCall.FRAME_SAMPLES)
                     var silentSamples = 0
                     val muteSamples = VoiceCall.SAMPLE_RATE * 600 / 1000
                     var micLogAt = 0L
                     var detectorGeneration = wakeCalls.generation
+                    var lastBlock: String? = "starting"
+                    var scoreAt = 0L
+                    var nearMiss = 0f
 
                     while (isActive && _state.value.hasMicPermission) {
                         val generation = wakeCalls.generation
@@ -119,7 +147,9 @@ internal class AudioCaptureLoop(
                         if (!silent && wasSilent) Log.i(TAG, "Mic has sound again (gate=$gate)")
                         if (nowElapsed - micLogAt > 60_000L) {
                             micLogAt = nowElapsed
-                            Log.i(TAG, "Mic level rms=${rms(pcmBytes)} silent=$silent gate=$gate")
+                            Log.i(TAG, "Mic level rms=${rms(pcmBytes)} silent=$silent gate=$gate " +
+                                "wake best=${"%.2f".format(maxOf(nearMiss, detector.takePeakScore()))} ($sensitivity)")
+                            nearMiss = 0f
                         }
                         // Only a long press really switches the mic. A short press while muted turns the
                         // light (and the switch's state file) off but leaves the mic cut, so it counts as
@@ -143,29 +173,36 @@ internal class AudioCaptureLoop(
                             detectorGeneration = generation
                         }
 
-                        val inCooldown = nowElapsed < _state.value.postHangupGuardUntilElapsedMs
                         val curState = _state.value
-                        val shouldDetect = !callActive && canListen() &&
-                            !inCooldown &&
-                            curState.wakeWordEnabled &&
-                            curState.suspendedVmId == null &&
-                            curState.isPaired &&
-                            curState.effectiveStage == ScreenStage.STANDBY &&
-                            !(curState.resting && !curState.restListens) &&
-                            !hwMuted
+                        val block = listenBlock(curState, nowElapsed, callActive, serviceBlock(), hwMuted)
+                        val shouldDetect = block == null
+                        if (block != lastBlock) {
+                            Log.i(TAG, "Wake word ${if (block == null) "listening" else "off: $block"}")
+                            CallDiagnostics.note("wake ${block ?: "listening"}")
+                            lastBlock = block
+                        }
 
                         var woke = false
                         if (shouldDetect) {
                             val readTotal = pcmBytes.size / 2
                             ByteBuffer.wrap(pcmBytes).order(ByteOrder.LITTLE_ENDIAN)
                                 .asShortBuffer().get(frameShorts, 0, readTotal)
+                            if (io.github.ttsuru.echomuse.BuildConfig.DEBUG) MicTap.push(pcmBytes)
                             woke = detector.feed(frameShorts, readTotal)
+                            if (!woke && nowElapsed - scoreAt > 1_500L) {
+                                // Near misses go to the log, so a wake word that is heard but not
+                                // taken can be told from one that never reaches the detector.
+                                scoreAt = nowElapsed
+                                val peak = detector.takePeakScore()
+                                if (peak > nearMiss) nearMiss = peak
+                                if (peak >= 0.1f) Log.i(TAG, "Wake score ${"%.2f".format(peak)} (not taken)")
+                            }
                         }
 
                         val cur = _state.value
                         if (woke || cur.wakeListeningActive != shouldDetect || cur.hardwareMicMuted != hwMuted ||
                             cur.micMuteQuiet != muteQuiet) {
-                            val score = if (woke) detector.takePeakScore() else 0f
+                            val score = if (woke) maxOf(detector.takePeakScore(), nearMiss) else 0f
                             _state.update { s ->
                                 s.copy(
                                     wakeListeningActive = shouldDetect,
@@ -176,6 +213,7 @@ internal class AudioCaptureLoop(
                             }
                         }
 
+                        if (woke) nearMiss = 0f
                         if (woke && !isCallActive()) {
                             detector.reset()
                             onWake(generation)

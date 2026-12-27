@@ -29,6 +29,11 @@ so everything is under Unreleased. For every difference from
 
 ### Added
 
+- The log and the service dump say why the wake word is not being listened for (call, after a
+  hang-up, resting, muted and so on), calls refused while the set phone is away, near misses with
+  their score, and calls that ended before Muse answered, with the reason. Debug builds can dump
+  the last 8 s the detector heard (`ACTION_MIC_TAP`) and score a WAV with the detector
+  (`ACTION_WAKE_TEST`).
 - The muse.ai panel is now a browser in the app's own WebView: "YouTubeを開いて" or "ブラウザを開いて"
   opens any http(s) site or a search (muse.ai when none is named), and tapping the address bar types
   another address or words to search on Google. A line shows loading, and a video's full screen
@@ -148,6 +153,13 @@ so everything is under Unreleased. For every difference from
 
 ### Fixed
 
+- "Hey Muse" missed often on the Echo Show 5, whose microphone runs only at 16 kHz: Android resampled
+  it to 24 kHz by linear interpolation, which cost the detector enough to miss a Japanese "Hey Muse".
+  The microphone now opens at its own rate and the SDK resamples it (v0.6.2).
+- A call that waited on a slow name lookup kept the wake word and taps off for minutes after it was
+  hung up. A call still closing after 8 s no longer holds the next one back, and the SDK gives up on
+  a lookup after 10 s, then uses the last addresses found.
+- The wake word sensitivity is kept across restarts; it went back to the default before.
 - `scripts/install-webview.sh` refused Google's genuine WebView on macOS: the certificate the device
   trusts is stored without base64 padding, and macOS `base64` dropped its last bytes.
   Its adb calls no longer read the script's input, so an answer piped to "Continue?" reaches it.

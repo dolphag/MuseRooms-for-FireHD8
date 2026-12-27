@@ -50,6 +50,9 @@
 | 「Hey Muse、次の曲」「天気予報を表示して」のように決まった言葉だけを言うと、会話の画面を開かずに操作して通話を終える。言葉はMuseに頼んで登録もできる（[quick-actions.md](quick-actions.md)） | `service/QuickActions.kt`、`service/QuickMusic.kt` |
 | 送信できなかった通話終了の通知を、あとで再送する（フォーク元のPR #39から） | `service/PendingEndCalls.kt` |
 | 接続の前にペアリング情報を読み込んでおき、通話を早く始める | `service/EchoMuseService.kt` |
+| マイクを実際に動いている周波数（Echo Show 5では16kHz）で開き、24kHzへの変換はSDKで行う。Androidの直線補間を通すと、日本語の発音の「Hey Muse」を逃しやすい | `service/AudioCaptureLoop.kt` |
+| 閉じ終わらない通話（名前解決の待ちなど）が8秒を超えたら、次の通話とウェイクワードの聞き取りを止めない | `service/EchoMuseService.kt` |
+| ウェイクワードを聞いていない理由、惜しかった点数、つながらなかった理由をログとサービスのdumpに残す。デバッグビルドでは、検出器に渡した音の書き出し（`ACTION_MIC_TAP`）と、WAVの採点（`ACTION_WAKE_TEST`）ができる | `service/AudioCaptureLoop.kt`、`service/MicTap.kt` |
 | 設定した端末がBluetoothで接続している間だけ話せるように、スイッチで切り替えられる（[phone-gate.md](phone-gate.md)） | `service/PhoneGate.kt` |
 | 端末からBluetoothで流す音楽を再生中のカードに表示し、Museから操作と再生キューの確認ができる（[bluetooth-music.md](bluetooth-music.md)） | `service/BluetoothMusic.kt`、`service/BluetoothMusicModel.kt`、`service/MediaControls.kt` |
 | 会話の間は音楽の音量を下げ、Museの声と効果音は通話の音で同じ大きさに流す（[bluetooth-music.md](bluetooth-music.md)） | `service/CallVolume.kt` |

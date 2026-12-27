@@ -206,6 +206,26 @@ object EchoMuseRuntime {
     private var activeCallJob: Job? = null
     @Volatile
     private var closingCallJob: Job? = null
+    @Volatile private var closingSinceMs = 0L
+
+    /**
+     * Whether the last call is still closing in a way that should hold the next one back. A call
+     * normally closes in a second or two; one stuck in a network wait (a name lookup cannot be
+     * interrupted) stops holding back after [CLOSING_HOLD_MS], so the wake word and taps work again.
+     */
+    internal fun closingHolds(job: Job?, sinceMs: Long, nowMs: Long): Boolean =
+        job?.isCompleted == false && nowMs - sinceMs < CLOSING_HOLD_MS
+
+    private fun closingHolds(): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        val holds = closingHolds(closingCallJob, closingSinceMs, now)
+        if (!holds && closingCallJob?.isCompleted == false && closingSinceMs != 0L) {
+            Log.w(TAG, "The last call is still closing after ${now - closingSinceMs} ms; not waiting for it")
+            CallDiagnostics.note("call close abandoned")
+            closingSinceMs = 0L
+        }
+        return holds
+    }
 
     private val pendingEndCalls = PendingEndCalls(
         currentOwner = { store?.let { it.loadPairing()?.pairingId.orEmpty() } },
@@ -220,6 +240,7 @@ object EchoMuseRuntime {
         ::isNetworkOnline, ::buildDeviceDescription,
     )
     private const val POST_HANGUP_GUARD_MS = 1_000L
+    private const val CLOSING_HOLD_MS = 8_000L
     private const val WAKE_CHIME_MUTE_MS = 340L
     private const val READY_CHIME_MUTE_MS = 190L
     /** As the screen's wait before the conversation card opens after the wake word. */
@@ -259,8 +280,19 @@ object EchoMuseRuntime {
 
     private val capture = AudioCaptureLoop(
         scope, _state, preRollBuffer, wakeCalls, { isCallActive },
-        { closingCallJob?.isCompleted != false && !pendingEndCalls.paused },
-        { generation -> startVoiceCall(wakeGeneration = generation) },
+        {
+            when {
+                closingHolds() -> "call_closing"
+                pendingEndCalls.paused -> "end_unconfirmed"
+                else -> null
+            }
+        },
+        { generation ->
+            if (!startVoiceCall(wakeGeneration = generation)) {
+                Log.i(TAG, "Wake word heard, no call started")
+                CallDiagnostics.note("wake heard, no call")
+            }
+        },
         { frameReady.trySend(Unit) },
     ) {
         hangupCall("input_overflow")
@@ -396,6 +428,8 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         }
         refreshStateFromDisk()
         callPrefs()?.getInt("silence_length", 1)?.let { v -> _state.update { it.copy(silenceLength = v) } }
+        val sensitivity = savedSensitivity(callPrefs()?.getString("wake_sensitivity", null))
+        _state.update { it.copy(wakeSensitivity = sensitivity) }
         if (phoneWatcher == null) {
             phoneWatcher = PhoneWatcher(ctx, ::onPhoneConnection).also { it.start() }
             val prefs = callPrefs()
@@ -641,6 +675,10 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         Triple(14_000L, 30_000L, 60_000L),
     )
 
+    /** The saved wake word sensitivity; an unknown or missing value is the default. */
+    internal fun savedSensitivity(name: String?): WakeSensitivity =
+        WakeSensitivity.entries.firstOrNull { it.name == name } ?: WakeSensitivity.DEFAULT
+
     private fun callPrefs() = appContext?.getSharedPreferences("call", Context.MODE_PRIVATE)
 
     fun setSilenceLength(length: Int) {
@@ -734,6 +772,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
 
     fun setWakeSensitivity(next: WakeSensitivity) {
         if (_state.value.wakeSensitivity == next) return
+        callPrefs()?.edit()?.putString("wake_sensitivity", next.name)?.apply()
         _state.update { it.copy(wakeSensitivity = next) }
         capture.restartAudioLoop()
     }
@@ -1031,6 +1070,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         if (_state.value.suspendedVmId != null) return false
         // The owner's phone is away: nobody may start a conversation until it connects again.
         if (synchronized(phoneGate) { phoneGate.blocksTalk }) {
+            Log.i(TAG, "Call refused: the set phone is not connected")
             _talkRefused.tryEmit(Unit)
             return false
         }
@@ -1065,7 +1105,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         val destination = threadId ?: chats?.threadId
         val callGen: Long
         synchronized(callLock) {
-            if (activeCallGen != 0L || closingCallJob?.isCompleted == false) {
+            if (activeCallGen != 0L || closingHolds()) {
                 return false
             }
             if (SystemClock.elapsedRealtime() < _state.value.postHangupGuardUntilElapsedMs) {
@@ -1362,12 +1402,20 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                         voiceLinkStop?.complete(Unit)
                         voiceLinkStop = null
                         links.cachedVmTarget = null
-                        val fresh = openFreshVoiceSession(allowCache = false) ?: return@launch
+                        val fresh = openFreshVoiceSession(allowCache = false) ?: run {
+                        CallDiagnostics.note("call not connected")
+                        Log.i(TAG, "Call ended before Muse answered: ${_state.value.errorMessage.ifEmpty { "no reason shown" }}")
+                        return@launch
+                    }
                         voiceLinkStop = fresh.second
                         runOnSession(fresh.first)
                     }
                 } else {
-                    val fresh = openFreshVoiceSession(allowCache = true) ?: return@launch
+                    val fresh = openFreshVoiceSession(allowCache = true) ?: run {
+                        CallDiagnostics.note("call not connected")
+                        Log.i(TAG, "Call ended before Muse answered: ${_state.value.errorMessage.ifEmpty { "no reason shown" }}")
+                        return@launch
+                    }
                     voiceLinkStop = fresh.second
                     Log.i(TAG, "startVoiceCall: fresh Noise transport ready in ${SystemClock.elapsedRealtime() - callStartMs}ms (video=$useVideoCall)")
                     runOnSession(fresh.first)
@@ -1401,6 +1449,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                         activeCallGen = 0L
                         activeCallOwnerKey = ""
                         closingCallJob = activeCallJob
+                        closingSinceMs = SystemClock.elapsedRealtime()
                         activeCallJob = null
                         currentCall = null
                     }
@@ -1593,6 +1642,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                 callToStop = currentCall
                 currentCall = null
                 closingCallJob = jobToCancel
+                closingSinceMs = SystemClock.elapsedRealtime()
             }
         }
 
@@ -2447,6 +2497,39 @@ class AdminCommandReceiver : BroadcastReceiver() {
                 val n = NoticeControls.forTest(intent.getStringExtra("name") ?: "")
                 if (n == null) { resultData = "ERROR: no such notice"; resultCode = 1 }
                 else { EchoMuseRuntime.sendNoticeNow(n); resultData = "OK: sending ${n.name}"; resultCode = 0 }
+            }
+            "jp.nuits.echomuse.ACTION_WAKE_TEST" -> {
+                // Debug builds only: feeds cache/<file> (24 kHz mono 16-bit WAV) to a fresh detector.
+                if (!io.github.ttsuru.echomuse.BuildConfig.DEBUG) { resultCode = 1; resultData = "ERROR: debug builds only"; return }
+                val f = java.io.File(context.cacheDir, intent.getStringExtra("file") ?: "mic.wav")
+                val sens = runCatching { io.github.ttsuru.muse.wakeword.WakeSensitivity.valueOf(intent.getStringExtra("sensitivity") ?: "DEFAULT") }
+                    .getOrDefault(io.github.ttsuru.muse.wakeword.WakeSensitivity.DEFAULT)
+                resultData = runCatching {
+                    val b = f.readBytes()
+                    val pcm = java.nio.ByteBuffer.wrap(b, 44, b.size - 44).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+                    val all = ShortArray(pcm.remaining()).also { pcm.get(it) }
+                    val det = io.github.ttsuru.muse.wakeword.WakeWordDetector(sens)
+                    var hits = 0; var peak = 0f
+                    try {
+                        var i = 0
+                        while (i < all.size) {
+                            val n = minOf(480, all.size - i)
+                            if (det.feed(all.copyOfRange(i, i + n), n)) { hits++; det.reset() }
+                            peak = maxOf(peak, det.takePeakScore())
+                            i += n
+                        }
+                    } finally { det.close() }
+                    "OK: hits=$hits peak=${"%.2f".format(peak)} samples=${all.size} ($sens)"
+                }.getOrElse { "ERROR: ${it.message}" }
+                resultCode = 0
+            }
+            "jp.nuits.echomuse.ACTION_MIC_TAP" -> {
+                // Debug builds only: writes the last 8 s the wake word detector heard to cache/mic.wav.
+                if (!io.github.ttsuru.echomuse.BuildConfig.DEBUG) { resultCode = 1; resultData = "ERROR: debug builds only"; return }
+                val bytes = MicTap.writeWav(java.io.File(context.cacheDir, "mic.wav"))
+                MicTap.clear()
+                resultData = "OK: $bytes bytes"
+                resultCode = 0
             }
             "jp.nuits.echomuse.ACTION_BROWSER" -> {
                 // Debug builds only: Muse's browser actions from adb, to check them without Muse.

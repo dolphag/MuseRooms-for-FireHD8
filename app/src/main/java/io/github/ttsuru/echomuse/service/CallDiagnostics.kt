@@ -30,6 +30,13 @@ internal object CallDiagnostics {
         Log.i("EchoMuseChat", message)
     }
 
+    /** A fixed status line (no user data) kept with the call events for the dump. */
+    @Synchronized
+    fun note(message: String) {
+        if (recent.size == 48) recent.removeFirst()
+        recent.addLast("${Instant.now()} $message")
+    }
+
     @Synchronized
     fun snapshot(): List<String> = recent.toList()
 }
