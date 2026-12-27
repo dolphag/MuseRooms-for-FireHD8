@@ -32,6 +32,10 @@ internal class DeviceCommandHandler(
                 if (ownerKey == null || store()?.matchesPairing(ownerKey) != true) {
                     throw CommandFailure("unpaired", "unpaired")
                 }
+                // The device already ran this for the user's own words ("Hey Muse, next song").
+                if (!QuickMusic.museMayRun(name)) {
+                    return JSONObject().put("result", "already done on the device")
+                }
                 // The phone's music over Bluetooth first; it needs no notification access.
                 BluetoothMusic.execute(name, params)?.let { return it }
                 val ctx = appContext() ?: throw CommandFailure("unavailable", "device unavailable")

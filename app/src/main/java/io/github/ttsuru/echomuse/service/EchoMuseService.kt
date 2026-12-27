@@ -1059,6 +1059,8 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
 
         if (!isCallGenActive(callGen)) return false
         CallDiagnostics.record("call", if (wakeGeneration != null) "wake" else "manual")
+        val byWake = wakeGeneration != null
+        val callStartedAt = SystemClock.elapsedRealtime()
         wakeDisplayAndBringToFront()
         EarconPlayer.playWakeChime()
 
@@ -1242,6 +1244,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                 val events = CallCoordinator(
                     _state, { isCallGenActive(callGen) }, silenceTimer,
                     onEndWord = { scope.launch { hangupCall("end_word") } },
+                    onQuickMusic = { said -> byWake && quickMusic(said, callStartedAt, callGen) },
                 ) {
                     preRollBuffer.muteUntil(SystemClock.elapsedRealtime() + READY_CHIME_MUTE_MS)
                     EarconPlayer.playReadyChime()
@@ -1429,6 +1432,22 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
             } catch (_: Exception) {
             }
         }
+    }
+
+    /**
+     * "Hey Muse, next song" while the phone's music is connected: runs the control and closes
+     * the call. False when [said] is not only a music control, so the conversation goes on.
+     */
+    private fun quickMusic(said: String, callStartedAt: Long, callGen: Long): Boolean {
+        if (!BluetoothMusic.state.value.active) return false
+        val name = QuickMusic.match(said) ?: return false
+        Log.i(TAG, "Quick music: $name")
+        val run = QuickMusic.deviceMayRun(name, callStartedAt)
+        scope.launch {
+            hangupCall("quick_music", expectedCall = callGen)
+            if (run) withContext(Dispatchers.IO) { runCatching { BluetoothMusic.execute(name, JSONObject()) } }
+        }
+        return true
     }
 
     fun hangupCall(reason: String = "user_hangup", expectedCall: Long? = null) {

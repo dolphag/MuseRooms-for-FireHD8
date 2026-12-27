@@ -29,6 +29,9 @@ so everything is under Unreleased. For every difference from
 
 ### Added
 
+- "Hey Muse, next song" (or previous song, play, pause) while the phone's music is connected:
+  the device runs the control and closes the call without opening the conversation card. Muse's
+  own copy of the command is answered without acting, so the track does not move twice.
 - The phone's music plays on, quieter, during a call. When Muse plays or changes the music, the
   now-playing card comes to the front, in a call too. A track change waits up to 2 seconds for the
   phone to report the new track and returns its title and artist; Muse answers in one line after
