@@ -8,6 +8,8 @@ All notable changes to this fork are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-28
+
 - Before Muse makes a room, the home screen shows an empty white room with Muse's avatar in the
   middle; it slides left and right like Muse's rooms, and calls keep the same size and height. While
   the avatar downloads after pairing, a ring and "Getting Muse ready" show instead of a blank disc.
@@ -24,11 +26,10 @@ All notable changes to this fork are recorded here. The format follows
   copyrighted works of Meta Platforms, Inc.
 - The README no longer warns about Wi-Fi tethering.
 - A new app icon: Jolly, from a picture Muse made.
-
 - The app and the repository are now called Muse Rooms (was Echo Muse / echo-muse). The release APK is
-  `muse-rooms-vX.Y.Z.apk`. The application ID stays `io.github.muserooms`, so an update keeps the data
-  and the device owner.
-
+  `muse-rooms-vX.Y.Z.apk`. The application ID is now `io.github.muserooms` (was `jp.nuits.echomuse`):
+  v0.1.x cannot update itself to this version. Uninstall it (after the kiosk "stop it for good" steps
+  if you use them), install this one and pair again; nothing carries over. See docs/install.md.
 - Updates from GitHub Releases: the app checks 3 minutes after start and every 6 hours, shows a newer
   version on the standby screen, and installs it from the settings (Check, Update), by asking Muse
   (`muserooms.update`), or by itself daily at a set time (3:00 by default; can be off). It installs

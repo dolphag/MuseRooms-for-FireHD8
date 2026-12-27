@@ -70,6 +70,19 @@ adb install -r -g muse-rooms-vX.Y.Z.apk
 
 When an update adds setup items, the app shows only the new items once after the update.
 
+## Switch from v0.1.x
+
+From v0.2.0 the application ID is `io.github.muserooms` (v0.1.x was `jp.nuits.echomuse`). To Android it is a different app, so v0.1.x cannot update itself to v0.2.0. Even if v0.1.x shows "New version v0.2.0", its Update button does not install it.
+
+1. If you made it a dedicated machine, follow the "stop it for good" steps in [kiosk.md](kiosk.md) while v0.1.x is still installed.
+2. Uninstall v0.1.x. The pairing, settings, room videos, widgets and passcode do not carry over.
+
+```sh
+adb uninstall jp.nuits.echomuse
+```
+
+3. Install v0.2.0, starting from "Install the APK". Register the SDK token and pair again, and if you want a dedicated machine, follow [kiosk.md](kiosk.md) again.
+
 ## Switch from an APK you built yourself
 
 You cannot install an APK with a different signature over the old one. To switch from an APK you built yourself (a debug build, for example) to the release APK, uninstall it first. Uninstalling removes the pairing, settings, room videos, widgets and passcode. If you made Muse Rooms a dedicated machine, first follow the "stop it for good" steps in [kiosk.md](kiosk.md).
