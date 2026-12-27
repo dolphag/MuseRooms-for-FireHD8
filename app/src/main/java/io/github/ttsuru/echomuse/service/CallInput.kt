@@ -1,7 +1,7 @@
 package io.github.ttsuru.echomuse.service
 
-import jp.nuits.muse.protocol.VoicePcmSource
-import jp.nuits.muse.wakeword.PreRollFrameBuffer
+import io.github.ttsuru.muse.protocol.VoicePcmSource
+import io.github.ttsuru.muse.wakeword.PreRollFrameBuffer
 
 internal class CallInput(
     private val buffer: PreRollFrameBuffer,

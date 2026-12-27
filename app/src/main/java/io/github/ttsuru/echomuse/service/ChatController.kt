@@ -9,9 +9,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import io.github.ttsuru.echomuse.R
-import jp.nuits.muse.protocol.CommandFailure
-import jp.nuits.muse.protocol.LinkSession
-import jp.nuits.muse.protocol.sendChat
+import io.github.ttsuru.muse.protocol.CommandFailure
+import io.github.ttsuru.muse.protocol.LinkSession
+import io.github.ttsuru.muse.protocol.sendChat
 import java.io.IOException
 import java.io.File
 

@@ -1,7 +1,7 @@
 package io.github.ttsuru.echomuse.service
 
 import android.media.session.PlaybackState
-import jp.nuits.muse.protocol.CommandFailure
+import io.github.ttsuru.muse.protocol.CommandFailure
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

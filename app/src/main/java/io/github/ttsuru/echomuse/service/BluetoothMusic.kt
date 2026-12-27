@@ -1,5 +1,6 @@
 package io.github.ttsuru.echomuse.service
 
+import io.github.ttsuru.muse.protocol.CommandFailure
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothProfile
@@ -119,7 +120,7 @@ internal object BluetoothMusic {
                 when {
                     entry.queueId != null -> controls.skipToQueueItem(entry.queueId)
                     entry.mediaId != null -> controls.playFromMediaId(entry.mediaId, null)
-                    else -> throw jp.nuits.muse.protocol.CommandFailure("unsupported", "the phone cannot play this item")
+                    else -> throw CommandFailure("unsupported", "the phone cannot play this item")
                 }
                 payload.put("index", index).put("title", entry.title)
             }

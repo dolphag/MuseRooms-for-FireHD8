@@ -48,40 +48,41 @@ import kotlinx.coroutines.withContext
 import io.github.ttsuru.echomuse.R
 import io.github.ttsuru.echomuse.audio.EarconPlayer
 import io.github.ttsuru.echomuse.ui.MainActivity
-import jp.nuits.muse.audio.AndroidPcm24kTrack
-import jp.nuits.muse.audio.AndroidSoundPlayer
-import jp.nuits.muse.audio.SoundPlayer
-import jp.nuits.muse.audio.soundPlayCommand
-import jp.nuits.muse.ble.AndroidBlePairingServer
-import jp.nuits.muse.protocol.sendChat
-import jp.nuits.muse.protocol.AvatarAssets
-import jp.nuits.muse.protocol.AvatarSync
-import jp.nuits.muse.protocol.CallSilenceTimer
-import jp.nuits.muse.protocol.Command
-import jp.nuits.muse.protocol.CommandFailure
-import jp.nuits.muse.protocol.DeviceDescription
-import jp.nuits.muse.protocol.GadgetIdentity
-import jp.nuits.muse.protocol.GadgetService
-import jp.nuits.muse.protocol.GadgetStateStore
-import jp.nuits.muse.protocol.JsonType
-import jp.nuits.muse.protocol.LinkOutcome
-import jp.nuits.muse.protocol.LinkSession
-import jp.nuits.muse.protocol.MuseApi
-import jp.nuits.muse.protocol.MuseVmEntry
-import jp.nuits.muse.protocol.EndCallResult
-import jp.nuits.muse.protocol.RealtimeCall
-import jp.nuits.muse.protocol.Parameter
-import jp.nuits.muse.protocol.VoiceCall
-import jp.nuits.muse.protocol.SavedPairing
-import jp.nuits.muse.protocol.ServerHosts
-import jp.nuits.muse.protocol.ServiceEvent
-import jp.nuits.muse.protocol.ServicePolicy
-import jp.nuits.muse.protocol.WaitReason
-import jp.nuits.muse.protocol.sendEndCall
-import jp.nuits.muse.rtc.VideoCall
-import jp.nuits.muse.video.AndroidH264SurfaceDecoder
-import jp.nuits.muse.wakeword.PreRollFrameBuffer
-import jp.nuits.muse.wakeword.WakeSensitivity
+import io.github.ttsuru.muse.audio.AndroidPcm24kTrack
+import io.github.ttsuru.muse.audio.AndroidSoundPlayer
+import io.github.ttsuru.muse.audio.SoundPlayer
+import io.github.ttsuru.muse.audio.soundPlayCommand
+import io.github.ttsuru.muse.ble.AndroidBlePairingServer
+import io.github.ttsuru.muse.protocol.sendChat
+import io.github.ttsuru.muse.protocol.AvatarAssets
+import io.github.ttsuru.muse.protocol.AvatarSync
+import io.github.ttsuru.muse.protocol.CallSilenceTimer
+import io.github.ttsuru.muse.protocol.Command
+import io.github.ttsuru.muse.protocol.CommandFailure
+import io.github.ttsuru.muse.protocol.DeviceDescription
+import io.github.ttsuru.muse.protocol.GadgetIdentity
+import io.github.ttsuru.muse.protocol.GadgetService
+import io.github.ttsuru.muse.protocol.GadgetStateStore
+import io.github.ttsuru.muse.protocol.AndroidKeystoreSealer
+import io.github.ttsuru.muse.protocol.JsonType
+import io.github.ttsuru.muse.protocol.LinkOutcome
+import io.github.ttsuru.muse.protocol.LinkSession
+import io.github.ttsuru.muse.protocol.MuseApi
+import io.github.ttsuru.muse.protocol.MuseVmEntry
+import io.github.ttsuru.muse.protocol.EndCallResult
+import io.github.ttsuru.muse.protocol.RealtimeCall
+import io.github.ttsuru.muse.protocol.Parameter
+import io.github.ttsuru.muse.protocol.VoiceCall
+import io.github.ttsuru.muse.protocol.SavedPairing
+import io.github.ttsuru.muse.protocol.ServerHosts
+import io.github.ttsuru.muse.protocol.ServiceEvent
+import io.github.ttsuru.muse.protocol.ServicePolicy
+import io.github.ttsuru.muse.protocol.WaitReason
+import io.github.ttsuru.muse.protocol.sendEndCall
+import io.github.ttsuru.muse.rtc.VideoCall
+import io.github.ttsuru.muse.video.AndroidH264SurfaceDecoder
+import io.github.ttsuru.muse.wakeword.PreRollFrameBuffer
+import io.github.ttsuru.muse.wakeword.WakeSensitivity
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.Closeable
@@ -342,6 +343,8 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                     ownerData = listOf(
                         File(ctx.filesDir, "room"), File(ctx.filesDir, "widgets"), File(ctx.filesDir, "notices.json"),
                     ),
+                    // The SDK token and the device's tokens stay encrypted on disk, with a key kept in Android Keystore.
+                    sealer = AndroidKeystoreSealer("echomuse-secrets"),
                     onOwnerGone = { scope.launch { forgetOwnerData(ctx) } },
                 )
             }

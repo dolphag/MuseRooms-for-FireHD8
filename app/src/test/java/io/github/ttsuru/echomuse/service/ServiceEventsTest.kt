@@ -1,10 +1,10 @@
 package io.github.ttsuru.echomuse.service
 
-import jp.nuits.muse.protocol.GadgetStateStore
-import jp.nuits.muse.protocol.LinkOutcome
-import jp.nuits.muse.protocol.SavedPairing
-import jp.nuits.muse.protocol.ServiceEvent
-import jp.nuits.muse.protocol.WaitReason
+import io.github.ttsuru.muse.protocol.GadgetStateStore
+import io.github.ttsuru.muse.protocol.LinkOutcome
+import io.github.ttsuru.muse.protocol.SavedPairing
+import io.github.ttsuru.muse.protocol.ServiceEvent
+import io.github.ttsuru.muse.protocol.WaitReason
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before

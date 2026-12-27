@@ -2,9 +2,9 @@ package io.github.ttsuru.echomuse.service
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
-import jp.nuits.muse.protocol.CallSilenceTimer
-import jp.nuits.muse.protocol.VoiceCallEvent
-import jp.nuits.muse.rtc.VideoCallEvent
+import io.github.ttsuru.muse.protocol.CallSilenceTimer
+import io.github.ttsuru.muse.protocol.VoiceCallEvent
+import io.github.ttsuru.muse.rtc.VideoCallEvent
 
 internal class CallCoordinator(
     private val _state: MutableStateFlow<EchoMuseUiState>,

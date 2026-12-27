@@ -1,10 +1,10 @@
 package io.github.ttsuru.echomuse.service
 
 import io.github.ttsuru.echomuse.screen.ScreenGeometry
-import jp.nuits.muse.audio.SoundPlayer
-import jp.nuits.muse.protocol.Command
-import jp.nuits.muse.protocol.LinkSession
-import jp.nuits.muse.protocol.Parameter
+import io.github.ttsuru.muse.audio.SoundPlayer
+import io.github.ttsuru.muse.protocol.Command
+import io.github.ttsuru.muse.protocol.LinkSession
+import io.github.ttsuru.muse.protocol.Parameter
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

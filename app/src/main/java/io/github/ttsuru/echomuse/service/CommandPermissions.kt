@@ -2,7 +2,7 @@ package io.github.ttsuru.echomuse.service
 
 import android.content.Context
 import io.github.ttsuru.echomuse.R
-import jp.nuits.muse.protocol.CommandFailure
+import io.github.ttsuru.muse.protocol.CommandFailure
 import org.json.JSONObject
 
 // Only the resumed activity can open Settings. Only the main thread changes the pending command.

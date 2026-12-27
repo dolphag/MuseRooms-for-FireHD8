@@ -8,8 +8,8 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import io.github.ttsuru.echomuse.BuildConfig
-import jp.nuits.muse.protocol.CommandFailure
-import jp.nuits.muse.protocol.GadgetStateStore
+import io.github.ttsuru.muse.protocol.CommandFailure
+import io.github.ttsuru.muse.protocol.GadgetStateStore
 import org.json.JSONObject
 
 internal class DeviceCommandHandler(

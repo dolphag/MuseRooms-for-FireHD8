@@ -1,6 +1,6 @@
 package io.github.ttsuru.echomuse.service
 
-import jp.nuits.muse.protocol.CommandFailure
+import io.github.ttsuru.muse.protocol.CommandFailure
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals

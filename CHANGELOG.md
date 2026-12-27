@@ -37,8 +37,11 @@ so everything is under Unreleased. For every difference from
 
 ### Changed
 
+- The SDK token and the device's tokens are kept encrypted on disk with a key in Android Keystore
+  (muse-gadget-android v0.5.0, `AndroidKeystoreSealer`). Plain files from earlier versions are
+  encrypted on the next start.
 - The Muse Gadget SDK comes from [ttsuru/muse-gadget-android](https://github.com/ttsuru/muse-gadget-android)
-  on JitPack (now v0.4.0), and the control link runs on its `GadgetService`.
+  on JitPack (now v0.5.0), and the control link runs on its `GadgetService`.
 - Reconnects as soon as Wi-Fi returns, and never wakes a sleeping Muse VM from the link loop.
 - Crash reports are off by default; the previous owner's data is wiped when the pairing ends.
 - README in English for this fork; other documents in Japanese under `docs/ja/`.

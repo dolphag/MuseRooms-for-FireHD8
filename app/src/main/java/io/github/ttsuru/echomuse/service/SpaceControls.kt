@@ -1,9 +1,9 @@
 package io.github.ttsuru.echomuse.service
 
-import jp.nuits.muse.protocol.Command
-import jp.nuits.muse.protocol.CommandFailure
-import jp.nuits.muse.protocol.JsonType
-import jp.nuits.muse.protocol.Parameter
+import io.github.ttsuru.muse.protocol.Command
+import io.github.ttsuru.muse.protocol.CommandFailure
+import io.github.ttsuru.muse.protocol.JsonType
+import io.github.ttsuru.muse.protocol.Parameter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONObject

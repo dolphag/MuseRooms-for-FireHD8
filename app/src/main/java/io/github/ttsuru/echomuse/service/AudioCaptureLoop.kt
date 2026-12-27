@@ -13,11 +13,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import jp.nuits.muse.audio.AndroidMic24kCapture
-import jp.nuits.muse.protocol.VoiceCall
-import jp.nuits.muse.wakeword.PreRollFrameBuffer
-import jp.nuits.muse.wakeword.WakeWordBacklogException
-import jp.nuits.muse.wakeword.WakeWordDetector
+import io.github.ttsuru.muse.audio.AndroidMic24kCapture
+import io.github.ttsuru.muse.protocol.VoiceCall
+import io.github.ttsuru.muse.wakeword.PreRollFrameBuffer
+import io.github.ttsuru.muse.wakeword.WakeWordBacklogException
+import io.github.ttsuru.muse.wakeword.WakeWordDetector
 import java.util.concurrent.atomic.AtomicLong
 
 /** Each detector reset also invalidates any detection still waiting to start a call. */

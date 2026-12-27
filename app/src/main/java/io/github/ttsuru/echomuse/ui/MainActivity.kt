@@ -62,7 +62,7 @@ import android.widget.Toast
 import io.github.ttsuru.echomuse.service.USER_LINE
 import io.github.ttsuru.echomuse.service.ChatAction
 import io.github.ttsuru.echomuse.service.ChatTargets
-import jp.nuits.muse.protocol.CommandFailure
+import io.github.ttsuru.muse.protocol.CommandFailure
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -93,9 +93,9 @@ import io.github.ttsuru.echomuse.service.SceneKind
 import io.github.ttsuru.echomuse.service.ErrorSeverity
 import io.github.ttsuru.echomuse.service.MediaAccessService
 import io.github.ttsuru.echomuse.service.ScreenStage
-import jp.nuits.muse.protocol.AvatarAssets
-import jp.nuits.muse.protocol.GadgetStateStore
-import jp.nuits.muse.wakeword.WakeSensitivity
+import io.github.ttsuru.muse.protocol.AvatarAssets
+import io.github.ttsuru.muse.protocol.GadgetStateStore
+import io.github.ttsuru.muse.wakeword.WakeSensitivity
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale

@@ -1,6 +1,6 @@
 package io.github.ttsuru.echomuse.service
 
-import jp.nuits.muse.protocol.EndCallResult
+import io.github.ttsuru.muse.protocol.EndCallResult
 import org.junit.Assert.*
 import org.junit.Test
 

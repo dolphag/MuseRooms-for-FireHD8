@@ -10,10 +10,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import jp.nuits.muse.protocol.DeviceDescription
-import jp.nuits.muse.protocol.GadgetStateStore
-import jp.nuits.muse.protocol.LinkOutcome
-import jp.nuits.muse.protocol.LinkSession
+import io.github.ttsuru.muse.protocol.DeviceDescription
+import io.github.ttsuru.muse.protocol.GadgetStateStore
+import io.github.ttsuru.muse.protocol.LinkOutcome
+import io.github.ttsuru.muse.protocol.LinkSession
 
 private const val TARGET_MAX_AGE_MS = 25 * 60_000L
 

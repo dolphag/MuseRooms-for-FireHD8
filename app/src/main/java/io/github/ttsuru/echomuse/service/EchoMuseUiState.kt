@@ -1,7 +1,7 @@
 package io.github.ttsuru.echomuse.service
 
-import jp.nuits.muse.protocol.AvatarAssets
-import jp.nuits.muse.wakeword.WakeSensitivity
+import io.github.ttsuru.muse.protocol.AvatarAssets
+import io.github.ttsuru.muse.wakeword.WakeSensitivity
 
 /** Starts a caption paragraph that the user said; Muse's paragraphs carry no mark. */
 const val USER_LINE = '\u2063'
