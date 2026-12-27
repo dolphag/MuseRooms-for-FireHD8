@@ -15,7 +15,7 @@ The time, track and conversation on these screens are samples.
 
 ## Devices
 
-The app is tuned most for the Echo Show 5, 1st and 2nd generation (960x480 screen). The device must be unlocked, run Android 11 or later, and have USB debugging turned on. This fork is tested on a 1st generation (`checkers`) running LineageOS 18.1. This repository does not cover how to unlock the device.
+The app is tuned most for a 960x480 screen. The device must be unlocked, run Android 11 or later, and have USB debugging turned on. This fork is tested on an Echo Show 5, 1st generation (`checkers`), running LineageOS 18.1. This repository does not cover how to unlock the device.
 
 ## Install
 

@@ -15,7 +15,7 @@ The time, track and conversation in these screenshots are samples.
 
 ## Devices
 
-Muse Rooms is tuned best for the Echo Show 5, 1st and 2nd generation (960x480 screen). The device must be unlocked and run Android 11 or later with USB debugging; this fork is tested on a 1st generation (`checkers`) running LineageOS 18.1. How to unlock the device is outside the scope of this repository.
+Muse Rooms is tuned best for a 960x480 screen. The device must be unlocked and run Android 11 or later with USB debugging; this fork is tested on an Echo Show 5, 1st generation (`checkers`), running LineageOS 18.1. How to unlock the device is outside the scope of this repository.
 
 ## Install
 
