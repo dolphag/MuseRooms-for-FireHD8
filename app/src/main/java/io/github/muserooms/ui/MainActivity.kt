@@ -639,6 +639,11 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         /** The conversation card slides this far in from the right as a call starts. */
         private const val CARD_SLIDE_PX = 140
         private const val CARD_SLIDE_MS = 600L
+        // The widget card moves as the talk card does, so the two sides of a swipe match.
+        private const val SIDE_CARD_SHIFT_PX = 60f
+        private const val SIDE_CARD_IN_DELAY_MS = 120L
+        private const val SIDE_CARD_IN_MS = 520L
+        private const val SIDE_CARD_OUT_MS = 320L
         /** Muse's brand blue, as on muse.ai; it reads on bright and dark scenes alike. */
         private const val MUSE_BLUE = 0xFF1A6EF0.toInt()
         /** Setup screens with a number: token, pairing, passcode. The done screen comes after them. */
@@ -1111,6 +1116,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             centreLook = to == 0f
             setTalkLook(to < 0f)
             stackPick = null
+            snapped = true
             updateWidget()
         }
         room.onDrag = { on -> if (!on || MuseRoomsRuntime.state.value.effectiveStage == ScreenStage.STANDBY) hideHomeForDrag(on) }
@@ -2126,6 +2132,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     }
     private var homeDragging = false
     private var settleUntil = 0L
+    /** A swipe has just picked where the scene rests ([RoomView.onSnap] comes before the drag ends). */
+    private var snapped = false
     private fun dragSettling() = SystemClock.uptimeMillis() < settleUntil
 
     /** While the owner drags the scene, the clock and the widget step aside; they come back once it rests. */
@@ -2140,8 +2148,15 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             stackDots.visibility = View.GONE
             return
         }
+        // A swipe that came to a stop shows its widget now, in step with the talk card on the other side.
+        if (snapped) {
+            snapped = false
+            settleUntil = 0L
+            updateWidget()
+        } else {
+            settleUntil = SystemClock.uptimeMillis() + 480L
+        }
         // After the slide settles; a side change moves the clock on its own fade.
-        settleUntil = SystemClock.uptimeMillis() + 480L
         clockTextView.postDelayed({
             if (homeDragging) return@postDelayed
             if (!chromeMoving && !talkLook) chrome.forEach { it.animate().alpha(1f).setDuration(420L).setStartDelay(0L).start() }
@@ -2266,14 +2281,14 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     }
 
     /**
-     * Like the conversation card, the widget card slides in from its own screen edge as it fades in,
-     * and slides back out to that edge as it fades out. The stack dots beside it move with it.
+     * Like the talk card, the widget card slides in from its own screen edge as it fades in, and
+     * slides back out to that edge as it fades out, with the same timing. The stack dots move with it.
      */
     private fun showWidgetCard(show: Boolean) {
         if (show == widgetCardShown) return
         widgetCardShown = show
         if (show) widgetOut = widgetOutward()
-        val shift = CARD_SLIDE_PX * widgetOut
+        val shift = SIDE_CARD_SHIFT_PX * widgetOut
         val moving = listOf<View>(widgetCard, stackDots)
         moving.forEach { it.animate().cancel() }
         if (show) {
@@ -2282,18 +2297,17 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             widgetCard.scaleX = 1f
             widgetCard.scaleY = 1f
             widgetCard.visibility = View.VISIBLE
-            // When the clock is moving out of the way, the card waits until it has faded.
-            val delay = if (chromeMoving) 360L else 0L
-            val ease = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
-            stackDots.animate().translationX(0f).setDuration(CARD_SLIDE_MS).setStartDelay(delay).setInterpolator(ease)
+            val delay = SIDE_CARD_IN_DELAY_MS
+            val ease = android.view.animation.DecelerateInterpolator(1.6f)
+            stackDots.animate().translationX(0f).setDuration(SIDE_CARD_IN_MS).setStartDelay(delay).setInterpolator(ease)
                 .withEndAction(null).start()
-            widgetCard.animate().alpha(1f).translationX(0f).setDuration(CARD_SLIDE_MS)
+            widgetCard.animate().alpha(1f).translationX(0f).setDuration(SIDE_CARD_IN_MS)
                 .setStartDelay(delay).setInterpolator(ease).withEndAction(null).start()
         } else {
-            val away = android.view.animation.AccelerateInterpolator(1.5f)
-            stackDots.animate().translationX(shift).setDuration(CARD_SLIDE_MS * 2 / 3).setStartDelay(0L).setInterpolator(away)
+            val away = android.view.animation.AccelerateDecelerateInterpolator()
+            stackDots.animate().translationX(shift).setDuration(SIDE_CARD_OUT_MS).setStartDelay(0L).setInterpolator(away)
                 .withEndAction { stackDots.translationX = 0f }.start()
-            widgetCard.animate().alpha(0f).translationX(shift).setDuration(CARD_SLIDE_MS * 2 / 3).setStartDelay(0L)
+            widgetCard.animate().alpha(0f).translationX(shift).setDuration(SIDE_CARD_OUT_MS).setStartDelay(0L)
                 .setInterpolator(away)
                 .withEndAction {
                     widgetCard.visibility = View.GONE
