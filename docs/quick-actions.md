@@ -61,7 +61,7 @@ To show, say "show", "open" or "display" (「表示して」「見せて」「�
 | screen brighter, brightness up (画面を明るくして, 明るさを上げて) | Raise the screen brightness by 25% |
 | screen darker, dim the screen, brightness down (画面を暗くして, 明るさを下げて) | Lower the screen brightness by 25% |
 
-Add "a little" or "a bit" (「ちょっと」「少し」) to make the step half as big (one step of 10 for volume, 10% for brightness). To change the screen brightness, Muse Rooms must be allowed to modify system settings.
+Add "a little" or "a bit" (「ちょっと」「少し」) to make the step half as big (one step of 10 for volume, 10% for brightness). To change the screen brightness, MuseRooms must be allowed to modify system settings.
 
 ## Registering phrases
 

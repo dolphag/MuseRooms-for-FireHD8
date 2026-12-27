@@ -48,7 +48,7 @@ iPhoneは、曲の始めから数秒たっていると、「前の曲」を「�
 
 ## 音量の表示
 
-端末の側で音量を変えると、Echo Showの音量も変わり、画面にMuse Roomsの音量の表示が出ます。LineageOS 18.1のBluetoothは、このときAndroidの音量パネルも出すので、そのままでは2つが重なります。Androidの音量パネルを出さないようにするには、SystemUIの設定`enable_volume_ui`をfalseにするオーバーレイ（`device/volume-panel-overlay/`）を入れます。ヘッドホンの音量の警告は、そのまま出ます。
+端末の側で音量を変えると、Echo Showの音量も変わり、画面にMuseRoomsの音量の表示が出ます。LineageOS 18.1のBluetoothは、このときAndroidの音量パネルも出すので、そのままでは2つが重なります。Androidの音量パネルを出さないようにするには、SystemUIの設定`enable_volume_ui`をfalseにするオーバーレイ（`device/volume-panel-overlay/`）を入れます。ヘッドホンの音量の警告は、そのまま出ます。
 
 ```sh
 device/volume-panel-overlay/build.sh /tmp/volpanel    # MuseRoomsVolumePanel.apk を作る

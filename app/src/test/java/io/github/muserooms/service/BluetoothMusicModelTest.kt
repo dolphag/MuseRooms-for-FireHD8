@@ -156,7 +156,7 @@ class BluetoothMusicModelTest {
         assertFalse(BluetoothMusicModel.cardVisible(gone, 2_000L))
         assertFalse(BluetoothMusicModel.cardVisible(start.copy(session = false), 1_000L))
         assertFalse(BluetoothMusicModel.cardVisible(start.copy(title = " "), 1_000L))
-        // Paused before Muse Rooms ever saw it play: nothing to linger after.
+        // Paused before MuseRooms ever saw it play: nothing to linger after.
         assertFalse(BluetoothMusicModel.cardVisible(playing.copy(playback = "paused"), 1_000L))
     }
 

@@ -1,8 +1,8 @@
-# Muse Rooms
+# MuseRooms
 
 [日本語](docs/ja/README.md)
 
-Muse Rooms turns a smart speaker with a screen into a Muse smart display. Say "Hey Muse" or tap the screen to talk to [Muse](https://muse.ai/) hands-free. Muse lives in a room on the standby screen, and the conversation shows as captions.
+MuseRooms turns a smart speaker with a screen into a Muse smart display. Say "Hey Muse" or tap the screen to talk to [Muse](https://muse.ai/) hands-free. Muse lives in a room on the standby screen, and the conversation shows as captions.
 
 | | |
 | --- | --- |
@@ -15,7 +15,7 @@ The time, track and conversation in these screenshots are samples.
 
 ## Devices
 
-Muse Rooms is tuned best for a 960x480 screen. The device must be unlocked and run Android 11 or later with USB debugging; this fork is tested on an Echo Show 5, 1st generation (`checkers`), running LineageOS 18.1. How to unlock the device is outside the scope of this repository.
+MuseRooms is tuned best for a 960x480 screen. The device must be unlocked and run Android 11 or later with USB debugging; this fork is tested on an Echo Show 5, 1st generation (`checkers`), running LineageOS 18.1. How to unlock the device is outside the scope of this repository.
 
 ## Install
 

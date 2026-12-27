@@ -18,7 +18,7 @@ data class QueueEntry(
 
 /** What the phone plays over Bluetooth, as [BluetoothMusic] last read it. Times are elapsedRealtime ms. */
 data class BluetoothMusicState(
-    /** Muse Rooms is bound to the Bluetooth media browser service and holds its session. */
+    /** MuseRooms is bound to the Bluetooth media browser service and holds its session. */
     val session: Boolean = false,
     /** A phone is connected to the Echo Show as an audio source (A2DP sink). */
     val phoneConnected: Boolean = false,

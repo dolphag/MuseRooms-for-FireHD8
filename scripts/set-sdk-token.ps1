@@ -43,11 +43,11 @@ if (-not $adb) {
     throw "adb.exe was not found. Check C:\echo-unlock\platform-tools\adb.exe or Android SDK platform-tools, or specify its path with -AdbPath."
 }
 
-Write-Host "Sending the SDK token to Muse Rooms on the Echo Show 5..."
+Write-Host "Sending the SDK token to MuseRooms on the Echo Show 5..."
 $out = (& $adb shell "am broadcast --include-stopped-packages -a io.github.muserooms.ACTION_SET_TOKEN -n io.github.muserooms/io.github.muserooms.service.AdminCommandReceiver --es token '$trimmed'") -join "`n"
 Write-Host $out
 if ($out -notmatch 'result=0' -or $out -notmatch 'data="OK:') {
-    throw "Failed to set the SDK token. Make sure Muse Rooms is installed: $out"
+    throw "Failed to set the SDK token. Make sure MuseRooms is installed: $out"
 }
 
 if ($OpenPairing) {

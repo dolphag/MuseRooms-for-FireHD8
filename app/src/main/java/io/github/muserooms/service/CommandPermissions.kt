@@ -13,7 +13,7 @@ internal class CommandPermissions {
         private const val MAX_WAIT_MS = 120_000L
 
         fun missingAccess() = CommandFailure(REQUIRED, "Permission required")
-        fun pendingError() = CommandFailure(PENDING, "Return to Muse Rooms after granting access. Do not retry.")
+        fun pendingError() = CommandFailure(PENDING, "Return to MuseRooms after granting access. Do not retry.")
     }
 
     class Pending(val name: String, val percent: Int?, val ownerKey: String, val started: Long) {
@@ -73,12 +73,12 @@ internal class CommandPermissions {
         val percent = if (name == "display.set_brightness") params.getInt("percent") else null
         val command = Pending(name, percent, ownerKey, now)
         val access = if (command.brightness) "Modify system settings" else "Notification access"
-        val open = openSettings ?: return CommandFailure("unavailable", "Open Muse Rooms on the device and ask again. $access is required.")
-        if (!open(command)) return CommandFailure("unavailable", "Could not open Android Settings. $access is required for Muse Rooms.")
+        val open = openSettings ?: return CommandFailure("unavailable", "Open MuseRooms on the device and ask again. $access is required.")
+        if (!open(command)) return CommandFailure("unavailable", "Could not open Android Settings. $access is required for MuseRooms.")
         pending = command
         return CommandFailure(
             REQUIRED,
-            "$access settings opened. Ask the user to allow Muse Rooms and return within two minutes. The device will retry once. Do not repeat the command.",
+            "$access settings opened. Ask the user to allow MuseRooms and return within two minutes. The device will retry once. Do not repeat the command.",
         )
     }
 

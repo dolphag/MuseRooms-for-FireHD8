@@ -1,8 +1,8 @@
-# Muse Rooms
+# MuseRooms
 
 [English](../../README.md)
 
-Muse Roomsは、画面付きのスマートスピーカーをMuseのスマートディスプレイにするアプリです。「Hey Muse」と言うか画面をタップすると、手を使わずに[Muse](https://muse.ai/)と話せます。待機画面ではMuseが部屋の中にいて、会話は字幕で表示されます。
+MuseRoomsは、画面付きのスマートスピーカーをMuseのスマートディスプレイにするアプリです。「Hey Muse」と言うか画面をタップすると、手を使わずに[Muse](https://muse.ai/)と話せます。待機画面ではMuseが部屋の中にいて、会話は字幕で表示されます。
 
 | | |
 | --- | --- |

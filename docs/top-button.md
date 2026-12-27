@@ -2,7 +2,7 @@
 
 [日本語](ja/top-button.md)
 
-Muse Rooms uses the mic button on top of the Echo Show 5 as a button that puts the screen to sleep.
+MuseRooms uses the mic button on top of the Echo Show 5 as a button that puts the screen to sleep.
 
 ## How it works
 
@@ -49,9 +49,9 @@ To undo it, delete this file and restart the device.
 
 ## Turn off the standard launcher
 
-Muse Rooms is registered as the device's home app. But if the standard Android launcher (`com.android.launcher3`) is installed, the app switcher comes to the front when Muse Rooms stops for a moment. This happens when you reinstall the app, for example.
+MuseRooms is registered as the device's home app. But if the standard Android launcher (`com.android.launcher3`) is installed, the app switcher comes to the front when MuseRooms stops for a moment. This happens when you reinstall the app, for example.
 
-This device is used as a dedicated machine, so we turn off the standard launcher. With it turned off, Muse Rooms restarts right away even if it stops.
+This device is used as a dedicated machine, so we turn off the standard launcher. With it turned off, MuseRooms restarts right away even if it stops.
 
 ```sh
 adb shell pm disable-user --user 0 com.android.launcher3

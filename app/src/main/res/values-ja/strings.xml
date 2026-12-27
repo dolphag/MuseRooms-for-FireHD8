@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="notif_channel_name">Muse Roomsの常駐サービス</string>
+    <string name="notif_channel_name">MuseRoomsの常駐サービス</string>
     <string name="notif_channel_desc">「Hey Muse」の待ち受けと、Museとの接続を続けます</string>
     <string name="notif_content_text">Museの待ち受け中</string>
 
     <string name="chat_side_label">サイドチャット</string>
     <string name="chat_main">メイン</string>
     <string name="chat_main_full">メインチャット</string>
-    <string name="chat_first_message">このチャットをMuse Roomsでの会話に使います。</string>
+    <string name="chat_first_message">このチャットをMuseRoomsでの会話に使います。</string>
     <string name="chat_temporary">一時指定</string>
     <string name="chat_error_unknown">この端末に登録されていない会話先です</string>
     <string name="chat_error_invalid_name">メイン以外の名前を1〜32文字で入力してください</string>
@@ -85,7 +85,7 @@
     <string name="standby_chat_load_error">会話先を読み込めません</string>
     <string name="standby_action_repair">ペアリングし直す</string>
     <string name="standby_avatar_loading">Museを読み込んでいます</string>
-    <string name="standby_room_hint">Museに「Muse Roomsに部屋を作って」と頼んでみてください</string>
+    <string name="standby_room_hint">Museに「MuseRoomsに部屋を作って」と頼んでみてください</string>
     <string name="standby_action_tap_to_talk">タップして話す</string>
 
     <string name="call_jump_latest">↓ 最新へ</string>
@@ -101,7 +101,7 @@
     <string name="settings_phone_connected">%1$s（つながっています）</string>
     <string name="settings_phone_away">%1$s（つながっていません）</string>
     <string name="settings_row_phone_auto">自動でつなぐ</string>
-    <string name="settings_phone_auto_unavailable">この機能は、Muse Roomsをシステムアプリとして入れたときに使えます</string>
+    <string name="settings_phone_auto_unavailable">この機能は、MuseRoomsをシステムアプリとして入れたときに使えます</string>
     <string name="settings_row_phone_required">設定した端末がつながっているときだけ話す</string>
     <string name="dialog_phone_title">この端末がBluetoothでつながっている間だけ話せます</string>
     <string name="dialog_phone_empty">Bluetoothの設定で端末をペアリングすると、ここに表示されます。</string>

@@ -2,7 +2,7 @@
 
 [日本語](ja/install.md)
 
-Steps to install and pair Muse Rooms, for people who use it. To build it yourself, see [development.md](development.md).
+Steps to install and pair MuseRooms, for people who use it. To build it yourself, see [development.md](development.md).
 
 ## What you need
 
@@ -85,7 +85,7 @@ adb uninstall jp.nuits.echomuse
 
 ## Switch from an APK you built yourself
 
-You cannot install an APK with a different signature over the old one. To switch from an APK you built yourself (a debug build, for example) to the release APK, uninstall it first. Uninstalling removes the pairing, settings, room videos, widgets and passcode. If you made Muse Rooms a dedicated machine, first follow the "stop it for good" steps in [kiosk.md](kiosk.md).
+You cannot install an APK with a different signature over the old one. To switch from an APK you built yourself (a debug build, for example) to the release APK, uninstall it first. Uninstalling removes the pairing, settings, room videos, widgets and passcode. If you made MuseRooms a dedicated machine, first follow the "stop it for good" steps in [kiosk.md](kiosk.md).
 
 ```sh
 adb uninstall io.github.muserooms

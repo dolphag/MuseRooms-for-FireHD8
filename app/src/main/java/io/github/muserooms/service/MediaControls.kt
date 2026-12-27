@@ -46,7 +46,7 @@ internal object MediaControls {
         val controller = try {
             manager.getActiveSessions(ComponentName(context, MediaAccessService::class.java)).firstOrNull()
         } catch (_: SecurityException) {
-            throw CommandFailure(CommandPermissions.REQUIRED, "Allow notification access for Muse Rooms in Android Settings")
+            throw CommandFailure(CommandPermissions.REQUIRED, "Allow notification access for MuseRooms in Android Settings")
         } ?: throw CommandFailure("no_active_media_session", "no active media session")
         val state = controller.playbackState
         val payload = JSONObject().put("package", controller.packageName)

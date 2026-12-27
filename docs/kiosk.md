@@ -2,16 +2,16 @@
 
 [日本語](ja/kiosk.md)
 
-Steps to make the Echo Show a machine only for Muse. Only Muse Rooms shows on the screen, and you cannot move to other apps or the Android home screen. None of these steps are required. Do only the ones you need.
+Steps to make the Echo Show a machine only for Muse. Only MuseRooms shows on the screen, and you cannot move to other apps or the Android home screen. None of these steps are required. Do only the ones you need.
 
-First install Muse Rooms with the steps in [install.md](install.md).
+First install MuseRooms with the steps in [install.md](install.md).
 
-## 1. Make Muse Rooms the device owner
+## 1. Make MuseRooms the device owner
 
-This is the core of the kiosk. When Muse Rooms is the device owner (the app that manages the device), Muse Rooms does the following:
+This is the core of the kiosk. When MuseRooms is the device owner (the app that manages the device), MuseRooms does the following:
 
-- Locks the screen to Muse Rooms (you can still move to the Android Settings app).
-- Makes Muse Rooms the home app.
+- Locks the screen to MuseRooms (you can still move to the Android Settings app).
+- Makes MuseRooms the home app.
 - Hides the status bar, notifications, the lock screen and the power menu.
 - Blocks factory reset, safe mode, adding and switching users, and allowing apps from unknown sources in the Android settings. ADB still works.
 
@@ -22,11 +22,11 @@ adb shell dpm set-device-owner io.github.muserooms/.kiosk.KioskAdminReceiver
 adb shell am start -n io.github.muserooms/io.github.muserooms.ui.MainActivity
 ```
 
-You can open the Android settings from "Android settings" in Muse Rooms's settings. Use it for things like Wi-Fi settings.
+You can open the Android settings from "Android settings" in MuseRooms's settings. Use it for things like Wi-Fi settings.
 
 ## 2. Turn off the standard launcher
 
-If the standard Android launcher is installed, the app switcher comes to the front when Muse Rooms stops for a moment (when you reinstall it, for example). If you turn the launcher off, Muse Rooms comes back right away.
+If the standard Android launcher is installed, the app switcher comes to the front when MuseRooms stops for a moment (when you reinstall it, for example). If you turn the launcher off, MuseRooms comes back right away.
 
 ```sh
 adb shell pm disable-user --user 0 com.android.launcher3
@@ -42,11 +42,11 @@ The steps from here change the device's system area. You need to turn on "Rooted
 | --- | --- | --- |
 | Remove the bars at the top and bottom edges | Stops the empty status bar and navigation bar from showing when you swipe from an edge | "Remove the bars at the top and bottom edges" in [top-button.md](top-button.md) |
 | Sleep the screen with the top button | A short press on the top mic button puts the screen to sleep | "Device setup" in [top-button.md](top-button.md) |
-| Hide the Android volume panel | When you change the volume from your phone, only Muse Rooms's volume display shows | [bluetooth-music.md](bluetooth-music.md) |
+| Hide the Android volume panel | When you change the volume from your phone, only MuseRooms's volume display shows | [bluetooth-music.md](bluetooth-music.md) |
 | Receive album art | Lets the now-playing card show album art for music from your phone | [bluetooth-music.md](bluetooth-music.md) |
 | Update WebView | Checks and then replaces the WebView that widgets and the browser use | The WebView section in [security.md](security.md) |
 
-The "Connect automatically" setting (the Echo Show asks the device you set to connect) works only when Muse Rooms is installed as a system app. This document does not yet cover how to install it that way.
+The "Connect automatically" setting (the Echo Show asks the device you set to connect) works only when MuseRooms is installed as a system app. This document does not yet cover how to install it that way.
 
 ## Pause or stop the kiosk
 

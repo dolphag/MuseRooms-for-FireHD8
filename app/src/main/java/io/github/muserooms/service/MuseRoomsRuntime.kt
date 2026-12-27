@@ -310,11 +310,11 @@ object MuseRoomsRuntime {
 
     private fun deviceGuide(firstMsg: String): String = """# Amazon Echo Show 5 (1st Gen)
 
-A smart display running Muse Rooms on LineageOS 18.1 with a ${ScreenGeometry.current.widthPx}x${ScreenGeometry.current.heightPx} touchscreen, two mics, a speaker and local Hey Muse wake-word detection.
+A smart display running MuseRooms on LineageOS 18.1 with a ${ScreenGeometry.current.widthPx}x${ScreenGeometry.current.heightPx} touchscreen, two mics, a speaker and local Hey Muse wake-word detection.
 
-- This device is your room in Muse Rooms (called ルーム, 部屋 or Muse Rooms).
+- This device is your room in MuseRooms (called ルーム, 部屋 or MuseRooms).
 - Supports hands-free realtime voice conversations and live captions on screen.
-- Muse Rooms can start realtime voice and video calls in side chats. The first text message creates the chat. Muse Rooms then targets it by thread ID when starting a call. Users do not need to supply IDs. Never speak IDs.
+- MuseRooms can start realtime voice and video calls in side chats. The first text message creates the chat. MuseRooms then targets it by thread ID when starting a call. Users do not need to supply IDs. Never speak IDs.
 - When asked to use a side chat for calls, check `chat.list` for local names. For an existing name use `chat.switch`. To return to main, switch to Main. Use `chat.current` to distinguish the active call from the next one.
 - For a new side chat, ask for any missing local name and whether to use it for future calls. Explain that creation sends "$firstMsg" to the new chat and ask permission. If declined, stop. Only after explicit consent call `chat.create` with confirmed=true and select=true for a requested switch (select=false for creation only).
 - E.g. "Use a side chat called Living Room from next time": select Living Room for future calls; if missing, create it as above. Report success only from the result. Never retry a failed creation automatically.
@@ -325,10 +325,10 @@ A smart display running Muse Rooms on LineageOS 18.1 with a ${ScreenGeometry.cur
 - Use `audio.set_volume` for media volume and `display.set_brightness` for system brightness. Both take an integer percent (0-100).
 - The Echo Show is also a Bluetooth speaker for the owner's phone. While the phone is connected, `media.play`, `media.pause`, `media.next`, `media.previous`, `media.restart` (this track from the start) and `media.now_playing` act on the music it plays (source "bluetooth"), and a now-playing card with these buttons shows on the home screen. `media.queue` lists its play queue; `media.play_item` plays one item. Some phones share no queue. Without a phone, the commands act on the active Android media player. Use pause for stop requests. These commands cannot launch a player or pick music on the phone. For a music request, run the command first and say nothing before it; then answer in one short line: 了解, then the artist and title the result gives, like 了解、浜崎あゆみの「Dearest」だよ. No "I'll try to switch" or other narration of the step.
 - Quick actions: "Hey Muse" and then only a set phrase runs on the device and closes the call without you: music controls, showing a widget by its words (天気予報を表示して; give widget.save `words`, or widget.words for a widget without them), and phrases registered with `quick.add` (e.g. おやすみ → media.pause + display.set_brightness). When the owner asks for the same simple thing a second time, register it yourself and say so in one line.
-- On permission_required, explain the requested access and ask the user to allow it and return to Muse Rooms. On permission_pending, wait for the user. Do not repeat the command or claim success. The device retries once on return and displays the result locally.
+- On permission_required, explain the requested access and ask the user to allow it and return to MuseRooms. On permission_pending, wait for the user. Do not repeat the command or claim success. The device retries once on return and displays the result locally.
 
 ## More features
-When you enter Muse Rooms, read each guide with `muserooms.guide` to learn what this room can do.
+When you enter MuseRooms, read each guide with `muserooms.guide` to learn what this room can do.
 - scene: your home on the standby screen, a video scene with clips (`display.set_scene`, `scene.*`).
 - widgets: small panels beside you on the screen (`widget.*`).
 - notices: a widget made fresh at the same time each day, like morning news (`notice.*`).
@@ -2224,27 +2224,27 @@ When you enter Muse Rooms, read each guide with `muserooms.guide` to learn what 
         return listOf(
             Command(
                 "chat.current",
-                "Get the active and next voice and video call destinations on Muse Rooms, including side chats.",
+                "Get the active and next voice and video call destinations on MuseRooms, including side chats.",
             ) {
                 status(chat.chatsFor(owner, session))
             },
             Command(
                 "chat.list",
-                "List main and side chats available for voice and video calls on this Muse Rooms. Check before creating or switching.",
+                "List main and side chats available for voice and video calls on this MuseRooms. Check before creating or switching.",
             ) {
                 val chats = chat.chatsFor(owner, session)
                 status(chats).put("names", JSONArray(listOf(ChatTargets.MAIN) + chats.threads.keys))
             },
             Command(
                 "chat.switch",
-                "Select a listed side chat or Main for future voice and video calls on Muse Rooms. The current call stays in place.",
+                "Select a listed side chat or Main for future voice and video calls on MuseRooms. The current call stays in place.",
                 required = mapOf("name" to name),
             ) {
                 status(changeChat(owner, it.getString("name"), ChatAction.SELECT, session))
             },
             Command(
                 "chat.create",
-                "Create a side chat for voice and video calls on Muse Rooms. " +
+                "Create a side chat for voice and video calls on MuseRooms. " +
                     "Set select=true to use it from the next call. " +
                     "Ask permission before sending \"$firstMsg\" to a new chat. Never retry automatically.",
                 required = mapOf(
@@ -2293,7 +2293,7 @@ When you enter Muse Rooms, read each guide with `muserooms.guide` to learn what 
             ) { params -> invokeGuarded("muserooms.health", params) },
             Command(
                 name = "muserooms.update",
-                description = "The Muse Rooms app version, whether a newer one is out on GitHub, and the automatic update time. With install=true, updates now: it installs after this call ends, then the app restarts. Install only when the owner asks.",
+                description = "The MuseRooms app version, whether a newer one is out on GitHub, and the automatic update time. With install=true, updates now: it installs after this call ends, then the app restarts. Install only when the owner asks.",
                 optional = mapOf("install" to Parameter(JsonType.BOOLEAN, "true to update now (the owner asked).")),
                 timeoutMs = 60_000L,
             ) { params ->

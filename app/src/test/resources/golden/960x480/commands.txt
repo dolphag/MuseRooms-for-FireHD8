@@ -7,7 +7,7 @@ Read the detailed guide for one Echo Show feature: scene, widgets, notices or br
 ## muserooms.health
 Report muse-gadget-android sdk_version, uptime, JVM memory usage, and Hey Muse wake-word status on Echo Show 5.
 ## muserooms.update
-The Muse Rooms app version, whether a newer one is out on GitHub, and the automatic update time. With install=true, updates now: it installs after this call ends, then the app restarts. Install only when the owner asks.
+The MuseRooms app version, whether a newer one is out on GitHub, and the automatic update time. With install=true, updates now: it installs after this call ends, then the app restarts. Install only when the owner asks.
 - optional install: true to update now (the owner asked).
 ## display.card
 Pin or clear a short text note on the Echo Show 5 home screen. It shows as a memo card at the front of the left widget stack until cleared. For richer or daily content (news, weather), make a widget and a notice instead (muserooms.guide topics widgets, notices).
@@ -19,14 +19,14 @@ Set media volume to the nearest supported step. Zero mutes playback.
 Set manual system brightness. Zero means minimum, not screen off. While the screen rests (auto dim) it stays dim until someone is back.
 - required percent: Absolute percentage from 0 to 100 inclusive.
 ## chat.current
-Get the active and next voice and video call destinations on Muse Rooms, including side chats.
+Get the active and next voice and video call destinations on MuseRooms, including side chats.
 ## chat.list
-List main and side chats available for voice and video calls on this Muse Rooms. Check before creating or switching.
+List main and side chats available for voice and video calls on this MuseRooms. Check before creating or switching.
 ## chat.switch
-Select a listed side chat or Main for future voice and video calls on Muse Rooms. The current call stays in place.
+Select a listed side chat or Main for future voice and video calls on MuseRooms. The current call stays in place.
 - required name: Exact local chat name, up to 32 characters.
 ## chat.create
-Create a side chat for voice and video calls on Muse Rooms. Set select=true to use it from the next call. Ask permission before sending "This chat will be used for Muse Rooms conversations." to a new chat. Never retry automatically.
+Create a side chat for voice and video calls on MuseRooms. Set select=true to use it from the next call. Ask permission before sending "This chat will be used for MuseRooms conversations." to a new chat. Never retry automatically.
 - required name: Exact local chat name, up to 32 characters.
 - required select: Use for future calls if true.
 - required confirmed: User confirmed sending the initial message.

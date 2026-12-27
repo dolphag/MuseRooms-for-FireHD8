@@ -50,7 +50,7 @@ On standby, say "Hey Muse" and then only a phrase such as "next song" or "stop".
 
 ## Volume display
 
-When you change the volume on the device, the Echo Show's volume changes too, and Muse Rooms shows its volume display on the screen. At this point, Bluetooth on LineageOS 18.1 also shows Android's volume panel, so the two overlap. To stop Android's volume panel from showing, install the overlay (`device/volume-panel-overlay/`) that sets the SystemUI setting `enable_volume_ui` to false. The headphone volume warning still shows.
+When you change the volume on the device, the Echo Show's volume changes too, and MuseRooms shows its volume display on the screen. At this point, Bluetooth on LineageOS 18.1 also shows Android's volume panel, so the two overlap. To stop Android's volume panel from showing, install the overlay (`device/volume-panel-overlay/`) that sets the SystemUI setting `enable_volume_ui` to false. The headphone volume warning still shows.
 
 ```sh
 device/volume-panel-overlay/build.sh /tmp/volpanel    # builds MuseRoomsVolumePanel.apk
