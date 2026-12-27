@@ -26,6 +26,8 @@ so everything is under Unreleased. For every difference from
 - Bluetooth music: music from a phone shows on a now-playing card with play/pause and skip buttons,
   and Muse can read the track and play queue (`media.queue`, `media.play_item`) and control playback.
   A button on the card swaps the track details for the playlist, showing only the rows that fit.
+- `scripts/set-sdk-token.sh` for macOS and Linux; both token scripts ask for the token with the input hidden.
+- Building the SDK token into the app (`museSdkToken` in `local.properties`, or `MUSE_SDK_TOKEN`).
 - An overlay that turns on AVRCP cover art in the Bluetooth stack (`device/bt-coverart-overlay/`).
 - Settings grouped on one screen, opened from the Muse mark.
 - GitHub Actions CI, a lockfile for the actions, and Dependabot.
