@@ -65,7 +65,7 @@ Day and night (a later round, when asked)
 - For clips, save night versions too with -night added to the name (listening-night, wave-night); where there is none, the day clip plays at night.
 
 Other forms
-- A 1440x480 picture works too. A single-file three.js HTML page also works (it receives window events muse-state with detail.phase and muse-action with detail.name), but the device GPU is weak, so prefer video.
+- Make the room as video. Do not use HTML or three.js pages: the device does not show them.
 
 Finish
 - Check a full 1440x480 frame and its middle 960x480 before showing: head top about y 43, feet about y 449, about 406 px tall, the same size as in the main loop, and the room offset from the reference measured as above. Remake anything that is not, rather than reusing an old file.

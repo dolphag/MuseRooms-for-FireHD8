@@ -24,32 +24,30 @@ import org.json.JSONObject
 
 /** What Muse asked the scene to do; the screen plays it when it can. */
 sealed class RoomCue {
-    /** A saved action clip to play once ([file]), or for an HTML scene just the [name] event. */
-    data class Act(val name: String, val file: File?) : RoomCue()
+    /** A saved action clip to play once. */
+    data class Act(val name: String, val file: File) : RoomCue()
 }
 
-enum class SceneKind { IMAGE, VIDEO, HTML }
+enum class SceneKind { IMAGE, VIDEO }
 
 data class RoomBackground(val file: File? = null, val kind: SceneKind = SceneKind.IMAGE, val stamp: Long = 0L) {
     val video: Boolean get() = kind == SceneKind.VIDEO
 }
 
 /**
- * The standby scene, made entirely by Muse: a picture, a looping video, or a three.js
- * (HTML) page saved on the Muse VM, plus short action clips Muse made for video scenes.
+ * The standby scene, made entirely by Muse: a looping video (or a picture) saved on the Muse VM,
+ * plus short action clips Muse made for it. No HTML or three.js scenes: the room is video.
  */
 object RoomControls {
     private const val CHUNK = 64 * 1024
     private const val MAX_IMAGE = 8 * 1024 * 1024
     private const val MAX_VIDEO = 24 * 1024 * 1024
-    private const val MAX_HTML = 8 * 1024 * 1024
     private const val MAX_ACTIONS = 16
     private const val FREE_MARGIN = 32L * 1024 * 1024
     /** Below this average change between frames a clip counts as a still picture. */
     private const val STILL_DIFF = 0.4
     private val IMAGE_EXT = setOf("png", "jpg", "jpeg", "webp")
     private val VIDEO_EXT = setOf("mp4", "m4v", "webm", "3gp")
-    private val HTML_EXT = setOf("html", "htm")
     private val ACTION_NAME = Regex("[a-z0-9_-]{1,32}")
     private val CONTENT_RANGE = Regex("bytes (\\d+)-(\\d+)/(\\d+)")
 
@@ -62,7 +60,6 @@ object RoomControls {
 
     private fun kindOf(ext: String) = when (ext.lowercase()) {
         in VIDEO_EXT -> SceneKind.VIDEO
-        in HTML_EXT -> SceneKind.HTML
         in IMAGE_EXT -> SceneKind.IMAGE
         else -> null
     }
@@ -144,10 +141,10 @@ object RoomControls {
         Command(
             name = "display.set_scene",
             description = "Show a scene you made on this VM on the Echo Show standby screen (${panel(geo)}; scenes are ${SceneSize.even(geo.sceneW)}x${SceneSize.even(geo.sceneH)} panoramas that pan): " +
-                "a picture, a seamless looping video, or a single-file three.js HTML page.",
+                "a seamless looping video (a picture also works).",
             required = mapOf(
                 "path" to Parameter(JsonType.STRING,
-                    "Path on this VM, e.g. workspace/room.mp4. PNG/JPEG/WebP up to 8 MiB, H.264 MP4 up to 24 MiB, or HTML up to 8 MiB."),
+                    "Path on this VM, e.g. workspace/room.mp4. H.264 MP4 up to 24 MiB, or PNG/JPEG/WebP up to 8 MiB."),
             ),
             optional = mapOf(
                 "time" to Parameter(JsonType.STRING, "day (default) or night: the night version shows from 18:00 to 6:00."),
@@ -189,20 +186,16 @@ object RoomControls {
         Command(
             name = "scene.action",
             description = "Play a saved one-shot action clip once; the main loop then comes back by itself. It never loops and needs no stop; " +
-                "the result says how long it runs. Not for the state loops (listening, thinking, speaking...), which follow the call. " +
-                "With a three.js scene, sends a muse-action event instead.",
+                "the result says how long it runs. Not for the state loops (listening, thinking, speaking...), which follow the call. ",
             required = mapOf("name" to Parameter(JsonType.STRING, "Action name.")),
         ) { params ->
             guard()
             val name = params.optString("name", "").lowercase()
             if (!ACTION_NAME.matches(name)) throw CommandFailure("invalid_params", "Use a name of lowercase letters, digits, - or _")
-            val html = _background.value.kind == SceneKind.HTML && _background.value.file != null
             val file = actionsDir().listFiles()?.firstOrNull { it.nameWithoutExtension == name }
-            if (!html && file == null) {
-                throw CommandFailure("not_found", "No action named $name. Saved: ${actionNames().joinToString().ifEmpty { "none" }}")
-            }
-            _cues.tryEmit(RoomCue.Act(name, if (html) null else file))
-            val ms = file?.let { clipMs(it) } ?: 0L
+                ?: throw CommandFailure("not_found", "No action named $name. Saved: ${actionNames().joinToString().ifEmpty { "none" }}")
+            _cues.tryEmit(RoomCue.Act(name, file))
+            val ms = clipMs(file)
             JSONObject().put("playing", name).put("plays", "once").apply { if (ms > 0) put("seconds", Math.round(ms / 100.0) / 10.0) }
         },
         Command(
@@ -335,18 +328,17 @@ object RoomControls {
         val prefix = if (night) NIGHT else DAY
         val path = checkPath(raw)
         val ext = path.substringAfterLast('.', "").lowercase()
-        val kind = kindOf(ext) ?: throw CommandFailure("unsupported", "Use a PNG, JPEG or WebP picture, an MP4 video, or an HTML page")
+        val kind = kindOf(ext) ?: throw CommandFailure("unsupported", "Use an MP4 video (or a PNG, JPEG or WebP picture); HTML scenes are not used")
         val d = dir ?: throw CommandFailure("unavailable", "device unavailable")
         if (!downloading.tryLock()) throw CommandFailure("busy", "Another file is being downloaded")
         try {
-            val max = when (kind) { SceneKind.VIDEO -> MAX_VIDEO; SceneKind.HTML -> MAX_HTML; SceneKind.IMAGE -> MAX_IMAGE }
+            val max = when (kind) { SceneKind.VIDEO -> MAX_VIDEO; SceneKind.IMAGE -> MAX_IMAGE }
             val got = receive(session, path, max, d, ext)
             val tmp = got.file
             val info = withContext(Dispatchers.IO) {
                 try { guard() } catch (e: Throwable) { tmp.delete(); throw e }
                 val info = when (kind) {
                     SceneKind.VIDEO -> checkVideo(tmp)
-                    SceneKind.HTML -> JSONObject()
                     SceneKind.IMAGE -> {
                         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                         BitmapFactory.decodeFile(tmp.absolutePath, o)
@@ -571,7 +563,7 @@ Day and night (a later round, when asked)
 - For clips, save night versions too with -night added to the name (listening-night, wave-night); where there is none, the day clip plays at night.
 
 Other forms
-- A $scene picture works too. A single-file three.js HTML page also works (it receives window events muse-state with detail.phase and muse-action with detail.name), but the device GPU is weak, so prefer video.
+- Make the room as video. Do not use HTML or three.js pages: the device does not show them.
 
 Finish
 - Check a full $scene frame and its middle $middle before showing: head top about y $headTop, feet about y $feet, about $tall px tall, the same size as in the main loop, and the room offset from the reference measured as above. Remake anything that is not, rather than reusing an old file.

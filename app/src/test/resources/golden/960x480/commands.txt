@@ -28,8 +28,8 @@ Create a side chat for voice and video calls on Echo Muse. Set select=true to us
 - required select: Use for future calls if true.
 - required confirmed: User confirmed sending the initial message.
 ## display.set_scene
-Show a scene you made on this VM on the Echo Show standby screen (panel 960x480; scenes are 1440x480 panoramas that pan): a picture, a seamless looping video, or a single-file three.js HTML page.
-- required path: Path on this VM, e.g. workspace/room.mp4. PNG/JPEG/WebP up to 8 MiB, H.264 MP4 up to 24 MiB, or HTML up to 8 MiB.
+Show a scene you made on this VM on the Echo Show standby screen (panel 960x480; scenes are 1440x480 panoramas that pan): a seamless looping video (a picture also works).
+- required path: Path on this VM, e.g. workspace/room.mp4. H.264 MP4 up to 24 MiB, or PNG/JPEG/WebP up to 8 MiB.
 - optional time: day (default) or night: the night version shows from 18:00 to 6:00.
 ## display.clear_scene
 Remove your scene from the Echo Show standby screen. time night removes only the night version (the day one then shows at night too), day only the day one; all (default) removes both and shows your official avatar in its round frame again. Night clips (name-night) go with scene.remove_action.
@@ -39,7 +39,7 @@ Save a short one-shot video you made on this VM (for example you jumping or wavi
 - required name: Action name: lowercase letters, digits, - or _, up to 32 characters.
 - required path: H.264 MP4 on this VM, up to 24 MiB.
 ## scene.action
-Play a saved one-shot action clip once; the main loop then comes back by itself. It never loops and needs no stop; the result says how long it runs. Not for the state loops (listening, thinking, speaking...), which follow the call. With a three.js scene, sends a muse-action event instead.
+Play a saved one-shot action clip once; the main loop then comes back by itself. It never loops and needs no stop; the result says how long it runs. Not for the state loops (listening, thinking, speaking...), which follow the call. 
 - required name: Action name.
 ## scene.brief
 Get the full brief for making your home scene for the Echo Show screen. Read it before building or changing a scene.

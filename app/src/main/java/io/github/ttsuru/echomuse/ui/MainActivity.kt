@@ -1022,7 +1022,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         }
         uiScope.launch {
             RoomControls.background.collect { bg ->
-                room.setScene(bg.file, bg.kind == SceneKind.VIDEO, bg.kind == SceneKind.HTML)
+                room.setScene(bg.file, bg.kind == SceneKind.VIDEO)
                 renderState(EchoMuseRuntime.state.value)
             }
         }
@@ -1138,7 +1138,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 lastInteractionMs = SystemClock.elapsedRealtime()
                 if (autoDimmed) restoreFromAutoDim()
                 when (cue) {
-                    is RoomCue.Act -> if (!room.sendAction(cue.name)) cue.file?.let { room.playAction(it) }
+                    is RoomCue.Act -> room.playAction(cue.file)
                 }
             }
         }
@@ -4213,7 +4213,6 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             CallPhase.THINKING -> "thinking"
             CallPhase.SPEAKING -> "speaking"
         }
-        room.sendState(phase)
         // Opening the call keeps the loop that is already playing: switching to a listening clip
         // that looks the same restarted Muse from its first frame. The state clips take over once
         // Muse first thinks or speaks.

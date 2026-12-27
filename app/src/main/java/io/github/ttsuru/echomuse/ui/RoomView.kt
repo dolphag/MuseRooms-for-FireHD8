@@ -126,10 +126,6 @@ class RoomView @JvmOverloads constructor(
         clipToOutline = true
         visibility = View.GONE
     }
-    /** A three.js (HTML) scene Muse wrote; created only when one is shown. */
-    private var web: android.webkit.WebView? = null
-    private var sceneIsHtml = false
-    private var lastPhase = ""
     private val circleStill = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
     private val circleVideo = TextureView(context).apply { isOpaque = false }
 
@@ -341,21 +337,19 @@ class RoomView @JvmOverloads constructor(
     }
 
     /** The scene Muse made (a picture or a video loop), or null to fall back to the round idle clip. */
-    fun setScene(file: File?, isVideo: Boolean, isHtml: Boolean = false) {
+    fun setScene(file: File?, isVideo: Boolean) {
         val stamp = file?.lastModified() ?: 0L
-        if (file == scene && isVideo == sceneIsVideo && isHtml == sceneIsHtml && stamp == sceneStamp) return
+        if (file == scene && isVideo == sceneIsVideo && stamp == sceneStamp) return
         holdFrame()
         slowBlend = true
         edgeSide = 0
         scene = file
         stateLoop = null
         sceneIsVideo = isVideo
-        sceneIsHtml = isHtml
         sceneStamp = stamp
         action = null
         stopPlayer()
-        if (file != null && isHtml) showHtml(file) else dropHtml()
-        if (file != null && !isVideo && !isHtml) {
+        if (file != null && !isVideo) {
             // Decode off the UI thread (a 1440x480 picture takes tens of ms here); the frozen
             // last frame stays up until the picture is ready.
             decoder.execute {
@@ -375,53 +369,6 @@ class RoomView @JvmOverloads constructor(
         refresh()
     }
 
-    private fun showHtml(file: File) {
-        val w = web ?: android.webkit.WebView(context).also { v ->
-            v.setBackgroundColor(Color.TRANSPARENT)
-            v.isVerticalScrollBarEnabled = false
-            v.isHorizontalScrollBarEnabled = false
-            v.settings.apply {
-                javaScriptEnabled = true
-                domStorageEnabled = true
-                mediaPlaybackRequiresUserGesture = false
-                // The page is handed over as text (a single-file page): no device files, no bridges into the app.
-                allowFileAccess = false
-                allowContentAccess = false
-                @Suppress("DEPRECATION") allowFileAccessFromFileURLs = false
-                @Suppress("DEPRECATION") allowUniversalAccessFromFileURLs = false
-            }
-            v.webViewClient = object : android.webkit.WebViewClient() {
-                override fun shouldOverrideUrlLoading(view: android.webkit.WebView, req: android.webkit.WebResourceRequest) = true
-                override fun onPageFinished(view: android.webkit.WebView, url: String) {
-                    releaseFreeze()
-                    if (lastPhase.isNotEmpty()) sendState(lastPhase, force = true)
-                }
-            }
-            v.isFocusable = false
-            addView(v, indexOfChild(freeze), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-            web = v
-        }
-        w.visibility = View.VISIBLE
-        // Read off the UI thread (up to 8 MiB); drop the result if another scene came meanwhile.
-        val stamp = file.lastModified()
-        decoder.execute {
-            val html = runCatching { file.readText() }.getOrNull() ?: return@execute
-            post {
-                if (web !== w || scene != file || sceneStamp != stamp) return@post
-                w.loadDataWithBaseURL("https://room.local/", html, "text/html", "utf-8", null)
-            }
-        }
-        if (active) w.onResume() else w.onPause()
-    }
-
-    private fun dropHtml() {
-        val w = web ?: return
-        web = null
-        removeView(w)
-        w.destroy()
-    }
-
-    /** Tells an HTML scene what the conversation is doing. */
     /** Plays [file] in a loop instead of the main scene loop, or returns to the scene when null. */
     private var errorBackoffMs = 1_000L
     /** A new scene blends in slowly; clips swap almost at once. */
@@ -430,7 +377,7 @@ class RoomView @JvmOverloads constructor(
 
     fun setStateLoop(file: File?) {
         if (file == stateLoop) return
-        if (scene == null || sceneIsHtml) {
+        if (scene == null) {
             stateLoop = null
             return
         }
@@ -444,22 +391,6 @@ class RoomView @JvmOverloads constructor(
         }
     }
 
-    fun sendState(phase: String, force: Boolean = false) {
-        if (phase == lastPhase && !force) return
-        lastPhase = phase
-        web?.evaluateJavascript(
-            "window.dispatchEvent(new CustomEvent('muse-state',{detail:{phase:'$phase'}}))", null)
-    }
-
-    /** Passes an action name to an HTML scene; returns false when the scene is not HTML. */
-    fun sendAction(name: String): Boolean {
-        val w = web ?: return false
-        if (!name.matches(Regex("[a-z0-9_-]{1,32}"))) return false
-        w.evaluateJavascript(
-            "window.dispatchEvent(new CustomEvent('muse-action',{detail:{name:'$name'}}))", null)
-        return true
-    }
-
     /** The official avatar media, used only until Muse has made a scene. */
     fun setAvatar(still: Bitmap?, clip: File?) {
         circleStill.setImageBitmap(still)
@@ -471,7 +402,6 @@ class RoomView @JvmOverloads constructor(
     fun setActive(on: Boolean) {
         if (active == on) return
         active = on
-        web?.let { if (on) it.onResume() else it.onPause() }
         if (!on) {
             action = null
             stopPlayer()
@@ -516,7 +446,7 @@ class RoomView @JvmOverloads constructor(
         val sceneShown = scene != null
         circle.visibility = if (sceneShown) View.GONE else View.VISIBLE
         val clip = action != null || stateLoop != null
-        picture.visibility = if (sceneShown && !sceneIsVideo && !sceneIsHtml && !clip) View.VISIBLE else View.GONE
+        picture.visibility = if (sceneShown && !sceneIsVideo && !clip) View.VISIBLE else View.GONE
         video.visibility = if (sceneShown && (sceneIsVideo || clip)) View.VISIBLE else View.INVISIBLE
         if (!active) return
         val loop = action == null
