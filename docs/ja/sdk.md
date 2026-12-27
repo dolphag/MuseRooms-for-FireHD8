@@ -1,52 +1,57 @@
-# 使っている muse-gadget-android
+# 使っているmuse-gadget-android
 
-Muse のガジェット SDK は、[ttsuru/muse-gadget-android](https://github.com/ttsuru/muse-gadget-android) を使っています（MIT ライセンス）。[nuitsjp/muse-gadget-android](https://github.com/nuitsjp/muse-gadget-android) の fork で、単体で使える SDK として整えてあります。
+MuseのガジェットSDKには、[ttsuru/muse-gadget-android](https://github.com/ttsuru/muse-gadget-android)（MITライセンス）を使っています。[nuitsjp/muse-gadget-android](https://github.com/nuitsjp/muse-gadget-android)のフォークで、単体で使えるSDKとして整備したものです。
 
-SDK のことは、SDK の repo の文書を見てください。
+SDK自体の説明は、SDKのリポジトリの文書を参照してください。
 
-| 文書 | 中身 |
+| 文書 | 内容 |
 | --- | --- |
 | [README（日本語）](https://github.com/ttsuru/muse-gadget-android/blob/main/docs/ja/README.md) | 概要、導入 |
 | [guide.md](https://github.com/ttsuru/muse-gadget-android/blob/main/docs/ja/guide.md) | 使い方 |
-| [protocol-spec.md](https://github.com/ttsuru/muse-gadget-android/blob/main/docs/ja/protocol-spec.md) | Meta 公式の仕様のまとめ |
-| [conformance.md](https://github.com/ttsuru/muse-gadget-android/blob/main/docs/ja/conformance.md) | SDK が公式とどこまで同じか |
-| [fork-changes.md](https://github.com/ttsuru/muse-gadget-android/blob/main/docs/ja/fork-changes.md) | 本家からの変更、名前の変更、本家の新しいバージョンの取り込み方 |
+| [protocol-spec.md](https://github.com/ttsuru/muse-gadget-android/blob/main/docs/ja/protocol-spec.md) | Meta公式の仕様のまとめ |
+| [conformance.md](https://github.com/ttsuru/muse-gadget-android/blob/main/docs/ja/conformance.md) | SDKが公式とどこまで一致しているか |
+| [fork-changes.md](https://github.com/ttsuru/muse-gadget-android/blob/main/docs/ja/fork-changes.md) | フォーク元からの変更、名前の変更、フォーク元の新しいバージョンの取り込み方 |
 
-このアプリが公式とどこが違うかは [muse-sdk-gaps.md](muse-sdk-gaps.md) にあります。
+このアプリが公式と異なる点は、[muse-sdk-gaps.md](muse-sdk-gaps.md)にまとめています。
 
-## このアプリでの使い方
+## このアプリでのSDKの使い方
 
-- 接続は SDK の `GadgetService` に任せています。アプリの方針は `ServicePolicy` で渡しています：眠った VM を起こさない（会話を始めたときと、お知らせを送るときだけ起こす）、`vm_state: SUSPENDED` の VM にはつながない、ネットワークがない間は待つ。
-- Wi-Fi が戻ったときや、ペアリングが済んだときは `retryNow()`、画面のタップや、送れていない会話の終了を送るときは `reconnect()` を使っています。
-- 持ち主のデータとして、部屋の場面（`room`）、ウィジェット（`widgets`）、お知らせ（`notices.json`）を `GadgetStateStore` に渡しています。ペアリングがなくなると消えます。
-- クラッシュの報告は使っていません（既定で送りません）。
+Museとの接続は、SDKの`GadgetService`が担当します。アプリの方針は`ServicePolicy`で渡しています。渡している方針は次の3つです。
 
-## 取ってくるしくみ
+- 眠っているVMは起こさない。起こすのは、会話を始めるときと、お知らせを送るときだけ
+- `vm_state: SUSPENDED`のVMには接続しない
+- ネットワークがない間は待つ
 
-SDK は [JitPack](https://jitpack.io/#ttsuru/muse-gadget-android) から取ってきます。ふつうにビルドするだけで、ほかに用意するものはありません。
+Wi-Fiが戻ったときと、ペアリングが完了したときは`retryNow()`を呼びます。画面をタップしたときと、送れていない会話の終了を送るときは`reconnect()`を呼びます。
 
-- 使うバージョンは [gradle/libs.versions.toml](../../gradle/libs.versions.toml) の `museGadget` に書いてあります（例：`v0.4.0`）。
-- JitPack からは `com.github.ttsuru.muse-gadget-android` のものだけを取るように、[settings.gradle.kts](../../settings.gradle.kts) で絞っています。
-- 端末の「状態」画面などに出す SDK のバージョンも、同じ値から作っています。
+持ち主のデータとして、部屋の場面（`room`）、ウィジェット（`widgets`）、お知らせ（`notices.json`）を`GadgetStateStore`に渡しています。これらはペアリングがなくなると消えます。
 
-## SDK のバージョンを上げるとき
+クラッシュレポートの機能は使っていません。初期設定では送信しません。
 
-1. SDK の repo で `main` にコミットし、`vX.Y.Z` のタグを打って push します。
-2. `https://jitpack.io/api/builds/com.github.ttsuru/muse-gadget-android/vX.Y.Z` を開き、`"status" : "ok"` になるのを待ちます。初めて開いたときにビルドが始まります。
-3. このアプリの `gradle/libs.versions.toml` の `museGadget` を新しいタグにして、ビルドとテストをします。
+## SDKの取得
+
+SDKは[JitPack](https://jitpack.io/#ttsuru/muse-gadget-android)から取得します。通常のビルドだけで取得されるので、ほかに準備は要りません。
+
+使うバージョンは、[gradle/libs.versions.toml](../../gradle/libs.versions.toml)の`museGadget`に書いてあります（例: `v0.4.0`）。JitPackから取得するのは`com.github.ttsuru.muse-gadget-android`だけになるよう、[settings.gradle.kts](../../settings.gradle.kts)で制限しています。端末の「状態」画面などに表示するSDKのバージョンも、この値から作っています。
+
+## SDKのバージョンを上げる手順
+
+1. SDKのリポジトリで`main`にコミットし、`vX.Y.Z`のタグを付けてpushします。
+2. `https://jitpack.io/api/builds/com.github.ttsuru/muse-gadget-android/vX.Y.Z`を開き、`"status" : "ok"`になるまで待ちます。ビルドは、このURLを初めて開いたときに始まります。
+3. このアプリの`gradle/libs.versions.toml`で`museGadget`を新しいタグに変え、ビルドとテストを実行します。
 
 ```sh
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
-## 手元の SDK でビルドするとき
+## 手元のSDKでビルドする
 
-SDK を直しながらアプリで試すときは、JitPack を使わずに、手元の SDK の checkout からビルドできます。`local.properties` に SDK のフォルダを書きます。
+SDKを修正しながらアプリで試すときは、JitPackを使わず、手元にcheckoutしたSDKからビルドできます。`local.properties`にSDKのフォルダを指定してください。
 
 ```properties
 museGadgetSdkDir=../muse-gadget-android
 ```
 
-一回だけなら `./gradlew -PmuseGadgetSdkDir=../muse-gadget-android :app:assembleDebug` でも同じです。ビルドのはじめに「Using the Muse gadget SDK from …」と出れば、手元の SDK を使っています。書いた行を消せば JitPack に戻ります。
+1回だけなら、`./gradlew -PmuseGadgetSdkDir=../muse-gadget-android :app:assembleDebug`でも同じ結果になります。ビルドの最初に「Using the Muse gadget SDK from …」と表示されれば、手元のSDKが使われています。追加した行を消すと、JitPackからの取得に戻ります。
 
-SDK の checkout には、SDK 側の `local.properties`（Android SDK の場所）も要ります。アプリ側と同じ内容で作ってください。
+SDKのcheckoutにも、SDK側の`local.properties`（Android SDKの場所）が必要です。アプリ側と同じ内容で作成してください。

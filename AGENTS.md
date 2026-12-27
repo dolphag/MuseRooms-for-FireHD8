@@ -47,7 +47,9 @@ end event (`user_hangup`, `idle_timeout`, `end_word`, `remote_stop`, `remote_end
   `docs/ja/README.md` as the Japanese README. (`docs/muse-protocol-scope.md` is an English document
   from the original repository.)
 - Write Japanese plainly, for people: short sentences, who does what. Say "バージョン", not "版", and
-  "アドバタイズ" for BLE advertising, not "広告".
+  "アドバタイズ" for BLE advertising, not "広告". Write 「リポジトリ」, 「フォーク」 and 「フォーク元」 (not repo, fork, 本家),
+  use です・ます調, and put no half-width space between Japanese and English words or inline code
+  (「BLEで」, 「`GadgetService`が」). Use the technical term a developer expects (接続, 再接続, 応答 …).
 
 ## Code and commits
 

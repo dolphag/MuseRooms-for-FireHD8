@@ -1,105 +1,102 @@
-# 本家からの変更
+# フォーク元からの変更
 
-この repo（[ttsuru/echo-muse](https://github.com/ttsuru/echo-muse)）は、[nuitsjp/echo-muse](https://github.com/nuitsjp/echo-muse) の fork です。
+このリポジトリ（[ttsuru/echo-muse](https://github.com/ttsuru/echo-muse)）は、[nuitsjp/echo-muse](https://github.com/nuitsjp/echo-muse)のフォークです。
 
-- 作業するブランチは `main` です。本家の `main` は、ブランチ `upstream` にそのまま置いています。
-- 本家の `main` は、PR #43 までマージしてあります（commit `a64acb5`）。
-- 本家でまだマージされていない PR #39（v0.3.0 候補のアプリ側）も取り込んでいます。
-- 違いの全部は `git diff upstream main` で見られます。
+作業用のブランチは`main`です。フォーク元の`main`は、ブランチ`upstream`にそのまま置いています。フォーク元の`main`はPR #43（コミット`a64acb5`）までマージ済みです。フォーク元でまだマージされていないPR #39（v0.3.0候補のアプリ側）も取り込んでいます。差分の全体は`git diff upstream main`で確認できます。
 
-本家にない変更は次のとおりです。ファイルの場所は `app/src/main/java/jp/nuits/echomuse/` からの相対パスです。
+フォーク元にない変更を、以下に分類して挙げます。表の「場所」は、`app/src/main/java/io/github/ttsuru/echomuse/`からの相対パスです。
 
 ## 対象の端末
 
 | 内容 | 場所 |
-|---|---|
-| Echo Show 5 の第1世代（`checkers`）に LineageOS 18.1 を入れた端末で使う。本家は第2世代（`cronos`）向け | README |
-| キオスク：アプリをデバイスオーナーにすると、画面をこのアプリに固定する | `kiosk/Kiosk.kt`、`res/xml/kiosk_device_admin.xml` |
-| システムバーを消すオーバーレイ（高さを 0 にする） | `device/nobars-overlay/` |
-| 本体の上のマイクのボタンのキーの割り当て | `scripts/gpio-privacy-button.kl` |
-| 見出しのアプリ名を、ビルドで隠せる | `res/values/bools.xml` |
+| --- | --- |
+| LineageOS 18.1を入れたEcho Show 5の第1世代（`checkers`）で使う。フォーク元は第2世代（`cronos`）向け | README |
+| キオスク。アプリをデバイスオーナーにすると、画面をこのアプリに固定する | `kiosk/Kiosk.kt`、`res/xml/kiosk_device_admin.xml` |
+| システムバーの高さを0にして消すオーバーレイ | `device/nobars-overlay/` |
+| 本体上部のマイクのボタンのキーレイアウト | `scripts/gpio-privacy-button.kl` |
+| 見出しのアプリ名を、ビルドの設定で隠せる | `res/values/bools.xml` |
 
-## 待機画面と Muse の部屋
+## 待機画面とMuseの部屋
 
 | 内容 | 場所 |
-|---|---|
-| 待機画面に、Muse が作った部屋の映像を出す。昼と夜の映像、1440×480 の横にゆっくり動くパノラマ、通話の状態ごとの短い映像を使う | `ui/RoomView.kt`、`service/RoomControls.kt` |
-| 生成した映像はそのまま使う。キャラクターを切り抜いて背景に貼る合成はしない（Muse に渡す説明にも書いてある） | `service/RoomControls.kt` |
-| 本家の待機中の動き（`StandbyMotion.kt`）は外した | — |
-| 左上の Muse のマークで、つながっている・切れている・休止中を表す。Muse が端末のコマンドを使っている間や聞いている間は、マークの中の色が動く | `ui/MainActivity.kt`、`service/MuseBusy.kt` |
-| Muse の VM が休止中は、Muse の寝ている映像と、控えめな案内を出す。つなぎ直しのループから VM を起こさない | `ui/MainActivity.kt`、`service/EchoMuseService.kt` |
-| 夜は自動で暗くする | `ui/MainActivity.kt` |
+| --- | --- |
+| 待機画面に、Museが作った部屋の映像を表示する。昼と夜の映像、横にゆっくり動く1440×480のパノラマ、通話の状態ごとの短い映像を使う | `ui/RoomView.kt`、`service/RoomControls.kt` |
+| 生成した映像はそのまま使い、キャラクターを切り抜いて背景に合成することはしない。この方針はMuseに渡す説明にも書いてある | `service/RoomControls.kt` |
+| フォーク元の待機中の動き（`StandbyMotion.kt`）を削除した | — |
+| 左上のMuseのマークで、接続中、切断、休止中を表す。Museが端末のコマンドを使っている間と、聞き取っている間は、マークの中の色が動く | `ui/MainActivity.kt`、`service/MuseBusy.kt` |
+| MuseのVMが休止中のときは、Museが寝ている映像と控えめな案内を表示する。再接続のループではVMを起こさない | `ui/MainActivity.kt`、`service/EchoMuseService.kt` |
+| 夜は画面を自動で暗くする | `ui/MainActivity.kt` |
 
 ## ウィジェット、お知らせ、スペース
 
 | 内容 | 場所 |
-|---|---|
-| Muse が作った小さなパネル（ウィジェット）を待機画面の左右に出す。重ねられる。zip で自分のファイルごと送れ、データだけの更新もできる（[widgets.md](widgets.md)） | `service/WidgetControls.kt` |
-| `display.card` のメモを、ウィジェットの束の中にカードとして出す | `service/WidgetControls.kt` |
-| お知らせ：決まった時刻に Muse がウィジェットを作り直す（[notices.md](notices.md)） | `service/NoticeControls.kt` |
-| 持ち主に頼まれたら、muse.ai を全画面で開いてスペースを見せる | `service/SpaceControls.kt`、`ui/MuseWebPanel.kt` |
+| --- | --- |
+| Museが作った小さなパネル（ウィジェット）を待機画面の左右に表示する。重ねて表示できる。zipで複数のファイルをまとめて送ることも、データだけを更新することもできる（[widgets.md](widgets.md)） | `service/WidgetControls.kt` |
+| `display.card`のメモを、ウィジェットのスタックの中にカードとして表示する | `service/WidgetControls.kt` |
+| お知らせ。決まった時刻にMuseがウィジェットを作り直す（[notices.md](notices.md)） | `service/NoticeControls.kt` |
+| 持ち主に頼まれると、muse.aiを全画面で開いてスペースを表示する | `service/SpaceControls.kt`、`ui/MuseWebPanel.kt` |
 
 ## 通話
 
 | 内容 | 場所 |
-|---|---|
-| Muse をタップすると話せる。通話中のタップで割り込める。左右をタップすると、そちらのウィジェットを開く | `ui/MainActivity.kt` |
-| 会話は、すりガラスのカードに字幕で出す。Muse の最新の返事を明るくし、新しい行は下から上がってくる | `ui/MainActivity.kt` |
-| 画面のふちの光が、話している・聞いている声の大きさに合わせて広がる | `ui/MainActivity.kt`、`service/VoiceLevel.kt` |
-| 通話中は画面を左右に分け、Muse が出したウィジェットを片側に出す | `ui/MainActivity.kt` |
-| 切るボタンを右下に出す。終わる前の数秒は色で知らせる | `ui/MainActivity.kt` |
-| 「さようなら」などの終わりのことばだけを言うと、通話を切る | `service/EndWords.kt` |
-| 送れなかった通話の終わりの知らせを、あとで送り直す（本家の PR #39 から） | `service/PendingEndCalls.kt` |
-| つなぐ前にペアリングを読み込んでおき、通話を早く始める | `service/EchoMuseService.kt` |
-| 決めたスマホが Bluetooth でつながっている間だけ話せるようにできる（[phone-gate.md](phone-gate.md)） | `service/PhoneGate.kt` |
-| つながる・切れるときの音を `res/raw` から鳴らす（音のファイルは repo に入れていない） | `audio/AndroidAudioEngine.kt` |
+| --- | --- |
+| Museをタップすると会話を始められる。通話中にタップすると割り込める。左右をタップすると、その側のウィジェットを開く | `ui/MainActivity.kt` |
+| 会話は、すりガラス風のカードに字幕で表示する。Museの最新の返事を明るく表示し、新しい行は下からせり上がる | `ui/MainActivity.kt` |
+| 画面のふちの光が、話している声と聞いている声の大きさに合わせて広がる | `ui/MainActivity.kt`、`service/VoiceLevel.kt` |
+| 通話中は画面を左右に分け、Museが表示したウィジェットを片側に出す | `ui/MainActivity.kt` |
+| 終話ボタンを右下に表示する。通話が終わる数秒前から、色で知らせる | `ui/MainActivity.kt` |
+| 「さようなら」などの終わりの言葉だけを言うと、通話を終える | `service/EndWords.kt` |
+| 送信できなかった通話終了の通知を、あとで再送する（フォーク元のPR #39から） | `service/PendingEndCalls.kt` |
+| 接続の前にペアリング情報を読み込んでおき、通話を早く始める | `service/EchoMuseService.kt` |
+| 選んだスマホがBluetoothで接続している間だけ話せるように設定できる（[phone-gate.md](phone-gate.md)） | `service/PhoneGate.kt` |
+| 接続時と切断時の音を`res/raw`から鳴らす。音のファイルはリポジトリに含めていない | `audio/AndroidAudioEngine.kt` |
 
-## 上のボタンと休むこと
+## 上のボタンと休む画面
 
-[top-button.md](top-button.md) にくわしく書いています。
+詳しくは[top-button.md](top-button.md)を参照してください。
 
 | 内容 | 場所 |
-|---|---|
+| --- | --- |
 | 上のボタンを短く押すと、画面が休む。長く押すと、マイクが切れる | `ui/MainActivity.kt`、`service/AudioCaptureLoop.kt` |
-| マイクのスイッチの状態を sysfs から読む。切れた瞬間に、ふちを赤く光らせる | `service/AudioCaptureLoop.kt` |
-| 何もしない時間が続くと、ボタンを押したときと同じように休む。休んでいても「Hey Muse」は聞こえる | `ui/MainActivity.kt` |
+| マイクのスイッチの状態をsysfsから読む。マイクが切れた直後に、画面のふちを赤く光らせる | `service/AudioCaptureLoop.kt` |
+| 操作しない時間が続くと、ボタンを押したときと同じように休む。この場合は、休んでいる間も「Hey Muse」を聞き取る | `ui/MainActivity.kt` |
 
-## つながり
+## 接続
 
 | 内容 | 場所 |
-|---|---|
-| 制御用の接続は、SDK の `GadgetService` に任せる（本家はアプリの中のループ） | `service/EchoMuseService.kt`、`service/LinkCoordinator.kt` |
-| Wi-Fi が戻ったら、すぐにつなぎ直す。つなぎ直しのボタンはなく、2 分たっても切れたままのときだけ文字で知らせる | `service/EchoMuseService.kt` |
+| --- | --- |
+| 制御用の接続は、SDKの`GadgetService`が担当する。フォーク元はアプリの中のループで接続していた | `service/EchoMuseService.kt`、`service/LinkCoordinator.kt` |
+| Wi-Fiが戻ったら、すぐに再接続する。再接続のボタンはない。2分たっても切断したままのときだけ、文字で知らせる | `service/EchoMuseService.kt` |
 | ペアリングがなくなったら、前の持ち主のデータを消す | `service/EchoMuseService.kt` |
-| クラッシュレポートは、初めは送らない | `service/EchoMuseService.kt` |
+| クラッシュレポートは、初期設定では送らない | `service/EchoMuseService.kt` |
 
 ## 設定画面
 
 | 内容 | 場所 |
-|---|---|
-| Muse のマークから設定を開く。ホーム画面のボタンはなくした | `ui/MainActivity.kt` |
-| 項目をまとめて並べた。自動で休むまでの時間（オフも選べる）、無音で終えるまでの時間、「Hey Muse」で会話を始めるかどうか、話せるスマホを選べる | `ui/MainActivity.kt`、`res/values*/strings.xml` |
+| --- | --- |
+| 設定はMuseのマークから開く。ホーム画面のボタンは削除した | `ui/MainActivity.kt` |
+| 項目をまとめて並べた。自動で休むまでの時間（オフも選べる）、無音で終了するまでの時間、「Hey Muse」で会話を始めるかどうか、話せるスマホを設定できる | `ui/MainActivity.kt`、`res/values*/strings.xml` |
 
-## SDK と依存関係
+## SDKと依存関係
 
-[sdk.md](sdk.md) にくわしく書いています。
+詳しくは[sdk.md](sdk.md)を参照してください。
 
 | 内容 | 場所 |
-|---|---|
-| SDK は fork の [ttsuru/muse-gadget-android](https://github.com/ttsuru/muse-gadget-android) を JitPack から使う。本家は nuitsjp/muse-gadget-android | `gradle/libs.versions.toml` |
-| 依存関係のバージョンは、Gradle のバージョンカタログにまとめた | `gradle/libs.versions.toml` |
-| `museGadgetSdkDir` を指定すると、手元の SDK でビルドできる | `settings.gradle.kts` |
-| 公式の SDK と違うところを書いた（[muse-sdk-gaps.md](muse-sdk-gaps.md)） | `docs/ja/` |
+| --- | --- |
+| SDKは、フォークした[ttsuru/muse-gadget-android](https://github.com/ttsuru/muse-gadget-android)をJitPackから取得する。フォーク元はnuitsjp/muse-gadget-androidを使う | `gradle/libs.versions.toml` |
+| 依存関係のバージョンを、Gradleのバージョンカタログにまとめた | `gradle/libs.versions.toml` |
+| `museGadgetSdkDir`を指定すると、手元のSDKでビルドできる | `settings.gradle.kts` |
+| 公式のSDKと異なる点をまとめた（[muse-sdk-gaps.md](muse-sdk-gaps.md)） | `docs/ja/` |
 
 ## 開発
 
 | 内容 | 場所 |
-|---|---|
-| GitHub Actions でビルド、試験、lint をする。アクションはメジャーバージョンで書き、コミットを lockfile で固定する。Dependabot で依存関係を更新する | `.github/` |
-| 試験を足した（スマホのゲート、終わりのことば、送り直し、ウィジェットの zip、お知らせの予定など） | `app/src/test/` |
-| README は英語、ほかの文書は日本語で `docs/ja/` に置く。作業の決まりは AGENTS.md に書いた | `README.md`、`docs/ja/`、`AGENTS.md` |
-| 本家にあった Web サイトと Cloudflare への配備は、本家で別の repo に移ったので、ここにはない | — |
+| --- | --- |
+| GitHub Actionsでビルド、テスト、lintを実行する。アクションはメジャーバージョンで指定し、コミットはlockfileで固定する。依存関係はDependabotで更新する | `.github/` |
+| テストを追加した。対象は、スマホのゲート、終わりの言葉、再送、ウィジェットのzip、お知らせの予定など | `app/src/test/` |
+| READMEは英語、ほかの文書は日本語で`docs/ja/`に置く。作業の決まりはAGENTS.mdに書いた | `README.md`、`docs/ja/`、`AGENTS.md` |
+| フォーク元にあったWebサイトとCloudflareへのデプロイは、フォーク元で別のリポジトリに移ったため、このリポジトリにはない | — |
 
-## repo に入れていないもの
+## リポジトリに含めていないもの
 
-Meta の素材（つながる・切れるときの音、公式のアイコン、`app/src/debug/`）は、手元にだけ置いています。ビルドはこれがなくても通ります。
+Metaの素材は手元にだけ置き、リポジトリには含めていません。対象は、接続時と切断時の音、公式のアイコン、`app/src/debug/`です。これらがなくてもビルドは通ります。
