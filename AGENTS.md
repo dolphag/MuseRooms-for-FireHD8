@@ -58,6 +58,13 @@ end event (`user_hangup`, `idle_timeout`, `end_word`, `remote_stop`, `remote_end
   (`grep -rn`) and fix every hit, both languages. When you find a document that no longer matches
   the code, fix it even if your change did not cause it.
 
+## Setup screens
+
+- The setup is a short series of screens (`renderSetup` in `ui/MainActivity.kt`). When a change adds
+  something the owner must set up, add a numbered screen, give it the next number in
+  `SETUP_STEP_SINCE`, and raise `SETUP_VERSION`. Devices set up before then see only the new screen,
+  once, after the update. Keep each screen to a title, one or two lines, and at most three steps.
+
 ## Code and commits
 
 - Code, comments and commit messages are in English. On-screen text has English and Japanese

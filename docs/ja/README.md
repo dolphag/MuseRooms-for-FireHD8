@@ -69,7 +69,9 @@ adb shell am start -n jp.nuits.echomuse/io.github.ttsuru.echomuse.ui.MainActivit
 2. 端末の画面か、ADBのスクリプトでトークンを登録し、ペアリングを始めます。macOSとLinuxでは`scripts/set-sdk-token.sh --open-pairing`、Windowsでは`scripts/set-sdk-token.ps1 -OpenPairing`を実行します。どちらも、トークンは入力を伏せて聞くので、シェルの履歴に残りません。
 3. スマホのMuseアプリで「設定 > デバイス > 開発者モード > コミュニティのデバイスを許可」をオンにします。続けて、端末の画面に表示された`MuseGadget…`を追加します。
 
-ペアリングが完了すると待機画面になります。「Hey Muse」と言うか画面をタップすると、会話を始められます。
+4. 設定を開くときのパスコードを決めます（あとでも決められます）。
+
+画面がこの順に案内します。終わると待機画面になります。「Hey Muse」と言うか画面をタップすると、会話を始められます。アップデートでセットアップの項目が増えたときは、アップデートのあとに、増えた項目だけを一度表示します。
 
 ## 文書
 

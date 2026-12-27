@@ -911,6 +911,9 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                     transcriptText = s(R.string.preview_transcript, "Good morning. It's sunny today with a high of 14°C. You have a design review scheduled at 10:00 AM. Are there any notes or items you'd like to prepare?"),
                 )
             }
+            // One setup screen as it looks (1 token, 2 pairing, 3 passcode, 4 done); "reset" or its
+            // close button leaves it. Nothing is started: pairing waits for its button.
+            "setup1", "setup2", "setup3", "setup4" -> _state.update { it.copy(setupOverrideStep = mode.last().digitToInt()) }
             "suspended" -> _state.update { it.copy(suspendedVmId = "preview") }
             // For a look at the offline mark; the next link event or a restart puts the real state back.
             "offline" -> _state.update { it.copy(linkConnected = false) }

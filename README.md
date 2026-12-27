@@ -71,7 +71,9 @@ Sign later builds with the same key. An APK with a different signature can't be 
    (Windows). Both ask for the token with the input hidden, so it stays out of the shell history.
 3. In the Muse phone app, turn on Settings > Devices > Developer mode > Allow community devices. Then add the `MuseGadget…` device shown on the screen.
 
-After pairing, the standby screen appears. Say "Hey Muse" or tap the screen to talk.
+4. Choose a passcode for the settings (or later).
+
+The screen walks through these steps. After them, the standby screen appears. Say "Hey Muse" or tap the screen to talk. When an update adds a setup step, the device shows just that step once after the update.
 
 ## Documents
 

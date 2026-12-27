@@ -885,6 +885,15 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         private const val CARD_SLIDE_MS = 600L
         /** Muse's brand blue, as on muse.ai; it reads on bright and dark scenes alike. */
         private const val MUSE_BLUE = 0xFF1A6EF0.toInt()
+        /** Setup screens with a number: token, pairing, passcode. The done screen comes after them. */
+        private const val SETUP_STEPS = 3
+        /**
+         * The setup version each numbered screen came in (token, pairing, passcode). When an update
+         * adds a screen, give it the next number and raise [SETUP_VERSION]: devices set up before
+         * then see only the new screens, once, after the update.
+         */
+        private val SETUP_STEP_SINCE = intArrayOf(1, 1, 2)
+        private const val SETUP_VERSION = 2
         /** Widget pages live under this made-up domain, one host per widget; it never reaches the network. */
         private const val WIDGET_DOMAIN = "widget.local"
         /**
@@ -2682,35 +2691,78 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         }
     }
 
+    private lateinit var setupProgress: LinearLayout
+    private val setupPrefs by lazy { getSharedPreferences("setup", MODE_PRIVATE) }
+    /** True while the setup shows only what an update added. */
+    private var setupForUpdate = false
+    private var setupUpdateChecked = false
+
+    /** The setup version this device has been through; a device set up before versions were kept is 1. */
+    private fun setupDone(): Int = setupPrefs.getInt("done", 1)
+
+    private fun finishSetup() {
+        setupPrefs.edit().putInt("done", SETUP_VERSION).apply()
+        setupForUpdate = false
+        EchoMuseRuntime.openSetupStep(null)
+    }
+
+    /** Once per start, on standby: shows the setup screens an update added since this device was set up. */
+    private fun offerNewSetup(st: EchoMuseUiState) {
+        if (setupUpdateChecked || !st.hasSdkToken || !st.isPaired || st.effectiveStage != ScreenStage.STANDBY) return
+        setupUpdateChecked = true
+        val done = setupDone()
+        val first = SETUP_STEP_SINCE.indexOfFirst { it > done }
+        if (first < 0) return
+        setupForUpdate = true
+        EchoMuseRuntime.openSetupStep(first + 1)
+    }
+
+    /**
+     * Setup in four screens: the SDK token, pairing with the Muse app, the passcode, and done. The
+     * same ground and buttons as the settings; a bar at the top shows how far along it is.
+     */
     private fun buildSetupLayout() = FrameLayout(this).apply {
         visibility = View.GONE
-        setupStepHeader = label("", 30, true).apply { gravity = Gravity.CENTER_VERTICAL }
-        place(setupStepHeader, 40, 28, geo.designW - 210, 54)
-        setupCloseBtn = roundButton(R.drawable.ic_close, getString(R.string.cd_back_to_standby)) { EchoMuseRuntime.openSetupStep(null) }
-        place(setupCloseBtn, geo.designW - 94, 28, 54, 54)
-        setupTitle = label("", 26, true)
-        place(setupTitle, 40, 94, geo.designW - 80, 44)
-        setupStatus = label("", 20).apply { setTextColor(mint) }
-        place(setupStatus, 40, 140, geo.designW - 80, 74)
-        setupHelpTitle = label("", 20, true)
-        place(setupHelpTitle, 40, 218, geo.designW - 80, 36)
-        setupHelp = label("", 19).apply {
-            setTextColor(0xFFD4DAEF.toInt())
+        setBackgroundColor(0xFF11172E.toInt())
+        isClickable = true
+        place(ImageView(context).apply {
+            setImageBitmap(markBitmap(MUSE_BLUE, false))
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }, geo.mark.x, geo.mark.y, geo.mark.w, geo.mark.h)
+        setupProgress = LinearLayout(context).apply { gravity = Gravity.CENTER }
+        repeat(SETUP_STEPS) { i ->
+            setupProgress.addView(View(context), LinearLayout.LayoutParams(72, 6).apply { if (i > 0) marginStart = 10 })
+        }
+        place(setupProgress, (geo.designW - 300) / 2, 44, 300, 6)
+        setupCloseBtn = roundButton(R.drawable.ic_close, getString(R.string.cd_back_to_standby)) {
+            // Closing what an update added counts as seen: it is not offered again.
+            if (setupForUpdate) finishSetup() else EchoMuseRuntime.openSetupStep(null)
+        }
+        place(setupCloseBtn, geo.designW - 94, 24, 54, 54)
+        fun text(size: Int, color: Int, bold: Boolean = false) = label("", size, bold).apply {
+            gravity = Gravity.START or Gravity.TOP
+            setTextColor(color)
             setLineSpacing(6f, 1f)
         }
-        place(setupHelp, 40, 256, geo.designW - 80, 108)
-        val actions = LinearLayout(context).apply { gravity = Gravity.CENTER }
+        setupStepHeader = text(17, 0xFF8FA3CC.toInt(), bold = true)
+        place(setupStepHeader, 48, 92, geo.designW - 96, 26)
+        setupTitle = text(32, Color.WHITE, bold = true)
+        place(setupTitle, 48, 120, geo.designW - 96, 46)
+        setupStatus = text(20, 0xFFD4DAEF.toInt())
+        place(setupStatus, 48, 174, geo.designW - 96, 64)
+        setupHelpTitle = text(17, 0xFF8FA3CC.toInt(), bold = true)
+        place(setupHelpTitle, 48, 246, geo.designW - 96, 26)
+        setupHelp = text(18, 0xFFD4DAEF.toInt())
+        place(setupHelp, 48, 274, geo.designW - 96, 100)
+        val actions = LinearLayout(context).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
         setupSecondaryBtn = label("", 20, true).apply {
-            background = roundedBg(0x12FFFFFF, 30f, 0x2BFFFFFF, 1)
-            setPadding(26, 0, 26, 0)
+            background = roundedBg(0x12FFFFFF, 28f, 0x2BFFFFFF, 1)
+            setPadding(28, 0, 28, 0)
         }
-        actions.addView(setupSecondaryBtn, LinearLayout.LayoutParams(WRAP_CONTENT, 60).apply { marginEnd = 16 })
-        setupPrimaryBtn = label("", 20, true).apply {
-            setTextColor(ink)
-            setPadding(30, 0, 30, 0)
-        }
-        actions.addView(setupPrimaryBtn, WRAP_CONTENT, 60)
-        place(actions, 40, geo.designH - 100, geo.designW - 80, 60)
+        actions.addView(setupSecondaryBtn, LinearLayout.LayoutParams(WRAP_CONTENT, 56).apply { marginEnd = 14 })
+        setupPrimaryBtn = label("", 20, true).apply { setPadding(32, 0, 32, 0) }
+        actions.addView(setupPrimaryBtn, WRAP_CONTENT, 56)
+        place(actions, 48, geo.designH - 92, geo.designW - 96, 56)
     }
 
     private fun buildSettingsOverlay() = FrameLayout(this).apply {
@@ -2895,13 +2947,14 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     }
 
     /** Asks for a new PIN twice and saves it. */
-    private fun setNewPin() {
+    private fun setNewPin(onSet: () -> Unit = {}) {
         showPinPad(getString(R.string.dialog_pin_new_title), getString(R.string.dialog_pin_new_lead)) { first ->
             if (!io.github.ttsuru.echomuse.service.OwnerPin.isValid(first)) return@showPinPad getString(R.string.dialog_pin_length)
             showPinPad(getString(R.string.dialog_pin_new_title), getString(R.string.dialog_pin_again_lead)) { second ->
                 if (second != first) return@showPinPad getString(R.string.dialog_pin_mismatch)
                 ownerPin.set(first)
-                renderSettings(EchoMuseRuntime.state.value)
+                if (settingsOverlay.visibility == View.VISIBLE) renderSettings(EchoMuseRuntime.state.value)
+                onSet()
                 null
             }
             null
@@ -3530,6 +3583,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             ScreenStage.SETUP -> renderSetup(st)
         }
         if (settingsOverlay.visibility == View.VISIBLE) renderSettings(st) else ownerUnlocked = false
+        if (resumed) offerNewSetup(st)
     }
 
     private var offlineSince = 0L
@@ -3658,73 +3712,81 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private fun renderSetup(st: EchoMuseUiState) {
         val step = st.effectiveSetupStep
         setupCloseBtn.visibility = if (st.hasSdkToken && st.isPaired) View.VISIBLE else View.GONE
-
-        setupPrimaryBtn.background = roundedBg(if (step == 2 && st.pairingWindowOpen) 0xFFF59E0B.toInt() else mint, 30f)
+        for (i in 0 until setupProgress.childCount) {
+            setupProgress.getChildAt(i).background = roundedBg(if (i < step) MUSE_BLUE else 0x2BFFFFFF, 3f)
+        }
+        setupStepHeader.text = when {
+            step > SETUP_STEPS -> ""
+            setupForUpdate -> getString(R.string.setup_new_header)
+            else -> getString(R.string.setup_step_of, step, SETUP_STEPS)
+        }
+        fun primary(text: String, filled: Boolean = true, action: () -> Unit) = setupPrimaryBtn.apply {
+            this.text = text
+            background = if (filled) roundedBg(MUSE_BLUE, 28f) else roundedBg(0x12FFFFFF, 28f, 0x2BFFFFFF, 1)
+            setTextColor(Color.WHITE)
+            setOnClickListener { lastInteractionMs = SystemClock.elapsedRealtime(); action() }
+        }
+        fun secondary(text: String?, action: () -> Unit = {}) = setupSecondaryBtn.apply {
+            visibility = if (text == null) View.GONE else View.VISIBLE
+            this.text = text.orEmpty()
+            setOnClickListener { lastInteractionMs = SystemClock.elapsedRealtime(); action() }
+        }
         when (step) {
             1 -> {
-                setupStepHeader.text = getString(R.string.setup_step1_header)
-                setupTitle.text = getString(R.string.setup_step1_title)
-                setupStatus.text = if (st.hasSdkToken) {
-                    getString(R.string.setup_step1_registered, st.sdkTokenMasked, st.sdkTokenFingerprint)
-                } else {
-                    getString(R.string.setup_step1_prompt)
-                }
+                setupTitle.text = getString(R.string.setup_token_title)
                 if (st.hasSdkToken) {
-                    setupPrimaryBtn.text = getString(R.string.setup_step1_next)
-                    setupPrimaryBtn.setOnClickListener { EchoMuseRuntime.openSetupStep(2) }
-                    setupSecondaryBtn.visibility = View.VISIBLE
-                    setupSecondaryBtn.text = getString(R.string.settings_action_change)
-                    setupSecondaryBtn.setOnClickListener { showTokenInputDialog() }
+                    setupStatus.text = getString(R.string.setup_token_done, st.sdkTokenMasked)
+                    primary(getString(R.string.setup_next)) { EchoMuseRuntime.openSetupStep(2) }
+                    secondary(getString(R.string.setup_token_again)) { showTokenInputDialog() }
                 } else {
-                    setupPrimaryBtn.text = getString(R.string.setup_step1_enter_on_screen)
-                    setupPrimaryBtn.setOnClickListener { showTokenInputDialog() }
-                    setupSecondaryBtn.visibility = View.GONE
+                    setupStatus.text = getString(R.string.setup_token_lead)
+                    primary(getString(R.string.setup_token_enter)) { showTokenInputDialog() }
+                    secondary(null)
                 }
-
-                setupHelpTitle.text = getString(R.string.setup_step1_help_title)
-                setupHelp.text = getString(R.string.setup_step1_help_body)
+                setupHelpTitle.text = getString(R.string.setup_token_help_title)
+                setupHelp.text = getString(R.string.setup_token_help)
             }
             2 -> {
-                setupStepHeader.text = getString(R.string.setup_step2_header)
-                setupTitle.text = "${st.bleName}"
+                setupTitle.text = getString(R.string.setup_pair_title)
                 if (st.pairingWindowOpen) {
-                    val mm = st.pairingRemainingSec / 60
-                    val ss = st.pairingRemainingSec % 60
-                    setupStatus.text = getString(R.string.setup_step2_open_status, mm, ss, st.pairingStatusText)
-                    setupPrimaryBtn.text = getString(R.string.setup_step2_stop)
-
-                    setupPrimaryBtn.setOnClickListener { EchoMuseRuntime.stopBlePairing() }
+                    setupStatus.text = getString(R.string.setup_pair_open, st.pairingRemainingSec / 60, st.pairingRemainingSec % 60) +
+                        st.pairingStatusText.takeIf { it.isNotBlank() }?.let { "\n$it" }.orEmpty()
+                    primary(getString(R.string.setup_pair_stop), filled = false) { EchoMuseRuntime.stopBlePairing() }
                 } else {
                     setupStatus.text = st.pairingStatusText.ifEmpty {
-                        if (st.needsPairingRepair) getString(R.string.setup_step2_repair_notice)
-                        else getString(R.string.setup_step2_idle_notice)
+                        getString(if (st.needsPairingRepair) R.string.setup_pair_repair else R.string.setup_pair_lead)
                     }
-                    setupPrimaryBtn.text = getString(
-                        if (st.isPaired || st.needsPairingRepair) R.string.setup_step2_start_repair else R.string.setup_step2_start,
-                    )
-                    setupPrimaryBtn.setOnClickListener { EchoMuseRuntime.startBlePairing(force = st.isPaired) }
+                    primary(getString(R.string.setup_pair_start)) { EchoMuseRuntime.startBlePairing(force = st.isPaired) }
                 }
-                setupSecondaryBtn.visibility = View.VISIBLE
-                setupSecondaryBtn.text = getString(R.string.setup_step2_back_token)
-                setupSecondaryBtn.setOnClickListener {
+                secondary(getString(R.string.setup_back)) {
                     EchoMuseRuntime.stopBlePairing()
                     EchoMuseRuntime.openSetupStep(1)
                 }
-
-                setupHelpTitle.text = getString(R.string.setup_step2_help_title)
-                setupHelp.text = getString(R.string.setup_step2_help_body)
+                setupHelpTitle.text = getString(R.string.setup_pair_help_title)
+                setupHelp.text = getString(R.string.setup_pair_help, st.bleName)
+            }
+            3 -> {
+                setupTitle.text = getString(R.string.setup_pin_title)
+                if (ownerPin.isSet) {
+                    setupStatus.text = getString(R.string.setup_pin_done)
+                    primary(getString(R.string.setup_next)) { EchoMuseRuntime.openSetupStep(4) }
+                    secondary(getString(R.string.setup_pin_again)) { setNewPin { renderSetup(EchoMuseRuntime.state.value) } }
+                } else {
+                    setupStatus.text = getString(R.string.setup_pin_lead)
+                    primary(getString(R.string.setup_pin_set)) { setNewPin { EchoMuseRuntime.openSetupStep(4) } }
+                    secondary(getString(R.string.setup_later)) { EchoMuseRuntime.openSetupStep(4) }
+                }
+                setupHelpTitle.text = getString(R.string.setup_pin_help_title)
+                setupHelp.text = getString(R.string.setup_pin_help)
             }
             else -> {
-                setupStepHeader.text = getString(R.string.setup_step3_header)
-                setupTitle.text = getString(R.string.setup_step3_title, st.museName)
-                setupStatus.text = getString(R.string.setup_step3_status, st.nodeId, st.linkStatusText)
-                setupPrimaryBtn.text = getString(R.string.setup_step3_start)
-
-                setupPrimaryBtn.setOnClickListener { EchoMuseRuntime.openSetupStep(null) }
-                setupSecondaryBtn.visibility = View.GONE
-
-                setupHelpTitle.text = getString(R.string.setup_step3_help_title)
-                setupHelp.text = getString(R.string.setup_step3_help_body)
+                setupStepHeader.text = getString(R.string.setup_done_header)
+                setupTitle.text = if (setupForUpdate) getString(R.string.setup_done_update_title) else getString(R.string.setup_done_title, st.museName)
+                setupStatus.text = getString(R.string.setup_done_lead)
+                primary(getString(R.string.setup_done_start)) { finishSetup() }
+                secondary(null)
+                setupHelpTitle.text = getString(R.string.setup_done_help_title)
+                setupHelp.text = getString(R.string.setup_done_help)
             }
         }
     }
