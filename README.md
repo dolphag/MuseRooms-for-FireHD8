@@ -12,9 +12,9 @@ No prebuilt APKs are distributed. Build the app yourself and install it on your 
 
 | | |
 | --- | --- |
-| ![Standby screen with Muse's room](docs/images/home-en.jpg) | ![Now-playing card for music from a phone](docs/images/music-en.jpg) |
+| ![Standby screen with Muse's room](docs/images/home.jpg) | ![Now-playing card for music from a phone](docs/images/music.jpg) |
 | Standby: Muse's room and the clock | Music from your phone, with Muse's music clip |
-| ![A conversation with captions](docs/images/call-en.jpg) | ![The last conversation beside Muse](docs/images/talk-en.jpg) |
+| ![A conversation with captions](docs/images/call.jpg) | ![The last conversation beside Muse](docs/images/talk.jpg) |
 | A conversation with live captions | The last conversation; tap to talk |
 
 The time, track and conversation in these screenshots are samples.

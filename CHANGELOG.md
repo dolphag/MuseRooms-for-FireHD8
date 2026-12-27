@@ -32,7 +32,7 @@ so everything is under Unreleased. For every difference from
 - Screenshots in the README (English and Japanese). The UI preview has a sample clock
   (`ACTION_PREVIEW_UI --es mode clock`) and an English sample conversation; debug builds can show
   the app in another language for screenshots (`ACTION_PREVIEW_LOCALE --es locale en-US`).
-- Settings › Room video size: Full, or Half (scaled up). At half size Muse makes scenes and clips
+- Settings › Room video generation size: Full, or Half (scaled up). At half size Muse makes scenes and clips
   at half the width and height (720x240 on a 960x480 screen), and the device scales them up 2x;
   this uses much less of Muse's video generation allowance. Full is the default.
 - The log and the service dump say why the wake word is not being listened for (call, after a
@@ -131,6 +131,11 @@ so everything is under Unreleased. For every difference from
 
 ### Changed
 
+- Widgets, the now-playing card and the talk card sit on frosted glass (a blur of the room), as the
+  call's card does. Muse is told to keep widget pages transparent or lightly tinted so the glass
+  shows; pages it made earlier keep their own background.
+- A tap on the talk card turns it into the call's card in place, instead of the card leaving and the
+  call's card sliding in again.
 - Muse's room brief no longer asks for quality first: making videos that way used up most of
   Muse's generation allowance, leaving little for remakes.
 - A network error lights the screen's edge red instead of amber, so it is not mistaken for the
@@ -169,6 +174,8 @@ so everything is under Unreleased. For every difference from
 
 ### Fixed
 
+- After the talk card, the home screen's clock came back invisible until the next move; it fades
+  back in now.
 - A call could end mid-reply with "Incomplete AudioTrack write" when the voice track was full; the
   SDK now waits briefly and keeps the call going (v0.6.4).
 - "Hey Muse" missed often on the Echo Show 5, whose microphone runs only at 16 kHz: Android resampled

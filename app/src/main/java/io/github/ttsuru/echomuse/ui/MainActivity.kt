@@ -113,6 +113,31 @@ private const val COUNTDOWN_RGB = 0xFFA51A
 /** How long the red frame shows when an error appears. */
 internal const val ERROR_FRAME_MS = 8_000L
 
+/** A call started from the talk card within this long turns that card into the call's card in place. */
+internal const val TALK_FLIP_MS = 5_000L
+
+internal fun talkFlipDue(tappedMs: Long, nowMs: Long): Boolean = tappedMs != 0L && nowMs - tappedMs < TALK_FLIP_MS
+
+/** The tint over a widget card's frosted glass; the page's own background goes over it. */
+private const val WIDGET_GLASS_TINT = 0x33101624
+
+/**
+ * The part of a [sw]x[sh] scene snapshot behind a card at [x],[y] (size [w]x[h]) on a room of
+ * [roomW]x[roomH], clamped to the snapshot; null when the card is off the room.
+ */
+internal data class GlassBox(val left: Int, val top: Int, val right: Int, val bottom: Int) {
+    val width get() = right - left
+    val height get() = bottom - top
+}
+
+internal fun glassBox(x: Int, y: Int, w: Float, h: Float, roomW: Int, roomH: Int, sw: Int, sh: Int): GlassBox? {
+    val l = (x * sw / roomW.toFloat()).toInt().coerceIn(0, sw)
+    val t = (y * sh / roomH.toFloat()).toInt().coerceIn(0, sh)
+    val r = ((x + w) * sw / roomW).toInt().coerceIn(0, sw)
+    val b = ((y + h) * sh / roomH).toInt().coerceIn(0, sh)
+    return if (r - l < 1 || b - t < 1) null else GlassBox(l, t, r, b)
+}
+
 /** The red frame shows for an error only in its first [ERROR_FRAME_MS]. */
 internal fun errorFrameShows(hasError: Boolean, sinceMs: Long, nowMs: Long): Boolean =
     hasError && nowMs - sinceMs < ERROR_FRAME_MS
@@ -647,7 +672,6 @@ class MainActivity : Activity() {
             android.graphics.Shader.TileMode.CLAMP))
     }
 
-    private lateinit var callGlassImage: ImageView
     private lateinit var widgetCard: FrameLayout
     private var widgetWeb: android.webkit.WebView? = null
     private lateinit var widgetImage: ImageView
@@ -885,7 +909,7 @@ class MainActivity : Activity() {
         private val MEMO_PAGE = """<!doctype html><meta charset="utf-8">
 <style>
 html,body{margin:0;width:100%;height:100%;overflow:hidden}
-body{background:rgba(20,28,48,.5);color:#fff;font-family:sans-serif;text-shadow:0 1px 3px rgba(0,0,0,.4);
+body{background:rgba(20,28,48,.2);color:#fff;font-family:sans-serif;text-shadow:0 1px 3px rgba(0,0,0,.4);
   display:flex;align-items:center;box-sizing:border-box;padding:22px 26px}
 #t{font-size:30px;line-height:1.45;word-break:break-word}
 </style>
@@ -1128,7 +1152,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 if (widgetShown?.name == NOW_PLAYING_NAME || callWidgetShown?.name == NOW_PLAYING_NAME) bindNowPlaying()
                 updateCallWidget(callEngaged && EchoMuseRuntime.state.value.let { it.effectiveStage == ScreenStage.CALL && !it.videoCallEnabled })
                 if (System.currentTimeMillis() / 1000 % 30 == 0L) RoomControls.refreshTime()
-                if (callEngaged) refreshGlass()
+                refreshGlasses(force = true)
                 // Wake on the next whole second, so the clock never runs late and the % checks hit.
                 delay(1000L - System.currentTimeMillis() % 1000L)
             }
@@ -1745,13 +1769,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         addView(talk, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, 52,
             Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM).apply { bottomMargin = 28 })
         // A widget Muse made sits under the small clock; Muse moves over on the scene to make room.
-        widgetCard = FrameLayout(context).apply {
-            visibility = View.GONE
-            clipToOutline = true
-            outlineProvider = object : ViewOutlineProvider() {
-                override fun getOutline(view: View, outline: Outline) = outline.setRoundRect(0, 0, view.width, view.height, 22f)
-            }
-        }
+        widgetCard = FrameLayout(context).frosted(22f, WIDGET_GLASS_TINT).apply { visibility = View.GONE }
         widgetImage = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         widgetCard.addView(widgetImage, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         geo.widgetBox(full = false).let { place(widgetCard, it.x, it.y, it.w, it.h) }
@@ -1781,14 +1799,16 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             visibility = View.GONE
         }
         // The talk card: where a call's captions sit, with the last conversation and a tap to talk.
-        talkCard = FrameLayout(context).apply {
+        // The same box, corners and tint as the call's card, which takes its place when a call starts from it.
+        talkCard = FrameLayout(context).frosted(30f, 0x8C10162A.toInt()).apply {
             visibility = View.GONE
-            background = roundedBg(0x8C1B1F2A.toInt(), 22f)
-            foreground = roundedBg(Color.TRANSPARENT, 22f, 0x59FFFFFF, 2)
+            foreground = roundedBg(Color.TRANSPARENT, 30f, 0x24FFFFFF, 1)
             setOnClickListener {
                 val st = EchoMuseRuntime.state.value
                 if (st.effectiveStage == ScreenStage.STANDBY && st.errorSeverity == ErrorSeverity.NONE && !st.hardwareMicMuted) {
                     callEngaged = true // straight to the captions, as after a tap in a call
+                    // The card is already where the call's card goes: it becomes that card in place.
+                    callFromTalkMs = SystemClock.elapsedRealtime()
                     EchoMuseRuntime.startVoiceCall()
                 }
                 if (st.effectiveStage == ScreenStage.STANDBY && st.hardwareMicMuted) flashMicHint()
@@ -1983,8 +2003,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private fun buildNowPlayingCard(box: io.github.ttsuru.echomuse.screen.Box): FrameLayout = FrameLayout(this).apply {
         visibility = View.GONE
         elevation = 2f
-        // The memo card's translucent fill (rgba(20,28,48,.5)).
-        setBackgroundColor(0x80141C30.toInt())
+        // Over the card's frosted glass and tint, about as dark as the memo page on the same glass.
+        setBackgroundColor(0x33141C30)
         nowPlayingCard = this
         fun at(v: View, x: Int, y: Int, w: Int, h: Int) =
             addView(v, FrameLayout.LayoutParams(w, h).apply { leftMargin = x; topMargin = y })
@@ -2338,6 +2358,10 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         } else {
             talkCard.animate().translationX(60f).alpha(0f).setDuration(320L).setStartDelay(0L)
                 .withEndAction { talkCard.visibility = View.GONE }.start()
+            // The clock faded out for the talk card; bring it back, or it stays invisible until the next move.
+            if (!chromeMoving) listOf(clockTextView, dateTextView, chatLabel, micState).forEach {
+                it.animate().alpha(1f).setDuration(420L).setStartDelay(0L).start()
+            }
         }
         applyClockVisibility()
         renderState(EchoMuseRuntime.state.value)
@@ -2364,31 +2388,59 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             if (homeDragging) return@postDelayed
             if (!chromeMoving && !talkLook) chrome.forEach { it.animate().alpha(1f).setDuration(420L).setStartDelay(0L).start() }
             updateWidget()
+            refreshGlasses(force = true)
         }, 520L)
     }
 
     /**
-     * Blurs the part of the scene behind the card: a tiny copy of the frame scaled back up
-     * (bilinear) reads as frosted glass, and costs next to nothing once a second.
+     * Frosted glass behind a card over the room: a tiny copy of the part of the scene behind it,
+     * scaled back up (bilinear), under a tint. Every card on the room gets one ([frosted]).
      */
-    private var glassKey: Any? = null
+    private class Glass(val host: View, val image: ImageView) { var key: Any? = null }
+    private val glasses = mutableListOf<Glass>()
+    private var glassAtMs = 0L
 
-    private fun refreshGlass() {
-        // A still scene that has not moved gives the same glass; only video needs a new look.
-        val key = room.lookKey
-        if (key != null && key == glassKey && callGlassImage.drawable != null) return
-        val small = room.snapshot(96, 48) ?: return
-        glassKey = key
-        val x = glassX * 96 / geo.designW
-        val y = glassY * 48 / geo.designH
-        val w = (glassW * 96 / geo.designW).coerceAtMost(96 - x)
-        val h = (glassH * 48 / geo.designH).coerceAtMost(48 - y)
-        val part = Bitmap.createBitmap(small, x, y, w, h)
-        // Down to a few pixels; the FIT_XY image view scales it back up with bilinear smoothing.
-        val tiny = Bitmap.createScaledBitmap(part, (w / 3).coerceAtLeast(2), (h / 3).coerceAtLeast(2), true)
-        callGlassImage.setImageBitmap(tiny)
-        if (part !== small) part.recycle()
-        small.recycle()
+    /** Puts frosted glass under this card's children, with [tint] over it and corners of [radius]. */
+    private fun FrameLayout.frosted(radius: Float, tint: Int): FrameLayout {
+        clipToOutline = true
+        outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) = outline.setRoundRect(0, 0, view.width, view.height, radius)
+        }
+        background = null
+        val image = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_XY }
+        addView(image, 0, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        addView(View(context).apply { setBackgroundColor(tint) }, 1, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        glasses += Glass(this, image)
+        return this
+    }
+
+    /** Renews the glass of every card on screen; a still scene that has not moved keeps its glass. */
+    private fun refreshGlasses(force: Boolean = false) {
+        val now = SystemClock.uptimeMillis()
+        if (!force && now - glassAtMs < 250L) return
+        val shown = glasses.filter { it.host.isShown && it.host.width > 0 }
+        if (shown.isEmpty() || room.width <= 0 || room.height <= 0) return
+        glassAtMs = now
+        val look = room.lookKey
+        val sw = 96
+        val sh = (sw * room.height / room.width).coerceAtLeast(2)
+        val origin = IntArray(2).also { room.getLocationOnScreen(it) }
+        val at = IntArray(2)
+        var small: Bitmap? = null
+        for (g in shown) {
+            g.host.getLocationOnScreen(at)
+            val box = glassBox(at[0] - origin[0], at[1] - origin[1], g.host.width * geo.scale, g.host.height * geo.scale,
+                room.width, room.height, sw, sh) ?: continue
+            val key = look?.let { it to box }
+            if (key != null && key == g.key && g.image.drawable != null) continue
+            val snap = small ?: room.snapshot(sw, sh)?.also { small = it } ?: return
+            val part = Bitmap.createBitmap(snap, box.left, box.top, box.width, box.height)
+            // Down to a few pixels; the FIT_XY image view scales it back up with bilinear smoothing.
+            g.image.setImageBitmap(Bitmap.createScaledBitmap(part, (box.width / 3).coerceAtLeast(2), (box.height / 3).coerceAtLeast(2), true))
+            if (part !== snap) part.recycle()
+            g.key = key
+        }
+        small?.recycle()
     }
 
     /** The microphone is off while Muse speaks, so a tap on the screen is how to cut in. */
@@ -2794,6 +2846,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     }
 
     private var cardShown = false
+    /** When a tap on the talk card started a call, so its card turns into the call's card in place. */
+    private var callFromTalkMs = 0L
 
     /**
      * The conversation card slides in from the right as a call starts and back out as it ends,
@@ -2823,20 +2877,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         visibility = View.GONE
         // As Siri does it: Muse stays clear on the left, and the conversation floats on a
         // frosted glass card on the right (a blurred copy of the scene under a translucent tint).
-        callGlass = FrameLayout(context).apply {
-            clipToOutline = true
-            outlineProvider = object : ViewOutlineProvider() {
-                override fun getOutline(view: View, outline: Outline) = outline.setRoundRect(0, 0, view.width, view.height, 30f)
-            }
-            callGlassImage = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_XY }
-            addView(callGlassImage, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-            addView(View(context).apply {
-                background = GradientDrawable().apply {
-                    cornerRadius = 30f
-                    setColor(0x8C10162A.toInt())
-                    setStroke(1, 0x24FFFFFF)
-                }
-            }, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        callGlass = FrameLayout(context).frosted(30f, 0x8C10162A.toInt()).apply {
+            foreground = roundedBg(Color.TRANSPARENT, 30f, 0x24FFFFFF, 1)
         }
         place(callGlass, glassX, glassY, glassW, glassH)
         // With a widget beside the captions, the room behind steps back.
@@ -2856,10 +2898,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 updateCallWidget(true)
             }
             visibility = View.GONE
-            clipToOutline = true
-            outlineProvider = object : ViewOutlineProvider() {
-                override fun getOutline(view: View, outline: Outline) = outline.setRoundRect(0, 0, view.width, view.height, 22f)
-            }
+            frosted(22f, WIDGET_GLASS_TINT)
         }
         callWidgetImage = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         callWidget.addView(callWidgetImage, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
@@ -4017,6 +4056,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
 
     private fun renderState(st: EchoMuseUiState) {
         if (st.previewTime != lastPreviewTime) { lastPreviewTime = st.previewTime; updateClockText() }
+        // A card that has just appeared gets its glass at once, not on the next second.
+        perimeterView.post { refreshGlasses() }
         val stage = st.effectiveStage
         // The link came back while another screen showed: the next outage counts from its own start.
         if (offlineSince != 0L && st.linkConnected) {
@@ -4084,6 +4125,19 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         restShade.fadeTo(resting, ms = 600L)
         restShade.setBackgroundColor(if (sleepClip != null) 0x59000000 else 0xB3000000.toInt())
         standbyContainer.fadeTo(homeLook && !showSuspended && !resting, rise = 12f)
+        if (callShown && !cardShown && talkFlipDue(callFromTalkMs, SystemClock.elapsedRealtime())) {
+            // Started from the talk card: the call's card is already in place, so no slide or fade in.
+            callFromTalkMs = 0L
+            cardShown = true
+            fadeTargets[callContainer] = true
+            callContainer.animate().cancel()
+            callContainer.alpha = 1f
+            callContainer.translationY = 0f
+            callContainer.visibility = View.VISIBLE
+            talkCard.animate().cancel()
+            talkCard.visibility = View.GONE
+        }
+        if (!callShown && callFromTalkMs != 0L && !talkFlipDue(callFromTalkMs, SystemClock.elapsedRealtime())) callFromTalkMs = 0L
         slideCallCard(callShown)
         hangupBtn.fadeTo(stage == ScreenStage.CALL && st.callPhase != CallPhase.IDLE, ms = CARD_SLIDE_MS)
         callContainer.fadeTo(callShown, ms = CARD_SLIDE_MS)

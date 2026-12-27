@@ -12,9 +12,9 @@ Echo Museは、Amazon Echo Show 5をMuseのスマートディスプレイにす�
 
 | | |
 | --- | --- |
-| ![Museの部屋が流れる待機画面](../images/home-ja.jpg) | ![スマートフォンの音楽の再生カード](../images/music-ja.jpg) |
+| ![Museの部屋が流れる待機画面](images/home.jpg) | ![スマートフォンの音楽の再生カード](images/music.jpg) |
 | 待機画面。Museの部屋と時計 | スマートフォンの音楽を流している画面。Museは音楽用の動画になります |
-| ![字幕が出ている会話の画面](../images/call-ja.jpg) | ![Museの横に出る前回の会話](../images/talk-ja.jpg) |
+| ![字幕が出ている会話の画面](images/call.jpg) | ![Museの横に出る前回の会話](images/talk.jpg) |
 | 会話の画面。話した内容が字幕で出ます | 前回の会話。タップすると話せます |
 
 画面の時刻、曲、会話の内容は見本です。

@@ -453,7 +453,7 @@ Small panels you make for the Echo Show home screen. The home screen rests in th
 ### Size
 - card: ${cardW}x$cardH px, under the clock. full: ${cardW}x$fullH px, the whole column (no clock).
 - Design for exactly that box: no scrolling, no buttons, no hover. The owner reads it from about 2 m: body text 22 px or more, headings 28-36 px, at most about 6 short lines.
-- The device rounds the corners (22 px) and draws a thin light frame. Fill the whole box with your own background: solid, or translucent rgba (about .35-.6 alpha) so the room shows through. On translucent, keep text white with a soft text-shadow.
+- The device puts frosted glass behind the box (a blur of the room under a light dark tint), rounds the corners (22 px) and draws a thin light frame. Leave the page background transparent, or a light tint (rgba about .1-.3 alpha), so the glass shows; a solid or heavy fill hides it. Keep text white with a soft text-shadow.
 
 ### Rendering (how the device draws your page)
 - Engine: Android System WebView, Chromium 146, on a weak ARM GPU. Modern HTML, CSS (flex, grid, clamp, :has, container queries) and JavaScript (ES2023, fetch) work. No WebGL-heavy effects; keep animation to slow CSS fades.
@@ -480,7 +480,7 @@ Template:
 <!doctype html><meta charset="utf-8">
 <style>
 html,body{margin:0;width:${cardW}px;height:${cardH}px;overflow:hidden}
-body{background:rgba(20,28,48,.5);color:#fff;font:22px/1.35 sans-serif;text-shadow:0 1px 3px rgba(0,0,0,.4)}
+body{background:rgba(20,28,48,.2);color:#fff;font:22px/1.35 sans-serif;text-shadow:0 1px 3px rgba(0,0,0,.4)}
 h1{font-size:30px;margin:20px 24px 8px}
 ul{margin:0 24px;padding-left:1em}
 </style>

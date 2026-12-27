@@ -70,6 +70,8 @@
 | 上のボタンを短く押すと、画面が休む。長く押すと、マイクが切れる | `ui/MainActivity.kt`、`service/AudioCaptureLoop.kt` |
 | マイクのスイッチの状態をsysfsから読む。マイクが切れた直後に、画面のふちを赤く光らせる | `service/AudioCaptureLoop.kt` |
 | エラーのときの画面のふちの赤は、エラーが出てから8秒だけ表示する。メッセージは残る | `ui/MainActivity.kt` |
+| ウィジェット、音楽の再生カード、前回の会話のカードの背景を、会話のカードと同じすりガラス（部屋の映像をぼかしたもの）にした。ウィジェットのページの背景は、透明か薄い色にするようMuseに伝える | `ui/MainActivity.kt`、`service/WidgetControls.kt` |
+| 前回の会話のカードをタップしたときは、カードを出し直さずに、その場で会話のカードに切り替える | `ui/MainActivity.kt` |
 | 操作しない時間が続くと、ボタンを押したときと同じように休む。この場合は、休んでいる間も「Hey Muse」を聞き取る | `ui/MainActivity.kt` |
 
 ## 接続
@@ -87,7 +89,7 @@
 | --- | --- |
 | 設定はMuseのマークから開く。ホーム画面のボタンは削除した | `ui/MainActivity.kt` |
 | 項目をまとめて並べた。自動で休むまでの時間（オフも選べる）、無音で終了するまでの時間、「Hey Muse」で会話を始めるかどうか、設定した端末がつながっているときだけ話すスイッチと端末 | `ui/MainActivity.kt`、`res/values*/strings.xml` |
-| 部屋の動画のサイズを選べるようにした。「1/2（拡大して表示）」では、Museが縦横半分の動画を作り、端末が2倍に拡大して表示する。Museの利用枠の消費を抑えるため | `service/SceneSize.kt`、`service/RoomControls.kt`、`ui/MainActivity.kt` |
+| 部屋の動画の生成サイズを選べるようにした。「1/2（拡大して表示）」では、Museが縦横半分の動画を作り、端末が2倍に拡大して表示する。Museの利用枠の消費を抑えるため | `service/SceneSize.kt`、`service/RoomControls.kt`、`ui/MainActivity.kt` |
 
 ## SDKと依存関係
 

@@ -15,3 +15,11 @@ class ErrorFrameTest {
         assertFalse(errorFrameShows(false, 1_000, 1_000))
     }
 }
+
+class TalkFlipTest {
+    @Test fun onlySoonAfterTheTap() {
+        org.junit.Assert.assertTrue(talkFlipDue(1_000, 1_000 + TALK_FLIP_MS - 1))
+        org.junit.Assert.assertFalse(talkFlipDue(1_000, 1_000 + TALK_FLIP_MS))
+        org.junit.Assert.assertFalse(talkFlipDue(0, 10))
+    }
+}
