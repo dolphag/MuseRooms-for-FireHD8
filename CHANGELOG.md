@@ -8,6 +8,9 @@ All notable changes to this fork are recorded here. The format follows
 
 ## [Unreleased]
 
+- Japanese screen text reviewed: shorter labels (for example 「最新：v0.2.1」 instead of
+  「最新です」), plain wording, and no spaces between Japanese and English words.
+
 ## [0.2.1] - 2026-12-28
 
 - On entering Muse Rooms, Muse reads each feature guide to learn what the room can do.
