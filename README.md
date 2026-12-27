@@ -87,6 +87,8 @@ publish it; a person you give a device to should create their own token.
 | Document | Contents |
 | --- | --- |
 | [docs/ja/README.md](docs/ja/README.md) | This README in Japanese |
+| [docs/ja/user-guide.md](docs/ja/user-guide.md) | How to use it: talking, making the room videos, widgets, music (Japanese) |
+| [docs/ja/security.md](docs/ja/security.md) | Security and privacy: what is sent, what is stored, known gaps (Japanese) |
 | [docs/ja/widgets.md](docs/ja/widgets.md) | Widgets |
 | [docs/ja/notices.md](docs/ja/notices.md) | Daily notices |
 | [docs/ja/top-button.md](docs/ja/top-button.md) | The top button |

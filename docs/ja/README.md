@@ -80,6 +80,8 @@ APKを持っている人は、中のトークンを読み出せます。トー�
 
 | 文書 | 内容 |
 | --- | --- |
+| [user-guide.md](user-guide.md) | 使い方。話しかけ方、部屋の動画の作り方、ウィジェット、音楽 |
+| [security.md](security.md) | セキュリティとプライバシー。送るもの、保存するもの、守れていないところ |
 | [widgets.md](widgets.md) | ウィジェット |
 | [notices.md](notices.md) | 毎日のお知らせ |
 | [top-button.md](top-button.md) | 上のボタン |
