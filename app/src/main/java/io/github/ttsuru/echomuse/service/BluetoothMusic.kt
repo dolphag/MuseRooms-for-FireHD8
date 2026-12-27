@@ -97,8 +97,11 @@ internal object BluetoothMusic {
         val c = controller
         if (!s.active || c == null) return null
         val now = SystemClock.elapsedRealtime()
-        // Muse working the music in a call takes it over: the call's end does not resume it.
+        // Muse working the music in a call takes it over: it follows the request now, and the call's
+        // end does not resume it. A track change while the call holds the music plays at once.
+        val held = heldForCall
         if (name != "media.now_playing" && name != "media.queue") heldForCall = false
+        val playAfter = held && name in setOf("media.next", "media.previous", "media.play_item")
         when (name) {
             "media.now_playing" -> return BluetoothMusicModel.nowPlayingJson(s, now)
             "media.queue" -> return BluetoothMusicModel.queueJson(s.queue, current(s), s.queueTitle)
@@ -128,6 +131,7 @@ internal object BluetoothMusic {
             }
             else -> return null
         }
+        if (playAfter) controls.play()
         return payload.put("result", "sent")
     }
 
