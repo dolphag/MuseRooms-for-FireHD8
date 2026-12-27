@@ -118,6 +118,8 @@ so everything is under Unreleased. For every difference from
 
 ### Fixed
 
+- "音楽を止めて" and other music phrases with the particle を started a conversation instead of the
+  quick action.
 - Quick music controls closed the call but did nothing: the device's own command was taken for
   Muse's copy of it and skipped.
 - Closing the settings with the close button left the room's video paused until something else

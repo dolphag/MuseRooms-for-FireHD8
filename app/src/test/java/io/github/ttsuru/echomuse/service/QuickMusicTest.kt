@@ -17,7 +17,8 @@ class QuickMusicTest {
             "前の曲" to "media.previous", "前の曲に戻して" to null, "ひとつ前" to "media.previous", "前の曲にしてください" to "media.previous",
             "音楽再生" to "media.play", "音楽かけて" to "media.play", "再生して" to "media.play",
             "止めて" to "media.pause", "音楽止めて" to "media.pause", "一時停止" to "media.pause", "ストップ" to "media.pause",
-            "最初から" to "media.restart", "今の曲を最初からお願い" to "media.restart",
+            "最初から" to "media.restart", "音楽を止めて" to "media.pause", "音楽を止めてください。" to "media.pause",
+            "曲を一時停止して" to "media.pause", "音楽を再生して" to "media.play", "次の曲をかけて" to null, "今の曲を最初からお願い" to "media.restart",
         )
         for ((said, want) in cases) assertEquals(said, want, QuickMusic.match(said))
     }
