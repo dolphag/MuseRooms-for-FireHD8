@@ -118,6 +118,8 @@ so everything is under Unreleased. For every difference from
 
 ### Fixed
 
+- Quick actions also match when the words arrive in katakana (プレイミュージック), with the wake word
+  in front (ミューズ、次の曲), or spelled ウイジェット. Debug builds log how the first words were matched.
 - "音楽を止めて" and other music phrases with the particle を started a conversation instead of the
   quick action.
 - Quick music controls closed the call but did nothing: the device's own command was taken for

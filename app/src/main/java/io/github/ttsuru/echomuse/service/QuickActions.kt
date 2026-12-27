@@ -126,7 +126,7 @@ object QuickActions {
     private val tails = listOf("お願いします", "お願い", "ください", "ちょうだい", "して", "です", "ね", "よ")
     private val showVerbs = listOf("を表示して", "表示して", "を表示", "表示", "を見せて", "見せて", "みせて", "を出して", "出して", "だして", "を開いて", "開いて", "ひらいて", "show")
     private val hideVerbs = listOf("を閉じて", "閉じて", "とじて", "を消して", "消して", "けして", "を隠して", "隠して", "しまって", "を非表示", "非表示", "閉じる", "hide", "close")
-    private val genericWidget = setOf("ウィジェット", "widget", "")
+    private val genericWidget = setOf("ウィジェット", "ウイジェット", "ヴィジェット", "ウィジット", "ウィジェト", "widget", "")
     // Verbs and words go through EndWords.normalise too; none of them holds a ー.
 
     /** Japanese words for what a widget is about, and parts of a widget name they stand for. */
@@ -150,7 +150,7 @@ object QuickActions {
 
     /** The phrase as compared: letters and digits only, no polite tail. */
     internal fun key(text: String): String {
-        var t = EndWords.normalise(text).removePrefix("muse").removePrefix("ミューズ")
+        var t = QuickMusic.stripWake(EndWords.normalise(text))
         for (tail in tails) if (t.length > tail.length && t.endsWith(tail)) { t = t.removeSuffix(tail); break }
         return t
     }
@@ -167,7 +167,7 @@ object QuickActions {
         if (musicActive) QuickMusic.match(said)?.let { command ->
             if (builtInOn("music." + command.removePrefix("media."))) return Match.Steps(command, listOf(Step(command, JSONObject())))
         }
-        return widgetMatch(EndWords.normalise(said), widgets.filter { builtInOn(widgetKey(it.name)) }, builtInOn(WIDGET_ANY), builtInOn(WIDGET_HIDE))
+        return widgetMatch(QuickMusic.stripWake(EndWords.normalise(said)), widgets.filter { builtInOn(widgetKey(it.name)) }, builtInOn(WIDGET_ANY), builtInOn(WIDGET_HIDE))
     }
 
     internal fun widgetMatch(t0: String, widgets: List<WidgetRef>, anyOn: Boolean = true, hideOn: Boolean = true): Match? {

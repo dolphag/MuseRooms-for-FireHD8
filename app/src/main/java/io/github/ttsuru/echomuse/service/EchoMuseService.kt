@@ -1467,7 +1467,10 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
      */
     private fun quickAction(said: String, callStartedAt: Long, callGen: Long, ownerKey: String): Boolean {
         val widgets = WidgetControls.widgets.value.sortedBy { it.stamp }.map { QuickActions.WidgetRef(it.name, it.words) }
-        val match = QuickActions.match(said, BluetoothMusic.state.value.active, widgets) as? QuickActions.Match.Steps ?: return false
+        val match = QuickActions.match(said, BluetoothMusic.state.value.active, widgets) as? QuickActions.Match.Steps
+        // Debug builds only: how the first words arrived, to see why one did not match. Never in a release.
+        if (io.github.ttsuru.echomuse.BuildConfig.DEBUG) Log.d(TAG, "Quick check: \"${EndWords.normalise(said).take(40)}\" -> ${match?.steps?.joinToString { it.command } ?: "none"}")
+        if (match == null) return false
         Log.i(TAG, "Quick action: ${match.steps.joinToString { it.command }}")
         // Muse hears the same words and may send the music command too: only one of them runs it.
         val runs = match.steps.map { step -> !step.command.startsWith("media.") || QuickMusic.deviceMayRun(step.command, callStartedAt) }

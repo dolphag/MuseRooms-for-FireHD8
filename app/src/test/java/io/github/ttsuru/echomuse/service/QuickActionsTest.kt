@@ -34,6 +34,9 @@ class QuickActionsTest {
     @Test fun closesTheWidget() {
         assertEquals("widget.hide", widgetStep("ウィジェット閉じて")?.command)
         assertEquals("widget.hide", widgetStep("天気予報を閉じて")?.command)
+        assertEquals("widget.hide", widgetStep("ウイジェットを閉じて。")?.command)
+        val m = QuickActions.match("ミューズ、ウィジェット閉じて", musicActive = false, widgets = widgets) as? QuickActions.Match.Steps
+        assertEquals("widget.hide", m?.steps?.single()?.command)
     }
 
     @Test fun otherWordsAreNot() {
