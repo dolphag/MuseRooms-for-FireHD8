@@ -29,6 +29,8 @@ so everything is under Unreleased. For every difference from
 
 ### Added
 
+- The phone's music pauses when a call starts and plays on when it ends, unless the music was
+  worked during the call.
 - An optional `music` loop Muse can make: it plays on standby, looping, while the phone's music
   plays through the Echo Show. Muse's scene guide and brief describe it.
 - "Connect automatically" in the settings: while the device set for the phone switch is away, the

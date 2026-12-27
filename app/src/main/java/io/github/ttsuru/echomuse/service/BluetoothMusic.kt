@@ -97,6 +97,8 @@ internal object BluetoothMusic {
         val c = controller
         if (!s.active || c == null) return null
         val now = SystemClock.elapsedRealtime()
+        // Muse working the music in a call takes it over: the call's end does not resume it.
+        if (name != "media.now_playing" && name != "media.queue") heldForCall = false
         when (name) {
             "media.now_playing" -> return BluetoothMusicModel.nowPlayingJson(s, now)
             "media.queue" -> return BluetoothMusicModel.queueJson(s.queue, current(s), s.queueTitle)
@@ -132,11 +134,34 @@ internal object BluetoothMusic {
     /** The card's play/pause button. */
     fun togglePlay() {
         val c = controller ?: return
+        heldForCall = false
         if (_state.value.playback == "playing") c.transportControls.pause() else c.transportControls.play()
     }
 
-    fun next() { controller?.transportControls?.skipToNext() }
-    fun previous() { controller?.transportControls?.skipToPrevious() }
+    fun next() { heldForCall = false; controller?.transportControls?.skipToNext() }
+    fun previous() { heldForCall = false; controller?.transportControls?.skipToPrevious() }
+
+    /** Set while music this app paused for a call waits to play again. */
+    @Volatile private var heldForCall = false
+
+    /** A call starts: music playing from the phone pauses, to play on when the call ends. */
+    fun holdForCall() {
+        val c = controller ?: return
+        if (!_state.value.active || _state.value.playback != "playing") return
+        heldForCall = true
+        runCatching { c.transportControls.pause() }
+        Log.i(TAG, "music paused for the call")
+    }
+
+    /** The call ended: music paused for it plays on, unless someone worked the music meanwhile. */
+    fun resumeAfterCall() {
+        if (!heldForCall) return
+        heldForCall = false
+        val c = controller ?: return
+        if (_state.value.playback == "playing") return
+        runCatching { c.transportControls.play() }
+        Log.i(TAG, "music resumed after the call")
+    }
 
     private fun current(s: BluetoothMusicState) =
         BluetoothMusicModel.currentIndex(s.queue, s.activeQueueId, s.title, s.artist)

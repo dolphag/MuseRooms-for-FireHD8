@@ -335,8 +335,15 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                 watchNetwork(ctx)
                 // A call that starts while Muse rests (wake word, or Muse calling) wakes it.
                 scope.launch {
+                    var wasInCall = false
                     _state.collect {
                         if (it.resting && it.callPhase != CallPhase.IDLE) setResting(false)
+                        // The phone's music pauses while Muse talks and plays on after.
+                        val inCall = it.callPhase != CallPhase.IDLE
+                        if (inCall != wasInCall) {
+                            wasInCall = inCall
+                            if (inCall) BluetoothMusic.holdForCall() else BluetoothMusic.resumeAfterCall()
+                        }
                         // A Wi-Fi kick held back by a call runs once the call is over.
                         if (networkKickPending && it.callPhase == CallPhase.IDLE) tryNetworkKick()
                     }
