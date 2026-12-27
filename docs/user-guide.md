@@ -110,7 +110,8 @@ If you try to start a conversation while the device is away, the edge of the scr
 | --- | --- |
 | "The device you set is not connected" | Check the Bluetooth of the device you set. |
 | "Can't reach Muse (tap to reconnect)" | The connection to Muse is lost. It reconnects on its own when Wi-Fi comes back. Tap to try to reconnect right away. |
-| The Muse mark at the top left is gray | Not connected to Muse. |
+| The Muse mark at the top left is gray, with light running across it | Connecting to Muse. You cannot start a conversation until it turns blue; if you try, the edge of the screen flashes red and it tries to connect again at once. |
+| The Muse mark at the top left is gray and still | No Wi-Fi. It connects on its own when Wi-Fi comes back. |
 | The mark at the top left has a slash | The mic is off. Long press the top button to turn it back on. |
 
 For security and privacy, see [security.md](security.md).

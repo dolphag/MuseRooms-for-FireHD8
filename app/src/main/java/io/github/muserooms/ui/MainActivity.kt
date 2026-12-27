@@ -152,8 +152,9 @@ class MainActivity : Activity() {
         val busy = st.callPhase == CallPhase.THINKING || st.callPhase == CallPhase.CONNECTING ||
             st.callPhase == CallPhase.WAKING_VM || MuseBusy.active()
         val state = when {
-            st.suspendedVmId != null -> "suspended"
-            !st.linkConnected -> "offline"
+            st.suspendedVmId != null || (st.linkResting && !st.linkConnected) -> "suspended"
+            // Grey: moving while it is still trying (the network is up), still when Wi-Fi is away.
+            !st.linkConnected -> if (st.linkConnecting) "connecting" else "offline"
             // Resting comes first: a short press after the long press (mic off) puts Muse to sleep.
             st.resting -> "resting"
             st.hardwareMicMuted && st.micMuteQuiet -> "muted-quiet"
@@ -203,18 +204,8 @@ class MainActivity : Activity() {
             }
             "working" -> {
                 museMark.animate().alpha(1f).setDuration(300L).start()
-                val frame = Bitmap.createBitmap(56, 56, Bitmap.Config.ARGB_8888)
-                markPulse = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
-                    duration = MARK_SWEEP_MS
-                    repeatCount = android.animation.ValueAnimator.INFINITE
-                    interpolator = android.view.animation.LinearInterpolator()
-                    addUpdateListener {
-                        drawMarkSweep(frame, it.animatedValue as Float)
-                        museMark.setImageBitmap(frame)
-                        museMark.invalidate()
-                    }
-                    start()
-                }
+                markPulse = sweepAnimator(sweepFrames(MUSE_BLUE, MARK_GLOW), MARK_SWEEP_MS,
+                    android.view.animation.LinearInterpolator())
             }
             "muted" -> {
                 museMark.setImageBitmap(markBitmap(MARK_MUTED, true).also { slash(it, MARK_MUTED) })
@@ -233,17 +224,17 @@ class MainActivity : Activity() {
                 museMark.setImageBitmap(markBitmap(Color.WHITE, true))
                 museMark.animate().alpha(1f).setDuration(600L).start()
             }
+            "connecting" -> {
+                // Grey with a light band running across it, as "working" does in blue: on its way.
+                museMark.animate().alpha(1f).setDuration(300L).start()
+                markPulse = sweepAnimator(sweepFrames(MARK_GREY, MARK_GREY_GLOW), MARK_CONNECT_SWEEP_MS,
+                    android.view.animation.LinearInterpolator())
+            }
             else -> {
-                // Grey, not white: it must read on a light room as well as a dark one.
-                museMark.setImageBitmap(markBitmap(0xFF8E949C.toInt(), true))
-                markPulse = android.animation.ValueAnimator.ofFloat(0.45f, 0.9f).apply {
-                    duration = 1600L
-                    repeatMode = android.animation.ValueAnimator.REVERSE
-                    repeatCount = android.animation.ValueAnimator.INFINITE
-                    interpolator = android.view.animation.AccelerateDecelerateInterpolator()
-                    addUpdateListener { museMark.alpha = it.animatedValue as Float }
-                    start()
-                }
+                // Grey, not white: it must read on a light room as well as a dark one. Still: nothing
+                // to try until Wi-Fi is back.
+                museMark.setImageBitmap(markBitmap(MARK_GREY, true))
+                museMark.animate().alpha(0.7f).setDuration(600L).start()
             }
         }
     }
@@ -335,10 +326,49 @@ class MainActivity : Activity() {
     }
 
     /** One frame of the working sweep: a light band crosses the mark left to right, t from 0 to 1. */
-    private fun drawMarkSweep(out: Bitmap, t: Float) {
-        val cx = -16f + t * 76f
+    /**
+     * The sweep drawn once into [MARK_SWEEP_FRAMES] frames per colour: the animation only picks a
+     * frame. Drawing each frame afresh made new shaders and paints 60 times a second, and the
+     * garbage collector's pauses showed as stutter on this 1 GB device.
+     */
+    private val sweepCache = HashMap<Int, Array<Bitmap>>()
+
+    private fun sweepFrames(base: Int, glow: Int): Array<Bitmap> = sweepCache.getOrPut(base) {
+        Array(MARK_SWEEP_FRAMES) { i ->
+            Bitmap.createBitmap(56, 56, Bitmap.Config.ARGB_8888).also {
+                drawMarkSweep(it, i / MARK_SWEEP_FRAMES.toFloat(), base, glow)
+            }
+        }
+    }
+
+    private fun sweepAnimator(
+        frames: Array<Bitmap>,
+        ms: Long,
+        easing: android.animation.TimeInterpolator,
+    ): android.animation.ValueAnimator {
+        var shown = -1
+        return android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = ms
+            repeatCount = android.animation.ValueAnimator.INFINITE
+            interpolator = easing
+            addUpdateListener {
+                val i = ((it.animatedValue as Float) * frames.size).toInt().coerceIn(0, frames.size - 1)
+                if (i != shown) {
+                    shown = i
+                    museMark.setImageBitmap(frames[i])
+                }
+            }
+            start()
+        }
+    }
+
+    private fun drawMarkSweep(out: Bitmap, t: Float, base: Int = MUSE_BLUE, glow: Int = MARK_GLOW) {
+        // The band is diagonal and 28 px wide: it starts wholly before the mark's top-left corner and
+        // ends wholly past its bottom-right one, so the loop's last and first frames are the plain
+        // mark and the restart does not show.
+        val cx = MARK_SWEEP_FROM + t * (MARK_SWEEP_TO - MARK_SWEEP_FROM)
         drawMark(out, true, android.graphics.LinearGradient(cx - 14f, 6f, cx + 14f, 38f,
-            intArrayOf(MUSE_BLUE, MARK_GLOW, MUSE_BLUE), floatArrayOf(0f, 0.5f, 1f),
+            intArrayOf(base, glow, base), floatArrayOf(0f, 0.5f, 1f),
             android.graphics.Shader.TileMode.CLAMP))
     }
 
@@ -649,7 +679,16 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
 })();"""
         /** The light end of the working sweep on the mark. */
         private const val MARK_GLOW = 0xFF9BE3FF.toInt()
-        private const val MARK_SWEEP_MS = 1500L
+        private const val MARK_SWEEP_MS = 1800L
+        /** Band centre (x, in the 44 px box) where it has not yet touched the mark and where it has left it. */
+        private const val MARK_SWEEP_FROM = -60f
+        private const val MARK_SWEEP_TO = 104f
+        /** Slower than "working": trying to connect is a wait, not Muse at work. */
+        private const val MARK_CONNECT_SWEEP_MS = 2600L
+        /** Frames per sweep: enough for every display frame of the slower sweep (2.6 s at 60 Hz). */
+        private const val MARK_SWEEP_FRAMES = 156
+        private const val MARK_GREY = 0xFF8E949C.toInt()
+        private const val MARK_GREY_GLOW = 0xFFF2F4F7.toInt()
         /** The mark while the mic is off, the same warm red as the device's light. */
         private const val MARK_MUTED = 0xFFFF5A5F.toInt()
         /** The mark while muted with the device's light turned off: grey, like the offline mark. */
@@ -4084,8 +4123,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         // Any link outage (no Wi-Fi, or Wi-Fi up but Muse out of reach) that has lasted a while.
         // The link loop does not always raise a warning (an unreachable host only drops the link),
         // so the link itself decides; a sleeping VM and a needed re-pair have their own screens.
-        val linkDown = st.isPaired && !st.linkConnected && st.suspendedVmId == null &&
-            st.errorSeverity != ErrorSeverity.AUTH_REQUIRED
+        val linkDown = st.linkBlocksTalk
         val now = SystemClock.elapsedRealtime()
         if (!linkDown) { offlineSince = 0L; talk.removeCallbacks(offlineTick); return false }
         if (offlineSince == 0L) {

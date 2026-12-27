@@ -48,6 +48,10 @@ data class MuseRoomsUiState(
     /** A fixed time for the clock in a screenshot preview (ACTION_PREVIEW_UI clock); null shows the real time. */
     val previewTime: java.time.LocalDateTime? = null,
     val linkConnected: Boolean = false,
+    /** The device has a working network (validated); false while Wi-Fi is away. */
+    val networkUp: Boolean = true,
+    /** The link waits for Muse's VM to wake (it rests); a call wakes it, so talk stays allowed. */
+    val linkResting: Boolean = false,
     val suspendedVmId: String? = null,
     val linkStatusText: String = "Unpaired",
     val pairingWindowOpen: Boolean = false,
@@ -104,6 +108,18 @@ data class MuseRoomsUiState(
         if (!suspended) return copy(suspendedVmId = null)
         return copy(suspendedVmId = vmId, errorSeverity = ErrorSeverity.NONE, errorMessage = "")
     }
+
+    /**
+     * Muse cannot be reached now: paired, but the control link is down and not because the VM rests
+     * (a call wakes a resting VM) or a re-pair is needed (that has its own screen). The mark is grey
+     * then, and a conversation does not start.
+     */
+    val linkBlocksTalk: Boolean
+        get() = isPaired && !linkConnected && suspendedVmId == null && !linkResting &&
+            errorSeverity != ErrorSeverity.AUTH_REQUIRED
+
+    /** Grey and still trying: the network is up, so the link is on its way (moving grey mark). */
+    val linkConnecting: Boolean get() = linkBlocksTalk && networkUp
 
     val effectiveStage: ScreenStage
         get() = when {

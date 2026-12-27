@@ -2,6 +2,8 @@ package io.github.muserooms.service
 
 import io.github.muserooms.muse.protocol.GadgetStateStore
 import io.github.muserooms.muse.protocol.SavedPairing
+import io.github.muserooms.muse.protocol.ServiceEvent
+import io.github.muserooms.muse.protocol.WaitReason
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -24,6 +26,9 @@ class PhoneGateServiceTest {
         runtime.attachStoreForTest(store, dir, initialState = MuseRoomsUiState())
         runtime.refreshStateFromDisk()
         assertTrue(state.isPaired)
+        // No control link in a unit test: the VM "rests", which a call may wake, so talk is not
+        // refused for the link and only the phone gate decides.
+        runtime.onServiceEvent(ServiceEvent.Waiting(15_000, WaitReason.VM_RESTING))
         runtime.setPhoneRequired(true)
     }
 

@@ -463,17 +463,20 @@ When you enter MuseRooms, read each guide with `muserooms.guide` to learn what t
      */
     private fun watchNetwork(ctx: Context) {
         val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+        _state.update { it.copy(networkUp = isNetworkOnline()) }
         runCatching {
             cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
                 override fun onLost(network: android.net.Network) {
                     networkValidated = false
                     networkKickPending = false
+                    _state.update { it.copy(networkUp = false) }
                 }
                 override fun onCapabilitiesChanged(network: android.net.Network, caps: NetworkCapabilities) {
                     val validated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
                     // Capabilities change often (signal strength); only the step into "validated" counts.
                     val cameUp = validated && !networkValidated
                     networkValidated = validated
+                    if (validated != _state.value.networkUp) _state.update { it.copy(networkUp = validated) }
                     if (!validated) networkKickPending = false
                     if (!cameUp) return
                     networkUpAt = SystemClock.elapsedRealtime()
@@ -1099,6 +1102,13 @@ When you enter MuseRooms, read each guide with `muserooms.guide` to learn what t
     fun startVoiceCall(threadId: String? = null, wakeGeneration: Long? = null): Boolean {
         if (threadId != null && threadId.isBlank()) return false
         if (_state.value.suspendedVmId != null) return false
+        // Muse cannot be reached (grey mark): no conversation until the link is back. Try at once.
+        if (_state.value.linkBlocksTalk) {
+            Log.i(TAG, "Call refused: Muse is not connected")
+            _talkRefused.tryEmit(Unit)
+            if (_state.value.networkUp) gadgetService?.retryNow()
+            return false
+        }
         // The owner's phone is away: nobody may start a conversation until it connects again.
         if (synchronized(phoneGate) { phoneGate.blocksTalk }) {
             Log.i(TAG, "Call refused: the set phone is not connected")
@@ -2065,6 +2075,8 @@ When you enter MuseRooms, read each guide with `muserooms.guide` to learn what t
                     Log.i(TAG, "Muse link waits ${event.delayMs / 1000}s: ${event.reason}")
                 }
                 lastWaitReason = event.reason
+                val resting = event.reason == WaitReason.VM_RESTING
+                if (resting != _state.value.linkResting) _state.update { it.copy(linkResting = resting) }
                 onServiceWaiting(event.reason)
             }
             is ServiceEvent.VmChosen -> {
@@ -2077,6 +2089,7 @@ When you enter MuseRooms, read each guide with `muserooms.guide` to learn what t
             is ServiceEvent.Registered -> {
                 val connection = event.connection ?: return
                 CallDiagnostics.record("control", "registered")
+                if (_state.value.linkResting) _state.update { it.copy(linkResting = false) }
                 handleControlRegistered(
                     ownerKey = connection.pairing.pairingId,
                     pairingUsername = connection.pairing.username,

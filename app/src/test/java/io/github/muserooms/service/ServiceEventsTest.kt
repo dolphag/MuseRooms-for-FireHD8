@@ -48,11 +48,30 @@ class ServiceEventsTest {
         assertEquals("Waiting to refresh auth", state.linkStatusText)
     }
 
-    @Test fun plainRetriesAndRestingLeaveTheScreenAlone() {
+    @Test fun plainRetriesLeaveTheScreenAlone() {
         val before = state
         runtime.onServiceEvent(ServiceEvent.Waiting(2_000, WaitReason.RETRY))
-        runtime.onServiceEvent(ServiceEvent.Waiting(15_000, WaitReason.VM_RESTING))
         assertEquals(before, state)
+    }
+
+    @Test fun aRestingVmLetsTalkAndMarksTheLinkResting() {
+        assertTrue(state.linkBlocksTalk)
+        runtime.onServiceEvent(ServiceEvent.Waiting(15_000, WaitReason.VM_RESTING))
+        assertTrue(state.linkResting)
+        // A call wakes a resting VM, so the grey "cannot reach Muse" rule does not apply.
+        assertFalse(state.linkBlocksTalk)
+        runtime.onServiceEvent(ServiceEvent.Waiting(2_000, WaitReason.RETRY))
+        assertFalse(state.linkResting)
+        assertTrue(state.linkBlocksTalk)
+    }
+
+    @Test fun talkIsRefusedWhileMuseCannotBeReached() {
+        assertTrue(state.linkBlocksTalk)
+        assertTrue(state.linkConnecting)
+        assertFalse(runtime.startVoiceCall())
+        // Refused before any other check: no microphone message, no setup screen.
+        assertEquals("", state.errorMessage)
+        assertEquals(null, state.setupOverrideStep)
     }
 
     @Test fun aSuspendedVmShowsTheRestingNotice() {
