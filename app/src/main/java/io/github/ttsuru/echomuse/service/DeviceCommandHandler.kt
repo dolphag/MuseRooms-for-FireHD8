@@ -26,6 +26,8 @@ internal class DeviceCommandHandler(
         params: JSONObject,
         ownerKey: String? = null,
         onBeforeStateUpdateForTest: (() -> Unit)? = null,
+        /** A quick action the device runs itself: not Muse's copy of it, so never skipped as one. */
+        quick: Boolean = false,
     ): JSONObject {
         return when (name) {
             in MediaControls.descriptions -> {
@@ -33,7 +35,7 @@ internal class DeviceCommandHandler(
                     throw CommandFailure("unpaired", "unpaired")
                 }
                 // The device already ran this for the user's own words ("Hey Muse, next song").
-                if (!QuickMusic.museMayRun(name)) {
+                if (!quick && !QuickMusic.museMayRun(name)) {
                     return JSONObject().put("result", "already done on the device")
                 }
                 // The phone's music over Bluetooth first; it needs no notification access.

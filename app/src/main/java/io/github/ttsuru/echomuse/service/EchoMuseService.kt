@@ -1490,7 +1490,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                 WidgetControls.showFor(step.params.optString("name"), seconds)
             }
             "widget.hide" -> WidgetControls.hideShown()
-            else -> executeDeviceCommand(step.command, step.params, ownerKey)
+            else -> deviceCommands.executeDeviceCommand(step.command, step.params, ownerKey, quick = true)
         }
     }
 

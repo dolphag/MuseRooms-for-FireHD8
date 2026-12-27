@@ -118,5 +118,7 @@ so everything is under Unreleased. For every difference from
 
 ### Fixed
 
+- Quick music controls closed the call but did nothing: the device's own command was taken for
+  Muse's copy of it and skipped.
 - Closing the settings with the close button left the room's video paused until something else
   redrew the screen; it now plays again at once.
