@@ -42,6 +42,7 @@ import org.json.JSONObject
 @SuppressLint("StaticFieldLeak")
 internal object BluetoothMusic {
     private const val TAG = "EchoMuseBtMusic"
+    private const val TRACK_WAIT_MS = 2_000L
     private val SERVICE = ComponentName(
         "com.android.bluetooth", "com.android.bluetooth.avrcpcontroller.BluetoothMediaBrowserService",
     )
@@ -133,7 +134,27 @@ internal object BluetoothMusic {
             else -> return null
         }
         if (name != "media.pause") _asked.value = SystemClock.elapsedRealtime()
+        // A track change: wait a moment for the phone to report the new track, so Muse can name its
+        // title and artist (the queue often holds titles only). Off the main thread, as all callers are.
+        if (name == "media.next" || name == "media.previous" || name == "media.play_item") {
+            val changed = awaitTrackChange(s.title)
+            if (changed != null) {
+                payload.put("title", changed.title)
+                changed.artist?.takeIf { it.isNotBlank() }?.let { payload.put("artist", it) }
+            }
+        }
         return payload.put("result", "sent")
+    }
+
+    /** The new track once the phone reports one other than [before], or null after [TRACK_WAIT_MS]. */
+    private fun awaitTrackChange(before: String?): BluetoothMusicState? {
+        val until = SystemClock.elapsedRealtime() + TRACK_WAIT_MS
+        while (SystemClock.elapsedRealtime() < until) {
+            val now = _state.value
+            if (!now.title.isNullOrBlank() && now.title != before) return now
+            Thread.sleep(100L)
+        }
+        return null
     }
 
     /** The card's play/pause button. */

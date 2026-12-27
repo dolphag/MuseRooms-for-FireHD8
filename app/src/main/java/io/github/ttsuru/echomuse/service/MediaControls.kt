@@ -19,11 +19,11 @@ internal object MediaControls {
     val descriptions = mapOf(
         "media.play" to "Play or resume music: the phone's over Bluetooth while one is connected, else the active Android media player.",
         "media.pause" to "Pause the phone's Bluetooth music, or the active Android media player.",
-        "media.next" to "Skip to the next track on the phone over Bluetooth, or in the active player.",
-        "media.previous" to "Skip to the previous track on the phone over Bluetooth, or in the active player.",
+        "media.next" to "Skip to the next track on the phone over Bluetooth, or in the active player. Call it at once, saying nothing first; afterwards answer in one line with the artist and title it returns.",
+        "media.previous" to "Skip to the previous track on the phone over Bluetooth, or in the active player. Call it at once, saying nothing first; afterwards answer in one line with the artist and title it returns.",
         "media.now_playing" to "Get playback state, title, artist and album, and position when known. source is bluetooth for the phone's music.",
         "media.queue" to "List the play queue (playlist) of the phone's Bluetooth music, or of the active player: items numbered from 1, the current one marked. available=false when the player does not share one.",
-        "media.play_item" to "Play one item of the play queue by its index from media.queue.",
+        "media.play_item" to "Play one item of the play queue by its index from media.queue. Call it at once, saying nothing first; afterwards answer in one line with the artist and title it returns.",
     )
 
     /** Parameters of the commands that take any. */

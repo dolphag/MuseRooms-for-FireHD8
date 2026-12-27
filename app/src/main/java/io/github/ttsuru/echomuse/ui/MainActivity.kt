@@ -867,6 +867,7 @@ class MainActivity : Activity() {
         private const val NOW_PLAYING_NAME = "#now_playing"
         /** One playlist row on the now-playing card, in design units. */
         private const val NP_ROW_H = 32
+        private const val CALL_MUSIC_CARD_MS = 8_000L
         private const val NP_BAR_H = 6
         private const val NP_FADE_OUT_MS = 140L
         private const val NP_FADE_IN_MS = 220L
@@ -1015,7 +1016,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 if (at == 0L) return@collect
                 stackPick = null
                 npQueueShown = false
-                if (callEngaged) { musicAskedInCall = true; callWidgetDismissed = null }
+                // Another request while the card shows keeps it up a while longer.
+                if (callEngaged) { musicAskedInCall = true; callWidgetDismissed = null; scheduleMusicCardAway() }
                 updateWidget()
                 updateCallWidget(callEngaged && EchoMuseRuntime.state.value.let { it.effectiveStage == ScreenStage.CALL && !it.videoCallEnabled })
             }
@@ -2464,6 +2466,36 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
      */
     /** Set when Muse plays or changes the music during this call. */
     private var musicAskedInCall = false
+    private val musicCardAway = Runnable {
+        musicAskedInCall = false
+        updateCallWidget(callEngaged && EchoMuseRuntime.state.value.let { it.effectiveStage == ScreenStage.CALL && !it.videoCallEnabled })
+    }
+
+    /** The music card in a call is a brief look: it slides away after [CALL_MUSIC_CARD_MS]. */
+    private fun scheduleMusicCardAway() {
+        callWidget.removeCallbacks(musicCardAway)
+        callWidget.postDelayed(musicCardAway, CALL_MUSIC_CARD_MS)
+    }
+
+    /** A widget in a call slides in from the left edge and slides back out to it; [travel] is how far. */
+    private fun slideCallWidget(show: Boolean, travel: Int) {
+        if (fadeTargets[callWidget] == show && (callWidget.visibility == View.VISIBLE) == show) return
+        fadeTargets[callWidget] = show
+        callWidget.animate().cancel()
+        if (show) {
+            if (callWidget.visibility != View.VISIBLE) {
+                callWidget.translationX = -travel.toFloat()
+                callWidget.alpha = 1f
+                callWidget.visibility = View.VISIBLE
+            }
+            callWidget.animate().translationX(0f).setDuration(460L)
+                .setInterpolator(android.view.animation.DecelerateInterpolator(1.8f)).withEndAction(null).start()
+        } else if (callWidget.visibility == View.VISIBLE) {
+            callWidget.animate().translationX(-travel.toFloat()).setDuration(300L)
+                .setInterpolator(android.view.animation.AccelerateInterpolator(1.6f))
+                .withEndAction { callWidget.visibility = View.GONE; callWidget.translationX = 0f }.start()
+        }
+    }
 
     /** Puts the now-playing card in [parent]: the standby widget card, or the call's widget slot. */
     private fun moveNowPlayingCard(parent: FrameLayout) {
@@ -2510,9 +2542,10 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 moveNowPlayingCard(widgetCard)
                 callWidgetWeb = bindWidget(callWidget, callWidgetImage, callWidgetWeb, due)
             }
-            callWidget.fadeTo(true, ms = 520L)
+            slideCallWidget(true, box.x + box.w)
+            if (due.name == NOW_PLAYING_NAME) scheduleMusicCardAway()
         } else {
-            callWidget.fadeTo(false, ms = 360L)
+            slideCallWidget(false, callWidget.left + callWidget.width)
             callWidget.postDelayed({
                 if (callWidgetShown == null) {
                     moveNowPlayingCard(widgetCard)
