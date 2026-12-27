@@ -428,6 +428,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         }
         refreshStateFromDisk()
         callPrefs()?.getInt("silence_length", 1)?.let { v -> _state.update { it.copy(silenceLength = v) } }
+        SceneSize.load(ctx)
         val sensitivity = savedSensitivity(callPrefs()?.getString("wake_sensitivity", null))
         _state.update { it.copy(wakeSensitivity = sensitivity) }
         if (phoneWatcher == null) {

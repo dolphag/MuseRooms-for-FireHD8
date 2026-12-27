@@ -110,6 +110,13 @@ import kotlin.math.sin
 /** The hang-up countdown's amber: deeper than the listening glow so it reads as a warning. */
 private const val COUNTDOWN_RGB = 0xFFA51A
 
+/** How long the red frame shows when an error appears. */
+internal const val ERROR_FRAME_MS = 8_000L
+
+/** The red frame shows for an error only in its first [ERROR_FRAME_MS]. */
+internal fun errorFrameShows(hasError: Boolean, sinceMs: Long, nowMs: Long): Boolean =
+    hasError && nowMs - sinceMs < ERROR_FRAME_MS
+
 class PerimeterFrameView(context: android.content.Context) : View(context) {
     enum class SignalMode {
         OFF,
@@ -3248,6 +3255,14 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 renderSettings(EchoMuseRuntime.state.value)
             }
         }
+        // Full size, or half size that the device scales up (much less of Muse's video allowance).
+        val sceneSize = row(getString(R.string.settings_row_scene_size))
+        sceneSizeButtons = listOf(R.string.settings_scene_full, R.string.settings_scene_half).mapIndexed { i, res ->
+            sceneSize.option(getString(res)) {
+                io.github.ttsuru.echomuse.service.SceneSize.set(this@MainActivity, i == 1)
+                renderSettings(EchoMuseRuntime.state.value)
+            }
+        }
 
         section(getString(R.string.settings_section_connection))
         val pairing = row(getString(R.string.settings_row_pairing))
@@ -3925,10 +3940,14 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     }
 
     private var lastAppliedDimBrightness: Boolean? = null
+    // The error the red frame last flashed for, and when it started.
+    private var errorFrameKey: String? = null
+    private var errorFrameSinceMs = 0L
 
     // Auto night mode: dim after the standby screen has been idle for a while.
     private lateinit var autoDimButtons: Map<Int, TextView>
     private lateinit var silenceButtons: List<TextView>
+    private lateinit var sceneSizeButtons: List<TextView>
     private val displayPrefs by lazy { getSharedPreferences("display", MODE_PRIVATE) }
     private var lastInteractionMs = SystemClock.elapsedRealtime()
     private var autoDimmed = false
@@ -3978,6 +3997,18 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private var callEngaged = false
     private var callTurned = false
     private var engageAt = 0L
+
+    /** True while a new error is in its first [ERROR_FRAME_MS]; later it schedules a render to turn the frame off. */
+    private fun errorFrameOn(st: EchoMuseUiState): Boolean {
+        val key = if (st.errorSeverity == ErrorSeverity.NONE) null else "${st.errorSeverity}|${st.errorMessage}"
+        val now = SystemClock.elapsedRealtime()
+        if (key != errorFrameKey) {
+            errorFrameKey = key
+            errorFrameSinceMs = now
+            if (key != null) perimeterView.postDelayed({ renderState(EchoMuseRuntime.state.value) }, ERROR_FRAME_MS + 50)
+        }
+        return errorFrameShows(key != null, errorFrameSinceMs, now)
+    }
 
     private fun renderState(st: EchoMuseUiState) {
         val stage = st.effectiveStage
@@ -4030,7 +4061,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             st.callPhase == CallPhase.THINKING -> PerimeterFrameView.SignalMode.THINKING
             st.callPhase == CallPhase.SPEAKING -> PerimeterFrameView.SignalMode.SPEAKING
             // Errors are red; amber is kept for the hang-up countdown, so the two never read alike.
-            st.errorSeverity != ErrorSeverity.NONE -> PerimeterFrameView.SignalMode.ERROR
+            // Only for a short time when the error appears; the message stays on screen.
+            errorFrameOn(st) -> PerimeterFrameView.SignalMode.ERROR
             else -> PerimeterFrameView.SignalMode.OFF
         }
         perimeterView.setSignal(sig, applyLowBrightness)
@@ -4377,6 +4409,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         sensitivityButtons.forEach { (level, button) -> button.selectOption(level == st.wakeSensitivity) }
         modeButtons.forEachIndexed { i, button -> button.selectOption((i == 1) == st.videoCallEnabled) }
         silenceButtons.forEachIndexed { i, button -> button.selectOption(i == st.silenceLength) }
+        val halfScene = io.github.ttsuru.echomuse.service.SceneSize.half.value
+        sceneSizeButtons.forEachIndexed { i, button -> button.selectOption((i == 1) == halfScene) }
         val sleepMinutes = if (autoDimEnabled()) autoDimMinutes() else 0
         autoDimButtons.forEach { (minutes, button) -> button.selectOption(minutes == sleepMinutes) }
         val pinSet = ownerPin.isSet

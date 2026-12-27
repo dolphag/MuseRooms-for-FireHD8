@@ -29,6 +29,9 @@ so everything is under Unreleased. For every difference from
 
 ### Added
 
+- Settings › Room video size: Full, or Half (scaled up). At half size Muse makes scenes and clips
+  at half the width and height (720x240 on a 960x480 screen), and the device scales them up 2x;
+  this uses much less of Muse's video generation allowance. Full is the default.
 - The log and the service dump say why the wake word is not being listened for (call, after a
   hang-up, resting, muted and so on), calls refused while the set phone is away, near misses with
   their score, and calls that ended before Muse answered, with the reason. Debug builds can dump
@@ -128,7 +131,10 @@ so everything is under Unreleased. For every difference from
 - Muse's room brief no longer asks for quality first: making videos that way used up most of
   Muse's generation allowance, leaving little for remakes.
 - A network error lights the screen's edge red instead of amber, so it is not mistaken for the
-  hang-up countdown, which stays amber.
+  hang-up countdown, which stays amber. The red edge shows for 8 seconds when the error appears,
+  then goes off; the message stays.
+- Before generating any room video, Muse talks with the owner about what to make, sums up the plan,
+  asks "Something like this?", and starts only after the owner agrees; remakes too.
 - Muse makes loops that join without a fade: the reference frame starts and ends each loop (or it is
   cut where the motion comes back), and the join is checked, instead of a 0.4 s crossfade that showed
   two of Muse at once. Loops made before keep their fade until Muse makes them again.

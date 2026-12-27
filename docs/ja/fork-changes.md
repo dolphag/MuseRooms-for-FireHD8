@@ -23,6 +23,7 @@
 | --- | --- |
 | 待機画面に、Museが作った部屋の映像を表示する。昼と夜の映像、横にゆっくり動く1440×480のパノラマ、通話の状態ごとの短い映像を使う | `ui/RoomView.kt`、`service/RoomControls.kt` |
 | 生成した映像はそのまま使い、キャラクターを切り抜いて背景に合成することはしない。この方針はMuseに渡す説明にも書いてある | `service/RoomControls.kt` |
+| 動画を生成する前に、Museが作る内容をユーザーと話して決め、「こんな感じでいい？」と確かめて了承をもらってから作り始めるよう、説明に書いた。作り直しも同じ | `service/RoomControls.kt` |
 | フォーク元の待機中の動き（`StandbyMotion.kt`）を削除した | — |
 | 左上のMuseのマークで、接続中、切断、休止中を表す。Museが端末のコマンドを使っている間と、聞き取っている間は、マークの中の色が動く | `ui/MainActivity.kt`、`service/MuseBusy.kt` |
 | MuseのVMが休止中のときは、Museが寝ている映像と控えめな案内を表示する。再接続のループではVMを起こさない | `ui/MainActivity.kt`、`service/EchoMuseService.kt` |
@@ -67,6 +68,7 @@
 | --- | --- |
 | 上のボタンを短く押すと、画面が休む。長く押すと、マイクが切れる | `ui/MainActivity.kt`、`service/AudioCaptureLoop.kt` |
 | マイクのスイッチの状態をsysfsから読む。マイクが切れた直後に、画面のふちを赤く光らせる | `service/AudioCaptureLoop.kt` |
+| エラーのときの画面のふちの赤は、エラーが出てから8秒だけ表示する。メッセージは残る | `ui/MainActivity.kt` |
 | 操作しない時間が続くと、ボタンを押したときと同じように休む。この場合は、休んでいる間も「Hey Muse」を聞き取る | `ui/MainActivity.kt` |
 
 ## 接続
@@ -84,6 +86,7 @@
 | --- | --- |
 | 設定はMuseのマークから開く。ホーム画面のボタンは削除した | `ui/MainActivity.kt` |
 | 項目をまとめて並べた。自動で休むまでの時間（オフも選べる）、無音で終了するまでの時間、「Hey Muse」で会話を始めるかどうか、設定した端末がつながっているときだけ話すスイッチと端末 | `ui/MainActivity.kt`、`res/values*/strings.xml` |
+| 部屋の動画のサイズを選べるようにした。「1/2（拡大して表示）」では、Museが縦横半分の動画を作り、端末が2倍に拡大して表示する。Museの利用枠の消費を抑えるため | `service/SceneSize.kt`、`service/RoomControls.kt`、`ui/MainActivity.kt` |
 
 ## SDKと依存関係
 
