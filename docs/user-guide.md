@@ -55,11 +55,11 @@ After one minute with no use, the screen goes back to its usual position. If the
 
 Tap the Muse mark at the top left to open the settings. When "the device you set" is not connected, the app asks for the passcode. You set the passcode under "Passcode" in "Connection" in the settings. Until you set it, anyone can open the settings, so set it first ([security.md](security.md)).
 
-## Muse's room (videos)
+## The avatar's room (videos)
 
-The background of the standby screen is a video that Muse made. Muse is in a room, and the video changes with the state of the conversation (listening, thinking, speaking). At night (6 p.m. to 6 a.m.), the night video plays if there is one.
+The background of the standby screen is a video that Muse made. Your avatar is in a room, and the video changes with the state of the conversation (listening, thinking, speaking). At night (6 p.m. to 6 a.m.), the night video plays if there is one.
 
-Ask Muse "Make a room in MuseRooms" (in Japanese, 「MuseRoomsに部屋を作って」). Muse first talks it over with you, makes a picture of the room alone and one with Muse in it, and makes the videos once you agree. Until then, an empty white room shows with Muse's avatar in a circle. To go back to no room, ask "Delete the room".
+Ask Muse "Make a room in MuseRooms" (in Japanese, 「MuseRoomsに部屋を作って」). Muse first talks it over with you, makes a picture of the room alone and one with the avatar in it, and makes the videos once you agree. Until then, an empty white room shows with your avatar in a circle. To go back to no room, ask "Delete the room".
 
 [rooms.md](rooms.md) has the steps with example pictures, the videos Muse makes, what to ask, the generation limit, and how to fix shifts.
 

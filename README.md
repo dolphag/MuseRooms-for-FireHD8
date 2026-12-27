@@ -6,8 +6,8 @@ MuseRooms turns a smart speaker with a screen into a Muse smart display. Say "He
 
 | | |
 | --- | --- |
-| ![Standby screen with Muse's room](docs/images/home.jpg) | ![Now-playing card for music from a phone](docs/images/music.jpg) |
-| Standby: Muse's room and the clock | Music from your phone, with Muse's music clip |
+| ![Standby screen with the avatar's room](docs/images/home.jpg) | ![Now-playing card for music from a phone](docs/images/music.jpg) |
+| Standby: the avatar's room and the clock | Music from your phone, with the avatar's music clip |
 | ![A conversation with captions](docs/images/call.jpg) | ![The last conversation beside Muse](docs/images/talk.jpg) |
 | A conversation with live captions | The last conversation; tap to talk |
 
@@ -31,7 +31,7 @@ The full steps, updates and the release signing certificate are in [docs/install
 
 | Feature | What it does |
 | --- | --- |
-| [Muse's room](docs/rooms.md) | The standby screen shows a room scene that Muse makes and changes. |
+| [The avatar's room](docs/rooms.md) | The standby screen shows your avatar in a room that Muse makes and changes with you. |
 | [Widgets](docs/widgets.md) and [notices](docs/notices.md) | Small panels that Muse makes for the standby screen, such as a morning news summary. |
 | [Bluetooth music](docs/bluetooth-music.md) | Music from your phone shows on a now-playing card; Muse can play, pause and skip. |
 | [Quick actions](docs/quick-actions.md) | "Hey Muse" and a short request ("next song", "volume down") runs on the device without opening a conversation. |

@@ -67,7 +67,7 @@ When you ask for it, for example "show me the space" or "open YouTube", the app 
 - `ACTION_PREVIEW_LOCALE` from ADB sets the app's display language apart from the device setting, for screenshots. It works only in debug builds. Switching restarts the app.
 - Pages cannot use the camera or the microphone.
 
-## Muse's room
+## The avatar's room
 
 The device plays room videos from files on the device. The room does not use HTML or three.js pages. If Muse sends an HTML file, the device does not accept it.
 

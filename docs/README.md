@@ -6,8 +6,8 @@ MuseRooms is an app that turns a smart speaker with a screen into a Muse smart d
 
 | | |
 | --- | --- |
-| ![Standby screen with Muse's room](images/home.jpg) | ![Now-playing card for music from a phone](images/music.jpg) |
-| Standby screen: Muse's room and the clock | Playing music from a phone. Muse switches to a music video |
+| ![Standby screen with the avatar's room](images/home.jpg) | ![Now-playing card for music from a phone](images/music.jpg) |
+| Standby screen: the avatar's room and the clock | Playing music from a phone. The avatar switches to a music video |
 | ![A conversation with captions](images/call.jpg) | ![The last conversation beside Muse](images/talk.jpg) |
 | A conversation. What is said shows as captions | The last conversation. Tap it to talk |
 
@@ -31,7 +31,7 @@ We recommend installing the signed APK from [GitHub Releases](https://github.com
 
 | Feature | What it does |
 | --- | --- |
-| [Muse's room](rooms.md) | Shows a scene of a room on the standby screen. Muse makes and changes it. |
+| [The avatar's room](rooms.md) | Shows your avatar in a room on the standby screen. Muse makes and changes it with you. |
 | [Widgets](widgets.md) and [notices](notices.md) | Small panels that Muse makes and shows on the standby screen. You can also use them for a news summary every morning. |
 | [Music over Bluetooth](bluetooth-music.md) | Shows music from your phone on a now-playing card. Muse can play, pause and skip tracks. |
 | [Quick actions](quick-actions.md) | Say a short phrase after "Hey Muse", such as "next track" or "volume down", and it acts without opening a conversation. |

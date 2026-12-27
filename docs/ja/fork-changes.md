@@ -17,7 +17,7 @@
 | 見出しのアプリ名を、ビルドの設定で隠せる | `res/values/bools.xml` |
 | 画面の配置と、Museに作らせる部屋の動画・ウィジェットのサイズを、端末の画面サイズから計算する。960×480では以前と同じ | `screen/ScreenGeometry.kt`、`screen/DisplayGeometry.kt` |
 
-## 待機画面とMuseの部屋
+## 待機画面とアバターの部屋
 
 | 内容 | 場所 |
 | --- | --- |

@@ -19,7 +19,7 @@ The changes that the upstream repository does not have are listed below by categ
 | A build setting can hide the app name in the header | `res/values/bools.xml` |
 | The app calculates the screen layout, and the size of the room videos and widgets that Muse makes, from the device's screen size. At 960×480 the result is the same as before | `screen/ScreenGeometry.kt`, `screen/DisplayGeometry.kt` |
 
-## Standby screen and Muse's room
+## Standby screen and the avatar's room
 
 | Change | Location |
 | --- | --- |
