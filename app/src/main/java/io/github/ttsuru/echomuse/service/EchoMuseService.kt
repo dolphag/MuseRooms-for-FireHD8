@@ -856,6 +856,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
 
     fun applyUiPreview(mode: String) {
         previewStream?.cancel()
+        BluetoothMusic.previewForUi(mode == "now_playing")
         when (mode) {
             "streaming" -> {
                 // Words arrive a few characters at a time, as in a real reply, to check the captions move.
@@ -900,6 +901,9 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
             // For a look at the offline mark; the next link event or a restart puts the real state back.
             "offline" -> _state.update { it.copy(linkConnected = false) }
             "warning" -> _state.update { it.copy(errorSeverity = ErrorSeverity.NETWORK_WARNING, errorMessage = "preview") }
+            // The card shows only with no standby notice, as it does while a phone plays music; the
+            // gate itself is untouched, and "reset" shows the real connection again.
+            "now_playing" -> _state.update { it.copy(phoneConnected = true) }
             "unsuspended" -> _state.update { if (it.suspendedVmId == "preview") it.copy(suspendedVmId = null) else it }
             "conversation" -> _state.update {
                 it.copy(
@@ -943,6 +947,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                         setupOverrideStep = null,
                         errorSeverity = ErrorSeverity.NONE,
                         errorMessage = "",
+                        phoneConnected = synchronized(phoneGate) { phoneGate.connected },
                     )
                 }
                 refreshStateFromDisk()

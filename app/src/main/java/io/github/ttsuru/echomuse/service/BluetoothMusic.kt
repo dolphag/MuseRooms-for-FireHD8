@@ -279,7 +279,42 @@ internal object BluetoothMusic {
 
     // ---- State ----
 
+    /** True while an adb UI preview shows a sample track; real updates wait until it ends. */
+    @Volatile private var previewing = false
+
+    /**
+     * Shows a made-up track on the now-playing card for an adb UI preview ([on]), or ends the
+     * preview and shows the real state again. Nothing is sent to a phone.
+     */
+    fun previewForUi(on: Boolean) {
+        previewing = on
+        if (!on) {
+            _art.value = null
+            publish()
+            return
+        }
+        val now = SystemClock.elapsedRealtime()
+        _state.value = BluetoothMusicState(
+            session = true, phoneConnected = true, device = "iPhone", playback = "playing",
+            title = "Morning Light", artist = "Sample Artist", album = "Preview",
+            durationMs = 225_000L, positionMs = 83_000L, positionAt = now, hasArt = true,
+            playingSeenAt = now,
+        )
+        _art.value = sampleArt()
+    }
+
+    /** A plain gradient square standing in for cover art in the preview. */
+    private fun sampleArt(): Bitmap = Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888).also { bmp ->
+        val canvas = android.graphics.Canvas(bmp)
+        val paint = android.graphics.Paint().apply {
+            shader = android.graphics.LinearGradient(0f, 0f, 300f, 300f, 0xFFFFB36B.toInt(), 0xFF6B4BFF.toInt(),
+                android.graphics.Shader.TileMode.CLAMP)
+        }
+        canvas.drawRect(0f, 0f, 300f, 300f, paint)
+    }
+
     private fun publish() {
+        if (previewing) return
         val c = controller
         val md = c?.metadata
         val ps = c?.playbackState

@@ -945,7 +945,17 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         uiScope.launch { WidgetControls.widgets.collect { updateWidget() } }
         uiScope.launch { MuseBusy.at.collect { updateMuseMark(EchoMuseRuntime.state.value, markShown) } }
         uiScope.launch { WidgetControls.shown.collect { updateWidget() } }
-        uiScope.launch { BluetoothMusic.state.collect { bindNowPlaying(); updateWidget() } }
+        uiScope.launch {
+            var wasPlaying = false
+            BluetoothMusic.state.collect { s ->
+                // Music starting puts its card at the front: drop a page the owner flipped to earlier.
+                val playing = s.active && s.playback == "playing"
+                if (playing && !wasPlaying) stackPick = null
+                wasPlaying = playing
+                bindNowPlaying()
+                updateWidget()
+            }
+        }
         uiScope.launch { BluetoothMusic.art.collect { bindNowPlaying() } }
         uiScope.launch {
             SpaceControls.open.collect { req ->
@@ -1660,7 +1670,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             centreLook || talkLook -> null
             sideLook == true -> WidgetControls.forSide(true, nowMs, now)
             sideLook == false -> leftWidget(nowMs, now)
-            else -> askedWidget(nowMs, now) ?: nowPlayingWidget() ?: WidgetControls.current(nowMs, now) ?: memoWidget()
+            else -> nowPlayingWidget() ?: askedWidget(nowMs, now) ?: WidgetControls.current(nowMs, now) ?: memoWidget()
         }
         if (stackPick != null && SystemClock.elapsedRealtime() - lastInteractionMs > SIDE_LOOK_MS) stackPick = null
         val due = base?.let { b -> stackPick?.let { p -> stackFor(b.right).firstOrNull { it.name == p } } ?: b }
@@ -1684,9 +1694,9 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
     private fun askedWidget(nowMs: Long, now: java.time.LocalTime): Widget? =
         WidgetControls.current(nowMs, now)?.takeIf { w -> WidgetControls.shown.value?.name == w.name }
 
-    /** The left side's widget: one Muse asked for there, the phone's music, the side's widget, or the memo. */
+    /** The left side's widget: the phone's music, one Muse asked for there, the side's widget, or the memo. */
     private fun leftWidget(nowMs: Long, now: java.time.LocalTime): Widget? =
-        askedWidget(nowMs, now)?.takeIf { !it.right } ?: nowPlayingWidget()
+        nowPlayingWidget() ?: askedWidget(nowMs, now)?.takeIf { !it.right }
             ?: WidgetControls.forSide(false, nowMs, now) ?: memoWidget()
 
     private var nowPlayingEntry: Widget? = null
