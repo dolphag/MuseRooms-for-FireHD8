@@ -8,6 +8,8 @@ All notable changes to this fork are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-28
+
 - New page [docs/rooms.md](docs/rooms.md) (and Japanese): how Muse makes its room with you, with the example pictures.
 - The name is written MuseRooms, without a space, on the screen, to Muse and in the documents.
 - No more Echo Muse names inside the app: the service is `MuseRoomsService`, log tags start with
