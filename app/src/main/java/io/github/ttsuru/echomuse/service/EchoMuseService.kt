@@ -671,6 +671,12 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
     private const val PHONE_REACH_EVERY_MS = 30_000L
 
     /** Silence waits per length choice: before the first words, after talk, after a question. */
+    /**
+     * The longest a call runs (the official SDK uses 5 minutes). The silence timeout ends a quiet
+     * call long before this; the limit only stops one that never goes quiet.
+     */
+    internal const val CALL_LIMIT_SEC = 1800.0
+
     private val SILENCE_WAITS = listOf(
         // The first wait stays above the 5 s countdown, or the countdown would show the moment a call opens.
         Triple(7_000L, 10_000L, 20_000L),
@@ -1368,7 +1374,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                             threadId = destination,
                             halfDuplex = true,
                             silenceTimer = silenceTimer,
-                            overallTimeoutSec = 300.0,
+                            overallTimeoutSec = CALL_LIMIT_SEC,
                             onRemoteCleanupFailed = cleanupFailure(session),
                             onEvent = events::onVideo,
                         )
@@ -1380,7 +1386,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                             screen = true,
                             halfDuplex = true,
                             silenceTimer = silenceTimer,
-                            overallTimeoutSec = 300.0,
+                            overallTimeoutSec = CALL_LIMIT_SEC,
                             onRemoteCleanupFailed = cleanupFailure(session),
                             onEvent = events::onVoice,
                         )
