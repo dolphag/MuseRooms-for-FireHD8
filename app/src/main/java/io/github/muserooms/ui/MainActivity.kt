@@ -1054,6 +1054,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         uiScope.launch {
             RoomControls.background.collect { bg ->
                 room.setScene(bg.file, bg.kind == SceneKind.VIDEO)
+                // A new scene drops its state loop: choose it again for the new one.
+                lastScenePhase = ""
                 renderState(EchoMuseRuntime.state.value)
             }
         }
@@ -1335,9 +1337,12 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         markPulse = null
         widgetWeb?.destroy()
         widgetWeb = null
+        callWidgetWeb?.destroy()
+        callWidgetWeb = null
+        hostsDialog?.dismiss()
         io.github.muserooms.service.BrowserControls.bridge = null
         musePanel.release()
-        room.setActive(false)
+        room.release()
         EchoMuseRuntime.attachVideoSurface(null)
         callLiveSurface?.release()
         callLiveSurface = null
@@ -1850,10 +1855,16 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             setOnClickListener {
                 val st = EchoMuseRuntime.state.value
                 if (st.effectiveStage == ScreenStage.STANDBY && st.errorSeverity == ErrorSeverity.NONE && !st.hardwareMicMuted) {
+                    val wasEngaged = callEngaged
+                    val wasFromTalk = callFromTalkMs
                     callEngaged = true // straight to the captions, as after a tap in a call
                     // The card is already where the call's card goes: it becomes that card in place.
                     callFromTalkMs = SystemClock.elapsedRealtime()
-                    EchoMuseRuntime.startVoiceCall()
+                    // Refused (just hung up, or the phone is away): nothing changes, so neither does the card.
+                    if (!EchoMuseRuntime.startVoiceCall()) {
+                        callEngaged = wasEngaged
+                        callFromTalkMs = wasFromTalk
+                    }
                 }
                 if (st.effectiveStage == ScreenStage.STANDBY && st.hardwareMicMuted) flashMicHint()
             }
@@ -2579,7 +2590,12 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 .withEndAction {
                     widgetCard.visibility = View.GONE
                     // A hidden page would keep its timers and renderer (tens of MB) alive; drop it.
-                    widgetWeb?.let { widgetCard.removeView(it); it.destroy() }
+                    widgetWeb?.let {
+                        widgetCard.removeView(it)
+                        it.destroy()
+                        // The same widget coming back (after a drag) must load its page again.
+                        widgetShown = null
+                    }
                     widgetWeb = null
                 }.start()
         }
@@ -3403,7 +3419,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         pairStatus = label("", 17).apply { setTextColor(0xFFB4C1DF.toInt()) }
         pairing.addView(pairStatus)
         pairing.option(getString(R.string.settings_action_repair)) {
-            overlay.visibility = View.GONE
+            setSettingsShown(false)
             EchoMuseRuntime.openSetupStep(2)
         }
         val pinRow = row(getString(R.string.settings_row_pin))
@@ -3418,7 +3434,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         tokenStatus = label("", 17).apply { setTextColor(0xFFB4C1DF.toInt()) }
         token.addView(tokenStatus)
         token.option(getString(R.string.settings_action_change)) {
-            overlay.visibility = View.GONE
+            setSettingsShown(false)
             showTokenInputDialog()
         }
         // The version it is on or a newer one, then Check and Update.
@@ -3433,7 +3449,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         autoRepeatButton = auto.option("") { showAutoRepeatPicker() }
         autoUpdateButton = auto.option("") { showAutoUpdatePicker() }
         row(getString(R.string.settings_action_system_settings)).option(getString(R.string.settings_action_open)) {
-            overlay.visibility = View.GONE
+            setSettingsShown(false)
             io.github.muserooms.kiosk.Kiosk.openSystemSettings(this@MainActivity)
         }
     }
@@ -4248,6 +4264,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     }
 
     private fun renderState(st: EchoMuseUiState) {
+        // A delayed re-render may still arrive after onDestroy.
+        if (isDestroyed) return
         if (st.previewTime != lastPreviewTime) { lastPreviewTime = st.previewTime; updateClockText() }
         // A card that has just appeared gets its glass at once, not on the next second.
         perimeterView.post { refreshGlasses() }

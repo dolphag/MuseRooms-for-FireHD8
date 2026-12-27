@@ -169,7 +169,7 @@ object AppUpdater {
             // Never in the middle of a call: the install restarts the app.
             while (busy()) delay(IDLE_POLL_MS)
             note("installing ${release.version}")
-            install(ctx, apk)
+            install(ctx, apk, busy)
             return "installing ${release.version}"
         } finally {
             // The installer has its own copy once the session is committed.
@@ -327,24 +327,35 @@ object AppUpdater {
         }.toSet()
     }
 
-    private fun install(ctx: Context, apk: File) {
+    /**
+     * Writes [apk] into an installer session and commits it. Writing takes a few seconds, so [busy] is
+     * asked again just before the commit: a call that started meanwhile is not cut. A session that
+     * fails on the way is abandoned.
+     */
+    private suspend fun install(ctx: Context, apk: File, busy: () -> Boolean) {
         val installer = ctx.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(ctx.packageName)
             setSize(apk.length())
         }
         val id = installer.createSession(params)
-        installer.openSession(id).use { session ->
+        val session = installer.openSession(id)
+        try {
             apk.inputStream().use { input ->
                 session.openWrite("base.apk", 0, apk.length()).use { out ->
                     input.copyTo(out)
                     session.fsync(out)
                 }
             }
+            while (busy()) delay(IDLE_POLL_MS)
             val status = Intent(STATUS_ACTION).setPackage(ctx.packageName)
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
             val pending = PendingIntent.getBroadcast(ctx, id, status, flags)
             session.commit(pending.intentSender)
+            session.close()
+        } catch (e: Throwable) {
+            runCatching { session.abandon() }
+            throw e
         }
     }
 

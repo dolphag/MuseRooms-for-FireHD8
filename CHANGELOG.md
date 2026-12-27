@@ -8,6 +8,22 @@ All notable changes to this fork are recorded here. The format follows
 
 ## [Unreleased]
 
+- A quick request that Muse answers with `widget.show` or `widget.hide` now closes the call, as music
+  commands do.
+- A quick request in one call no longer keeps the talk card closed in the next call.
+- `scene.action` plays the `-night` clip at night, as the home screen does.
+- The room's state loop (sleeping, music, speaking) comes back after Muse changes the room.
+- A web widget no longer comes back empty after a drag.
+- Leaving the settings through Re-pair, the token, or Android settings asks for the PIN next time.
+- A tap on the talk card right after a call no longer leaves the screen thinking a call is on.
+- The app update asks again just before installing whether a call has started, and drops a failed
+  install session.
+- Two saves at once (for example a widget and its data) no longer delete each other's download, and
+  a widget's settings are written whole, one change at a time.
+- The PIN wait is never longer than 15 minutes, even after the clock was changed.
+- Wrong `browser.*` arguments answer `invalid_params`.
+- The call keeps the device awake for its full length (up to 30 minutes).
+- Cleaner shutdown of the screen: web pages, dialogs, and the picture decoder are released.
 - Japanese screen text reviewed: shorter labels (for example 「最新：v0.2.1」 instead of
   「最新です」), plain wording, and no spaces between Japanese and English words.
 

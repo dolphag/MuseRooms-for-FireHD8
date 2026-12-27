@@ -151,7 +151,14 @@ object BrowserControls {
     }
 
     /** Runs browser.[name] (read, click, type, scroll, back) with [params]; the commands and the debug ADB check share it. */
-    suspend fun perform(name: String, params: JSONObject): JSONObject = when (name) {
+    suspend fun perform(name: String, params: JSONObject): JSONObject = try {
+        performChecked(name, params)
+    } catch (e: org.json.JSONException) {
+        // A missing or mistyped argument (id, text, direction) is the caller's mistake, not a crash.
+        throw CommandFailure("invalid_params", e.message ?: "Bad arguments")
+    }
+
+    private suspend fun performChecked(name: String, params: JSONObject): JSONObject = when (name) {
         "read" -> {
             val from = params.optInt("from", 0).coerceAtLeast(0)
             val max = params.optInt("max_chars", TEXT_DEFAULT).coerceIn(200, TEXT_MAX)

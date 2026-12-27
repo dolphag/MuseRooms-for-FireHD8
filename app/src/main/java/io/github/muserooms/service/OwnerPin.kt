@@ -41,8 +41,11 @@ internal class OwnerPin(private val store: Store, private val now: () -> Long = 
         resetTries()
     }
 
-    /** How long the next try must wait, in ms; 0 when it may try now. */
-    fun waitMs(): Long = (store.long(KEY_UNTIL) - now()).coerceAtLeast(0)
+    /**
+     * How long the next try must wait, in ms; 0 when it may try now. Never more than [MAX_WAIT_MS], even
+     * when the clock was set back after the wrong tries.
+     */
+    fun waitMs(): Long = (store.long(KEY_UNTIL) - now()).coerceIn(0, MAX_WAIT_MS)
 
     fun check(pin: String): Result {
         val wait = waitMs()

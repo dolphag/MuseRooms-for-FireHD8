@@ -198,7 +198,9 @@ object RoomControls {
             guard()
             val name = params.optString("name", "").lowercase()
             if (!ACTION_NAME.matches(name)) throw CommandFailure("invalid_params", "Use a name of lowercase letters, digits, - or _")
-            val file = actionsDir().listFiles()?.firstOrNull { it.nameWithoutExtension == name }
+            actionsDir()
+            // At night a saved name-night clip plays instead, as on the home screen.
+            val file = actionFile(name)
                 ?: throw CommandFailure("not_found", "No action named $name. Saved: ${actionNames().joinToString().ifEmpty { "none" }}")
             _cues.tryEmit(RoomCue.Act(name, file))
             val ms = clipMs(file)
@@ -366,6 +368,9 @@ object RoomControls {
         }
     }
 
+    /** Temp files older than this are leftovers of a save that died on the way. */
+    private const val STALE_INCOMING_MS = 60 * 60_000L
+
     /** A downloaded file, still under its hidden temp name in the folder it was fetched for. */
     internal class Incoming(val file: File, val size: Long)
 
@@ -378,12 +383,15 @@ object RoomControls {
     /**
      * Streams a file from the VM straight into a fresh hidden temp file in [d] (listings skip
      * hidden files), so a large video never sits in memory. Clears leftovers from a failed
-     * earlier save first, and checks for room once the size is known. The caller holds
+     * earlier save (an hour old) first, and checks for room once the size is known. The caller holds
      * [downloading]; on any failure the temp file is gone.
      */
     private suspend fun receive(session: LinkSession, path: String, max: Int, d: File, ext: String): Incoming =
         withContext(Dispatchers.IO) {
-            d.listFiles()?.filter { it.name.startsWith(".incoming") }?.forEach { it.delete() }
+            // Only stale leftovers: another feature may still be unpacking or renaming its fresh one.
+            val staleBefore = System.currentTimeMillis() - STALE_INCOMING_MS
+            d.listFiles()?.filter { it.name.startsWith(".incoming") && it.lastModified() < staleBefore }
+                ?.forEach { it.deleteRecursively() }
             val tmp = File(d, ".incoming-${System.nanoTime()}.$ext")
             try {
                 Incoming(tmp, tmp.outputStream().buffered().use { out -> download(session, path, max, d, out) })

@@ -114,10 +114,26 @@ object WidgetControls {
     fun decideHosts(name: String, hosts: Collection<String>, allow: Boolean) {
         val d = dir ?: return
         val metaFile = File(d, "$name.json")
-        val meta = runCatching { JSONObject(metaFile.readText()) }.getOrNull() ?: return
-        val next = WidgetHosts.fromJson(meta.optJSONObject("hosts")).decide(hosts, allow)
-        metaFile.writeText(meta.put("hosts", next.toJson()).toString())
+        synchronized(metaLock) {
+            val meta = runCatching { JSONObject(metaFile.readText()) }.getOrNull() ?: return
+            val next = WidgetHosts.fromJson(meta.optJSONObject("hosts")).decide(hosts, allow)
+            // The screen asks again next time if this could not be kept.
+            runCatching { writeMeta(metaFile, meta.put("hosts", next.toJson())) }
+        }
         reload()
+    }
+
+    /** Guards each read-change-write of a widget's meta file: the screen and Muse both change it. */
+    private val metaLock = Any()
+
+    /** Writes a meta file through a temp file, so a crash on the way never leaves half a JSON. */
+    private fun writeMeta(file: File, meta: JSONObject) {
+        val tmp = File(file.parentFile, ".${file.name}.tmp")
+        tmp.writeText(meta.toString())
+        if (!tmp.renameTo(file)) {
+            tmp.delete()
+            throw CommandFailure("failed", "Could not save the widget")
+        }
     }
 
     /** Removes every saved form of a widget: a single file, an unpacked folder, or both. */
@@ -257,7 +273,13 @@ object WidgetControls {
     /** A widget's page size in CSS px, e.g. "448x280" (on a 960x480 screen). */
     internal fun cssSize(geo: ScreenGeometry, full: Boolean): String = geo.widgetCss(full).let { (w, h) -> "${w}x$h" }
 
-    fun commands(session: LinkSession, geo: ScreenGeometry = ScreenGeometry.current, guard: () -> Unit): List<Command> = listOf(
+    /** [ran] hears widget.show and widget.hide after they ran, so a quick call can close. */
+    fun commands(
+        session: LinkSession,
+        geo: ScreenGeometry = ScreenGeometry.current,
+        ran: (String) -> Unit = {},
+        guard: () -> Unit,
+    ): List<Command> = listOf(
         Command(
             name = "widget.save",
             description = "Save a widget you made on this VM for the standby screen, under the clock " +
@@ -312,6 +334,7 @@ object WidgetControls {
                 else -> params.optInt("minutes", 10).coerceIn(1, MAX_MINUTES) * 60
             }
             _shown.value = Shown(name, System.currentTimeMillis() + seconds * 1000L)
+            ran("widget.show")
             JSONObject().put("showing", name).put("seconds", seconds)
         },
         Command(
@@ -321,6 +344,7 @@ object WidgetControls {
             guard()
             val was = _shown.value != null
             _shown.value = null
+            ran("widget.hide")
             JSONObject().put("hidden", was)
         },
         Command(
@@ -350,9 +374,11 @@ object WidgetControls {
             val words = parseWords(params.opt("words"))
             withContext(Dispatchers.IO) {
                 val metaFile = File(d, "$name.json")
-                val meta = runCatching { JSONObject(metaFile.readText()) }.getOrNull() ?: JSONObject()
-                if (words.isEmpty()) meta.remove("words") else meta.put("words", JSONArray(words))
-                metaFile.writeText(meta.toString())
+                synchronized(metaLock) {
+                    val meta = runCatching { JSONObject(metaFile.readText()) }.getOrNull() ?: JSONObject()
+                    if (words.isEmpty()) meta.remove("words") else meta.put("words", JSONArray(words))
+                    writeMeta(metaFile, meta)
+                }
             }
             reload()
             JSONObject().put("name", name).put("words", JSONArray(words))
@@ -419,15 +445,18 @@ object WidgetControls {
                 deleteWidget(d, name, keepMeta = true)
                 if (!tmp.renameTo(File(d, "$name.$ext"))) { tmp.delete(); throw CommandFailure("failed", "Could not save the widget") }
             }
-            // Answers the owner gave this widget before stay for the hosts it still asks for.
-            val before = runCatching { JSONObject(File(d, "$name.json").readText()).optJSONObject("hosts") }.getOrNull()
-            val hosts = WidgetHosts.fromJson(before).requestAgain(askedHosts)
-            val meta = JSONObject().put("side", side).put("size", size).put("hosts", hosts.toJson())
-            val words = if (params.has("words")) parseWords(params.opt("words"))
-                else parseWords(runCatching { JSONObject(File(d, "$name.json").readText()).opt("words") }.getOrNull())
-            if (words.isNotEmpty()) meta.put("words", JSONArray(words))
-            if (from != null && to != null) meta.put("from", from.toString()).put("to", to.toString())
-            File(d, "$name.json").writeText(meta.toString())
+            val metaFile = File(d, "$name.json")
+            val hosts = synchronized(metaLock) {
+                val old = runCatching { JSONObject(metaFile.readText()) }.getOrNull()
+                // Answers the owner gave this widget before stay for the hosts it still asks for.
+                val hosts = WidgetHosts.fromJson(old?.optJSONObject("hosts")).requestAgain(askedHosts)
+                val meta = JSONObject().put("side", side).put("size", size).put("hosts", hosts.toJson())
+                val words = if (params.has("words")) parseWords(params.opt("words")) else parseWords(old?.opt("words"))
+                if (words.isNotEmpty()) meta.put("words", JSONArray(words))
+                if (from != null && to != null) meta.put("from", from.toString()).put("to", to.toString())
+                writeMeta(metaFile, meta)
+                hosts
+            }
             info.put("hosts", hosts.report().apply {
                 if (hosts.pending.isNotEmpty()) put("note", "The owner is asked on the screen to allow the pending hosts; requests to them fail until then")
             })

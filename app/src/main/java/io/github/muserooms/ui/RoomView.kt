@@ -407,7 +407,7 @@ class RoomView @JvmOverloads constructor(
         if (file != null && !isVideo) {
             // Decode off the UI thread (a 1440x480 picture takes tens of ms here); the frozen
             // last frame stays up until the picture is ready.
-            decoder.execute {
+            if (!decoder.isShutdown) decoder.execute {
                 val bitmap = try { BitmapFactory.decodeFile(file.absolutePath) } catch (_: Exception) { null }
                 post {
                     if (scene != file || sceneStamp != stamp) return@post
@@ -474,6 +474,12 @@ class RoomView @JvmOverloads constructor(
             stopPlayer()
         }
         refresh()
+    }
+
+    /** Stops playback and the picture decoder for good, when the activity goes away. */
+    fun release() {
+        setActive(false)
+        decoder.shutdown()
     }
 
     fun setCall(call: Boolean) {

@@ -196,10 +196,12 @@ object EchoMuseRuntime {
      */
     @Volatile private var quickCandidateGen = 0L
     @Volatile private var quickCandidateUntil = 0L
+    /** The call whose first words hold the talk card back ([EchoMuseUiState.quickPending]). */
+    @Volatile private var quickPendingGen = 0L
     /** What Muse may run for such a request; the call closes once it has. */
     private val museQuickCommands = setOf(
         "media.play", "media.pause", "media.next", "media.previous", "media.restart", "media.play_item",
-        "media.show_queue", "audio.set_volume", "display.set_brightness",
+        "media.show_queue", "audio.set_volume", "display.set_brightness", "widget.show", "widget.hide",
     )
     @Volatile
     private var activeCallOwnerKey: String = ""
@@ -697,6 +699,8 @@ When you enter Muse Rooms, read each guide with `muserooms.guide` to learn what 
      * call long before this; the limit only stops one that never goes quiet.
      */
     internal const val CALL_LIMIT_SEC = 1800.0
+    /** Wake locks of a call outlast its longest length; the call releases them when it ends. */
+    private const val CALL_WAKE_LOCK_MS = (CALL_LIMIT_SEC * 1000).toLong() + 60_000L
 
     private val SILENCE_WAITS = listOf(
         // The first wait stays above the 5 s countdown, or the countdown would show the moment a call opens.
@@ -1197,7 +1201,7 @@ When you enter Muse Rooms, read each guide with `muserooms.guide` to learn what 
         val launchedJob = scope.launch {
             val pm = appContext?.getSystemService(Context.POWER_SERVICE) as? PowerManager
             val wl = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "echomuse:voicecall")?.apply {
-                acquire(310_000L)
+                acquire(CALL_WAKE_LOCK_MS)
             }
             @Suppress("DEPRECATION")
             val screenWl = pm?.newWakeLock(
@@ -1206,7 +1210,7 @@ When you enter Muse Rooms, read each guide with `muserooms.guide` to learn what 
                     PowerManager.ON_AFTER_RELEASE,
                 "echomuse:callscreen",
             )?.apply {
-                acquire(310_000L)
+                acquire(CALL_WAKE_LOCK_MS)
             }
             var track: AndroidPcm24kTrack? = null
             var voiceLinkStop: CompletableDeferred<Unit>? = null
@@ -1362,7 +1366,7 @@ When you enter Muse Rooms, read each guide with `muserooms.guide` to learn what 
                     onEndWord = { scope.launch { hangupCall("end_word") } },
                     onQuickAction = { said -> byWake && quickAction(said, callStartedAt, callGen, ownerKey) },
                     onThinking = { if (byWake) playEngageChime(callGen) },
-                    onTalk = { endQuickCandidate(callGen, keep = true) },
+                    onTalk = { endQuickCandidate(callGen) },
                 ) {
                     // After the wake word the user may still be speaking: no sound, nothing cut.
                     if (!byWake) {
@@ -1613,23 +1617,28 @@ When you enter Muse Rooms, read each guide with `muserooms.guide` to learn what 
     private fun startQuickCandidate(callGen: Long) {
         quickCandidateGen = callGen
         quickCandidateUntil = SystemClock.elapsedRealtime() + QUICK_MUSE_WINDOW_MS
+        quickPendingGen = callGen
         _state.update { if (isCallGenActive(callGen)) it.copy(quickPending = true) else it }
         scope.launch {
             delay(QUICK_HOLD_MS)
-            endQuickCandidate(callGen, keep = true)
+            endQuickCandidate(callGen)
         }
     }
 
-    /** The screen may open the card again; [keep]: Muse may still close the call with a quick command. */
-    private fun endQuickCandidate(callGen: Long, keep: Boolean) {
-        if (!keep && quickCandidateGen == callGen) quickCandidateGen = 0L
+    /**
+     * The screen may open the card again. Muse may still close the call with a quick command until
+     * [quickCandidateUntil]. Only the call that held the card back lets it go.
+     */
+    private fun endQuickCandidate(callGen: Long) {
+        if (quickPendingGen != callGen) return
+        quickPendingGen = 0L
         if (_state.value.quickPending) _state.update { it.copy(quickPending = false) }
     }
 
     /** Muse ran [name] for the call's first words: when it is a quick command, close the call. */
     private fun museRanQuick(name: String) {
         val gen = quickCandidateGen
-        if (gen == 0L || name !in museQuickCommands && !name.startsWith("widget.")) return
+        if (gen == 0L || name !in museQuickCommands) return
         if (gen != activeCallGen || SystemClock.elapsedRealtime() > quickCandidateUntil) { quickCandidateGen = 0L; return }
         quickCandidateGen = 0L
         Log.i(TAG, "Quick action by Muse: $name")
@@ -1696,12 +1705,14 @@ When you enter Muse Rooms, read each guide with `muserooms.guide` to learn what 
     }
 
     private fun resetCallState(guardUntil: Long) {
+        quickPendingGen = 0L
         preRollBuffer.reset()
         wakeCalls.reset()
         h264Decoder.resetSession()
         _state.update {
             it.copy(
                 callPhase = CallPhase.IDLE,
+                quickPending = false,
                 hangupSeconds = 0,
                 micRms = 0,
                 liveVideoActive = false,
@@ -2338,7 +2349,7 @@ When you enter Muse Rooms, read each guide with `muserooms.guide` to learn what 
             ) { params -> invokeGuarded("display.set_brightness", params) },
         ) + chatCommands(session, ownerKey) + RoomControls.commands(session) {
             if (store?.matchesPairing(ownerKey) != true) throw CommandFailure("unpaired", "unpaired")
-        } + WidgetControls.commands(session) {
+        } + WidgetControls.commands(session, ran = ::museRanQuick) {
             if (store?.matchesPairing(ownerKey) != true) throw CommandFailure("unpaired", "unpaired")
         } + NoticeControls.commands {
             if (store?.matchesPairing(ownerKey) != true) throw CommandFailure("unpaired", "unpaired")
