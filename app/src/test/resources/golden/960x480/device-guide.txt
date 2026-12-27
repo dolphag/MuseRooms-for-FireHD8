@@ -21,4 +21,4 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
 - scene: your home on the standby screen, a video scene with clips (`display.set_scene`, `scene.*`).
 - widgets: small panels beside you on the screen (`widget.*`).
 - notices: a widget made fresh at the same time each day, like morning news (`notice.*`).
-- muse_web: muse.ai on the screen on request (`display.open_muse`).
+- browser: web pages and muse.ai full screen on request (`display.open_browser`).

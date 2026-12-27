@@ -9,6 +9,11 @@ import android.os.Message
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.text.InputType
+import android.widget.EditText
+import io.github.ttsuru.echomuse.R
 import android.webkit.CookieManager
 import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
@@ -21,10 +26,12 @@ import android.widget.TextView
 import io.github.ttsuru.echomuse.screen.ScreenGeometry
 
 /**
- * muse.ai full screen, opened when the owner asks Muse for it. A thin bar on top holds
- * back and close, so nothing covers the web app. Sign-in stays in the WebView's cookies.
- * Sign-in popups open as a layer over the page and close with it. The pages use the whole
- * screen at its own density; only the bar follows the app's scale ([geo]).
+ * The browser, full screen in the app's own WebView: muse.ai or any web page, opened when someone
+ * asks Muse for it. A thin bar on top holds back, the address and close, so nothing else covers the
+ * page; tapping the address types another one or words to search. Sign-in stays in the WebView's
+ * cookies. Popups open as a layer over the page and close with it; a video's full screen covers
+ * everything. The pages use the whole screen at its own density; only the bar follows the app's
+ * scale ([geo]).
  */
 @SuppressLint("SetJavaScriptEnabled")
 class MuseWebPanel(
@@ -32,51 +39,154 @@ class MuseWebPanel(
     private val geo: ScreenGeometry = ScreenGeometry.current,
     private val onClose: () -> Unit,
 ) : FrameLayout(context) {
-    private val bar = geo.px(44)
+    /** The bar: the settings screen's look (its colour, round outlined buttons, line icons), kept low for the page. */
+    private val bar = geo.px(52)
     private val pages = FrameLayout(context)
     private val stack = ArrayList<WebView>()
-    private val titleView = TextView(context)
+    /** Back while typing closes the keyboard and leaves typing too, back to the site's name. */
+    private val address = object : EditText(context) {
+        override fun onKeyPreIme(keyCode: Int, event: android.view.KeyEvent): Boolean {
+            if (keyCode == android.view.KeyEvent.KEYCODE_BACK && event.action == android.view.KeyEvent.ACTION_UP && hasFocus()) {
+                endTyping()
+                return true
+            }
+            return super.onKeyPreIme(keyCode, event)
+        }
+    }
+    private val progress = View(context)
+    /** A video's full screen, over the bar and pages, while one plays so. */
+    private var fullView: View? = null
+    private var fullDone: WebChromeClient.CustomViewCallback? = null
+    /** Whether the browser is meant to be open; the pages go only after the panel has faded out. */
+    private var shown = false
+    private val teardown = Runnable { if (!shown) freePages() }
+
+    private fun outline(radius: Float) = GradientDrawable().apply {
+        cornerRadius = radius
+        setColor(0x12FFFFFF)
+        setStroke(maxOf(1, geo.px(1)), 0x2BFFFFFF)
+    }
 
     init {
-        setBackgroundColor(0xFF0E1222.toInt())
+        setBackgroundColor(BACKGROUND)
         isClickable = true
         addView(pages, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT).apply { topMargin = bar })
-        fun button(text: String, action: () -> Unit) = TextView(context).apply {
-            this.text = text
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, geo.pxF(26f))
-            gravity = Gravity.CENTER
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x1FFFFFFF) }
+        // A hairline under the bar, as under the settings title.
+        addView(View(context).apply { setBackgroundColor(0x14FFFFFF) }, LayoutParams(LayoutParams.MATCH_PARENT, maxOf(1, geo.px(1))).apply { topMargin = bar - maxOf(1, geo.px(1)) })
+        val size = geo.px(40)
+        val top = (bar - size) / 2
+        fun button(icon: Int, description: String, action: () -> Unit) = android.widget.ImageView(context).apply {
+            setImageResource(icon)
+            scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
+            val pad = geo.px(10)
+            setPadding(pad, pad, pad, pad)
+            background = outline(size / 2f)
+            contentDescription = description
             setOnClickListener { action() }
         }
-        addView(button("‹") { back() }, LayoutParams(geo.px(36), geo.px(36)).apply { leftMargin = geo.px(10); topMargin = geo.px(4) })
-        titleView.apply {
-            setTextColor(0xB3FFFFFF.toInt())
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, geo.pxF(17f))
-            typeface = Typeface.DEFAULT_BOLD
+        addView(button(R.drawable.ic_chevron_left, context.getString(R.string.cd_back)) { back() },
+            LayoutParams(size, size).apply { leftMargin = geo.px(12); topMargin = top })
+        address.apply {
+            setTextColor(0xE6FFFFFF.toInt())
+            setHintTextColor(0x80FFFFFF.toInt())
+            highlightColor = 0x661A6EF0
+            hint = context.getString(R.string.browser_address_hint)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, geo.pxF(16f))
             gravity = Gravity.CENTER
             maxLines = 1
+            isSingleLine = true
             ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(geo.px(16), 0, geo.px(16), 0)
+            background = outline(size / 2f)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            imeOptions = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
+            setSelectAllOnFocus(true)
+            // Typing only after a tap: never focused on its own when the panel opens.
+            isFocusable = false
+            isFocusableInTouchMode = false
+            setOnClickListener {
+                if (hasFocus()) return@setOnClickListener
+                isFocusableInTouchMode = true
+                requestFocus()
+            }
+            // Typing shows the whole address; otherwise the site's name.
+            setOnFocusChangeListener { _, focused ->
+                if (focused) {
+                    // Readable: %E3%83... shown as the letters it stands for.
+                    setText(stack.lastOrNull()?.url?.let { runCatching { android.net.Uri.decode(it) }.getOrDefault(it) }.orEmpty())
+                    gravity = Gravity.CENTER_VERTICAL or Gravity.START
+                    selectAll()
+                    context.getSystemService(InputMethodManager::class.java)?.showSoftInput(this, 0)
+                } else {
+                    context.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(windowToken, 0)
+                    isFocusable = false
+                    isFocusableInTouchMode = false
+                    gravity = Gravity.CENTER
+                    showLabel()
+                }
+            }
+            setOnEditorActionListener { _, action, _ ->
+                if (action != EditorInfo.IME_ACTION_GO && action != EditorInfo.IME_NULL) return@setOnEditorActionListener false
+                val url = runCatching { SpaceControls.addressFor(text.toString()) }.getOrNull()
+                endTyping()
+                if (url != null) stack.lastOrNull()?.loadUrl(url)
+                true
+            }
         }
-        // The title centred over the screen, the close button 10 from its right edge (914 at 960).
-        val titleW = geo.px(600)
-        addView(titleView, LayoutParams(titleW, bar).apply { leftMargin = (geo.widthPx - titleW) / 2 })
-        addView(button("×") { onClose() }, LayoutParams(geo.px(36), geo.px(36)).apply {
-            leftMargin = geo.widthPx - geo.px(10) - geo.px(36); topMargin = geo.px(4)
-        })
+        // The address centred over the screen, between back and close.
+        val addressW = geo.px(600)
+        addView(address, LayoutParams(addressW, size).apply { leftMargin = (geo.widthPx - addressW) / 2; topMargin = top })
+        // A thin line under the bar while a page loads.
+        progress.setBackgroundColor(MUSE_BLUE)
+        progress.visibility = View.INVISIBLE
+        addView(progress, LayoutParams(0, geo.px(2)).apply { topMargin = bar - geo.px(2) })
+        addView(button(R.drawable.ic_close, context.getString(R.string.cd_close)) { onClose() },
+            LayoutParams(size, size).apply { leftMargin = geo.widthPx - geo.px(12) - size; topMargin = top })
         CookieManager.getInstance().setAcceptCookie(true)
     }
 
-    val isOpen: Boolean get() = stack.isNotEmpty()
+    private fun showLabel() {
+        if (address.hasFocus()) return
+        address.setText(SpaceControls.label(stack.lastOrNull()?.url))
+    }
+
+    private fun endTyping() {
+        context.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(address.windowToken, 0)
+        address.clearFocus()
+    }
+
+    private fun setProgress(view: WebView, percent: Int) {
+        if (view !== stack.lastOrNull()) return
+        if (percent >= 100) { progress.visibility = View.INVISIBLE; return }
+        progress.layoutParams = progress.layoutParams.apply { width = geo.widthPx * maxOf(percent, 5) / 100 }
+        progress.visibility = View.VISIBLE
+    }
+
+    private fun exitFullScreen() {
+        val v = fullView ?: return
+        fullView = null
+        removeView(v)
+        fullDone?.onCustomViewHidden()
+        fullDone = null
+    }
+
+    val isOpen: Boolean get() = shown
 
     fun open(url: String) {
+        shown = true
+        removeCallbacks(teardown)
+        exitFullScreen()
+        endTyping()
         if (stack.isEmpty()) push(newWebView())
         while (stack.size > 1) pop()
         stack[0].loadUrl(url)
+        address.setText(SpaceControls.label(url))
     }
 
-    /** Closes a popup, steps back a page, or returns false when there is nothing to go back to. */
+    /** Leaves typing or a video's full screen, closes a popup, steps back a page, or returns false at the first page. */
     fun back(): Boolean {
+        if (fullView != null) { exitFullScreen(); return true }
+        if (address.hasFocus()) { endTyping(); return true }
         val top = stack.lastOrNull() ?: return false
         return when {
             top.canGoBack() -> { top.goBack(); true }
@@ -85,8 +195,19 @@ class MuseWebPanel(
         }
     }
 
-    /** Frees every page; the sign-in cookies are kept. */
-    fun release() {
+    /**
+     * Closes the browser; the sign-in cookies are kept. The pages stay while the panel fades out
+     * ([fadeMs]), then go, unless it opens again meanwhile; 0 frees them at once.
+     */
+    fun release(fadeMs: Long = 0L) {
+        shown = false
+        exitFullScreen()
+        endTyping()
+        removeCallbacks(teardown)
+        if (fadeMs > 0) postDelayed(teardown, fadeMs) else freePages()
+    }
+
+    private fun freePages() {
         while (stack.isNotEmpty()) pop()
         CookieManager.getInstance().flush()
     }
@@ -101,6 +222,8 @@ class MuseWebPanel(
         pages.removeView(view)
         view.stopLoading()
         view.destroy()
+        progress.visibility = View.INVISIBLE
+        showLabel()
     }
 
     private fun newWebView(): WebView = WebView(context).apply {
@@ -118,13 +241,19 @@ class MuseWebPanel(
         }
         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
         webViewClient = object : WebViewClient() {
-            // Pages go only to muse.ai and the sites its sign-in uses, over https. App links
-            // (intent:, market:) would leave the kiosk, and other sites would make this a browser
-            // holding the owner's sign-in. What a page loads inside itself is not limited here.
+            // Any http(s) page; app links (intent:, market:) would leave the kiosk, so they do nothing.
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean =
                 !SpaceControls.mayNavigate(req.url.scheme, req.url.host)
+            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                if (view === stack.lastOrNull()) showLabel()
+                setProgress(view, 0)
+            }
+            override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+                if (view === stack.lastOrNull()) showLabel()
+            }
             override fun onPageFinished(view: WebView, url: String) {
-                if (view === stack.lastOrNull()) titleView.text = view.title?.takeIf { it.isNotBlank() } ?: android.net.Uri.parse(url).host
+                if (view === stack.lastOrNull()) showLabel()
+                setProgress(view, 100)
             }
         }
         webChromeClient = object : WebChromeClient() {
@@ -140,9 +269,22 @@ class MuseWebPanel(
             }
             // No camera or microphone for the web page; the device's own call handles voice.
             override fun onPermissionRequest(request: PermissionRequest) = request.deny()
-            override fun onReceivedTitle(view: WebView, t: String?) {
-                if (view === stack.lastOrNull() && !t.isNullOrBlank()) titleView.text = t
+            override fun onProgressChanged(view: WebView, newProgress: Int) = setProgress(view, newProgress)
+            // A video's full screen button: the video covers the whole screen until it leaves.
+            override fun onShowCustomView(view: View, callback: CustomViewCallback) {
+                exitFullScreen()
+                endTyping()
+                fullView = view
+                fullDone = callback
+                view.setBackgroundColor(Color.BLACK)
+                addView(view, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
             }
+            override fun onHideCustomView() = exitFullScreen()
         }
+    }
+
+    private companion object {
+        const val BACKGROUND = 0xFF11172E.toInt()
+        const val MUSE_BLUE = 0xFF1A6EF0.toInt()
     }
 }

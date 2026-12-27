@@ -1089,7 +1089,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                     musePanel.open(req.url)
                     museOpened = req.stamp
                 } else {
-                    musePanel.release()
+                    // The page stays while the panel fades out, then goes.
+                    musePanel.release(fadeMs = 420L)
                 }
                 renderState(EchoMuseRuntime.state.value)
             }

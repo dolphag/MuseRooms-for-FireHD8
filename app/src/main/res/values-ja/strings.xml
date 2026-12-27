@@ -72,6 +72,8 @@
     <string name="cd_normal_brightness">通常の明るさ</string>
     <string name="cd_talk_with_muse">Muse と話す</string>
     <string name="cd_back_to_standby">待機へ戻る</string>
+    <string name="browser_address_hint">検索またはアドレスを入力</string>
+    <string name="cd_back">戻る</string>
     <string name="cd_close">閉じる</string>
     <string name="cd_wake_listening">Hey Muse の音声待受</string>
     <string name="cd_mic_off">マイクOFF</string>

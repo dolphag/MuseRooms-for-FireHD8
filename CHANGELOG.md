@@ -22,13 +22,20 @@ so everything is under Unreleased. For every difference from
 - Each widget page has its own origin (no shared storage). WebRTC is removed before a page runs, in
   every frame it makes; DNS prefetch and service workers are off for widgets.
 - An HTML room scene is handed over as text from `https://room.local/`, with no file access.
-- The muse.ai panel moves only to muse.ai and its sign-in sites over https; unpairing clears its
-  cookies and storage.
+- The browser opens only http(s) pages, never app links or device files, and downloads nothing;
+  unpairing clears its cookies and storage.
 - The Muse Gadget SDK from JitPack is checked against SHA-256 hashes (Gradle dependency
   verification); Dependabot no longer bumps it.
 
 ### Added
 
+- The muse.ai panel is now a browser in the app's own WebView: "YouTubeを開いて" or "ブラウザを開いて"
+  opens any http(s) site or a search (muse.ai when none is named), and tapping the address bar types
+  another address or words to search on Google. A line shows loading, and a video's full screen
+  button works. App links and files still do not open. The commands are now `display.open_browser`
+  and `display.close_browser` (were `display.open_muse` and `display.close_muse`).
+  Its bar has the settings screen's look (colour, round outlined back and close buttons), and it
+  fades out on close before the page goes.
 - During a call the phone's music really goes down (to about a third) and comes back after. Android's
   ducking had no effect on Bluetooth music (AAudio), so the music stream itself goes down; Muse's voice
   and the chimes play on the voice call stream, kept as loud as the volume setting (SDK v0.6.0,
@@ -108,6 +115,9 @@ so everything is under Unreleased. For every difference from
 
 ### Changed
 
+- Muse makes loops that join without a fade: the reference frame starts and ends each loop (or it is
+  cut where the motion comes back), and the join is checked, instead of a 0.4 s crossfade that showed
+  two of Muse at once. Loops made before keep their fade until Muse makes them again.
 - The now-playing card: one line each for the title, artist and phone; words too long for it rest,
   glide to the end and fade back to the start. The elapsed time and the track's length sit at the
   ends of a longer, thicker bar, with the same gap above it as below it; the art fills the room

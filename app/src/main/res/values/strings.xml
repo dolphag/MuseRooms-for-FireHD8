@@ -73,6 +73,8 @@
     <string name="cd_normal_brightness">Normal brightness</string>
     <string name="cd_talk_with_muse">Talk with Muse</string>
     <string name="cd_back_to_standby">Back to standby</string>
+    <string name="browser_address_hint">Search or type an address</string>
+    <string name="cd_back">Back</string>
     <string name="cd_close">Close</string>
     <string name="cd_wake_listening">Hey Muse voice standby</string>
     <string name="cd_mic_off">Mic OFF</string>

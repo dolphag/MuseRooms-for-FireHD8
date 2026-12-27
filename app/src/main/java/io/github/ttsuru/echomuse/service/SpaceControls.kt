@@ -9,22 +9,47 @@ import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONObject
 
 /**
- * Opens muse.ai full screen on the Echo Show when the owner asks, so their spaces can be
- * seen there. Spaces have no URL of their own or SDK API; the web app at muse.ai is the
- * only way in, after the owner signs in on the device once.
+ * A browser full screen on the Echo Show, in the app's own WebView: muse.ai (the owner's spaces)
+ * or any web page, opened when someone asks Muse or typed into its address bar. Spaces have no
+ * URL of their own or SDK API; the web app at muse.ai is the only way in, after the owner signs in
+ * on the device once.
  */
 object SpaceControls {
     const val HOME = "https://muse.ai/"
-    private val HOSTS = setOf("muse.ai", "www.muse.ai")
+    private const val SEARCH = "https://www.google.com/search?q="
 
-    /** Sites the muse.ai panel may move to: muse.ai and the accounts its sign-in may go through. */
-    private val NAVIGABLE = listOf("muse.ai", "meta.com", "facebook.com", "instagram.com", "google.com", "apple.com")
-
-    /** Whether the panel may move to [host]: https only, muse.ai or a sign-in site, or a subdomain of one. */
+    /**
+     * Whether the browser may move to a page: http and https pages only. App links (intent:,
+     * market:) would leave the kiosk; file: and content: would read the device.
+     */
     fun mayNavigate(scheme: String?, host: String?): Boolean {
-        if (scheme?.lowercase() != "https" || host == null) return false
-        val h = host.lowercase().trimEnd('.')
-        return NAVIGABLE.any { h == it || h.endsWith(".$it") }
+        val s = scheme?.lowercase() ?: return false
+        return (s == "https" || s == "http") && !host.isNullOrBlank()
+    }
+
+    /**
+     * The page for what was typed or asked for: an http(s) address as it is, a bare address
+     * ("youtube.com", "muse.ai/spaces") over https, a path on muse.ai, else a web search.
+     */
+    fun addressFor(raw: String): String {
+        val t = raw.trim()
+        if (t.isEmpty()) return HOME
+        if (t.startsWith("/")) return "https://muse.ai$t"
+        val scheme = t.substringBefore("://", "").lowercase()
+        if (scheme.isNotEmpty()) {
+            if (scheme == "http" || scheme == "https") return t
+            throw CommandFailure("invalid_params", "Only http and https pages can be opened")
+        }
+        val host = t.substringBefore('/').substringBefore('?').substringBefore(':')
+        val bare = ' ' !in t && (host.contains('.') && !host.startsWith('.') && !host.endsWith('.') || host == "localhost")
+        return if (bare) "https://$t" else SEARCH + java.net.URLEncoder.encode(t, "UTF-8")
+    }
+
+    /** What the address bar shows while not typed in: the site, without www. */
+    fun label(url: String?): String {
+        val u = url ?: return ""
+        val host = u.substringAfter("://", "").substringBefore('/').substringBefore('?').substringBefore(':')
+        return host.removePrefix("www.").ifEmpty { u }
     }
 
     /** The page to show, or null when muse.ai is closed. The stamp reopens the same page. */
@@ -36,36 +61,28 @@ object SpaceControls {
     fun show(url: String = HOME) { _open.value = Request(url) }
     fun close() { _open.value = null }
 
-    /** A muse.ai address from what Muse sent: empty means the home page, a path is joined to it. */
-    fun resolve(raw: String): String {
-        val t = raw.trim()
-        if (t.isEmpty()) return HOME
-        val url = if (t.startsWith("/")) "https://muse.ai$t" else t
-        val uri = android.net.Uri.parse(url)
-        if (uri.scheme != "https" || uri.host?.lowercase() !in HOSTS) {
-            throw CommandFailure("invalid_params", "Only https://muse.ai addresses can be opened")
-        }
-        return url
-    }
+    /** A page from what Muse or ADB sent (an address, a muse.ai path or words to search); empty: muse.ai. */
+    fun resolve(raw: String): String = addressFor(raw)
 
     fun commands(guard: () -> Unit): List<Command> = listOf(
         Command(
-            name = "display.open_muse",
-            description = "Open muse.ai (your web app, with the owner's spaces) full screen on the Echo Show. " +
-                "Only when the owner asks, e.g. to open a space on the screen. They pick the space on the screen and close it with its close button.",
+            name = "display.open_browser",
+            description = "Open a web page full screen on the Echo Show, in its own browser: muse.ai (your web app, " +
+                "with the owner's spaces) by default, or any site or search when asked (\"open YouTube\", \"show the weather site\"). " +
+                "Only when someone asks. They can type another address in its bar and close it with its close button.",
             optional = mapOf(
-                "url" to Parameter(JsonType.STRING, "A muse.ai address or path, if you know the page; default the muse.ai home page."),
+                "url" to Parameter(JsonType.STRING, "An http(s) address, a bare one like youtube.com, a muse.ai path, or words to search; default the muse.ai home page."),
             ),
         ) { params ->
             guard()
             val url = resolve(params.optString("url", ""))
             show(url)
             JSONObject().put("opened", url)
-                .put("note", "If muse.ai asks the owner to sign in, they do it on the screen themselves.")
+                .put("note", "If the site asks to sign in, the person does it on the screen themselves.")
         },
         Command(
-            name = "display.close_muse",
-            description = "Close muse.ai on the Echo Show and return to the home screen.",
+            name = "display.close_browser",
+            description = "Close the browser on the Echo Show and return to the home screen.",
         ) {
             guard()
             val was = _open.value != null
@@ -75,6 +92,7 @@ object SpaceControls {
     )
 
     const val GUIDE = """
-## muse.ai on the screen
-- When the owner asks to open a space (or muse.ai) on the screen, call `display.open_muse`; `display.close_muse` closes it. Only on request."""
+## The browser on the screen
+- When someone asks to open a site, a search, muse.ai or a space on the screen, call `display.open_browser` (url: the address, or words to search; empty for muse.ai). `display.close_browser` closes it. Only on request.
+- It is a plain browser in the app: they tap and type in it themselves. You cannot read or click the page."""
 }

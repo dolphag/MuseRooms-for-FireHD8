@@ -301,14 +301,14 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
 - scene: your home on the standby screen, a video scene with clips (`display.set_scene`, `scene.*`).
 - widgets: small panels beside you on the screen (`widget.*`).
 - notices: a widget made fresh at the same time each day, like morning news (`notice.*`).
-- muse_web: muse.ai on the screen on request (`display.open_muse`)."""
+- browser: web pages and muse.ai full screen on request (`display.open_browser`)."""
 
     /** The detailed guides behind the index in [deviceGuide], read with echomuse.guide. */
     private val FEATURE_GUIDES: Map<String, () -> String> = mapOf(
         "scene" to { RoomControls.GUIDE },
         "widgets" to { WidgetControls.guide() },
         "notices" to { NoticeControls.GUIDE },
-        "muse_web" to { SpaceControls.GUIDE },
+        "browser" to { SpaceControls.GUIDE },
     )
 
     /** Reloads the owner's things after the store wiped them, and drops the pinned notes. */
@@ -2184,8 +2184,8 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
             session.soundPlayCommand(player),
             Command(
                 name = "echomuse.guide",
-                description = "Read the detailed guide for one Echo Show feature: scene, widgets, notices or muse_web.",
-                required = mapOf("topic" to Parameter(JsonType.STRING, "scene, widgets, notices or muse_web.")),
+                description = "Read the detailed guide for one Echo Show feature: scene, widgets, notices or browser.",
+                required = mapOf("topic" to Parameter(JsonType.STRING, "scene, widgets, notices or browser.")),
             ) { params ->
                 val topic = params.optString("topic", "").trim().lowercase()
                 val text = FEATURE_GUIDES[topic]?.invoke() ?: throw CommandFailure("invalid_params", "topic is one of ${FEATURE_GUIDES.keys.joinToString()}")
@@ -2447,13 +2447,13 @@ class AdminCommandReceiver : BroadcastReceiver() {
                 else { EchoMuseRuntime.sendNoticeNow(n); resultData = "OK: sending ${n.name}"; resultCode = 0 }
             }
             "jp.nuits.echomuse.ACTION_OPEN_MUSE" -> {
-                // adb check without Muse: --es url <muse.ai path>, or --ez close true.
+                // adb check without Muse: --es url <address, muse.ai path or words>, or --ez close true.
                 if (intent.getBooleanExtra("close", false)) {
                     SpaceControls.close()
                     resultData = "OK: closed"
                 } else {
                     val url = runCatching { SpaceControls.resolve(intent.getStringExtra("url") ?: "") }.getOrNull()
-                    if (url == null) { resultCode = 1; resultData = "ERROR: muse.ai addresses only"; return }
+                    if (url == null) { resultCode = 1; resultData = "ERROR: http(s) pages only"; return }
                     SpaceControls.show(url)
                     resultData = "OK: $url"
                 }

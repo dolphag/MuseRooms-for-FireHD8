@@ -550,7 +550,7 @@ Keeping every clip aligned (reference, generate, measure, correct)
    - Only one side is off (for example the right by 4 px): a translate cannot fix it; accept it and note it.
    - You are a different size, or the saturation is off: do not scale or recolour, generate the clip again. Scaling the whole frame breaks the room. The only scaling allowed is the even conversion of the generator's output (for example 21:9) to $scene: the same factor both ways, then crop; never stretch.
 5. Never: cut yourself out and paste onto the room (hands turn see-through, edges look wrong); make a loop by playing it backwards (snow rises); fake motion by moving a still.
-6. Loops: join the end to the start with a 0.4 s crossfade.
+6. Loops: never crossfade or fade the join (two of you show at once). Generate each loop with the reference frame as both its first and last frame, so the end runs straight into the start; if the generator cannot, cut it where the motion comes back closest to the first frame. Check the join: the change from the last frame to the first is no bigger than an ordinary step between two frames.
 
 Day and night (a later round, when asked)
 - Make two versions of the main loop with the same camera, room and pose: day (soft daylight from the window) and night (warm lamps, a dark window, calmer). Show each with display.set_scene, time day or night; the device shows night from 18:00 to 6:00.
