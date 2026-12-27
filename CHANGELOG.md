@@ -16,6 +16,8 @@ All notable changes to this fork are recorded here. The format follows
   when Wi-Fi comes up a moment later.
 - After the Bluetooth app restarts, "Connect automatically" reaches out to the set phone again.
 - The Muse mark's moving light no longer stutters.
+- A failed command now answers Muse in the official Linux client's shape, a plain message, with the
+  muse-gadget-android SDK v0.8.0. The messages that were only a word now say what to do.
 
 - New script `scripts/install-system-app.sh` installs MuseRooms as a system app, so that "Connect
   automatically" can ask the set phone to connect (and `--revert` makes it an ordinary app again).

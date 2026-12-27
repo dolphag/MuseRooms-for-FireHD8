@@ -42,7 +42,7 @@ internal object MediaControls {
 
     fun execute(context: Context, name: String, params: JSONObject = JSONObject()): JSONObject {
         val manager = context.getSystemService(MediaSessionManager::class.java)
-            ?: throw CommandFailure("unavailable", "media service unavailable")
+            ?: throw CommandFailure("unavailable", "The device's media service is not ready. Try again shortly.")
         val controller = try {
             manager.getActiveSessions(ComponentName(context, MediaAccessService::class.java)).firstOrNull()
         } catch (_: SecurityException) {

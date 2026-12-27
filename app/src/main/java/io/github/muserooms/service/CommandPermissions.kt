@@ -12,8 +12,8 @@ internal class CommandPermissions {
         const val PENDING = "permission_pending"
         private const val MAX_WAIT_MS = 120_000L
 
-        fun missingAccess() = CommandFailure(REQUIRED, "Permission required")
-        fun pendingError() = CommandFailure(PENDING, "Return to MuseRooms after granting access. Do not retry.")
+        fun missingAccess() = CommandFailure(REQUIRED, "MuseRooms lacks the Android permission for this. Ask the owner to allow it on the device.")
+        fun pendingError() = CommandFailure(PENDING, "A permission request is already waiting for the user. Wait for them to allow it and return to MuseRooms. Do not repeat the command.")
     }
 
     class Pending(val name: String, val percent: Int?, val ownerKey: String, val started: Long) {

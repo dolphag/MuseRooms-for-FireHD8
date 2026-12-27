@@ -32,7 +32,7 @@ internal class DeviceCommandHandler(
         return when (name) {
             in MediaControls.descriptions -> {
                 if (ownerKey == null || store()?.matchesPairing(ownerKey) != true) {
-                    throw CommandFailure("unpaired", "unpaired")
+                    throw CommandFailure("unpaired", "This Muse is not paired with the device")
                 }
                 // The device already ran this for the user's own words ("Hey Muse, next song").
                 if (!quick && !QuickMusic.museMayRun(name)) {
@@ -40,7 +40,7 @@ internal class DeviceCommandHandler(
                 }
                 // The phone's music over Bluetooth first; it needs no notification access.
                 BluetoothMusic.execute(name, params)?.let { return it }
-                val ctx = appContext() ?: throw CommandFailure("unavailable", "device unavailable")
+                val ctx = appContext() ?: throw CommandFailure("unavailable", "The device is not ready yet. Try again shortly.")
                 if (!MediaControls.hasAccess(ctx)) {
                     if (name in MediaControls.queueCommands || name == "media.show_queue") {
                         throw CommandFailure("no_active_media_session", "No phone is connected over Bluetooth and no player is active")
@@ -55,13 +55,13 @@ internal class DeviceCommandHandler(
                     throw CommandFailure("invalid_params", "percent must be an integer from 0 to 100")
                 }
                 if (ownerKey == null || store()?.matchesPairing(ownerKey) != true) {
-                    throw CommandFailure("unpaired", "unpaired")
+                    throw CommandFailure("unpaired", "This Muse is not paired with the device")
                 }
-                val ctx = appContext() ?: throw CommandFailure("unavailable", "device unavailable")
+                val ctx = appContext() ?: throw CommandFailure("unavailable", "The device is not ready yet. Try again shortly.")
                 val payload = JSONObject()
                 if (name == "audio.set_volume") {
                     val audio = ctx.getSystemService(AudioManager::class.java)
-                        ?: throw CommandFailure("unavailable", "audio unavailable")
+                        ?: throw CommandFailure("unavailable", "The device's audio service is not ready. Try again shortly.")
                     if (audio.isVolumeFixed) throw CommandFailure("unsupported", "volume is fixed")
                     val stream = AudioManager.STREAM_MUSIC
                     val max = audio.getStreamMaxVolume(stream)
@@ -98,7 +98,7 @@ internal class DeviceCommandHandler(
             "display.card" -> {
                 val st = store()
                 if (ownerKey != null && st != null && !st.matchesPairing(ownerKey)) {
-                    throw CommandFailure("unpaired", "unpaired")
+                    throw CommandFailure("unpaired", "This Muse is not paired with the device")
                 }
                 val text = sanitizeDisplayText(params.optString("text", "")).trim().take(200)
                 var accepted = true
@@ -115,7 +115,7 @@ internal class DeviceCommandHandler(
                 }
                 if (accepted) savePinned(_state.value.pairedOwnerKey, text)
                 if (!accepted) {
-                    throw CommandFailure("unpaired", "unpaired")
+                    throw CommandFailure("unpaired", "This Muse is not paired with the device")
                 } else {
                     JSONObject().put("pinned", text)
                 }

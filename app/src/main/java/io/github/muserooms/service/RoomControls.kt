@@ -139,7 +139,7 @@ object RoomControls {
         return "OK: playing $name"
     }
 
-    private fun actionsDir() = dir?.let { File(it, "actions") } ?: throw CommandFailure("unavailable", "device unavailable")
+    private fun actionsDir() = dir?.let { File(it, "actions") } ?: throw CommandFailure("unavailable", "The device is not ready yet. Try again shortly.")
     private fun actionNames() = actionsDir().listFiles()?.filterNot { it.name.startsWith(".") }?.map { it.nameWithoutExtension }?.sorted() ?: emptyList()
 
     /** Commands for the scene; [guard] throws when the link no longer belongs to the pairing. */
@@ -335,7 +335,7 @@ object RoomControls {
         val path = checkPath(raw)
         val ext = path.substringAfterLast('.', "").lowercase()
         val kind = kindOf(ext) ?: throw CommandFailure("unsupported", "Use an MP4 video (or a PNG, JPEG or WebP picture); HTML scenes are not used")
-        val d = dir ?: throw CommandFailure("unavailable", "device unavailable")
+        val d = dir ?: throw CommandFailure("unavailable", "The device is not ready yet. Try again shortly.")
         if (!downloading.tryLock()) throw CommandFailure("busy", "Another file is being downloaded")
         try {
             val max = when (kind) { SceneKind.VIDEO -> MAX_VIDEO; SceneKind.IMAGE -> MAX_IMAGE }

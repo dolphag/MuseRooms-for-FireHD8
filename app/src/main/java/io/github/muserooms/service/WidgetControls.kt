@@ -199,7 +199,7 @@ object WidgetControls {
         val name = checkName(params.optString("name", ""))
         val path = RoomControls.checkPath(params.optString("path", ""))
         if (!path.lowercase().endsWith(".json")) throw CommandFailure("unsupported", "Data is a .json file")
-        val d = dir ?: throw CommandFailure("unavailable", "device unavailable")
+        val d = dir ?: throw CommandFailure("unavailable", "The device is not ready yet. Try again shortly.")
         val folder = File(d, name)
         if (_widgets.value.none { it.name == name && it.bundle } || !folder.isDirectory) {
             throw CommandFailure("not_found", "No zip widget named $name; data goes into a widget saved from a zip")
@@ -369,7 +369,7 @@ object WidgetControls {
             guard()
             val name = checkName(params.optString("name", ""))
             if (_widgets.value.none { it.name == name }) throw CommandFailure("not_found", "No widget named $name")
-            val d = dir ?: throw CommandFailure("unavailable", "device unavailable")
+            val d = dir ?: throw CommandFailure("unavailable", "The device is not ready yet. Try again shortly.")
             val words = parseWords(params.opt("words"))
             withContext(Dispatchers.IO) {
                 val metaFile = File(d, "$name.json")
@@ -419,7 +419,7 @@ object WidgetControls {
         if (askedHosts.isNotEmpty() && !zip && !html) throw CommandFailure("invalid_params", "hosts are for HTML and zip widgets")
         // A picture is shown at the card's size in screen px; a page is laid out in CSS px.
         val (picW, picH) = geo.widgetPx(isFull)
-        val d = dir ?: throw CommandFailure("unavailable", "device unavailable")
+        val d = dir ?: throw CommandFailure("unavailable", "The device is not ready yet. Try again shortly.")
         if (_widgets.value.none { it.name == name } && _widgets.value.size >= MAX_WIDGETS) {
             throw CommandFailure("full", "Up to $MAX_WIDGETS widgets; remove one first")
         }

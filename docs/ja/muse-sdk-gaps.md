@@ -29,7 +29,7 @@ SDK自体が公式とどこまで一致しているかは、SDKの[conformance.m
 | 9 | トークン更新の失敗後、すぐに再送する | 違う | 中 | 直した |
 | 10 | トークンの更新を、問い合わせの前ではなく別のタイマーで行う | 違う | 中 | 直した |
 | 11 | 公式にない`vm_state: SUSPENDED`を見て、接続しない | 違う | 中 | 残す |
-| 12 | コマンドの失敗の形がLinuxクライアントと違い、仕様にないエラーコードも使う | 違う | 中 | 一部直した |
+| 12 | コマンドの失敗の形がLinuxクライアントと違い、仕様にないエラーコードも使う | 違う | 中 | 直した |
 | 13 | コマンドの説明が300バイトを超えるものがある | 違う | 低 | 直した |
 | 14 | 拒否されたあとの最低15秒の待ちがない | 足りない | 低 | 直した |
 | 15 | 健全なセッションの判定と、再接続までの待ち時間 | 違う | 低 | 直した |
@@ -169,9 +169,7 @@ MuseRoomsでは、`vm_state`が`SUSPENDED`のVMには接続せず、休止中の
 
 公式のLinuxクライアントは`{"ok":false,"error":"<文字列>"}`を返します。Skillsの仕様では`error:{code, message}`の形で、codeは`unknown_skill`、`invalid_params`、`busy`、`unsupported`、`failed`、`timeout`のいずれかです。
 
-MuseRoomsは、Skillsの仕様と同じ`error:{code, message}`の形で返します。ただし、仕様にないcodeを30以上使っています（`cancelled`、`unpaired`、`permission_required`、`permission_pending`、`confirmation_required`、`not_found`、`too_large`など）。知らないコマンドには、`unknown_skill`ではなく`unsupported`を返します。
-
-Museがこれらのcodeをどう扱うかは未確認です。今のところ、Museは問題なく読めているようです。
+SDK v0.8.0から、MuseRoomsはLinuxクライアントと同じ`{"ok":false,"error":"<メッセージ>"}`の形で返します。メッセージは、それだけで何が起きたかと次にすべきことが分かるように書いています。MuseRooms独自のコードは今も30以上あります（`unpaired`、`permission_required`、`not_found`、`too_large`など）。ただし、コードは端末のログと通話の診断にだけ残り、Museには送りません。知らないコマンドには`"unknown command"`と返します。
 
 ## 重要度: 低
 

@@ -31,7 +31,7 @@ How far the SDK itself matches the official one is in the SDK's [conformance.md]
 | 9 | Retries at once after a token refresh fails | Different | Medium | Fixed |
 | 10 | Refreshes the token on a separate timer, not before the query | Different | Medium | Fixed |
 | 11 | Reads `vm_state: SUSPENDED`, which is not in the official spec, and does not connect | Different | Medium | Kept |
-| 12 | Command failures have a different shape from the Linux client, and use error codes that are not in the spec | Different | Medium | Partly fixed |
+| 12 | Command failures have a different shape from the Linux client, and use error codes that are not in the spec | Different | Medium | Fixed |
 | 13 | Some command descriptions are longer than 300 bytes | Different | Low | Fixed |
 | 14 | No wait of at least 15 seconds after a rejection | Missing | Low | Fixed |
 | 15 | Healthy session check and the wait before reconnecting | Different | Low | Fixed |
@@ -171,9 +171,7 @@ The server does send this field. On 2026-12-27 we called `fetch_vms` and confirm
 
 The official Linux client returns `{"ok":false,"error":"<string>"}`. The Skills spec uses the shape `error:{code, message}`, where code is one of `unknown_skill`, `invalid_params`, `busy`, `unsupported`, `failed` and `timeout`.
 
-MuseRooms returns the same `error:{code, message}` shape as the Skills spec. However, it uses more than 30 codes that are not in the spec (`cancelled`, `unpaired`, `permission_required`, `permission_pending`, `confirmation_required`, `not_found`, `too_large` and others). For an unknown command, it returns `unsupported`, not `unknown_skill`.
-
-How Muse handles these codes is unverified. So far Muse seems to read them without problems.
+Since SDK v0.8.0, MuseRooms returns the Linux client's shape, `{"ok":false,"error":"<message>"}`. Each message says on its own what went wrong and what to do next. MuseRooms still uses more than 30 codes of its own (`unpaired`, `permission_required`, `not_found`, `too_large` and others), but they stay on the device, in its logs and call diagnostics; Muse does not receive them. An unknown command answers `"unknown command"`.
 
 ## Severity: Low
 

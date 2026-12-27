@@ -32,7 +32,7 @@ Wi-Fiが戻ったときと、ペアリングが完了したときは`retryNow()`
 
 SDKは[JitPack](https://jitpack.io/#muserooms/muse-gadget-android)から取得します。通常のビルドだけで取得されるので、ほかに準備は要りません。
 
-使うバージョンは、[gradle/libs.versions.toml](../../gradle/libs.versions.toml)の`museGadget`に書いてあります（例: `v0.7.0`）。JitPackから取得するのは`com.github.muserooms.muse-gadget-android`だけになるよう、[settings.gradle.kts](../../settings.gradle.kts)で制限しています。端末の「状態」画面などに表示するSDKのバージョンも、この値から作っています。
+使うバージョンは、[gradle/libs.versions.toml](../../gradle/libs.versions.toml)の`museGadget`に書いてあります（例: `v0.8.0`）。JitPackから取得するのは`com.github.muserooms.muse-gadget-android`だけになるよう、[settings.gradle.kts](../../settings.gradle.kts)で制限しています。端末の「状態」画面などに表示するSDKのバージョンも、この値から作っています。
 
 ## SDKのバージョンを上げる手順
 

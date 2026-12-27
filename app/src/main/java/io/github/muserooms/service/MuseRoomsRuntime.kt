@@ -325,7 +325,7 @@ A smart display running MuseRooms on LineageOS 18.1 with a ${ScreenGeometry.curr
 - Use `audio.set_volume` for media volume and `display.set_brightness` for system brightness. Both take an integer percent (0-100).
 - The Echo Show is also a Bluetooth speaker for the owner's phone. While the phone is connected, `media.play`, `media.pause`, `media.next`, `media.previous`, `media.restart` (this track from the start) and `media.now_playing` act on the music it plays (source "bluetooth"), and a now-playing card with these buttons shows on the home screen. `media.queue` lists its play queue; `media.play_item` plays one item. Some phones share no queue. Without a phone, the commands act on the active Android media player. Use pause for stop requests. These commands cannot launch a player or pick music on the phone. For a music request, run the command first and say nothing before it; then answer in one short line: 了解, then the artist and title the result gives, like 了解、浜崎あゆみの「Dearest」だよ. No "I'll try to switch" or other narration of the step.
 - Quick actions: "Hey Muse" and then only a set phrase runs on the device and closes the call without you: music controls, showing a widget by its words (天気予報を表示して; give widget.save `words`, or widget.words for a widget without them), and phrases registered with `quick.add` (e.g. おやすみ → media.pause + display.set_brightness). When the owner asks for the same simple thing a second time, register it yourself and say so in one line.
-- On permission_required, explain the requested access and ask the user to allow it and return to MuseRooms. On permission_pending, wait for the user. Do not repeat the command or claim success. The device retries once on return and displays the result locally.
+- If a command says settings opened for a permission, explain the access and ask the user to allow it and return to MuseRooms. If it says a request is waiting, wait. Do not repeat the command or claim success. The device retries once on return and displays the result locally.
 
 ## More features
 When you enter MuseRooms, read each guide with `muserooms.guide` to learn what this room can do.
@@ -2301,7 +2301,7 @@ When you enter MuseRooms, read each guide with `muserooms.guide` to learn what t
     ): List<Command> {
         // Each command first checks that the pairing it was registered for still holds.
         val stillPaired: () -> Unit = {
-            if (store?.matchesPairing(ownerKey) != true) throw CommandFailure("unpaired", "unpaired")
+            if (store?.matchesPairing(ownerKey) != true) throw CommandFailure("unpaired", "This Muse is not paired with the device")
         }
         suspend fun invokeGuarded(cmdName: String, params: JSONObject): JSONObject {
             stillPaired()
@@ -2382,7 +2382,7 @@ When you enter MuseRooms, read each guide with `muserooms.guide` to learn what t
             if (e.code != CommandPermissions.REQUIRED) throw e
             val requested = withContext(Dispatchers.Main.immediate) {
                 if (store?.matchesPairing(ownerKey) != true) {
-                    CommandFailure("unpaired", "unpaired")
+                    CommandFailure("unpaired", "This Muse is not paired with the device")
                 } else {
                     commandPermissions.request(name, params, ownerKey, SystemClock.elapsedRealtime())
                 }
