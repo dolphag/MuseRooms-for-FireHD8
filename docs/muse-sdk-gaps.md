@@ -2,7 +2,7 @@
 
 [日本語](ja/muse-sdk-gaps.md)
 
-This document lists what Muse Room lacks and where its design differs from the official one. Muse Room means this app and the forked SDK [ttsuru/muse-gadget-android](https://github.com/ttsuru/muse-gadget-android). The reference is the [summary of the official specification](https://github.com/ttsuru/muse-gadget-android/blob/main/docs/ja/protocol-spec.md) (Meta's official SDK, commit `761f983`). The code checked is `main` as of 2026-12-27.
+This document lists what Muse Rooms lacks and where its design differs from the official one. Muse Rooms means this app and the forked SDK [ttsuru/muse-gadget-android](https://github.com/ttsuru/muse-gadget-android). The reference is the [summary of the official specification](https://github.com/ttsuru/muse-gadget-android/blob/main/docs/ja/protocol-spec.md) (Meta's official SDK, commit `761f983`). The code checked is `main` as of 2026-12-27.
 
 Items have one of three severity levels. No item was found at the high level.
 
@@ -53,7 +53,7 @@ For item 4, the SDK's playback and recording parts now measure the latency from 
 
 For item 12, the app returns `unknown_skill` for an unknown command, and changes `cancelled`, which is not in the spec, to `failed`. The app's own codes (`not_found` and others) stay.
 
-For item 13, the descriptions of `scene.action`, `widget.save` and `notice.schedule` were shortened to 300 bytes or less. The details that were cut are in the per-topic guide (`museroom.guide`).
+For item 13, the descriptions of `scene.action`, `widget.save` and `notice.schedule` were shortened to 300 bytes or less. The details that were cut are in the per-topic guide (`muserooms.guide`).
 
 For item 17, the app now returns the list of registered commands for `device.skills`.
 
@@ -75,7 +75,7 @@ Each item below describes the state before the fix.
 
 In the official design, when the VM cannot be reached (502/503/504), the client wakes it with `POST /vm/wake`. It wakes the VM at most once every 30 seconds, and waits 10 minutes after 401/403/404 (linux/AGENTS.md:280-302, linux/service.py:483-484).
 
-Muse Room follows a policy of "letting the VM rest", so it does not wake the VM. It only checks at intervals of 15 seconds to 2 minutes. It wakes the VM only when a conversation starts and when it sends a notice (`ServicePolicy(wakeUnreachableVm = false)` passed to `GadgetService`).
+Muse Rooms follows a policy of "letting the VM rest", so it does not wake the VM. It only checks at intervals of 15 seconds to 2 minutes. It wakes the VM only when a conversation starts and when it sends a notice (`ServicePolicy(wakeUnreachableVm = false)` passed to `GadgetService`).
 
 The effect: when Muse's VM sleeps, the Echo cannot connect until someone uses it from another device or starts a conversation. On the morning of 2026-12-27, it took 2 minutes to connect after a restart for this reason.
 
@@ -85,7 +85,7 @@ By default, the SDK's `GadgetService` wakes the VM as the official design does. 
 
 The official Linux client deletes the contents of the state folder when it unpairs and before a new pairing. It keeps only fixed items such as the identity (linux/config.py:44-53, 453-458).
 
-Muse Room deletes only the pairing, the unpair marker, the refresh record and the crash record. These stay:
+Muse Rooms deletes only the pairing, the unpair marker, the refresh record and the crash record. These stay:
 
 - The room scenes and motions that Muse made (`filesDir/room`)
 - Widgets (`filesDir/widgets`)
@@ -97,7 +97,7 @@ The effect: when the device is given to someone else, the next owner can see the
 
 In the official design, after a crash the client tells Muse with `link.error_report` (ERROR_REPORT.md).
 
-In Muse Room, the SDK has a report mechanism (`CrashReports`), and the app passes it when it connects. However, nothing in the app calls the code that records a crash (`recordCrash` and others). So there is nothing to send.
+In Muse Rooms, the SDK has a report mechanism (`CrashReports`), and the app passes it when it connects. However, nothing in the app calls the code that records a crash (`recordCrash` and others). So there is nothing to send.
 
 Also, the SDK's `fault.cause` holds the class name up to 64 characters, but the official limit is 47 characters. When the limit is exceeded, the whole report is dropped.
 
@@ -105,7 +105,7 @@ Also, the SDK's `fault.cause` holds the class name up to 64 characters, but the 
 
 In the official half duplex, after playback ends the client mutes the microphone for "output latency + 0.2 seconds + input latency". The latency values come from the audio device (linux/voice_call.py:271-282, 980-985).
 
-In Muse Room, the SDK (v0.3.0 candidate) can now take the latency. But the app does not pass a value, so the latency stays 0 (it creates `AndroidPcm24kTrack()` with no arguments).
+In Muse Rooms, the SDK (v0.3.0 candidate) can now take the latency. But the app does not pass a value, so the latency stays 0 (it creates `AndroidPcm24kTrack()` with no arguments).
 
 The effect: the microphone may open while the end of the reply is still coming out of the Echo Show's speaker. In that case, the app sends Muse's voice as the user's voice.
 
@@ -113,7 +113,7 @@ The effect: the microphone may open while the end of the reply is still coming o
 
 In the official design, the call ends after 45 seconds of silence. While conversation turns are in progress, this timer stops. The limit for the whole call is 300 seconds (linux/voice_call.py:294).
 
-Muse Room splits the silence time into three situations: until the first words, after the user spoke, and after Muse asked a question. It ends the call after 7/15/30 seconds (standard), 7/10/20 seconds (short) or 14/30/60 seconds (long). For the last 5 seconds it shows a countdown.
+Muse Rooms splits the silence time into three situations: until the first words, after the user spoke, and after Muse asked a question. It ends the call after 7/15/30 seconds (standard), 7/10/20 seconds (short) or 14/30/60 seconds (long). For the last 5 seconds it shows a countdown.
 
 The effect: calls end much sooner than in the official design. This is intended.
 
@@ -123,7 +123,7 @@ The limit for the whole call is 30 minutes, not the official 300 seconds. A sile
 
 In the official design, the wake word is off by default. The model is described as "experimental, and turned on by the user's choice" (linux/README.md:319).
 
-In Muse Room, it is on from the start (`wakeWordEnabled = true`). The microphone keeps reading even when the wake word is off, so that the app can detect mute.
+In Muse Rooms, it is on from the start (`wakeWordEnabled = true`). The microphone keeps reading even when the wake word is off, so that the app can detect mute.
 
 Audio is not sent outside unless a conversation is in progress, so no audio leaks. Still, this departs from the official rule that "the user chooses to turn it on".
 
@@ -131,15 +131,15 @@ Audio is not sent outside unless a conversation is in progress, so no audio leak
 
 In the official design, the client also sends Muse the 1 second of audio before and including the wake word (linux/wakeword_input.py:32-33).
 
-Muse Room does not send this audio (`includePreRoll = false`). Outside a conversation, it does not even keep the recent audio in a buffer.
+Muse Rooms does not send this audio (`includePreRoll = false`). Outside a conversation, it does not even keep the recent audio in a buffer.
 
-The effect: when the user says 「Hey Muse、明日の天気は？」 ("Hey Muse, what's the weather tomorrow?") in one go, the first words may be lost. For privacy, Muse Room's design is the more careful one.
+The effect: when the user says 「Hey Muse、明日の天気は？」 ("Hey Muse, what's the weather tomorrow?") in one go, the first words may be lost. For privacy, Muse Rooms's design is the more careful one.
 
 ### 8. Does not use the mechanism that ends a falsely detected wake word
 
 In the official design, a voice call started by the wake word ends with `no_speech` when there is no voice for 5 seconds after the pre-roll (linux/cli.py:294-299).
 
-Muse Room does not use this mechanism (`wakePreRollBytes = null`). Instead, its silence timer of "7 seconds until the first words" ends the call. Its voice detection threshold is also 120, not the official volume of 300.
+Muse Rooms does not use this mechanism (`wakePreRollBytes = null`). Instead, its silence timer of "7 seconds until the first words" ends the call. Its voice detection threshold is also 120, not the official volume of 300.
 
 The effect: when the wake word is falsely detected in a quiet room, the connection stays open for 7 seconds.
 
@@ -147,7 +147,7 @@ The effect: when the wake word is falsely detected in a quiet room, the connecti
 
 In the official design, after a refresh fails, the client waits 300 seconds. This is the same for an urgent refresh (linux/service.py:83, 441-450).
 
-In Muse Room, when the refresh after a 401 from `fetch_vms` fails, it retries after 15 seconds. When the request may have reached the server, it retries after 60 seconds. The regular refresh after 3 hours is also tried every 60 seconds.
+In Muse Rooms, when the refresh after a 401 from `fetch_vms` fails, it retries after 15 seconds. When the request may have reached the server, it retries after 60 seconds. The regular refresh after 3 hours is also tried every 60 seconds.
 
 The effect: during an outage, the app sends requests to the token refresh endpoint 5 to 20 times more often than the official client.
 
@@ -155,7 +155,7 @@ The effect: during an outage, the app sends requests to the token refresh endpoi
 
 In the official design, the client refreshes the token before `fetch_vms` if it has expired (linux/service.py:426-433).
 
-In Muse Room, a separate task that runs every 60 seconds does the refresh. The connection retry loop refreshes only after a 401 comes back.
+In Muse Rooms, a separate task that runs every 60 seconds does the refresh. The connection retry loop refreshes only after a 401 comes back.
 
 The effect: the first query after being offline for 4 hours or more always gets a 401. The two refreshes can also overlap. In that case, the SDK's mutual exclusion treats one of them as "already refreshed".
 
@@ -163,7 +163,7 @@ The effect: the first query after being offline for 4 hours or more always gets 
 
 In the official design, the client does not read the state field from `fetch_vms`. When the VM cannot be reached, the client wakes it (item 1).
 
-In Muse Room, the app does not connect to a VM whose `vm_state` is `SUSPENDED`, and shows the suspended screen. This design comes from the upstream repository (nuitsjp/echo-muse).
+In Muse Rooms, the app does not connect to a VM whose `vm_state` is `SUSPENDED`, and shows the suspended screen. This design comes from the upstream repository (nuitsjp/echo-muse).
 
 The server does send this field. On 2026-12-27 we called `fetch_vms` and confirmed that it returns `vm_state: RUNNING`. We have not seen `SUSPENDED` yet. When `SUSPENDED` comes, the behavior differs from the official one. The official client would try to connect, and wake the VM if it cannot reach it.
 
@@ -171,7 +171,7 @@ The server does send this field. On 2026-12-27 we called `fetch_vms` and confirm
 
 The official Linux client returns `{"ok":false,"error":"<string>"}`. The Skills spec uses the shape `error:{code, message}`, where code is one of `unknown_skill`, `invalid_params`, `busy`, `unsupported`, `failed` and `timeout`.
 
-Muse Room returns the same `error:{code, message}` shape as the Skills spec. However, it uses more than 30 codes that are not in the spec (`cancelled`, `unpaired`, `permission_required`, `permission_pending`, `confirmation_required`, `not_found`, `too_large` and others). For an unknown command, it returns `unsupported`, not `unknown_skill`.
+Muse Rooms returns the same `error:{code, message}` shape as the Skills spec. However, it uses more than 30 codes that are not in the spec (`cancelled`, `unpaired`, `permission_required`, `permission_pending`, `confirmation_required`, `not_found`, `too_large` and others). For an unknown command, it returns `unsupported`, not `unknown_skill`.
 
 How Muse handles these codes is unverified. So far Muse seems to read them without problems.
 
@@ -191,13 +191,13 @@ The Linux client does not check this limit. Whether Muse truncates them is unver
 
 ### 14. No wait of at least 15 seconds after a rejection
 
-In the official design, the client waits at least 15 seconds after 401/403 or a rejected registration (linux/service.py:61, 481-482). Muse Room, as with a normal disconnect, starts the wait at 2 seconds and doubles it each time.
+In the official design, the client waits at least 15 seconds after 401/403 or a rejected registration (linux/service.py:61, 481-482). Muse Rooms, as with a normal disconnect, starts the wait at 2 seconds and doubles it each time.
 
 ### 15. Healthy session check and the wait before reconnecting
 
 In the official design, a session that has been registered for 30 seconds or more counts as healthy. In that case the client reconnects after 1 second, and the wait goes back to 2 seconds.
 
-Muse Room counts a connection as healthy after 30 seconds or more from connecting, and reconnects after 1.5 seconds. On the next failure, it starts the wait at 1.5 seconds and doubles it each time. The check when there is no pairing also runs every 3 seconds, not every 30 seconds as in the official client.
+Muse Rooms counts a connection as healthy after 30 seconds or more from connecting, and reconnects after 1.5 seconds. On the next failure, it starts the wait at 1.5 seconds and doubles it each time. The check when there is no pairing also runs every 3 seconds, not every 30 seconds as in the official client.
 
 ### 16. Does not report when the SDK token changes
 
@@ -218,14 +218,14 @@ The Skills spec says a Wi-Fi gadget answers `device.skills`. The Linux client do
 - The app's retry loop does not clean up again a pairing whose unpairing failed partway (the SDK's `GadgetService` does clean it up again)
 - The SDK's Wi-Fi setup modes (`TOKENS_ONLY`, `CONFIGURE_WIFI`) differ from the official ones in some points, but the app does not use them
 
-## Features only in Muse Room
+## Features only in Muse Rooms
 
-These are features that Muse Room added and the official design does not have. They do not break any official rule.
+These are features that Muse Rooms added and the official design does not have. They do not break any official rule.
 
 | Feature | Description |
 | --- | --- |
-| About 35 own commands | `display.*`, `scene.*`, `widget.*`, `notice.*`, `media.*`, `chat.*`, `sound.play`, `audio.set_volume`, `museroom.guide`, `museroom.health` and others. They use no reserved names. The registration message fits within the 256 KB limit. |
-| Device guide | `device.guide` is about 2.8 KB and fits within the 4096-byte limit. It uses two levels: detailed guides are returned per topic by `museroom.guide`. |
+| About 35 own commands | `display.*`, `scene.*`, `widget.*`, `notice.*`, `media.*`, `chat.*`, `sound.play`, `audio.set_volume`, `muserooms.guide`, `muserooms.health` and others. They use no reserved names. The registration message fits within the 256 KB limit. |
+| Device guide | `device.guide` is about 2.8 KB and fits within the 4096-byte limit. It uses two levels: detailed guides are returned per topic by `muserooms.guide`. |
 | Ending a conversation with end words | The app reads the transcript of the user's speech and ends the call on a goodbye phrase. The official design leaves ending to Muse (`session_control` stop). A misheard word can end the call. |
 | Quick actions | When the first words after the wake word are only 「次の曲」 ("next song"), 「天気予報を表示して」 ("show the weather forecast") or a registered phrase, the app performs the action and ends the call. The official design does not have this. |
 | Captions of the user's own words | The ESP32 firmware reads the transcript, but the Linux client does not. Not shown in video calls. |

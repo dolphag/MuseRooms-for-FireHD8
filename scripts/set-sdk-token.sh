@@ -1,5 +1,5 @@
 #!/bin/sh
-# Registers a Muse SDK token on Muse Room over ADB, for macOS and Linux.
+# Registers a Muse SDK token on Muse Rooms over ADB, for macOS and Linux.
 #
 #   scripts/set-sdk-token.sh [--open-pairing]
 #
@@ -46,7 +46,7 @@ if ! printf '%s' "$token" | grep -Eq '^mgst_[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$
 fi
 
 receiver=io.github.muserooms/io.github.muserooms.service.AdminCommandReceiver
-echo "Sending the SDK token to Muse Room..." >&2
+echo "Sending the SDK token to Muse Rooms..." >&2
 # The token goes to the device on standard input and is read there.
 out=$(printf '%s\n' "$token" | "$adb" shell \
     "read -r t; am broadcast --include-stopped-packages -a io.github.muserooms.ACTION_SET_TOKEN -n $receiver --es token \"\$t\"")
@@ -54,7 +54,7 @@ token=
 echo "$out"
 case "$out" in
     *result=0*'data="OK:'*) ;;
-    *) echo "Failed to set the SDK token. Make sure Muse Room is installed." >&2; exit 1 ;;
+    *) echo "Failed to set the SDK token. Make sure Muse Rooms is installed." >&2; exit 1 ;;
 esac
 
 if [ "$open_pairing" = 1 ]; then

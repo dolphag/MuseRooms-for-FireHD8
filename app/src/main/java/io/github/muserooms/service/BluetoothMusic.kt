@@ -34,7 +34,7 @@ import org.json.JSONObject
 /**
  * Music the owner's phone plays through the Echo Show over Bluetooth. The Echo Show is an A2DP sink
  * and AVRCP controller; the Bluetooth app publishes the phone's player as a media browser service.
- * Muse Room binds to that service, so it needs no notification access to read or control the music.
+ * Muse Rooms binds to that service, so it needs no notification access to read or control the music.
  *
  * All Android objects are used on the main thread, except transport calls, which are binder calls.
  */

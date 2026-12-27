@@ -2,7 +2,7 @@
 
 [日本語](ja/development.md)
 
-This page is for people who build or change Muse Room themselves. If you only want to use it, install the release APK with the steps in [install.md](install.md). The working rules (commits, documents, care in a public repository) are in [AGENTS.md](../AGENTS.md).
+This page is for people who build or change Muse Rooms themselves. If you only want to use it, install the release APK with the steps in [install.md](install.md). The working rules (commits, documents, care in a public repository) are in [AGENTS.md](../AGENTS.md).
 
 ## Building
 

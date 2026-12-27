@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Turns off Android's own volume panel, so a volume change from the phone (AVRCP) shows only
-     Muse Room's volume display. The headphone safety warning stays. Installed under /system/product/overlay. -->
+     Muse Rooms' volume display. The headphone safety warning stays. Installed under /system/product/overlay. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="jp.nuits.echomuse.overlay.volumepanel">
     <overlay android:targetPackage="com.android.systemui" android:isStatic="true" android:priority="900" />

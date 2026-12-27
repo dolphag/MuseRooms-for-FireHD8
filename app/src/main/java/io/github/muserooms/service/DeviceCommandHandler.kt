@@ -85,7 +85,7 @@ internal class DeviceCommandHandler(
                 }
                 payload
             }
-            "museroom.health" -> {
+            "muserooms.health" -> {
                 val rt = Runtime.getRuntime()
                 val s = _state.value
                 JSONObject()

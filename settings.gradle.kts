@@ -17,7 +17,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "muse-room"
+rootProject.name = "muse-rooms"
 
 // The Muse gadget SDK comes from JitPack (version in gradle/libs.versions.toml).
 // To build against a local checkout instead, for example while changing the SDK, put

@@ -49,7 +49,7 @@ class DeviceControlsTest {
         val description = EchoMuseRuntime.buildDeviceDescription("test")
         val guide = requireNotNull(description.guide)
         assertTrue(guide.toByteArray(Charsets.UTF_8).size in 1..4096)
-        assertTrue(guide.contains("museroom.health"))
+        assertTrue(guide.contains("muserooms.health"))
         assertTrue(guide.contains("sdk_version"))
         assertTrue(guide.contains("sound.play"))
 
@@ -58,9 +58,9 @@ class DeviceControlsTest {
             setOf(
                 "chat.create", "chat.list", "chat.switch", "chat.current",
                 "sound.play",
-                "museroom.guide",
-                "museroom.health",
-                "museroom.update",
+                "muserooms.guide",
+                "muserooms.health",
+                "muserooms.update",
                 "display.card",
                 "audio.set_volume",
                 "display.set_brightness",
@@ -145,7 +145,7 @@ class DeviceControlsTest {
     }
 
     @Test fun healthReportsValidSdkVersionTag() {
-        val health = EchoMuseRuntime.executeDeviceCommand("museroom.health", JSONObject())
+        val health = EchoMuseRuntime.executeDeviceCommand("muserooms.health", JSONObject())
         val sdkVersion = health.getString("sdk_version")
         assertEquals(BuildConfig.MUSE_GADGET_SDK_VERSION, sdkVersion)
         assertTrue("Expected v-prefixed SemVer tag, got $sdkVersion", Regex("^v\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.]+)?$").matches(sdkVersion))

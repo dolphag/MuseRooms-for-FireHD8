@@ -8,13 +8,13 @@ All notable changes to this fork are recorded here. The format follows
 
 ## [Unreleased]
 
-- The app and the repository are now called Muse Room (was Echo Muse / echo-muse). The release APK is
-  `muse-room-vX.Y.Z.apk`. The application ID stays `io.github.muserooms`, so an update keeps the data
+- The app and the repository are now called Muse Rooms (was Echo Muse / echo-muse). The release APK is
+  `muse-rooms-vX.Y.Z.apk`. The application ID stays `io.github.muserooms`, so an update keeps the data
   and the device owner.
 
 - Updates from GitHub Releases: the app checks 3 minutes after start and every 6 hours, shows a newer
   version on the standby screen, and installs it from the settings (Check, Update), by asking Muse
-  (`museroom.update`), or by itself daily at a set time (3:00 by default; can be off). It installs
+  (`muserooms.update`), or by itself daily at a set time (3:00 by default; can be off). It installs
   only when the SHA-256 matches SHA256SUMS and the APK is signed with the same certificate, and waits
   for a call to end. Only the release APK as the device owner can update itself.
 

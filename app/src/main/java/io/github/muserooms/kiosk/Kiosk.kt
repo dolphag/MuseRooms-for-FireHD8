@@ -15,8 +15,8 @@ import io.github.muserooms.kiosk.KioskAdminReceiver
 
 /**
  * Kiosk mode: while this app is device owner and the kiosk is enabled, the screen is locked to
- * Muse Room and the system Settings app (lock task). Home, recents, the notification shade, the
- * power menu and the keyguard are off, and Muse Room is the home app.
+ * Muse Rooms and the system Settings app (lock task). Home, recents, the notification shade, the
+ * power menu and the keyguard are off, and Muse Rooms is the home app.
  *
  * The kiosk can only be released from ADB (see AdminCommandReceiver): KIOSK_OFF, KIOSK_ON,
  * KIOSK_REMOVE_OWNER.

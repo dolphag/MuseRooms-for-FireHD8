@@ -4,7 +4,7 @@ Rules for anyone (people or coding agents) changing this repository.
 
 ## What this is
 
-The Muse Room Android app, for an Echo Show 5 1st generation (`checkers`) on LineageOS 18.1, used as a
+The Muse Rooms Android app, for an Echo Show 5 1st generation (`checkers`) on LineageOS 18.1, used as a
 kiosk. A fork of nuitsjp/echo-muse.
 
 - `main` is the working branch. `upstream` mirrors nuitsjp's `main`; never commit to it.

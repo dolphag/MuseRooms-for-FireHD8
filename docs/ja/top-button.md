@@ -1,6 +1,6 @@
 # 本体上部のボタン（休むボタン）
 
-Echo Show 5の上部にあるマイクのボタンを、Muse Roomでは画面を休ませるボタンとして使います。
+Echo Show 5の上部にあるマイクのボタンを、Muse Roomsでは画面を休ませるボタンとして使います。
 
 ## 動作
 
@@ -47,9 +47,9 @@ adb reboot
 
 ## 標準ランチャーを無効にする
 
-Muse Roomは端末のホームアプリとして登録されています。ただ、Android標準のランチャー（`com.android.launcher3`）が入っていると、Muse Roomが一瞬止まったときにアプリ切り替えの画面が前面に出ます。たとえばアプリを再インストールしたときです。
+Muse Roomsは端末のホームアプリとして登録されています。ただ、Android標準のランチャー（`com.android.launcher3`）が入っていると、Muse Roomsが一瞬止まったときにアプリ切り替えの画面が前面に出ます。たとえばアプリを再インストールしたときです。
 
-この端末は専用機として使うので、標準のランチャーは無効にしています。無効にすると、Muse Roomが止まってもすぐにMuse Roomが再起動します。
+この端末は専用機として使うので、標準のランチャーは無効にしています。無効にすると、Muse Roomsが止まってもすぐにMuse Roomsが再起動します。
 
 ```sh
 adb shell pm disable-user --user 0 com.android.launcher3

@@ -31,8 +31,8 @@ class AppUpdaterTest {
     @Test fun checksumLines() {
         val a = "a".repeat(64)
         val b = "b".repeat(64)
-        val sums = "$a  muse-room-v0.1.3.apk\n$b *other.apk\n"
-        assertEquals(a, AppUpdater.checksumFor(sums, "muse-room-v0.1.3.apk"))
+        val sums = "$a  muse-rooms-v0.1.3.apk\n$b *other.apk\n"
+        assertEquals(a, AppUpdater.checksumFor(sums, "muse-rooms-v0.1.3.apk"))
         assertEquals(b, AppUpdater.checksumFor(sums, "other.apk"))
         assertNull(AppUpdater.checksumFor(sums, "missing.apk"))
         assertNull(AppUpdater.checksumFor("short  x.apk", "x.apk"))
@@ -43,12 +43,12 @@ class AppUpdaterTest {
     @Test fun releaseAssets() {
         val base = "https://github.com/muserooms/android/releases/download/v0.1.3/"
         val json = """{"tag_name":"v0.1.3","draft":false,"prerelease":false,"published_at":"2026-12-27T15:37:08Z","assets":[
-            ${asset("muse-room-v0.1.3.apk", base + "muse-room-v0.1.3.apk")},${asset("SHA256SUMS", base + "SHA256SUMS")}]}"""
+            ${asset("muse-rooms-v0.1.3.apk", base + "muse-rooms-v0.1.3.apk")},${asset("SHA256SUMS", base + "SHA256SUMS")}]}"""
         val r = AppUpdater.parseRelease(json, java.time.ZoneId.of("Asia/Tokyo"))!!
         assertEquals("2026-12-28", r.date)
         assertEquals("2026-12-27", AppUpdater.parseRelease(json, java.time.ZoneOffset.UTC)!!.date)
         assertEquals("0.1.3", r.version)
-        assertEquals("muse-room-v0.1.3.apk", r.apkName)
+        assertEquals("muse-rooms-v0.1.3.apk", r.apkName)
         assertEquals(base + "SHA256SUMS", r.sumsUrl)
     }
 

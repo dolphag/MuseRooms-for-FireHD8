@@ -2,7 +2,7 @@
 
 [日本語](ja/security.md)
 
-This page explains what Muse Room sends, what it stores, and what it protects. It also lists what it does not protect, so that people who use it can decide for themselves.
+This page explains what Muse Rooms sends, what it stores, and what it protects. It also lists what it does not protect, so that people who use it can decide for themselves.
 
 ## Microphone and voice
 

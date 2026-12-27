@@ -64,7 +64,7 @@ data class ChatTargets(
 
     companion object {
         const val MAIN = "Main"
-        const val FIRST_MESSAGE = "This chat will be used for Muse Room conversations."
+        const val FIRST_MESSAGE = "This chat will be used for Muse Rooms conversations."
         private const val FILE = "call-chats.json"
 
         private fun isMain(name: String) = name.equals(MAIN, ignoreCase = true) ||

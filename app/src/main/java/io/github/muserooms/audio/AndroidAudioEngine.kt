@@ -29,7 +29,7 @@ object EarconPlayer {
     )
 
     private val executor = Executors.newSingleThreadExecutor { r ->
-        Thread(r, "museroom-earcon").apply { isDaemon = true }
+        Thread(r, "muserooms-earcon").apply { isDaemon = true }
     }
 
     private val wakeChimePcm: ByteArray by lazy {

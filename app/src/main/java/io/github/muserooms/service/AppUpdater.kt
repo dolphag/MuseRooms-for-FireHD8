@@ -241,7 +241,7 @@ object AppUpdater {
             c.instanceFollowRedirects = false
             c.connectTimeout = TIMEOUT_MS
             c.readTimeout = TIMEOUT_MS
-            c.setRequestProperty("User-Agent", "muse-room-updater")
+            c.setRequestProperty("User-Agent", "muse-rooms-updater")
             c.setRequestProperty("Accept", if (url.startsWith("https://api.github.com/")) "application/vnd.github+json" else "application/octet-stream")
             when (c.responseCode) {
                 in 200..299 -> return c
