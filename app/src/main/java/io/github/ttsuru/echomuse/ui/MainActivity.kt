@@ -1401,8 +1401,19 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
 
         restShade = View(this).apply { visibility = View.GONE }
         rootFrame.addView(restShade, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        rootFrame.addView(callScrim, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        // One window for the talk card and the call's card, under both layers' contents: it follows
+        // whichever is up, so a call started from the talk card keeps the same window.
+        val cardLayer = FrameLayout(this)
+        cardGlass = FrameLayout(this).frosted(30f, 0x8C10162A.toInt()).apply {
+            foreground = roundedBg(Color.TRANSPARENT, 30f, 0x24FFFFFF, 1)
+            visibility = View.GONE
+        }
+        cardLayer.place(cardGlass, glassX, glassY, glassW, glassH)
+        rootFrame.addView(cardLayer, canvasParams(cardLayer))
         rootFrame.addView(standbyContainer, canvasParams(standbyContainer))
         rootFrame.addView(callContainer, canvasParams(callContainer))
+        rootFrame.viewTreeObserver.addOnPreDrawListener { followCard(); true }
         // Over the call layer, not in it: the way out shows from the moment a call starts,
         // before the conversation card. At the screen's lower right, the card's corner.
         rootFrame.placeScaled(hangupBtn, glassX + glassW - 76, glassY + glassH - 76, 60, 60)
@@ -1799,10 +1810,9 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             visibility = View.GONE
         }
         // The talk card: where a call's captions sit, with the last conversation and a tap to talk.
-        // The same box, corners and tint as the call's card, which takes its place when a call starts from it.
-        talkCard = FrameLayout(context).frosted(30f, 0x8C10162A.toInt()).apply {
+        // Its window is [cardGlass], shared with the call: a call started here keeps the same window.
+        talkCard = FrameLayout(context).apply {
             visibility = View.GONE
-            foreground = roundedBg(Color.TRANSPARENT, 30f, 0x24FFFFFF, 1)
             setOnClickListener {
                 val st = EchoMuseRuntime.state.value
                 if (st.effectiveStage == ScreenStage.STANDBY && st.errorSeverity == ErrorSeverity.NONE && !st.hardwareMicMuted) {
@@ -2396,7 +2406,11 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
      * Frosted glass behind a card over the room: a tiny copy of the part of the scene behind it,
      * scaled back up (bilinear), under a tint. Every card on the room gets one ([frosted]).
      */
-    private class Glass(val host: View, val image: ImageView) { var key: Any? = null }
+    private class Glass(val host: View, val image: ImageView) {
+        var key: Any? = null
+        /** Shown at the last refresh: a card that has just appeared needs new glass at once. */
+        var wasShown = false
+    }
     private val glasses = mutableListOf<Glass>()
     private var glassAtMs = 0L
 
@@ -2417,8 +2431,12 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     /** Renews the glass of every card on screen; a still scene that has not moved keeps its glass. */
     private fun refreshGlasses(force: Boolean = false) {
         val now = SystemClock.uptimeMillis()
-        if (!force && now - glassAtMs < 250L) return
         val shown = glasses.filter { it.host.isShown && it.host.width > 0 }
+        val appeared = shown.filter { !it.wasShown }
+        glasses.forEach { it.wasShown = it in shown }
+        // Glass left from the last time a card was up shows an old frame: renew it as the card appears.
+        appeared.forEach { it.key = null }
+        if (!force && appeared.isEmpty() && now - glassAtMs < 250L) return
         if (shown.isEmpty() || room.width <= 0 || room.height <= 0) return
         glassAtMs = now
         val look = room.lookKey
@@ -2681,6 +2699,27 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     /** The widget the owner tapped away in this call; it stays away until the call ends. */
     private var callWidgetDismissed: String? = null
     private lateinit var callScrim: View
+    private lateinit var cardGlass: FrameLayout
+
+    /** Moves the shared card window with the call's card or the talk card, each frame. */
+    private fun followCard() {
+        val call = callGlass.isShown
+        val talk = !call && talkCard.isShown
+        val (alpha, tx, ty) = when {
+            call -> Triple(callContainer.alpha * callGlass.alpha, callGlass.translationX, callContainer.translationY)
+            talk -> Triple(standbyContainer.alpha * talkCard.alpha, talkCard.translationX, standbyContainer.translationY + talkCard.translationY)
+            else -> Triple(0f, 0f, 0f)
+        }
+        val vis = if (call || talk) View.VISIBLE else View.GONE
+        if (cardGlass.visibility != vis) {
+            cardGlass.visibility = vis
+            // Up again: its glass from last time shows an old frame, so renew it now.
+            if (vis == View.VISIBLE) cardGlass.post { refreshGlasses() }
+        }
+        if (cardGlass.alpha != alpha) cardGlass.alpha = alpha
+        if (cardGlass.translationX != tx) cardGlass.translationX = tx
+        if (cardGlass.translationY != ty) cardGlass.translationY = ty
+    }
     private lateinit var hangupBtn: TextView
 
     /**
@@ -2877,16 +2916,15 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         visibility = View.GONE
         // As Siri does it: Muse stays clear on the left, and the conversation floats on a
         // frosted glass card on the right (a blurred copy of the scene under a translucent tint).
-        callGlass = FrameLayout(context).frosted(30f, 0x8C10162A.toInt()).apply {
-            foreground = roundedBg(Color.TRANSPARENT, 30f, 0x24FFFFFF, 1)
-        }
+        // Clear: it only marks where the card is and how it moves; the card itself is [cardGlass],
+        // the one window the talk card and the call share.
+        callGlass = FrameLayout(context)
         place(callGlass, glassX, glassY, glassW, glassH)
-        // With a widget beside the captions, the room behind steps back.
+        // With a widget beside the captions, the room behind steps back (under the card, in the root).
         callScrim = View(context).apply {
             visibility = View.GONE
             setBackgroundColor(0x80000000.toInt())
         }
-        addView(callScrim, 0, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         // The page takes no touches: a tap anywhere on the card closes it for the rest of the call.
         callWidget = object : FrameLayout(context) {
             override fun onInterceptTouchEvent(ev: MotionEvent) = true

@@ -134,8 +134,9 @@ so everything is under Unreleased. For every difference from
 - Widgets, the now-playing card and the talk card sit on frosted glass (a blur of the room), as the
   call's card does. Muse is told to keep widget pages transparent or lightly tinted so the glass
   shows; pages it made earlier keep their own background.
-- A tap on the talk card turns it into the call's card in place, instead of the card leaving and the
-  call's card sliding in again.
+- The talk card and the call's card share one window: a tap on the talk card keeps the window
+  where it is and only its contents change, instead of the card leaving and the call's card sliding
+  in again.
 - Muse's room brief no longer asks for quality first: making videos that way used up most of
   Muse's generation allowance, leaving little for remakes.
 - A network error lights the screen's edge red instead of amber, so it is not mistaken for the
