@@ -1011,11 +1011,27 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         }
         uiScope.launch { BluetoothMusic.art.collect { bindNowPlaying() } }
         uiScope.launch {
+            // Muse paused the music: the card goes and the scene comes back to the centre.
+            BluetoothMusic.voicePaused.collect { paused ->
+                if (paused && widgetShown?.name == NOW_PLAYING_NAME) {
+                    stackPick = null
+                    sideLook = null
+                    if (talkLook) setTalkLook(false)
+                    // The centre, not the next widget in line, for a while (as after a drag there).
+                    centreLook = true
+                    lastInteractionMs = SystemClock.elapsedRealtime()
+                }
+                updateWidget()
+            }
+        }
+        uiScope.launch {
             // Muse played or changed the music: its card comes to the front, in a call too.
             BluetoothMusic.asked.collect { at ->
                 if (at == 0L) return@collect
                 stackPick = null
                 npQueueShown = false
+                // A look the owner chose earlier (centre, the talk card) gives way to the card.
+                if (!callEngaged) { centreLook = false; sideLook = null; if (talkLook) setTalkLook(false) }
                 // Another request while the card shows keeps it up a while longer.
                 if (callEngaged) { musicAskedInCall = true; callWidgetDismissed = null; scheduleMusicCardAway() }
                 updateWidget()
@@ -1762,7 +1778,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
 
     /** One side's stack; on the left the now-playing card and the memo card (display.card's note) come first. */
     private fun stackFor(right: Boolean): List<Widget> =
-        if (right) WidgetControls.stack(true) else listOfNotNull(nowPlayingWidget(), memoWidget()) + WidgetControls.stack(false)
+        if (right) WidgetControls.stack(true) else listOfNotNull(nowPlayingWidget(front = false), memoWidget()) + WidgetControls.stack(false)
 
     /** The widget Muse asked for with widget.show, while it is due. */
     private fun askedWidget(nowMs: Long, now: java.time.LocalTime): Widget? =
@@ -1770,14 +1786,22 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
 
     /** The left side's widget: the phone's music, one Muse asked for there, the side's widget, or the memo. */
     private fun leftWidget(nowMs: Long, now: java.time.LocalTime): Widget? =
-        nowPlayingWidget() ?: askedWidget(nowMs, now)?.takeIf { !it.right }
+        nowPlayingWidget(front = false) ?: askedWidget(nowMs, now)?.takeIf { !it.right }
             ?: WidgetControls.forSide(false, nowMs, now) ?: memoWidget()
 
     private var nowPlayingEntry: Widget? = null
 
-    /** The phone's Bluetooth music as an entry of the left stack, while it plays and for a while after. */
-    private fun nowPlayingWidget(): Widget? {
-        if (!BluetoothMusicModel.cardVisible(BluetoothMusic.state.value, SystemClock.elapsedRealtime())) return null
+    /**
+     * The phone's Bluetooth music as an entry of the left stack. [front]: whether it comes to the
+     * front by itself, while it plays and for a while after (not after Muse paused it). Otherwise
+     * it stays in the left stack while the phone is connected, to play from the screen.
+     */
+    private fun nowPlayingWidget(front: Boolean = true): Widget? {
+        val s = BluetoothMusic.state.value
+        val shown = if (front) BluetoothMusicModel.cardVisible(s, SystemClock.elapsedRealtime()) &&
+            !(BluetoothMusic.voicePaused.value && s.playback != "playing")
+        else s.active
+        if (!shown) return null
         // The card is drawn natively and kept up to date by bindNowPlaying, so its stamp never changes.
         return nowPlayingEntry ?: Widget(NOW_PLAYING_NAME, File(cacheDir, "now-playing"), html = false,
             from = null, to = null, stamp = 0L).also { nowPlayingEntry = it }
@@ -1958,7 +1982,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         val now = SystemClock.elapsedRealtime()
         if (npQueueShown && now - lastInteractionMs > SIDE_LOOK_MS) npQueueShown = false
         bindQueue(s)
-        if (npTitle.text.toString() != s.title.orEmpty()) { npTitle.text = s.title.orEmpty(); npTitle.restartScroll() }
+        val title = s.title?.takeIf { it.isNotBlank() } ?: getString(R.string.np_idle)
+        if (npTitle.text.toString() != title) { npTitle.text = title; npTitle.restartScroll() }
         // Up next needs the playing track in the phone's queue: an iPhone may send another playlist
         // than the one playing. Without it, no button.
         val hasQueue = BluetoothMusicModel.currentIndex(s.queue, s.activeQueueId, s.title, s.artist) != null

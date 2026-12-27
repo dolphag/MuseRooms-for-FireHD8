@@ -29,6 +29,9 @@ so everything is under Unreleased. For every difference from
 
 ### Added
 
+- While the phone is connected, the now-playing card stays in the left stack even when nothing plays,
+  to play from the screen. When Muse plays or changes the music the card comes forward over a look
+  the owner chose earlier; when Muse pauses it the card goes and the scene returns to the centre.
 - `media.restart` plays the current track from the start. `media.previous` now always goes to the
   track before: when the phone only went back to the start of the current track, it sends
   "previous" once more. After a track change Muse says 了解 and then the artist and title.

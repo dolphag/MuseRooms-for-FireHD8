@@ -114,7 +114,10 @@ internal object BluetoothMusic {
                 controls.play()
             }
             "media.pause" -> {
-                if (s.playback == "paused") return payload.put("result", "already in requested state")
+                if (s.playback == "paused") {
+                    _voicePaused.value = true
+                    return payload.put("result", "already in requested state")
+                }
                 controls.pause()
             }
             "media.next" -> {
@@ -150,6 +153,7 @@ internal object BluetoothMusic {
             else -> return null
         }
         if (name != "media.pause") _asked.value = SystemClock.elapsedRealtime()
+        _voicePaused.value = name == "media.pause"
         // A track change: wait a moment for the phone to report the new track, so Muse can name its
         // title and artist (the queue often holds titles only). Off the main thread, as all callers are.
         if (name == "media.next" || name == "media.previous" || name == "media.play_item") {
@@ -194,8 +198,17 @@ internal object BluetoothMusic {
     /** The card's play/pause button. */
     fun togglePlay() {
         val c = controller ?: return
-        if (_state.value.playback == "playing") c.transportControls.pause() else c.transportControls.play()
+        if (_state.value.playback == "playing") c.transportControls.pause()
+        else { _voicePaused.value = false; c.transportControls.play() }
     }
+
+    /**
+     * Muse or "Hey Muse, stop" paused the music: the home screen puts the card away and goes
+     * back to the centre at once, where a pause from the card's own button leaves it up.
+     * Cleared when the music plays again.
+     */
+    private val _voicePaused = MutableStateFlow(false)
+    val voicePaused: StateFlow<Boolean> = _voicePaused
 
     fun next() { controller?.transportControls?.skipToNext() }
     fun previous() { controller?.transportControls?.skipToPrevious() }
@@ -452,7 +465,10 @@ internal object BluetoothMusic {
             queueTitle = c?.queueTitle?.toString(),
             activeQueueId = ps?.activeQueueItemId?.takeIf { it != MediaSession.QueueItem.UNKNOWN_ID.toLong() },
         )
+        val was = _state.value.playback
         _state.update { BluetoothMusicModel.advance(it, next, SystemClock.elapsedRealtime()) }
+        // Played again (from the phone too): the card may come forward again.
+        if (next.playback == "playing" && was != "playing") _voicePaused.value = false
         loadArt(if (next.active) md else null)
     }
 
