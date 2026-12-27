@@ -26,6 +26,8 @@ data class Widget(
     val full: Boolean = false,
     /** A folder unpacked from a zip: [file] is its index.html, beside its scripts, styles and data. */
     val bundle: Boolean = false,
+    /** The outside hosts this widget asked for, and the owner's answers. Nothing else is reachable. */
+    val hosts: WidgetHosts = WidgetHosts(),
 ) {
     /** Whether the daily window holds [now]; a window may run past midnight. */
     fun scheduledAt(now: LocalTime): Boolean {
@@ -85,13 +87,28 @@ object WidgetControls {
             val name = if (bundle) f.name else f.nameWithoutExtension
             val page = if (bundle) File(f, "index.html").takeIf { it.isFile } ?: return@mapNotNull null
                 else f.takeIf { it.extension.lowercase() in HTML_EXT + IMAGE_EXT } ?: return@mapNotNull null
-            val meta = File(d, "$name.json").takeIf { it.exists() }?.let { runCatching { JSONObject(it.readText()) }.getOrNull() }
-            // A new data.json changes the stamp too, so the screen reloads the page.
-            val stamp = if (bundle) maxOf(page.lastModified(), File(f, DATA_FILE).lastModified()) else page.lastModified()
+            val metaFile = File(d, "$name.json")
+            val meta = metaFile.takeIf { it.exists() }?.let { runCatching { JSONObject(it.readText()) }.getOrNull() }
+            // A new data.json or a new answer about hosts changes the stamp too, so the screen reloads the page.
+            val stamp = maxOf(if (bundle) maxOf(page.lastModified(), File(f, DATA_FILE).lastModified()) else page.lastModified(), metaFile.lastModified())
             Widget(name, page, bundle || page.extension.lowercase() in HTML_EXT,
                 meta?.optString("from")?.let(::parseTime), meta?.optString("to")?.let(::parseTime), stamp,
-                meta?.optString("side") == "right", meta?.optString("size") == "full", bundle)
+                meta?.optString("side") == "right", meta?.optString("size") == "full", bundle,
+                WidgetHosts.fromJson(meta?.optJSONObject("hosts")))
         }?.sortedBy { it.name } ?: emptyList()
+    }
+
+    /**
+     * The owner's answer about [hosts] for one widget, from the screen. The page reloads with the
+     * new list.
+     */
+    fun decideHosts(name: String, hosts: Collection<String>, allow: Boolean) {
+        val d = dir ?: return
+        val metaFile = File(d, "$name.json")
+        val meta = runCatching { JSONObject(metaFile.readText()) }.getOrNull() ?: return
+        val next = WidgetHosts.fromJson(meta.optJSONObject("hosts")).decide(hosts, allow)
+        metaFile.writeText(meta.put("hosts", next.toJson()).toString())
+        reload()
     }
 
     /** Removes every saved form of a widget: a single file, an unpacked folder, or both. */
@@ -236,6 +253,8 @@ object WidgetControls {
                 "to" to Parameter(JsonType.STRING, "Daily end time, HH:MM; may be past midnight."),
                 "side" to Parameter(JsonType.STRING, "left (default; the owner swipes there) or right of you (shows only in its from/to window, since the right is the talk card); the clock moves to the same side."),
                 "size" to Parameter(JsonType.STRING, "card (default, ${cssSize(geo, false)} under the clock) or full (${cssSize(geo, true)}, the whole side column under the Muse mark; the clock is hidden)."),
+                "hosts" to Parameter(JsonType.ARRAY, "Outside hosts the page needs, e.g. [\"api.open-meteo.com\"] (HTTPS only, up to ${WidgetHosts.MAX_HOSTS}). " +
+                    "Everything else is blocked. The owner is asked on the screen to allow each host for this widget; until then requests to it fail."),
             ),
             timeoutMs = 120_000L,
         ) { params ->
@@ -293,6 +312,7 @@ object WidgetControls {
             JSONObject().put("size", cssSize(geo, false)).put("widgets", JSONArray(_widgets.value.map {
                 JSONObject().put("name", it.name).put("kind", if (it.bundle) "zip" else if (it.html) "html" else "image").put("side", if (it.right) "right" else "left").put("size", if (it.full) "full" else "card")
                     .put("from", it.from?.toString() ?: JSONObject.NULL).put("to", it.to?.toString() ?: JSONObject.NULL)
+                    .put("hosts", it.hosts.report())
             })).put("showing", current(System.currentTimeMillis(), now)?.name ?: JSONObject.NULL)
         },
         Command(
@@ -328,6 +348,8 @@ object WidgetControls {
         val size = params.optString("size", "card").trim().lowercase().ifEmpty { "card" }
         if (size != "card" && size != "full") throw CommandFailure("invalid_params", "size is card or full")
         val isFull = size == "full"
+        val askedHosts = WidgetHosts.parse(params.opt("hosts"))
+        if (askedHosts.isNotEmpty() && !zip && !html) throw CommandFailure("invalid_params", "hosts are for HTML and zip widgets")
         // A picture is shown at the card's size in screen px; a page is laid out in CSS px.
         val (picW, picH) = geo.widgetPx(isFull)
         val d = dir ?: throw CommandFailure("unavailable", "device unavailable")
@@ -355,10 +377,15 @@ object WidgetControls {
                 deleteWidget(d, name, keepMeta = true)
                 if (!tmp.renameTo(File(d, "$name.$ext"))) { tmp.delete(); throw CommandFailure("failed", "Could not save the widget") }
             }
-            val meta = JSONObject().put("side", side).put("size", size)
+            // Answers the owner gave this widget before stay for the hosts it still asks for.
+            val before = runCatching { JSONObject(File(d, "$name.json").readText()).optJSONObject("hosts") }.getOrNull()
+            val hosts = WidgetHosts.fromJson(before).requestAgain(askedHosts)
+            val meta = JSONObject().put("side", side).put("size", size).put("hosts", hosts.toJson())
             if (from != null && to != null) meta.put("from", from.toString()).put("to", to.toString())
             File(d, "$name.json").writeText(meta.toString())
-            info
+            info.put("hosts", hosts.report().apply {
+                if (hosts.pending.isNotEmpty()) put("note", "The owner is asked on the screen to allow the pending hosts; requests to them fail until then")
+            })
         }
         reload()
         // Made in a call: show it there now, briefly, beside the conversation.
@@ -386,13 +413,18 @@ Small panels you make for the Echo Show home screen. The home screen rests in th
 ### Rendering (how the device draws your page)
 - Engine: Android System WebView, Chromium 146, on a weak ARM GPU. Modern HTML, CSS (flex, grid, clamp, :has, container queries) and JavaScript (ES2023, fetch) work. No WebGL-heavy effects; keep animation to slow CSS fades.
 - Viewport: the page is laid out at exactly $cardW CSS px wide and $cardH tall ($fullH for full): window.innerWidth/innerHeight report that, so design in CSS px at that size, and 100vw/100vh equal it. The device sets the viewport itself (your own viewport meta is removed) and scales the page to the card. devicePixelRatio reads about $ratio; ignore it.
-- Fonts: only the system's: Noto Sans CJK JP for Japanese, Roboto for Latin (font-family: sans-serif). No web fonts or network at all. Emoji render as Noto Color Emoji.
+- Fonts: only the system's: Noto Sans CJK JP for Japanese, Roboto for Latin (font-family: sans-serif). No web fonts. Emoji render as Noto Color Emoji.
 - Not drawn: scrollbars, hover, focus rings; the page gets no touches (the owner's swipes flip the stack).
 
 ### Formats
 - zip (best): index.html at the top, plus its own CSS, JS, images and data.json. Up to 4 MiB zipped, 12 MiB unzipped, 100 files.
 - single-file HTML, or a PNG/JPEG picture at ${picW}x$picH or ${picW}x$picFullH.
-- Pages run offline from the device: no CDNs, web fonts or network fetches. Keep everything in the zip. Use the system sans-serif font.
+- Pages run from the device: keep everything in the zip (no CDNs or web fonts). Use the system sans-serif font.
+
+### Network
+- A page reaches nothing outside by default. If it must fetch live data itself (for example weather from api.open-meteo.com), list the hosts in widget.save's `hosts`. The owner is asked on the screen to allow each one, for this widget only; widget.save and widget.list report allowed, pending and denied hosts.
+- Only HTTPS (and WSS) to an allowed host works; local names and IP addresses are refused. Handle a failed fetch calmly (show the last data or a placeholder): a host may be pending or denied.
+- Prefer data.json with `widget.save_data` when you can fetch the data yourself: it needs no permission.
 
 ### Frame and data
 Make the zip the frame (layout and style) and keep the content in data.json. index.html reads it with fetch('data.json'). Later, refresh only the data with `widget.save_data` (name, data as a JSON object up to 256 KiB); the page reloads by itself. Render a calm placeholder if a field is missing.

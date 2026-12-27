@@ -56,6 +56,7 @@ Save a widget you made on this VM for the standby screen, under the clock (448x2
 - optional to: Daily end time, HH:MM; may be past midnight.
 - optional side: left (default; the owner swipes there) or right of you (shows only in its from/to window, since the right is the talk card); the clock moves to the same side.
 - optional size: card (default, 448x280 under the clock) or full (448x360, the whole side column under the Muse mark; the clock is hidden).
+- optional hosts: Outside hosts the page needs, e.g. ["api.open-meteo.com"] (HTTPS only, up to 8). Everything else is blocked. The owner is asked on the screen to allow each host for this widget; until then requests to it fail.
 ## widget.save_data
 Replace data.json in a widget saved from a zip, without sending the zip again (JSON up to 256 KiB). The page reads it with fetch('data.json'); it reloads on screen when the data changes.
 - required name: Name of a widget saved from a zip.

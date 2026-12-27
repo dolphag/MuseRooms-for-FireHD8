@@ -85,6 +85,7 @@ import io.github.ttsuru.echomuse.service.RoomControls
 import io.github.ttsuru.echomuse.service.SpaceControls
 import io.github.ttsuru.echomuse.service.Widget
 import io.github.ttsuru.echomuse.service.WidgetControls
+import io.github.ttsuru.echomuse.service.WidgetHosts
 import io.github.ttsuru.echomuse.service.BluetoothMusic
 import io.github.ttsuru.echomuse.service.BluetoothMusicModel
 import io.github.ttsuru.echomuse.service.RoomCue
@@ -944,7 +945,11 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
                 renderState(EchoMuseRuntime.state.value)
             }
         }
-        uiScope.launch { WidgetControls.widgets.collect { updateWidget() } }
+        uiScope.launch { WidgetControls.widgets.collect { updateWidget(); askWidgetHosts() } }
+        // A request that came during a call is asked about once the call is over.
+        uiScope.launch {
+            EchoMuseRuntime.state.map { it.callPhase == CallPhase.IDLE }.distinctUntilChanged().collect { idle -> if (idle) askWidgetHosts() }
+        }
         uiScope.launch { MuseBusy.at.collect { updateMuseMark(EchoMuseRuntime.state.value, markShown) } }
         uiScope.launch { WidgetControls.shown.collect { updateWidget() } }
         uiScope.launch {
@@ -2177,14 +2182,22 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             v.settings.setSupportZoom(false)
             v.webViewClient = object : android.webkit.WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: android.webkit.WebView, req: android.webkit.WebResourceRequest) = true
-                // A zip widget's files are served from its folder under https://widget.local/.
-                override fun shouldInterceptRequest(view: android.webkit.WebView, req: android.webkit.WebResourceRequest) =
-                    (view.tag as? java.io.File)?.let { widgetFile(it, req.url) }
+                // A zip widget's files are served from its folder under https://widget.local/. Other
+                // requests go out only to hosts the owner allowed for this widget; the rest are refused.
+                override fun shouldInterceptRequest(view: android.webkit.WebView, req: android.webkit.WebResourceRequest): android.webkit.WebResourceResponse? {
+                    val page = view.tag as? WidgetPage ?: return blockedResponse()
+                    // A single-file page is handed over as data (its main frame comes as data:); leave that alone.
+                    if (req.isForMainFrame && req.url.scheme == "data") return null
+                    if (req.url.host == "widget.local") return page.root?.let { widgetFile(it, req.url, page.allowed) } ?: blockedResponse()
+                    return if (WidgetHosts.allows(page.allowed, req.url.scheme, req.url.host)) null else blockedResponse()
+                }
                 // A page that cannot load (its files gone) shows nothing rather than the browser's error page.
                 override fun onReceivedHttpError(view: android.webkit.WebView, req: android.webkit.WebResourceRequest, res: android.webkit.WebResourceResponse) {
+                    android.util.Log.w("EchoMuseWidget", "Widget request ${req.url.scheme}://${req.url.host}${req.url.path} got HTTP ${res.statusCode}")
                     if (req.isForMainFrame) dropBrokenWidget(view)
                 }
                 override fun onReceivedError(view: android.webkit.WebView, req: android.webkit.WebResourceRequest, err: android.webkit.WebResourceError) {
+                    android.util.Log.w("EchoMuseWidget", "Widget request ${req.url.scheme}://${req.url.host}${req.url.path} failed: ${err.description}")
                     if (req.isForMainFrame) dropBrokenWidget(view)
                 }
             }
@@ -2192,12 +2205,12 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         }
         image.tag = null
         if (w.bundle) {
-            web.tag = w.file.parentFile
+            web.tag = WidgetPage(w.file.parentFile, w.hosts.allowed)
             web.loadUrl("https://widget.local/index.html")
         } else {
-            web.tag = null
+            web.tag = WidgetPage(null, w.hosts.allowed)
             val html = runCatching { w.file.readText() }.getOrDefault("")
-            web.loadDataWithBaseURL("https://widget.local/", withViewport(html), "text/html", "utf-8", null)
+            web.loadDataWithBaseURL("https://widget.local/", withViewport(html, w.hosts.allowed), "text/html", "utf-8", null)
         }
         web.visibility = View.VISIBLE
         image.setImageDrawable(null)
@@ -2215,7 +2228,13 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
      * One file of a zip widget for its page, or null to leave the request alone (other hosts).
      * Paths that climb out of the folder, and missing files, get a 404.
      */
-    private fun widgetFile(root: java.io.File, url: android.net.Uri): android.webkit.WebResourceResponse? {
+    /** What a widget's WebView may load: its unpacked folder (a zip widget) and the hosts the owner allowed. */
+    private data class WidgetPage(val root: java.io.File?, val allowed: Set<String>)
+
+    private fun blockedResponse() =
+        android.webkit.WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", null, java.io.ByteArrayInputStream(ByteArray(0)))
+
+    private fun widgetFile(root: java.io.File, url: android.net.Uri, allowed: Set<String>): android.webkit.WebResourceResponse? {
         if (url.host != "widget.local") return null
         val base = root.canonicalFile
         val rel = (url.path ?: "/").trimStart('/').ifEmpty { "index.html" }
@@ -2234,11 +2253,11 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         }
         val text = mime.startsWith("text/") || mime == "application/json" || mime == "image/svg+xml"
         val body: java.io.InputStream = if (mime == "text/html") {
-            java.io.ByteArrayInputStream(withViewport(f.readText()).toByteArray())
+            java.io.ByteArrayInputStream(withViewport(f.readText(), allowed).toByteArray())
         } else f.inputStream()
         // No caching: data.json changes under the same name.
         return android.webkit.WebResourceResponse(mime, if (text) "utf-8" else null, 200, "OK",
-            mapOf("Cache-Control" to "no-store"), body)
+            mapOf("Cache-Control" to "no-store", "Content-Security-Policy" to WidgetHosts.csp(allowed)), body)
     }
 
     /**
@@ -2246,10 +2265,13 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
      * the page in quirks mode), in place of any the page has. The height follows from the
      * card's shape: 448x280 or 448x360 on a 960x480 screen, as the guide tells Muse.
      */
-    private fun withViewport(raw: String): String {
+    private fun withViewport(raw: String, allowed: Set<String> = emptySet()): String {
         // The page's own viewport (often width=device-width) would undo the card size.
         val html = raw.replace(Regex("<meta[^>]*name\\s*=\\s*[\"']?viewport[^>]*>", RegexOption.IGNORE_CASE), "")
-        val meta = "<meta name=\"viewport\" content=\"width=${geo.paneW}, user-scalable=no\">"
+        // The policy limits the page to its own files and the allowed hosts, WebSocket included. A
+        // policy the page adds itself can only narrow this one.
+        val meta = "<meta name=\"viewport\" content=\"width=${geo.paneW}, user-scalable=no\">" +
+            "<meta http-equiv=\"Content-Security-Policy\" content=\"${WidgetHosts.csp(allowed)}\">"
         val doctype = Regex("^\\s*<!doctype[^>]*>", RegexOption.IGNORE_CASE).find(html)
         return if (doctype != null) html.substring(0, doctype.range.last + 1) + meta + html.substring(doctype.range.last + 1)
         else meta + html
@@ -2724,6 +2746,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         }
 
         section(getString(R.string.settings_section_screen))
+        row(getString(R.string.settings_row_widget_hosts)).option(getString(R.string.settings_action_change)) { showWidgetHosts() }
         // Off or a number of idle minutes before Muse goes to sleep.
         val sleep = row(getString(R.string.settings_row_auto_dim))
         autoDimButtons = (listOf(0) + AUTO_DIM_CHOICES).associateWith { minutes ->
@@ -2756,6 +2779,131 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             overlay.visibility = View.GONE
             io.github.ttsuru.echomuse.kiosk.Kiosk.openSystemSettings(this@MainActivity)
         }
+    }
+
+    private var hostsDialog: android.app.Dialog? = null
+
+    /** A dialog drawn as a card in the screen's own style: a dark translucent panel with rounded corners. */
+    private inner class MuseCard(width: Int) {
+        val k = geo.scale
+        fun s(v: Int) = (v * k).toInt()
+        val dialog = android.app.Dialog(this@MainActivity)
+        val body = LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(s(36), s(30), s(36), s(28))
+            background = roundedBg(0xF2141C30.toInt(), 28f * k, 0x33FFFFFF, maxOf(1, s(1)))
+        }
+        private val w = s(width)
+
+        fun text(value: String, size: Int, color: Int = Color.WHITE, bold: Boolean = false, top: Int = 0): TextView =
+            label(value, s(size), bold).apply {
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                setTextColor(color)
+                setLineSpacing(0f, 1.25f)
+            }.also { body.addView(it, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = s(top) }) }
+
+        fun chip(value: String): TextView = label(value, s(20), true).apply {
+            setPadding(s(18), s(10), s(18), s(10))
+            background = roundedBg(0x1FFFFFFF, 18f * k)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.MIDDLE
+        }
+
+        fun button(text: String, filled: Boolean, action: () -> Unit): TextView = label(text, s(20), true).apply {
+            setPadding(s(30), 0, s(30), 0)
+            minWidth = s(130)
+            background = if (filled) roundedBg(mint, 26f * k) else roundedBg(0, 26f * k, 0x66FFFFFF, maxOf(1, s(2)))
+            setTextColor(if (filled) 0xFF141C30.toInt() else Color.WHITE)
+            setOnClickListener { lastInteractionMs = SystemClock.elapsedRealtime(); action() }
+        }
+
+        /** The buttons, right-aligned along the bottom. */
+        fun buttons(vararg views: TextView) {
+            val row = LinearLayout(this@MainActivity).apply { gravity = Gravity.END }
+            views.forEachIndexed { i, v ->
+                row.addView(v, LinearLayout.LayoutParams(WRAP_CONTENT, s(52)).apply { if (i > 0) marginStart = s(14) })
+            }
+            body.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = s(24) })
+        }
+
+        fun show(cancelable: Boolean): android.app.Dialog = dialog.apply {
+            requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+            setContentView(body)
+            setCancelable(cancelable)
+            window?.apply {
+                setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+                setLayout(w, WRAP_CONTENT)
+                setDimAmount(0.55f)
+            }
+            show()
+        }
+    }
+
+    /**
+     * Asks the owner about hosts a widget wants to reach, one widget at a time, outside calls.
+     * The answer holds for that widget only.
+     */
+    private fun askWidgetHosts() {
+        if (hostsDialog?.isShowing == true || chatDialog?.isShowing == true) return
+        if (EchoMuseRuntime.state.value.callPhase != CallPhase.IDLE) return
+        val w = WidgetControls.widgets.value.firstOrNull { it.hosts.pending.isNotEmpty() } ?: return
+        val hosts = w.hosts.pending
+        val card = MuseCard(600)
+        fun answer(allow: Boolean) {
+            card.dialog.dismiss()
+            uiScope.launch(Dispatchers.IO) { WidgetControls.decideHosts(w.name, hosts, allow) }
+        }
+        card.text(getString(R.string.dialog_widget_hosts_title), 26, bold = true)
+        card.text(getString(R.string.dialog_widget_hosts_lead, w.name), 19, 0xD9FFFFFF.toInt(), top = 14)
+        val chips = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        hosts.forEach { h -> chips.addView(card.chip(h), LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = card.s(10) }) }
+        card.body.addView(chips, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = card.s(8) })
+        card.text(getString(R.string.dialog_widget_hosts_note), 17, 0x99FFFFFF.toInt(), top = 18)
+        card.buttons(
+            card.button(getString(R.string.dialog_widget_hosts_deny), false) { answer(false) },
+            card.button(getString(R.string.dialog_widget_hosts_allow), true) { answer(true) },
+        )
+        card.dialog.setOnDismissListener { if (hostsDialog === it) hostsDialog = null }
+        hostsDialog = card.show(cancelable = false)
+    }
+
+    /** Every host each widget asked for, with a switch; a change applies at once, to that widget only. */
+    private fun showWidgetHosts() {
+        val widgets = WidgetControls.widgets.value.filter { it.hosts.requested.isNotEmpty() }
+        val card = MuseCard(640)
+        card.text(getString(R.string.settings_row_widget_hosts), 26, bold = true)
+        if (widgets.isEmpty()) {
+            card.text(getString(R.string.dialog_widget_hosts_none), 19, 0xD9FFFFFF.toInt(), top = 14)
+        } else {
+            card.text(getString(R.string.dialog_widget_hosts_list_lead), 17, 0x99FFFFFF.toInt(), top = 10)
+            val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            widgets.forEach { w ->
+                list.addView(label(w.name, card.s(17), true).apply {
+                    gravity = Gravity.START or Gravity.BOTTOM
+                    setTextColor(0xFF8FA3CC.toInt())
+                }, LinearLayout.LayoutParams(MATCH_PARENT, card.s(36)))
+                w.hosts.requested.forEach { h ->
+                    val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+                    row.addView(label(h, card.s(20)).apply {
+                        gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                        maxLines = 1
+                        ellipsize = TextUtils.TruncateAt.MIDDLE
+                    }, LinearLayout.LayoutParams(0, card.s(56), 1f))
+                    val sw = museSwitch(h) { on -> uiScope.launch(Dispatchers.IO) { WidgetControls.decideHosts(w.name, listOf(h), on) } }
+                    sw.isChecked = h in w.hosts.allowed
+                    row.addView(sw, card.s(90), card.s(56))
+                    list.addView(row)
+                }
+            }
+            // A long list scrolls inside the card.
+            val scroll = android.widget.ScrollView(this).apply { addView(list); isVerticalScrollBarEnabled = false }
+            card.body.addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = card.s(6) })
+            scroll.layoutParams = (scroll.layoutParams as LinearLayout.LayoutParams).apply {
+                height = minOf(card.s(250), widgets.sumOf { card.s(36) + it.hosts.requested.size * card.s(56) })
+            }
+        }
+        card.buttons(card.button(getString(R.string.cd_close), true) { card.dialog.dismiss() })
+        card.show(cancelable = true)
     }
 
     private fun AlertDialog.Builder.showChatDialog() {

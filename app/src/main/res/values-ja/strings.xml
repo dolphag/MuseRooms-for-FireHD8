@@ -195,4 +195,12 @@
     <string name="np_previous">前の曲</string>
     <string name="np_queue">プレイリスト</string>
     <string name="np_queue_empty">この端末はプレイリストを送っていません。</string>
+    <string name="settings_row_widget_hosts">ウィジェットの通信先</string>
+    <string name="dialog_widget_hosts_title">ウィジェットの通信を許可しますか</string>
+    <string name="dialog_widget_hosts_lead">ウィジェット「%1$s」が、次の通信先への接続を求めています。</string>
+    <string name="dialog_widget_hosts_note">許可すると、このウィジェットだけがこの通信先と通信できます。あとから設定の「ウィジェットの通信先」で変えられます。</string>
+    <string name="dialog_widget_hosts_allow">許可</string>
+    <string name="dialog_widget_hosts_deny">拒否</string>
+    <string name="dialog_widget_hosts_none">通信を求めているウィジェットはありません。</string>
+    <string name="dialog_widget_hosts_list_lead">オンにした通信先だけ、そのウィジェットが通信できます。ウィジェットごとに設定します。</string>
 </resources>

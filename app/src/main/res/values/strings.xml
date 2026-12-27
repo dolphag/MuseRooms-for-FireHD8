@@ -196,4 +196,12 @@
     <string name="np_previous">Previous track</string>
     <string name="np_queue">Playlist</string>
     <string name="np_queue_empty">This device does not share its playlist.</string>
+    <string name="settings_row_widget_hosts">Widget network access</string>
+    <string name="dialog_widget_hosts_title">Allow network access for this widget?</string>
+    <string name="dialog_widget_hosts_lead">The widget “%1$s” wants to connect to these sites.</string>
+    <string name="dialog_widget_hosts_note">Only this widget can reach them. You can change this later in Settings › Widget network access.</string>
+    <string name="dialog_widget_hosts_allow">Allow</string>
+    <string name="dialog_widget_hosts_deny">Deny</string>
+    <string name="dialog_widget_hosts_none">No widget has asked for network access.</string>
+    <string name="dialog_widget_hosts_list_lead">Turn a site on to let that widget reach it. Each widget is set on its own.</string>
 </resources>
