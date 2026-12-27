@@ -451,6 +451,8 @@ When you enter MuseRooms, read each guide with `muserooms.guide` to learn what t
 
     private var lastNetworkKick = 0L
     private var networkValidated = false
+    /** When the network last came up; a kick kept for the service's next wait expires after a while. */
+    @Volatile private var networkUpAt = 0L
     /** Wi-Fi came up but the kick had to wait (a call, the debounce); try again when that clears. */
     @Volatile private var networkKickPending = false
     private val networkKickLock = Any()
@@ -474,6 +476,7 @@ When you enter MuseRooms, read each guide with `muserooms.guide` to learn what t
                     networkValidated = validated
                     if (!validated) networkKickPending = false
                     if (!cameUp) return
+                    networkUpAt = SystemClock.elapsedRealtime()
                     networkKickPending = true
                     tryNetworkKick()
                 }
@@ -490,13 +493,16 @@ When you enter MuseRooms, read each guide with `muserooms.guide` to learn what t
             networkKickPending = false
             return
         }
-        // Mid-handshake the service is already trying; only a wait is cut short.
-        val service = gadgetService
-        if (service == null || !service.isWaiting) {
+        val now = SystemClock.elapsedRealtime()
+        if (now - networkUpAt > NETWORK_KICK_KEEP_MS) {
             networkKickPending = false
             return
         }
-        val now = SystemClock.elapsedRealtime()
+        // Only a wait is cut short. Mid-handshake, or before the service starts (as right after the
+        // Echo Show starts), the kick is kept: an attempt made before Wi-Fi was up fails and then
+        // waits out its backoff, and onServiceWaiting runs the kick when that wait begins.
+        val service = gadgetService
+        if (service == null || !service.isWaiting) return
         if (now - lastNetworkKick < 10_000L) return
         lastNetworkKick = now
         networkKickPending = false
@@ -675,6 +681,8 @@ When you enter MuseRooms, read each guide with `muserooms.guide` to learn what t
 
     private const val PHONE_REACH_FIRST_MS = 5_000L
     private const val PHONE_REACH_EVERY_MS = 30_000L
+    /** How long a Wi-Fi kick waits for the service to enter a wait it can cut short. */
+    private const val NETWORK_KICK_KEEP_MS = 120_000L
 
     /** Silence waits per length choice: before the first words, after talk, after a question. */
     /**
@@ -2051,7 +2059,14 @@ When you enter MuseRooms, read each guide with `muserooms.guide` to learn what t
         val st = store ?: return
         val owner = st.loadPairing()?.pairingId.orEmpty()
         when (event) {
-            is ServiceEvent.Waiting -> onServiceWaiting(event.reason)
+            is ServiceEvent.Waiting -> {
+                // Says why the mark is not blue yet: offline, a token retry, a resting VM, a backoff.
+                if (event.reason != lastWaitReason || event.reason == WaitReason.RETRY) {
+                    Log.i(TAG, "Muse link waits ${event.delayMs / 1000}s: ${event.reason}")
+                }
+                lastWaitReason = event.reason
+                onServiceWaiting(event.reason)
+            }
             is ServiceEvent.VmChosen -> {
                 clearWifiWarning()
                 _state.update { s ->
@@ -2084,7 +2099,13 @@ When you enter MuseRooms, read each guide with `muserooms.guide` to learn what t
         }
     }
 
+    @Volatile private var lastWaitReason: WaitReason? = null
+
     private fun onServiceWaiting(reason: WaitReason) {
+        if (networkKickPending && (reason == WaitReason.RETRY || reason == WaitReason.OFFLINE)) {
+            // The service sets its waiting flag as it enters the wait, just after this event.
+            scope.launch { delay(200); tryNetworkKick() }
+        }
         when (reason) {
             WaitReason.OFFLINE -> _state.update {
                 if (!it.isPaired) it else it.copy(
