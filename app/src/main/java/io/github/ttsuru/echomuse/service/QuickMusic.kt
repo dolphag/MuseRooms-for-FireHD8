@@ -14,6 +14,8 @@ internal object QuickMusic {
             put(w, "media.next")
         for (w in listOf("前の曲", "前の曲に", "前の曲へ", "前", "前へ", "前に", "ひとつ前", "一つ前", "1つ前", "曲戻し", "戻して", "前の歌", "previous", "previoussong"))
             put(w, "media.previous")
+        for (w in listOf("最初から", "頭から", "今の曲を最初から", "この曲を最初から", "曲の最初から", "最初から再生", "restart"))
+            put(w, "media.restart")
         for (w in listOf("音楽再生", "再生", "曲再生", "音楽かけて", "曲かけて", "音楽流して", "曲流して", "音楽", "再開", "play", "playmusic", "resume"))
             put(w, "media.play")
         for (w in listOf("音楽止めて", "曲止めて", "止めて", "とめて", "停止", "一時停止", "ストップ", "音楽停止", "ポーズ", "pause", "stop", "stopmusic"))

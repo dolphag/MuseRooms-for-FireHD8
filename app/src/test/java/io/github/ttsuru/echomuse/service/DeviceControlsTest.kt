@@ -67,6 +67,7 @@ class DeviceControlsTest {
                 "media.pause",
                 "media.next",
                 "media.previous",
+                "media.restart",
                 "media.now_playing",
                 "media.queue",
                 "media.play_item",
@@ -107,7 +108,7 @@ class DeviceControlsTest {
     }
 
     @Test fun rejectsUnpairedMediaAccess() {
-        for (name in listOf("media.play", "media.pause", "media.next", "media.previous", "media.now_playing", "media.queue", "media.play_item")) {
+        for (name in listOf("media.play", "media.pause", "media.next", "media.previous", "media.restart", "media.now_playing", "media.queue", "media.play_item")) {
             val failure = expectFailure { EchoMuseRuntime.executeDeviceCommand(name, JSONObject()) }
             assertEquals("unpaired", failure.code)
         }

@@ -210,6 +210,8 @@ object EchoMuseRuntime {
     private const val POST_HANGUP_GUARD_MS = 1_000L
     private const val WAKE_CHIME_MUTE_MS = 340L
     private const val READY_CHIME_MUTE_MS = 190L
+    /** As the screen's wait before the conversation card opens after the wake word. */
+    private const val ENGAGE_CHIME_DELAY_MS = 800L
     private const val PENDING_END_CALL_TTL_MS = 10 * 60_000L
     // Each check is a request to the VM; the avatar also syncs after every call.
     private const val AVATAR_SYNC_INTERVAL_MS = 5 * 60_000L
@@ -274,7 +276,7 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a ${Sc
 - Supports `display.card` to pin or clear a short reminder or status note on the ambient clock screen.
 - Supports `sound.play` to play an MP3 file stored on this VM (up to 512 KiB and 30 seconds).
 - Use `audio.set_volume` for media volume and `display.set_brightness` for system brightness. Both take an integer percent (0-100).
-- The Echo Show is also a Bluetooth speaker for the owner's phone. While the phone is connected, `media.play`, `media.pause`, `media.next`, `media.previous` and `media.now_playing` act on the music it plays (source "bluetooth"), and a now-playing card with these buttons shows on the home screen. `media.queue` lists its play queue; `media.play_item` plays one item. Some phones share no queue. Without a phone, the commands act on the active Android media player. Use pause for stop requests. These commands cannot launch a player or pick music on the phone. For a music request, run the command first and say nothing before it; then answer in one short line with the artist and title the result gives, like 次の曲、浜崎あゆみの「Dearest」だよ. No "I'll try to switch" or other narration of the step.
+- The Echo Show is also a Bluetooth speaker for the owner's phone. While the phone is connected, `media.play`, `media.pause`, `media.next`, `media.previous`, `media.restart` (this track from the start) and `media.now_playing` act on the music it plays (source "bluetooth"), and a now-playing card with these buttons shows on the home screen. `media.queue` lists its play queue; `media.play_item` plays one item. Some phones share no queue. Without a phone, the commands act on the active Android media player. Use pause for stop requests. These commands cannot launch a player or pick music on the phone. For a music request, run the command first and say nothing before it; then answer in one short line: 了解, then the artist and title the result gives, like 了解、浜崎あゆみの「Dearest」だよ. No "I'll try to switch" or other narration of the step.
 - On permission_required, explain the requested access and ask the user to allow it and return to Echo Muse. On permission_pending, wait for the user. Do not repeat the command or claim success. The device retries once on return and displays the result locally.
 
 ## More features
@@ -1047,8 +1049,11 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
             preRollBuffer.reset()
             preRollBuffer.startCapture(
                 includePreRoll = false,
+                // After the wake word only a short tick plays, so "Hey Muse, next song" said in one
+                // breath keeps its words; a tap plays the full connect sound.
                 muteUntilElapsedMs = SystemClock.elapsedRealtime() +
-                    maxOf(WAKE_CHIME_MUTE_MS, EarconPlayer.wakeChimeDurationMs() + 70L),
+                    if (wakeGeneration != null) EarconPlayer.WAKE_TICK_MS + 60L
+                    else maxOf(WAKE_CHIME_MUTE_MS, EarconPlayer.wakeChimeDurationMs() + 70L),
             )
             wakeCalls.reset()
             activeCallGen = callGen
@@ -1062,7 +1067,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         val byWake = wakeGeneration != null
         val callStartedAt = SystemClock.elapsedRealtime()
         wakeDisplayAndBringToFront()
-        EarconPlayer.playWakeChime()
+        if (byWake) EarconPlayer.playWakeTick() else EarconPlayer.playWakeChime()
 
         _state.update { s ->
             if (isCallGenActive(callGen)) {
@@ -1245,9 +1250,13 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                     _state, { isCallGenActive(callGen) }, silenceTimer,
                     onEndWord = { scope.launch { hangupCall("end_word") } },
                     onQuickMusic = { said -> byWake && quickMusic(said, callStartedAt, callGen) },
+                    onThinking = { if (byWake) playEngageChime(callGen) },
                 ) {
-                    preRollBuffer.muteUntil(SystemClock.elapsedRealtime() + READY_CHIME_MUTE_MS)
-                    EarconPlayer.playReadyChime()
+                    // After the wake word the user may still be speaking: no sound, nothing cut.
+                    if (!byWake) {
+                        preRollBuffer.muteUntil(SystemClock.elapsedRealtime() + READY_CHIME_MUTE_MS)
+                        EarconPlayer.playReadyChime()
+                    }
                 }
                 fun cleanupFailure(session: LinkSession): (String, ByteArray) -> Unit = { id, body ->
                     enqueuePendingEndCall(ownerKey, session.vmId, id, body)
@@ -1431,6 +1440,20 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                 throw e
             } catch (_: Exception) {
             }
+        }
+    }
+
+    /**
+     * The connect sound for a call started by the wake word, once Muse is working on what was
+     * said and the conversation card opens; not when Muse is already speaking or the call closed
+     * (a quick music control).
+     */
+    private fun playEngageChime(callGen: Long) {
+        scope.launch {
+            delay(ENGAGE_CHIME_DELAY_MS)
+            if (!isCallGenActive(callGen) || _state.value.callPhase != CallPhase.THINKING) return@launch
+            preRollBuffer.muteUntil(SystemClock.elapsedRealtime() + EarconPlayer.wakeChimeDurationMs() + 70L)
+            EarconPlayer.playWakeChime()
         }
     }
 

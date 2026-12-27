@@ -19,11 +19,12 @@ internal object MediaControls {
     val descriptions = mapOf(
         "media.play" to "Play or resume music: the phone's over Bluetooth while one is connected, else the active Android media player.",
         "media.pause" to "Pause the phone's Bluetooth music, or the active Android media player.",
-        "media.next" to "Skip to the next track on the phone over Bluetooth, or in the active player. Call it at once, saying nothing first; afterwards answer in one line with the artist and title it returns.",
-        "media.previous" to "Skip to the previous track on the phone over Bluetooth, or in the active player. Call it at once, saying nothing first; afterwards answer in one line with the artist and title it returns.",
+        "media.next" to "Skip to the next track on the phone over Bluetooth, or in the active player. Call it at once, saying nothing first; afterwards answer in one line: 了解, then the artist and title it returns.",
+        "media.previous" to "Skip to the previous track on the phone over Bluetooth, or in the active player. Call it at once, saying nothing first; afterwards answer in one line: 了解, then the artist and title it returns.",
+        "media.restart" to "Play the current track again from the start. Use this for 最初から or もう一度この曲; media.previous always goes to the track before.",
         "media.now_playing" to "Get playback state, title, artist and album, and position when known. source is bluetooth for the phone's music.",
         "media.queue" to "List the play queue (playlist) of the phone's Bluetooth music, or of the active player: items numbered from 1, the current one marked. available=false when the player does not share one.",
-        "media.play_item" to "Play one item of the play queue by its index from media.queue. Call it at once, saying nothing first; afterwards answer in one line with the artist and title it returns.",
+        "media.play_item" to "Play one item of the play queue by its index from media.queue. Call it at once, saying nothing first; afterwards answer in one line: 了解, then the artist and title it returns.",
     )
 
     /** Parameters of the commands that take any. */
@@ -94,6 +95,7 @@ internal object MediaControls {
             "media.pause" -> PlaybackState.ACTION_PAUSE
             "media.next" -> PlaybackState.ACTION_SKIP_TO_NEXT
             "media.previous" -> PlaybackState.ACTION_SKIP_TO_PREVIOUS
+            "media.restart" -> PlaybackState.ACTION_SEEK_TO
             else -> throw CommandFailure("unsupported", "unknown media command")
         }
         if (state.actions and action == 0L) throw CommandFailure("unsupported", "player does not support $name")
@@ -103,6 +105,7 @@ internal object MediaControls {
             PlaybackState.ACTION_PAUSE -> controls.pause()
             PlaybackState.ACTION_SKIP_TO_NEXT -> controls.skipToNext()
             PlaybackState.ACTION_SKIP_TO_PREVIOUS -> controls.skipToPrevious()
+            PlaybackState.ACTION_SEEK_TO -> controls.seekTo(0L)
         }
         return payload.put("result", "sent")
     }

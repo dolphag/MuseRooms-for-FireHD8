@@ -56,6 +56,7 @@ internal class CommandPermissions {
                 "media.pause" -> AppStrings.get(context, R.string.perm_pause_sent, "Requested pause")
                 "media.next" -> AppStrings.get(context, R.string.perm_next_sent, "Requested next track")
                 "media.previous" -> AppStrings.get(context, R.string.perm_previous_sent, "Requested previous track")
+                "media.restart" -> AppStrings.get(context, R.string.perm_restart_sent, "Requested the track from the start")
                 else -> error("Unexpected command: $name")
             }
         }

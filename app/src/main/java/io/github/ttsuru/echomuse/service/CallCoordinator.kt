@@ -14,9 +14,12 @@ internal class CallCoordinator(
     private val onEndWord: () -> Unit = {},
     /** The user's first words were only a music control ("next song"); true when the device took it. */
     private val onQuickMusic: (String) -> Boolean = { false },
+    /** Muse started working on what was said, the first time in this call. */
+    private val onThinking: () -> Unit = {},
     private val playReady: () -> Unit,
 ) {
     private val transcript = CallTranscript()
+    private var thought = false
 
     private inline fun updateCall(change: (EchoMuseUiState) -> EchoMuseUiState) {
         _state.update { if (active() && it.callPhase != CallPhase.IDLE) change(it) else it }
@@ -43,6 +46,7 @@ internal class CallCoordinator(
         when (ev) {
             is VoiceCallEvent.Ready -> ready()
             is VoiceCallEvent.WorkingChanged -> updateCall { state ->
+                if (ev.working && !thought && state.callPhase != CallPhase.SPEAKING) { thought = true; onThinking() }
                 when {
                     ev.working && state.callPhase != CallPhase.SPEAKING -> state.copy(callPhase = CallPhase.THINKING)
                     !ev.working && state.callPhase == CallPhase.THINKING -> state.copy(callPhase = CallPhase.LISTENING)

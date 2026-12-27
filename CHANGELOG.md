@@ -29,9 +29,14 @@ so everything is under Unreleased. For every difference from
 
 ### Added
 
+- `media.restart` plays the current track from the start. `media.previous` now always goes to the
+  track before: when the phone only went back to the start of the current track, it sends
+  "previous" once more. After a track change Muse says 了解 and then the artist and title.
 - "Hey Muse, next song" (or previous song, play, pause) while the phone's music is connected:
   the device runs the control and closes the call without opening the conversation card. Muse's
   own copy of the command is answered without acting, so the track does not move twice.
+  After the wake word only a short tick plays, so the words can follow in one breath; the
+  connect sound plays when the conversation card opens.
 - The phone's music plays on, quieter, during a call. When Muse plays or changes the music, the
   now-playing card comes to the front, in a call too. A track change waits up to 2 seconds for the
   phone to report the new track and returns its title and artist; Muse answers in one line after

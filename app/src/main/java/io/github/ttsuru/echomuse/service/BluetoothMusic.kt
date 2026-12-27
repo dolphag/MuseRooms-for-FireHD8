@@ -42,6 +42,9 @@ import org.json.JSONObject
 @SuppressLint("StaticFieldLeak")
 internal object BluetoothMusic {
     private const val TAG = "EchoMuseBtMusic"
+    /** A phone's "previous" goes to the start of the track after about this far into it. */
+    private const val PHONE_RESTART_MS = 3_000L
+    private const val RESTART_WAIT_MS = 1_500L
     private const val TRACK_WAIT_MS = 2_000L
     private val SERVICE = ComponentName(
         "com.android.bluetooth", "com.android.bluetooth.avrcpcontroller.BluetoothMediaBrowserService",
@@ -119,8 +122,21 @@ internal object BluetoothMusic {
                 queueTitle(s, +1)?.let { payload.put("title", it) }
             }
             "media.previous" -> {
+                // The phone takes "previous" as "from the start" a few seconds into a track; then a
+                // second one goes to the track before, so "前の曲" never just replays this one.
+                val sentAt = SystemClock.elapsedRealtime()
+                val startPos = BluetoothMusicModel.position(s, now)
                 controls.skipToPrevious()
+                if (restartedInstead(s.title, startPos, sentAt)) controls.skipToPrevious()
                 queueTitle(s, -1)?.let { payload.put("title", it) }
+            }
+            "media.restart" -> {
+                val pos = BluetoothMusicModel.position(s, now)
+                // Near the start the phone's "previous" would go to the track before.
+                if (pos != null && pos < PHONE_RESTART_MS) return payload.put("result", "already at the start")
+                controls.skipToPrevious()
+                s.title?.let { payload.put("title", it) }
+                s.artist?.takeIf { it.isNotBlank() }?.let { payload.put("artist", it) }
             }
             "media.play_item" -> {
                 val (index, entry) = BluetoothMusicModel.pickEntry(s.queue, params)
@@ -144,6 +160,24 @@ internal object BluetoothMusic {
             }
         }
         return payload.put("result", "sent")
+    }
+
+    /**
+     * After a "previous" sent at [sentAt]: true when the phone went back to the start of the
+     * same track ([title]) instead of to the track before. A new title means it moved on.
+     */
+    private fun restartedInstead(title: String?, startPos: Long?, sentAt: Long): Boolean {
+        val until = sentAt + RESTART_WAIT_MS
+        while (SystemClock.elapsedRealtime() < until) {
+            val now = _state.value
+            if (!now.title.isNullOrBlank() && now.title != title) return false
+            val pos = now.positionMs
+            if (now.positionAt > sentAt && pos != null && pos < PHONE_RESTART_MS &&
+                (startPos == null || startPos >= PHONE_RESTART_MS)) return true
+            Thread.sleep(80L)
+        }
+        // No word from the phone: judge by where the track was.
+        return startPos == null || startPos >= PHONE_RESTART_MS
     }
 
     /** The new track once the phone reports one other than [before], or null after [TRACK_WAIT_MS]. */
