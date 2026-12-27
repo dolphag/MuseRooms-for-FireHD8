@@ -49,6 +49,13 @@ class DeviceControlsTest {
         val description = EchoMuseRuntime.buildDeviceDescription("test")
         val guide = requireNotNull(description.guide)
         assertTrue(guide.toByteArray(Charsets.UTF_8).size in 1..4096)
+        // On a Japanese device the first chat message is longer: the guide must still fit, or the app stops at start.
+        for (res in listOf("values", "values-ja")) {
+            val xml = java.io.File("src/main/res/$res/strings.xml").readText()
+            val first = Regex("<string name=\"chat_first_message\">([^<]*)</string>").find(xml)!!.groupValues[1]
+            val localised = guide.replace(ChatTargets.FIRST_MESSAGE, first)
+            assertTrue("$res guide is ${localised.toByteArray().size} bytes", localised.toByteArray(Charsets.UTF_8).size <= 4096)
+        }
         assertTrue(guide.contains("muserooms.health"))
         assertTrue(guide.contains("sdk_version"))
         assertTrue(guide.contains("sound.play"))

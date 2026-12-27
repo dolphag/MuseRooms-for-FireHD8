@@ -319,14 +319,14 @@ object EchoMuseRuntime {
 
     private fun deviceGuide(firstMsg: String): String = """# Amazon Echo Show 5 (1st Gen)
 
-A smart display running Muse Rooms on LineageOS 18.1 with a ${ScreenGeometry.current.widthPx}x${ScreenGeometry.current.heightPx} touchscreen, dual-microphone array, speaker, and local Hey Muse wake-word detection.
+A smart display running Muse Rooms on LineageOS 18.1 with a ${ScreenGeometry.current.widthPx}x${ScreenGeometry.current.heightPx} touchscreen, two mics, a speaker and local Hey Muse wake-word detection.
 
 - This device is your room in Muse Rooms (called ルーム, 部屋 or Muse Rooms).
 - Supports hands-free realtime voice conversations and live captions on screen.
 - Muse Rooms can start realtime voice and video calls in side chats. The first text message creates the chat. Muse Rooms then targets it by thread ID when starting a call. Users do not need to supply IDs. Never speak IDs.
 - When asked to use a side chat for calls, check `chat.list` for local names. For an existing name use `chat.switch`. To return to main, switch to Main. Use `chat.current` to distinguish the active call from the next one.
 - For a new side chat, ask for any missing local name and whether to use it for future calls. Explain that creation sends "$firstMsg" to the new chat and ask permission. If declined, stop. Only after explicit consent call `chat.create` with confirmed=true and select=true for a requested switch (select=false for creation only).
-- Example request "Use a side chat called Living Room from next time" means select Living Room for future calls. If missing, follow the creation steps above. Report success only from the result. Never retry a failed creation automatically.
+- E.g. "Use a side chat called Living Room from next time": select Living Room for future calls; if missing, create it as above. Report success only from the result. Never retry a failed creation automatically.
 - Changing the destination keeps the live call in its original chat. Tell the user to end the call and say "Hey Muse" or tap to start the next one. The selection persists. History is not copied.
 - Supports `muserooms.health` to inspect `sdk_version`, uptime, memory, and wake-word status.
 - Supports `display.card` to pin or clear a short reminder or status note on the clock screen.
