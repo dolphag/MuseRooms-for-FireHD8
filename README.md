@@ -25,7 +25,7 @@ Install the signed APK from [GitHub Releases](https://github.com/muserooms/andro
 2. Install it: `adb install -r -g muse-rooms-vX.Y.Z.apk`
 3. Follow the setup on the screen: an SDK token from [gadgets.muse.ai](https://gadgets.muse.ai/settings/sdk-tokens), then pairing with the Muse phone app.
 
-The full steps, updates and the release signing certificate are in [docs/install.md](docs/install.md). To make the device a dedicated Muse device (kiosk), see [docs/kiosk.md](docs/kiosk.md).
+The full steps, updates and the release signing certificate are in [docs/install.md](docs/install.md). To use the device only for Muse (kiosk), see [docs/kiosk.md](docs/kiosk.md).
 
 ## What it does
 
@@ -46,7 +46,7 @@ For people who use it:
 | --- | --- |
 | [docs/install.md](docs/install.md) | Installing the APK, pairing, updating |
 | [docs/user-guide.md](docs/user-guide.md) | Talking, making the room videos, widgets, music, settings |
-| [docs/kiosk.md](docs/kiosk.md) | Making the device a dedicated Muse device |
+| [docs/kiosk.md](docs/kiosk.md) | Using the device only for Muse |
 | [docs/security.md](docs/security.md) | What is sent, what is stored, known gaps |
 
 For developers:
