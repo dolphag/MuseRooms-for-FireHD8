@@ -85,9 +85,16 @@ internal class PhoneWatcher(private val context: Context, private val onEvent: (
                 ACTION_SINK_STATE -> device?.let { update(it.address, A2DP_SINK, state == android.bluetooth.BluetoothProfile.STATE_CONNECTED) }
                 ACTION_AVRCP_STATE -> device?.let { update(it.address, AVRCP_CONTROLLER, state == android.bluetooth.BluetoothProfile.STATE_CONNECTED) }
                 ACTION_HFP_STATE -> device?.let { update(it.address, HEADSET_CLIENT, state == android.bluetooth.BluetoothProfile.STATE_CONNECTED) }
+                // One link of the phone went down. A BLE link (a notification reader, say) can drop
+                // while music stays up over classic Bluetooth, so ask the profiles what is still up.
                 BluetoothDevice.ACTION_ACL_DISCONNECTED -> device?.let {
-                    synchronized(profiles) { profiles.remove(it.address.uppercase()) }
-                    onEvent(it.address.uppercase(), false)
+                    val key = it.address.uppercase()
+                    val still = connectedProfiles(key)
+                    val now = synchronized(profiles) {
+                        if (still.isEmpty()) profiles.remove(key) else profiles[key] = still.toHashSet()
+                        still.isNotEmpty()
+                    }
+                    onEvent(key, now)
                 }
                 BluetoothAdapter.ACTION_STATE_CHANGED ->
                     if (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1) == BluetoothAdapter.STATE_OFF) {
@@ -147,6 +154,19 @@ internal class PhoneWatcher(private val context: Context, private val onEvent: (
     } catch (e: Exception) {
         Log.w(TAG, "cannot read the phone's connection: ${e.javaClass.simpleName}")
         false
+    }
+
+    /** The profiles that report [address] connected now, read from the profile proxies. */
+    @SuppressLint("MissingPermission")
+    internal fun connectedProfiles(address: String): Set<Int> = try {
+        val device = BluetoothAdapter.getDefaultAdapter()?.takeIf { it.isEnabled }?.getRemoteDevice(address)
+        if (device == null) emptySet()
+        else listOf(A2DP_SINK to sink, AVRCP_CONTROLLER to avrcp, HEADSET_CLIENT to handsFree)
+            .filter { (_, proxy) -> proxy?.getConnectionState(device) == android.bluetooth.BluetoothProfile.STATE_CONNECTED }
+            .map { it.first }.toSet()
+    } catch (e: Exception) {
+        Log.w(TAG, "cannot read the phone's profiles: ${e.javaClass.simpleName}")
+        emptySet()
     }
 
     @Volatile private var avrcp: android.bluetooth.BluetoothProfile? = null

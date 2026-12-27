@@ -15,6 +15,8 @@ All notable changes to this fork are recorded here. The format follows
 - Right after the Echo Show starts, the connection to Muse no longer waits out a two-minute retry
   when Wi-Fi comes up a moment later.
 - After the Bluetooth app restarts, "Connect automatically" reaches out to the set phone again.
+- When only a BLE link to the set phone drops while its music stays connected, MuseRooms no longer
+  says the phone is away.
 - The Muse mark's moving light no longer stutters.
 - A widget now slides in from its own edge of the screen and slides back out to it, as the
   conversation card does.
