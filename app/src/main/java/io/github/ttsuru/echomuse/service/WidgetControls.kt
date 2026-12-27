@@ -28,6 +28,8 @@ data class Widget(
     val bundle: Boolean = false,
     /** The outside hosts this widget asked for, and the owner's answers. Nothing else is reachable. */
     val hosts: WidgetHosts = WidgetHosts(),
+    /** What the owner calls it, e.g. 天気予報: "Hey Muse, 天気予報を表示して" shows it (a quick action). */
+    val words: List<String> = emptyList(),
 ) {
     /** Whether the daily window holds [now]; a window may run past midnight. */
     fun scheduledAt(now: LocalTime): Boolean {
@@ -101,7 +103,7 @@ object WidgetControls {
             Widget(name, page, bundle || page.extension.lowercase() in HTML_EXT,
                 meta?.optString("from")?.let(::parseTime), meta?.optString("to")?.let(::parseTime), stamp,
                 meta?.optString("side") == "right", meta?.optString("size") == "full", bundle,
-                WidgetHosts.fromJson(meta?.optJSONObject("hosts")))
+                WidgetHosts.fromJson(meta?.optJSONObject("hosts")), parseWords(meta?.opt("words")))
         }?.sortedBy { it.name } ?: emptyList()
     }
 
@@ -233,6 +235,16 @@ object WidgetControls {
         return "OK: showing $name"
     }
 
+    private const val MAX_WORDS = 5
+    private const val MAX_WORD = 16
+
+    /** The owner's names for a widget, as widget.save and widget.words take them: up to 5 short words. */
+    internal fun parseWords(raw: Any?): List<String> {
+        val arr = raw as? JSONArray ?: return emptyList()
+        return (0 until arr.length()).mapNotNull { arr.optString(it).trim().takeIf { w -> w.isNotEmpty() && w.length <= MAX_WORD } }
+            .distinct().take(MAX_WORDS)
+    }
+
     private fun parseTime(raw: String): LocalTime? =
         raw.trim().takeIf { it.isNotEmpty() }?.let { runCatching { LocalTime.parse(if (it.length == 4) "0$it" else it) }.getOrNull() }
 
@@ -262,6 +274,7 @@ object WidgetControls {
                 "size" to Parameter(JsonType.STRING, "card (default, ${cssSize(geo, false)} under the clock) or full (${cssSize(geo, true)}, the whole side column under the Muse mark; the clock is hidden)."),
                 "hosts" to Parameter(JsonType.ARRAY, "Outside hosts the page needs, e.g. [\"api.open-meteo.com\"] (HTTPS only, up to ${WidgetHosts.MAX_HOSTS}). " +
                     "Everything else is blocked. The owner is asked on the screen to allow each host for this widget; until then requests to it fail."),
+                "words" to Parameter(JsonType.ARRAY, "What the owner would call it in their language, e.g. [\"天気予報\",\"週間天気\"] (up to $MAX_WORDS, $MAX_WORD characters each). \"Hey Muse, 天気予報を表示して\" then shows it without a call. Always give them; kept when left out on an update."),
             ),
             timeoutMs = 120_000L,
         ) { params ->
@@ -319,8 +332,30 @@ object WidgetControls {
             JSONObject().put("size", cssSize(geo, false)).put("widgets", JSONArray(_widgets.value.map {
                 JSONObject().put("name", it.name).put("kind", if (it.bundle) "zip" else if (it.html) "html" else "image").put("side", if (it.right) "right" else "left").put("size", if (it.full) "full" else "card")
                     .put("from", it.from?.toString() ?: JSONObject.NULL).put("to", it.to?.toString() ?: JSONObject.NULL)
-                    .put("hosts", it.hosts.report())
+                    .put("hosts", it.hosts.report()).put("words", JSONArray(it.words))
             })).put("showing", current(System.currentTimeMillis(), now)?.name ?: JSONObject.NULL)
+        },
+        Command(
+            name = "widget.words",
+            description = "Set what the owner calls a saved widget, e.g. [\"天気予報\",\"週間天気\"]: \"Hey Muse, 天気予報を表示して\" then shows it without a call. Give words to every widget that has none.",
+            required = mapOf(
+                "name" to Parameter(JsonType.STRING, "Widget name."),
+                "words" to Parameter(JsonType.ARRAY, "Up to $MAX_WORDS words, $MAX_WORD characters each; an empty array clears them."),
+            ),
+        ) { params ->
+            guard()
+            val name = checkName(params.optString("name", ""))
+            if (_widgets.value.none { it.name == name }) throw CommandFailure("not_found", "No widget named $name")
+            val d = dir ?: throw CommandFailure("unavailable", "device unavailable")
+            val words = parseWords(params.opt("words"))
+            withContext(Dispatchers.IO) {
+                val metaFile = File(d, "$name.json")
+                val meta = runCatching { JSONObject(metaFile.readText()) }.getOrNull() ?: JSONObject()
+                if (words.isEmpty()) meta.remove("words") else meta.put("words", JSONArray(words))
+                metaFile.writeText(meta.toString())
+            }
+            reload()
+            JSONObject().put("name", name).put("words", JSONArray(words))
         },
         Command(
             name = "widget.remove",
@@ -388,6 +423,9 @@ object WidgetControls {
             val before = runCatching { JSONObject(File(d, "$name.json").readText()).optJSONObject("hosts") }.getOrNull()
             val hosts = WidgetHosts.fromJson(before).requestAgain(askedHosts)
             val meta = JSONObject().put("side", side).put("size", size).put("hosts", hosts.toJson())
+            val words = if (params.has("words")) parseWords(params.opt("words"))
+                else parseWords(runCatching { JSONObject(File(d, "$name.json").readText()).opt("words") }.getOrNull())
+            if (words.isNotEmpty()) meta.put("words", JSONArray(words))
             if (from != null && to != null) meta.put("from", from.toString()).put("to", to.toString())
             File(d, "$name.json").writeText(meta.toString())
             info.put("hosts", hosts.report().apply {

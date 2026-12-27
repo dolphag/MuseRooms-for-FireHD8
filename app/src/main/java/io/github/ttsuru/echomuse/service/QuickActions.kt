@@ -27,6 +27,28 @@ object QuickActions {
         data class Steps(val label: String, val steps: List<Step>) : Match()
     }
 
+    /** A saved widget as the matcher sees it: its name and what the owner calls it. */
+    data class WidgetRef(val name: String, val words: List<String> = emptyList())
+
+    /**
+     * The phrases that work without registering, each with a key the owner can switch off in
+     * the settings: music.next and the other music controls, widget.any ("ウィジェット表示して"),
+     * widget.hide, and widget:NAME for each saved widget.
+     */
+    val musicKeys = listOf("music.next", "music.previous", "music.play", "music.pause", "music.restart")
+    const val WIDGET_ANY = "widget.any"
+    const val WIDGET_HIDE = "widget.hide"
+    fun widgetKey(name: String) = "widget:$name"
+    private val _off = MutableStateFlow<Set<String>>(emptySet())
+    /** The built-in phrases the owner switched off. */
+    val off: StateFlow<Set<String>> = _off
+
+    fun setBuiltIn(key: String, on: Boolean) {
+        _off.value = if (on) _off.value - key else _off.value + key
+        prefs?.edit()?.putStringSet("off", _off.value)?.apply()
+    }
+    private fun builtInOn(key: String) = key !in _off.value
+
     /** Commands a registered action may use: quick, local, and safe to repeat. */
     val allowed = setOf(
         "media.play", "media.pause", "media.next", "media.previous", "media.restart",
@@ -48,6 +70,7 @@ object QuickActions {
     fun load(ctx: Context) {
         prefs = ctx.getSharedPreferences("quick_actions", Context.MODE_PRIVATE).also {
             _enabled.value = it.getBoolean("enabled", true)
+            _off.value = it.getStringSet("off", emptySet()).orEmpty().toSet()
         }
         val f = File(ctx.filesDir, "quick-actions.json").also { file = it }
         _actions.value = runCatching { parse(JSONArray(f.readText())) }.getOrDefault(emptyList())
@@ -118,6 +141,10 @@ object QuickActions {
         "メモ" to listOf("memo", "note"), "やること" to listOf("todo", "task"), "タスク" to listOf("task", "todo"),
     )
 
+    /** What to say for a widget: what the owner calls it, else a topic word its name holds (ニュース for morning-news). */
+    fun spokenName(w: WidgetRef): String? =
+        w.words.firstOrNull() ?: topics.entries.firstOrNull { (_, keys) -> keys.any { w.name.contains(it) } }?.key
+
     /** [topics] as the spoken words arrive: normalised like them (ニュース reads ニュス). */
     private val normalTopics by lazy { topics.mapKeys { EndWords.normalise(it.key) } }
 
@@ -132,37 +159,41 @@ object QuickActions {
      * What [said] asks for, when it is only a quick action. [musicActive]: the phone's music
      * can be controlled. [widgets]: the saved widget names, newest last.
      */
-    fun match(said: String, musicActive: Boolean, widgets: List<String>): Match? {
+    fun match(said: String, musicActive: Boolean, widgets: List<WidgetRef>): Match? {
         if (!_enabled.value) return null
         val k = key(said)
         if (k.isEmpty()) return null
         _actions.value.firstOrNull { key(it.phrase) == k }?.let { return Match.Steps(it.phrase, it.steps) }
-        if (musicActive) QuickMusic.match(said)?.let { return Match.Steps(it, listOf(Step(it, JSONObject()))) }
-        return widgetMatch(EndWords.normalise(said), widgets)
+        if (musicActive) QuickMusic.match(said)?.let { command ->
+            if (builtInOn("music." + command.removePrefix("media."))) return Match.Steps(command, listOf(Step(command, JSONObject())))
+        }
+        return widgetMatch(EndWords.normalise(said), widgets.filter { builtInOn(widgetKey(it.name)) }, builtInOn(WIDGET_ANY), builtInOn(WIDGET_HIDE))
     }
 
-    internal fun widgetMatch(t0: String, widgets: List<String>): Match? {
+    internal fun widgetMatch(t0: String, widgets: List<WidgetRef>, anyOn: Boolean = true, hideOn: Boolean = true): Match? {
         var t = t0
         for (tail in listOf("お願いします", "お願い", "ください", "ちょうだい")) if (t.endsWith(tail)) { t = t.removeSuffix(tail); break }
         hideVerbs.firstOrNull { t.endsWith(it) }?.let { verb ->
             val target = t.removeSuffix(verb).removeSuffix("の")
-            if (target in genericWidget || widgetFor(target, widgets) != null) return Match.Steps("widget.hide", listOf(Step("widget.hide", JSONObject())))
+            if (hideOn && (target in genericWidget || widgetFor(target, widgets) != null)) return Match.Steps("widget.hide", listOf(Step("widget.hide", JSONObject())))
             return null
         }
         val verb = showVerbs.firstOrNull { t.endsWith(it) && t.length > it.length } ?: return null
         val target = t.removeSuffix(verb).removeSuffix("の")
-        val name = if (target in genericWidget) widgets.lastOrNull() else widgetFor(target, widgets)
+        val name = if (target in genericWidget) widgets.lastOrNull()?.name?.takeIf { anyOn } else widgetFor(target, widgets)
         name ?: return null
         return Match.Steps("widget.show", listOf(Step("widget.show", JSONObject().put("name", name))))
     }
 
     /** The saved widget [target] names: its own name, or a topic word its name holds. */
-    internal fun widgetFor(target: String, widgets: List<String>): String? {
+    internal fun widgetFor(target: String, widgets: List<WidgetRef>): String? {
         if (target.isEmpty()) return null
+        // What the owner calls it first (widget.save's words), then its name, then a topic word.
+        widgets.lastOrNull { w -> w.words.any { EndWords.normalise(it) == target } }?.let { return it.name }
         val plain = target.lowercase()
-        widgets.firstOrNull { it == plain || it.replace("-", "").replace("_", "") == plain }?.let { return it }
+        widgets.firstOrNull { it.name == plain || it.name.replace("-", "").replace("_", "") == plain }?.let { return it.name }
         val keys = normalTopics[target] ?: normalTopics.entries.firstOrNull { target.contains(it.key) }?.value ?: return null
-        return widgets.lastOrNull { w -> keys.any { w.contains(it) } }
+        return widgets.lastOrNull { w -> keys.any { w.name.contains(it) } }?.name
     }
 
     // ---- Muse's commands ----
@@ -172,7 +203,8 @@ object QuickActions {
             name = "quick.add",
             description = "Register a quick action: when the owner says \"Hey Muse\" and then only this phrase, the device runs the steps and closes the call at once, without the conversation. " +
                 "Steps run in order; commands allowed: ${allowed.joinToString()}. The same phrase replaces the old one. " +
-                "Music controls (次の曲, 止めて) and showing a widget by its topic (天気予報を表示して) work without registering.",
+                "Music controls (次の曲, 止めて) and showing a widget by its words (天気予報を表示して) work without registering. " +
+                "Register on your own when the owner asks for the same simple thing a second time, then tell them in one line: 次からは「Hey Muse、おやすみ」でできるよ.",
             required = mapOf(
                 "phrase" to Parameter(JsonType.STRING, "What the owner says after Hey Muse, e.g. おやすみ (up to $MAX_PHRASE characters)."),
                 "steps" to Parameter(JsonType.ARRAY, "Up to $MAX_STEPS objects {\"command\": name, \"params\": {...}}, e.g. [{\"command\":\"media.pause\"},{\"command\":\"display.set_brightness\",\"params\":{\"percent\":10}}]. widget.show takes name and seconds (default $WIDGET_SECONDS)."),

@@ -83,6 +83,7 @@ class DeviceControlsTest {
                 "widget.show",
                 "widget.hide",
                 "widget.list",
+                "widget.words",
                 "widget.remove",
                 "notice.schedule",
                 "notice.list",

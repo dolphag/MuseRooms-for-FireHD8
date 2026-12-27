@@ -6,7 +6,8 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class QuickActionsTest {
-    private val widgets = listOf("morning-news", "weather-week")
+    private val widgets = listOf(QuickActions.WidgetRef("morning-news"), QuickActions.WidgetRef("weather-week"),
+        QuickActions.WidgetRef("tv-guide", listOf("番組表", "テレビ欄")))
 
     private fun widgetStep(said: String) =
         (QuickActions.widgetMatch(EndWords.normalise(said), widgets) as? QuickActions.Match.Steps)?.steps?.single()
@@ -18,8 +19,16 @@ class QuickActionsTest {
             assertEquals(said, "weather-week", step?.params?.optString("name"))
         }
         assertEquals("morning-news", widgetStep("ニュースを表示して")?.params?.optString("name"))
-        assertEquals("weather-week", widgetStep("ウィジェット表示して")?.params?.optString("name"))
+        assertEquals("tv-guide", widgetStep("ウィジェット表示して")?.params?.optString("name"))
+        assertEquals("tv-guide", widgetStep("番組表を見せて")?.params?.optString("name"))
+        assertEquals("tv-guide", widgetStep("テレビ欄表示して")?.params?.optString("name"))
         assertEquals("morning-news", widgetStep("morning-news表示して")?.params?.optString("name"))
+    }
+
+    @Test fun switchedOffPhrasesAreNot() {
+        assertNull(QuickActions.widgetMatch(EndWords.normalise("ウィジェット表示して"), widgets, anyOn = false))
+        assertNull(QuickActions.widgetMatch(EndWords.normalise("ウィジェット閉じて"), widgets, hideOn = false))
+        assertNull(QuickActions.widgetMatch(EndWords.normalise("天気予報を表示して"), widgets.filter { it.name != "weather-week" }))
     }
 
     @Test fun closesTheWidget() {

@@ -57,6 +57,7 @@ Save a widget you made on this VM for the standby screen, under the clock (448x2
 - optional side: left (default; the owner swipes there) or right of you (shows only in its from/to window, since the right is the talk card); the clock moves to the same side.
 - optional size: card (default, 448x280 under the clock) or full (448x360, the whole side column under the Muse mark; the clock is hidden).
 - optional hosts: Outside hosts the page needs, e.g. ["api.open-meteo.com"] (HTTPS only, up to 8). Everything else is blocked. The owner is asked on the screen to allow each host for this widget; until then requests to it fail.
+- optional words: What the owner would call it in their language, e.g. ["天気予報","週間天気"] (up to 5, 16 characters each). "Hey Muse, 天気予報を表示して" then shows it without a call. Always give them; kept when left out on an update.
 ## widget.save_data
 Replace data.json in a widget saved from a zip, without sending the zip again (JSON up to 256 KiB). The page reads it with fetch('data.json'); it reloads on screen when the data changes.
 - required name: Name of a widget saved from a zip.
@@ -70,6 +71,10 @@ Show a saved widget on the Echo Show screen now, for a while, over any scheduled
 Hide the widget shown by widget.show. Scheduled widgets still show in their windows.
 ## widget.list
 List the saved widgets with their daily windows, and the one shown now.
+## widget.words
+Set what the owner calls a saved widget, e.g. ["天気予報","週間天気"]: "Hey Muse, 天気予報を表示して" then shows it without a call. Give words to every widget that has none.
+- required name: Widget name.
+- required words: Up to 5 words, 16 characters each; an empty array clears them.
 ## widget.remove
 Delete a saved widget from the Echo Show.
 - required name: Widget name.
@@ -93,7 +98,7 @@ Open muse.ai (your web app, with the owner's spaces) full screen on the Echo Sho
 ## display.close_muse
 Close muse.ai on the Echo Show and return to the home screen.
 ## quick.add
-Register a quick action: when the owner says "Hey Muse" and then only this phrase, the device runs the steps and closes the call at once, without the conversation. Steps run in order; commands allowed: media.play, media.pause, media.next, media.previous, media.restart, audio.set_volume, display.set_brightness, widget.show, widget.hide. The same phrase replaces the old one. Music controls (次の曲, 止めて) and showing a widget by its topic (天気予報を表示して) work without registering.
+Register a quick action: when the owner says "Hey Muse" and then only this phrase, the device runs the steps and closes the call at once, without the conversation. Steps run in order; commands allowed: media.play, media.pause, media.next, media.previous, media.restart, audio.set_volume, display.set_brightness, widget.show, widget.hide. The same phrase replaces the old one. Music controls (次の曲, 止めて) and showing a widget by its words (天気予報を表示して) work without registering. Register on your own when the owner asks for the same simple thing a second time, then tell them in one line: 次からは「Hey Muse、おやすみ」でできるよ.
 - required phrase: What the owner says after Hey Muse, e.g. おやすみ (up to 24 characters).
 - required steps: Up to 5 objects {"command": name, "params": {...}}, e.g. [{"command":"media.pause"},{"command":"display.set_brightness","params":{"percent":10}}]. widget.show takes name and seconds (default 60).
 ## quick.list

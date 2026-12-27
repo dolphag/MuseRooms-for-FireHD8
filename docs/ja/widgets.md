@@ -99,7 +99,7 @@ Museが`display.card`で送る短いメモも、ウィジェットと同じカ�
 
 ## 表示するタイミング
 
-`widget.save`に毎日の時間帯（`from`、`to`）を付けると、その時間帯に表示します。`widget.show`を使うと、今すぐしばらくの間表示できます。「Hey Muse、天気予報を表示して」のように、声で表示することもできます（[quick-actions.md](quick-actions.md)）。毎日決まった時刻に中身を作り直したい場合は、[お知らせ](notices.md)を使ってください。
+`widget.save`に毎日の時間帯（`from`、`to`）を付けると、その時間帯に表示します。`widget.show`を使うと、今すぐしばらくの間表示できます。「Hey Muse、天気予報を表示して」のように、声で表示することもできます。そのために、Museは保存するときに呼び名（`words`）を付けます。あとから付けるときは`widget.words`を使います（[quick-actions.md](quick-actions.md)）。毎日決まった時刻に中身を作り直したい場合は、[お知らせ](notices.md)を使ってください。
 
 ## スタック
 

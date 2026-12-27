@@ -29,6 +29,10 @@ so everything is under Unreleased. For every difference from
 
 ### Added
 
+- Widgets carry what the owner calls them (`widget.save`'s `words`, or `widget.words` later), so
+  "Hey Muse, 天気予報を表示して" shows one without registering. The settings list every phrase by
+  music, widgets and those registered with Muse; each built-in phrase can be switched off. Muse
+  registers a quick action by itself when asked for the same simple thing a second time.
 - Quick actions: "Hey Muse" and then only a set phrase runs on the device and closes the call.
   Besides the music controls, "天気予報を表示して" shows a saved widget by its topic for a minute and
   "ウィジェット閉じて" closes it. Muse registers more phrases with `quick.add` (up to five steps of

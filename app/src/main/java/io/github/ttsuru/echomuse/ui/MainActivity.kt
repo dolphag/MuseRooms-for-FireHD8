@@ -3053,7 +3053,22 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         }
         quickSwitch = museSwitch(getString(R.string.settings_row_quick)) { QuickActions.setEnabled(it) }
         quickSwitch.isChecked = QuickActions.enabled.value
-        row(getString(R.string.settings_row_quick)).addView(quickSwitch, 90, 60)
+        // Two lines: the name, and in a few words what it does.
+        row(getString(R.string.settings_row_quick)).apply {
+            (getChildAt(0) as TextView).apply {
+                text = android.text.SpannableStringBuilder(getString(R.string.settings_row_quick)).apply {
+                    append("\n")
+                    val start = length
+                    append(getString(R.string.settings_row_quick_hint))
+                    setSpan(android.text.style.AbsoluteSizeSpan(16), start, length, 0)
+                    setSpan(android.text.style.ForegroundColorSpan(0x99FFFFFF.toInt()), start, length, 0)
+                }
+                setLineSpacing(4f, 1f)
+            }
+            layoutParams = (layoutParams as LinearLayout.LayoutParams).apply { height = 88 }
+            (getChildAt(0).layoutParams as LinearLayout.LayoutParams).height = 88
+            addView(quickSwitch, 90, 60)
+        }
         row(getString(R.string.settings_row_quick_list)).option(getString(R.string.settings_action_show)) { showQuickActions() }
         val modes = row(getString(R.string.settings_row_call_mode))
         modeButtons = listOf(getString(R.string.settings_mode_voice), getString(R.string.settings_mode_video)).mapIndexed { index, name ->
@@ -3385,51 +3400,83 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     }
 
     /** Every host each widget asked for, with a switch; a change applies at once, to that widget only. */
-    /** The quick actions Muse registered: phrase, what it does, and a button to remove it. */
+    /**
+     * The phrases that work after "Hey Muse": the ones Muse registered (with a button to remove
+     * each), then the built-in ones (music, each widget by what the owner calls it), each with a switch.
+     */
     private fun showQuickActions() {
-        val card = MuseCard(640)
-        card.text(getString(R.string.settings_row_quick_list), 26, bold = true)
-        if (QuickActions.actions.value.isEmpty()) {
-            card.text(getString(R.string.dialog_quick_none), 19, 0xD9FFFFFF.toInt(), top = 14)
-            card.buttons(card.button(getString(R.string.cd_close), true) { card.dialog.dismiss() })
-            card.show(cancelable = true)
-            return
-        }
+        val card = MuseCard(680)
+        card.text(getString(R.string.dialog_quick_title), 26, bold = true)
         card.text(getString(R.string.dialog_quick_lead), 17, 0x99FFFFFF.toInt(), top = 10)
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        fun fill() {
-            list.removeAllViews()
-            val actions = QuickActions.actions.value
-            if (actions.isEmpty()) {
-                list.addView(label(getString(R.string.dialog_quick_none), card.s(19)).apply {
-                    gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                    setTextColor(0xD9FFFFFF.toInt())
-                }, LinearLayout.LayoutParams(MATCH_PARENT, card.s(56)))
-            }
-            actions.forEach { a ->
-                val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-                val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
-                texts.addView(label(a.phrase, card.s(20), true).apply {
-                    gravity = Gravity.START; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-                })
-                texts.addView(label(a.steps.joinToString("・") { quickStepName(it) }, card.s(15)).apply {
-                    gravity = Gravity.START; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-                    setTextColor(0x99FFFFFF.toInt())
-                })
-                row.addView(texts, LinearLayout.LayoutParams(0, card.s(64), 1f))
-                row.addView(label(getString(R.string.action_remove), card.s(17), true).apply {
-                    setPadding(card.s(20), 0, card.s(20), 0)
-                    background = roundedBg(0x12FFFFFF, card.s(22).toFloat(), 0x2BFFFFFF, 1)
-                    // Laid out again from the start, so the card fits what is left.
-                    setOnClickListener { QuickActions.remove(a.phrase); card.dialog.dismiss(); showQuickActions() }
-                }, LinearLayout.LayoutParams(WRAP_CONTENT, card.s(44)))
-                list.addView(row)
-            }
+        val rowH = card.s(62)
+        fun heading(text: String) = list.addView(label(text, card.s(15), true).apply {
+            gravity = Gravity.START or Gravity.BOTTOM
+            setTextColor(0xFF8FA3CC.toInt())
+            letterSpacing = 0.06f
+            setPadding(0, 0, 0, card.s(4))
+        }, LinearLayout.LayoutParams(MATCH_PARENT, card.s(if (list.childCount == 0) 30 else 46)))
+        fun entry(title: String, detail: String, trailing: View, trailingW: Int) {
+            val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
+            texts.addView(label(title, card.s(20), true).apply {
+                gravity = Gravity.START; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            })
+            if (detail.isNotEmpty()) texts.addView(label(detail, card.s(15)).apply {
+                gravity = Gravity.START; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+                setTextColor(0x99FFFFFF.toInt())
+            })
+            row.addView(texts, LinearLayout.LayoutParams(0, rowH, 1f))
+            row.addView(trailing, LinearLayout.LayoutParams(trailingW, card.s(if (trailing is android.widget.Switch) 56 else 44)))
+            list.addView(row)
         }
-        fill()
-        val scroll = android.widget.ScrollView(this).apply { addView(list); isVerticalScrollBarEnabled = false }
-        card.body.addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, minOf(card.s(250), maxOf(1, QuickActions.actions.value.size) * card.s(64)))
-            .apply { topMargin = card.s(12) })
+        fun builtIn(key: String, title: String, detail: String) {
+            val sw = museSwitch(title) { on -> QuickActions.setBuiltIn(key, on) }
+            sw.isChecked = key !in QuickActions.off.value
+            entry(title, detail, sw, card.s(90))
+        }
+
+        heading(getString(R.string.dialog_quick_music))
+        val music = listOf(
+            R.string.quick_say_next to R.string.quick_also_next, R.string.quick_say_previous to R.string.quick_also_previous,
+            R.string.quick_say_play to R.string.quick_also_play, R.string.quick_say_pause to R.string.quick_also_pause,
+            R.string.quick_say_restart to R.string.quick_also_restart,
+        )
+        QuickActions.musicKeys.zip(music).forEach { (key, texts) -> builtIn(key, getString(texts.first), getString(texts.second)) }
+
+        heading(getString(R.string.dialog_quick_widgets))
+        WidgetControls.widgets.value.sortedBy { it.stamp }.forEach { w ->
+            val word = QuickActions.spokenName(QuickActions.WidgetRef(w.name, w.words))
+            builtIn(QuickActions.widgetKey(w.name), getString(R.string.quick_say_widget, word ?: w.name),
+                getString(R.string.quick_widget_detail, w.name))
+        }
+        builtIn(QuickActions.WIDGET_ANY, getString(R.string.quick_say_widget_any), getString(R.string.quick_widget_any_detail))
+        builtIn(QuickActions.WIDGET_HIDE, getString(R.string.quick_say_widget_hide), getString(R.string.quick_widget_hide_detail))
+
+        heading(getString(R.string.dialog_quick_registered))
+        val actions = QuickActions.actions.value
+        if (actions.isEmpty()) {
+            list.addView(label(getString(R.string.dialog_quick_none), card.s(16)).apply {
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                setTextColor(0xB3FFFFFF.toInt())
+                setPadding(0, 0, 0, card.s(8))
+            }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        }
+        actions.forEach { a ->
+            val remove = label(getString(R.string.action_remove), card.s(17), true).apply {
+                background = roundedBg(0x12FFFFFF, card.s(22).toFloat(), 0x2BFFFFFF, 1)
+                // Laid out again from the start, so the card fits what is left.
+                setOnClickListener { QuickActions.remove(a.phrase); card.dialog.dismiss(); showQuickActions() }
+            }
+            entry(a.phrase, a.steps.joinToString("・") { quickStepName(it) }, remove, card.s(90))
+        }
+
+        // No bar over the text; the faded bottom edge and the cut row say there is more.
+        val scroll = android.widget.ScrollView(this).apply {
+            addView(list); isVerticalScrollBarEnabled = false
+            isVerticalFadingEdgeEnabled = true; setFadingEdgeLength(card.s(36))
+        }
+        card.body.addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, card.s(232)).apply { topMargin = card.s(4) })
         card.buttons(card.button(getString(R.string.cd_close), true) { card.dialog.dismiss() })
         card.show(cancelable = true)
     }
