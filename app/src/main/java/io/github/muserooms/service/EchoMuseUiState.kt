@@ -88,6 +88,8 @@ data class EchoMuseUiState(
     val nightDimEnabled: Boolean = false,
     val videoCallEnabled: Boolean = false,
     val avatarAssets: AvatarAssets = AvatarAssets(),
+    /** Muse's avatar is being fetched and none is on the device yet (right after pairing). */
+    val avatarLoading: Boolean = false,
     val liveVideoActive: Boolean = false,
     val liveVideoWidth: Int = 0,
     val liveVideoHeight: Int = 0,

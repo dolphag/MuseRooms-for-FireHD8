@@ -717,19 +717,11 @@ class MainActivity : Activity() {
         micState.gravity = trail or Gravity.CENTER_VERTICAL
         // The Muse mark always holds the top left, so on the left the clock starts after it.
         val inset = if (right) 0 else ScreenGeometry.MARK_ROOM
-        if (compact) {
-            clockTextView.setTextSize(TypedValue.COMPLEX_UNIT_PX, 60f)
-            clockTextView.at(30 + inset, 16, 300, 70)
-            dateTextView.setTextSize(TypedValue.COMPLEX_UNIT_PX, 19f)
-            dateTextView.at(34 + inset, 84, 300, 28)
-            // In the widget column, right above where a card widget's top edge sits.
-        } else {
-            clockTextView.setTextSize(TypedValue.COMPLEX_UNIT_PX, 128f)
-            clockTextView.at(40 + inset, 22, 520, 140)
-            dateTextView.setTextSize(TypedValue.COMPLEX_UNIT_PX, 26f)
-            dateTextView.at(48 + inset, 158, 500, 40)
-            pinnedNoticeView.at(48 + inset, 204, 520, 56)
-        }
+        // There is always a room behind (Muse's or the empty one), so the clock is always the small one.
+        clockTextView.setTextSize(TypedValue.COMPLEX_UNIT_PX, 60f)
+        clockTextView.at(30 + inset, 16, 300, 70)
+        dateTextView.setTextSize(TypedValue.COMPLEX_UNIT_PX, 19f)
+        dateTextView.at(34 + inset, 84, 300, 28)
         // At the trailing side, measured from the far edge (470 and 600 at 960).
         chatLabel.at(geo.designW - 490, 28, 250, 54)
         micState.at(geo.designW - 360, 82, 320, 40)
@@ -738,7 +730,6 @@ class MainActivity : Activity() {
         // Bottom on the call card's bottom edge, so in a call the two line up without the widget moving.
         geo.widgetBox(full).let { widgetCard.at(it.x, it.y, it.w, it.h) }
         applyClockVisibility()
-        if (!compact) setChromeInk(dark = false)
     }
 
     /** The clock steps aside for a full widget, and for the talk card where Muse stands under it. */
@@ -902,6 +893,21 @@ class MainActivity : Activity() {
         /** How long a side the owner tapped stays in view untouched. */
         private const val SIDE_LOOK_MS = 60_000L
         private const val MEMO_NAME = "memo"
+        /** The how-to card shown before any widget exists; "#" keeps it apart from Muse's names. */
+        private const val HOWTO_NAME = "#how_to"
+        private val HOWTO_PAGE = """<!doctype html><meta charset="utf-8">
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden}
+body{background:rgba(20,28,48,.2);color:#fff;font-family:sans-serif;text-shadow:0 1px 3px rgba(0,0,0,.35);
+  box-sizing:border-box;padding:24px 26px;display:flex;flex-direction:column;justify-content:center}
+h1{font-size:26px;margin:0 0 8px;font-weight:700}
+p{font-size:19px;line-height:1.45;margin:0 0 14px;opacity:.85}
+.ex{font-size:20px;line-height:1.3;margin:0 0 8px;padding:9px 14px;border-radius:14px;background:rgba(255,255,255,.14)}
+</style>
+<h1>{{TITLE}}</h1>
+<p>{{LEAD}}</p>
+<div class="ex">{{EX1}}</div>
+<div class="ex">{{EX2}}</div>"""
         /** The now-playing card's name in the stack; widget names Muse gives cannot hold "#". */
         private const val NOW_PLAYING_NAME = "#now_playing"
         /** One playlist row on the now-playing card, in design units. */
@@ -1377,7 +1383,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             // Elsewhere (a call, muse.ai) the scene springs back to where it rests.
             if (st.effectiveStage != ScreenStage.STANDBY || musePanel.isOpen) listOf(room.restShift)
             else buildList {
-                if (stackFor(false).isNotEmpty()) add(widgetShiftPx)
+                // The left stop is always there: with no widget yet, a widget says how to get one.
+                add(widgetShiftPx)
                 add(0f)
                 add(-callShiftPx) // the talk card, where a call's captions go
             }
@@ -1489,9 +1496,6 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         if (bold) typeface = Typeface.DEFAULT_BOLD
     }
 
-    /** The app name for headers, or "" when the build hides it (R.bool.show_header_title). */
-    private fun headerTitle(): String =
-        if (resources.getBoolean(R.bool.show_header_title)) getString(R.string.app_name) else ""
 
     private fun TextView.icon(id: Int, size: Int, color: Int = Color.WHITE) {
         val image = getDrawable(id)!!.mutate()
@@ -1907,7 +1911,9 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
 
     /** One side's stack; on the left the now-playing card and the memo card (display.card's note) come first. */
     private fun stackFor(right: Boolean): List<Widget> =
-        if (right) WidgetControls.stack(true) else listOfNotNull(nowPlayingWidget(front = false), memoWidget()) + WidgetControls.stack(false)
+        if (right) WidgetControls.stack(true)
+        // Before Muse has made any widget, the how-to card comes last in the stack (after the music card).
+        else listOfNotNull(nowPlayingWidget(front = false), memoWidget()) + WidgetControls.stack(false) + listOfNotNull(howToWidget())
 
     /** The widget Muse asked for with widget.show, while it is due. */
     private fun askedWidget(nowMs: Long, now: java.time.LocalTime): Widget? =
@@ -1916,7 +1922,23 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     /** The left side's widget: the phone's music, one Muse asked for there, the side's widget, or the memo. */
     private fun leftWidget(nowMs: Long, now: java.time.LocalTime): Widget? =
         nowPlayingWidget(front = false) ?: askedWidget(nowMs, now)?.takeIf { !it.right }
-            ?: WidgetControls.forSide(false, nowMs, now) ?: memoWidget()
+            ?: WidgetControls.forSide(false, nowMs, now) ?: memoWidget() ?: howToWidget()
+
+    private var howToCache: Widget? = null
+
+    /** With no widget at all yet, the left side shows one that says how to get them. */
+    private fun howToWidget(): Widget? {
+        if (WidgetControls.stack(false).isNotEmpty() || WidgetControls.stack(true).isNotEmpty()) return null
+        howToCache?.let { return it }
+        fun esc(t: String) = t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        val f = java.io.File(cacheDir, "howto-widget.html")
+        f.writeText(HOWTO_PAGE
+            .replace("{{TITLE}}", esc(getString(R.string.widget_howto_title)))
+            .replace("{{LEAD}}", esc(getString(R.string.widget_howto_lead)))
+            .replace("{{EX1}}", esc(getString(R.string.widget_howto_example1)))
+            .replace("{{EX2}}", esc(getString(R.string.widget_howto_example2))))
+        return Widget(HOWTO_NAME, f, html = true, from = null, to = null, stamp = 1L).also { howToCache = it }
+    }
 
     private var nowPlayingEntry: Widget? = null
     /** The notice line names the track: it gives way to a widget, unlike a real notice. */
@@ -4350,9 +4372,12 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 else RoomControls.actionFile(phase) ?: alias?.let { RoomControls.actionFile(it) })
         }
         val assets = st.avatarAssets
-        // No room yet: on the home screen with nothing beside it, Muse stands in the middle.
-        room.setCentred(!room.hasScene && stage == ScreenStage.STANDBY && !showSuspended && widgetShown == null &&
-            st.errorSeverity == ErrorSeverity.NONE && assets.hasAnyMedia)
+        room.setLoading(st.errorSeverity == ErrorSeverity.NONE && st.avatarLoading)
+        // No room yet: on the home screen with nothing beside it, Muse stands in the middle, and
+        // so does the ring while Muse's avatar is still on its way.
+        room.setCentred(!room.hasScene && (stage == ScreenStage.STANDBY || stage == ScreenStage.CALL) &&
+            !showSuspended && widgetShown == null &&
+            st.errorSeverity == ErrorSeverity.NONE && (assets.hasAnyMedia || st.avatarLoading))
         room.setAvatar(loadedStillBitmap, when (st.callPhase) {
             CallPhase.CONNECTING, CallPhase.WAKING_VM -> assets.wakingClip ?: assets.idleClip
             CallPhase.THINKING -> assets.workingClip ?: assets.idleClip
@@ -4391,7 +4416,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
 
     private fun renderStandby(st: EchoMuseUiState) {
         val label = when (val selected = st.chats?.selected) {
-            ChatTargets.MAIN -> headerTitle()
+            ChatTargets.MAIN -> ""
             null -> getString(R.string.standby_chat_load_error)
             else -> selected
         }
@@ -4411,8 +4436,10 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 if (st.errorMessage == getString(R.string.error_wifi_disconnected)) R.string.standby_no_wifi else R.string.standby_no_link)
             // A link problem makes hasAvatar false; tapping would only reconnect, so say nothing yet.
             st.errorSeverity != ErrorSeverity.NONE -> ""
+            // Right after pairing: Muse's avatar is on its way. Both hints step aside for the talk card.
+            room.waiting && !talkLook -> getString(R.string.standby_avatar_loading)
             // No room yet: how to get one, in place of the other notices.
-            room.centred -> getString(R.string.standby_room_hint)
+            room.centred && !talkLook -> getString(R.string.standby_room_hint)
             phoneAway -> getString(R.string.standby_phone_away)
             !hasAvatar -> getString(R.string.standby_action_tap_to_talk)
             // The track playing comes first; a newer version waits behind it.
@@ -4423,18 +4450,21 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         musicNoticeShown = musicNotice
         // Only a real notice keeps the widgets away; the track name (also while it fades out) and a
         // newer version, which may wait for days, do not.
-        realNoticeShown = notice.isNotEmpty() && !musicNotice && !updateShown
+        // The room hint and the avatar loading line are only hints: the owner can still look around.
+        val hintShown = notice == getString(R.string.standby_room_hint) || notice == getString(R.string.standby_avatar_loading)
+        realNoticeShown = notice.isNotEmpty() && !musicNotice && !updateShown && !hintShown
         // Going away, the pill keeps its words and colours while it fades: emptied, it would shrink
         // to a white dot first.
         if (notice.isNotEmpty() && talk.text != notice) {
             talk.text = notice
             talk.setPadding(24, 0, 24, 0)
-            val calm = blocked || phoneAway || room.centred || musicNotice || updateShown
-            talk.background = roundedBg(if (calm) 0x33000000 else mint, 26f, if (calm) 0x40FFFFFF else 0, if (calm) 1 else 0)
+            val calm = blocked || phoneAway || room.centred || room.waiting || musicNotice || updateShown
+            // Deep enough to read on the white empty room as well as on Muse's rooms.
+            talk.background = roundedBg(if (calm) 0xA61B2338.toInt() else mint, 26f, if (calm) 0x33FFFFFF else 0, if (calm) 1 else 0)
             talk.setTextColor(if (calm) Color.WHITE else ink)
             if (musicNotice) talk.icon(R.drawable.ic_music_note, 24, Color.WHITE)
             else if (updateShown) talk.icon(R.drawable.ic_update, 24, Color.WHITE)
-            else if (!hasAvatar && st.errorSeverity == ErrorSeverity.NONE && !blocked && !phoneAway) talk.icon(R.drawable.ic_mic, 28, ink)
+            else if (!hasAvatar && !room.waiting && st.errorSeverity == ErrorSeverity.NONE && !blocked && !phoneAway) talk.icon(R.drawable.ic_mic, 28, ink)
             else talk.setCompoundDrawables(null, null, null, null)
         }
         talk.fadeTo(notice.isNotEmpty(), rise = 8f)
@@ -4470,10 +4500,15 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         }
         // Connection state shows on the Muse mark, so the notice line is only for real notices.
         if (pinnedNoticeView.text.toString() != st.pinnedNotice) pinnedNoticeView.text = st.pinnedNotice
-        if (!chromeMoving) applyClockStyle(room.hasScene || room.centred || widgetShown != null, chromeRight)
+        // Always the small clock at the top left: there is a room behind it, Muse's or the empty one.
+        if (!chromeMoving) applyClockStyle(true, chromeRight)
+        // The empty room is white: deep ink from the first frame, not after the next brightness check.
+        if (!room.hasScene && compactClock == true && !callEngaged) setChromeInk(dark = true)
     }
 
     private fun renderCall(st: EchoMuseUiState) {
+        // The home screen's hints (how to get a room, tap to talk) are not for a call.
+        talk.fadeTo(false, rise = 8f)
         callMode.text = when {
             !st.videoCallEnabled -> ""
             st.liveVideoActive -> getString(R.string.call_mode_video_live)

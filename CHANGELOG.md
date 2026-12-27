@@ -8,6 +8,15 @@ All notable changes to this fork are recorded here. The format follows
 
 ## [Unreleased]
 
+- Before Muse makes a room, the home screen shows an empty white room with Muse's avatar in the
+  middle; it slides left and right like Muse's rooms, and calls keep the same size and height. While
+  the avatar downloads after pairing, a ring and "Getting Muse ready" show instead of a blank disc.
+- With no widget yet, the left side shows a card on how to ask Muse for one (after the music card
+  when that is there).
+- Muse makes two base pictures for a room first (the room alone, then with Muse in it, both agreed
+  with the owner) and makes the videos from them; the empty room is a rough guide on 960x480.
+- Muse knows the device as its room in Muse Rooms (ルーム, 部屋 or Muse Rooms).
+- The app name no longer shows above Muse on the home screen; the clock is always the small one.
 - Changing the SDK token to one other than the token used for pairing (such as another Muse account's)
   unpairs at once and deletes the old owner's room, widgets, notices, note and quick actions. Before,
   the old pairing and its data stayed until the app data was cleared.

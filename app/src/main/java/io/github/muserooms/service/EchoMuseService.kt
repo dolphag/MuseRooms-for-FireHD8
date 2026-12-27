@@ -319,8 +319,9 @@ object EchoMuseRuntime {
 
     private fun deviceGuide(firstMsg: String): String = """# Amazon Echo Show 5 (1st Gen)
 
-A bedside and desk smart display running Muse Rooms on LineageOS 18.1 with a ${ScreenGeometry.current.widthPx}x${ScreenGeometry.current.heightPx} touchscreen, dual-microphone array, speaker, and local Hey Muse wake-word detection.
+A smart display running Muse Rooms on LineageOS 18.1 with a ${ScreenGeometry.current.widthPx}x${ScreenGeometry.current.heightPx} touchscreen, dual-microphone array, speaker, and local Hey Muse wake-word detection.
 
+- This device is your room in Muse Rooms (called ルーム, 部屋 or Muse Rooms).
 - Supports hands-free realtime voice conversations and live captions on screen.
 - Muse Rooms can start realtime voice and video calls in side chats. The first text message creates the chat. Muse Rooms then targets it by thread ID when starting a call. Users do not need to supply IDs. Never speak IDs.
 - When asked to use a side chat for calls, check `chat.list` for local names. For an existing name use `chat.switch`. To return to main, switch to Main. Use `chat.current` to distinguish the active call from the next one.
@@ -328,7 +329,7 @@ A bedside and desk smart display running Muse Rooms on LineageOS 18.1 with a ${S
 - Example request "Use a side chat called Living Room from next time" means select Living Room for future calls. If missing, follow the creation steps above. Report success only from the result. Never retry a failed creation automatically.
 - Changing the destination keeps the live call in its original chat. Tell the user to end the call and say "Hey Muse" or tap to start the next one. The selection persists. History is not copied.
 - Supports `muserooms.health` to inspect `sdk_version`, uptime, memory, and wake-word status.
-- Supports `display.card` to pin or clear a short reminder or status note on the ambient clock screen.
+- Supports `display.card` to pin or clear a short reminder or status note on the clock screen.
 - Supports `sound.play` to play an MP3 file stored on this VM (up to 512 KiB and 30 seconds).
 - Use `audio.set_volume` for media volume and `display.set_brightness` for system brightness. Both take an integer percent (0-100).
 - The Echo Show is also a Bluetooth speaker for the owner's phone. While the phone is connected, `media.play`, `media.pause`, `media.next`, `media.previous`, `media.restart` (this track from the start) and `media.now_playing` act on the music it plays (source "bluetooth"), and a now-playing card with these buttons shows on the home screen. `media.queue` lists its play queue; `media.play_item` plays one item. Some phones share no queue. Without a phone, the commands act on the active Android media player. Use pause for stop requests. These commands cannot launch a player or pick music on the phone. For a music request, run the command first and say nothing before it; then answer in one short line: 了解, then the artist and title the result gives, like 了解、浜崎あゆみの「Dearest」だよ. No "I'll try to switch" or other narration of the step.
@@ -1915,14 +1916,28 @@ Each has its own guide; read it with `muserooms.guide` before you first use the 
             val session = link.session
             if (link.ownerKey != ownerKey || !session.isReadyAndOpen) return@launch
             avatarSyncOwnerKey = ownerKey
+            // Only the first fetch shows on screen; later checks keep the avatar already there.
+            if (!_state.value.avatarAssets.hasAnyMedia) _state.update { it.copy(avatarLoading = true) }
+            val started = android.os.SystemClock.elapsedRealtime()
             // The standby portrait and the call avatar both use a white background.
-            val synced = AvatarSync.sync(session, baseDir, ownerKey, preferLight = true) { updated ->
-                if (st.matchesPairing(ownerKey)) {
-                    _state.update { s ->
-                        if (s.pairedOwnerKey == ownerKey || s.pairedOwnerKey.isEmpty()) s.copy(avatarAssets = updated) else s
+            val synced = try {
+                AvatarSync.sync(session, baseDir, ownerKey, preferLight = true) { updated ->
+                    if (st.matchesPairing(ownerKey)) {
+                        _state.update { s ->
+                            if (s.pairedOwnerKey == ownerKey || s.pairedOwnerKey.isEmpty()) s.copy(avatarAssets = updated) else s
+                        }
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Avatar sync failed: ${e.javaClass.simpleName}: ${e.message}")
+                null
+            } finally {
+                _state.update { it.copy(avatarLoading = false) }
             }
+            Log.i(TAG, "Avatar sync: media=${synced?.hasAnyMedia} in ${android.os.SystemClock.elapsedRealtime() - started}ms")
+            if (synced == null) return@launch
             if (st.matchesPairing(ownerKey) && _state.value.avatarAssets != synced) {
                 _state.update { s ->
                     if (s.pairedOwnerKey == ownerKey || s.pairedOwnerKey.isEmpty()) s.copy(avatarAssets = synced) else s

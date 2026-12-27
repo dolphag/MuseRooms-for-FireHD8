@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- Show the app name next to the logo in the standby and suspended headers. -->
-    <bool name="show_header_title">true</bool>
-</resources>

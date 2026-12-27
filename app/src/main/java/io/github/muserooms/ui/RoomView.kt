@@ -15,6 +15,7 @@ import android.view.View
 import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 import android.widget.ImageView
+import io.github.muserooms.R
 import io.github.muserooms.screen.ScreenGeometry
 import java.io.File
 
@@ -37,9 +38,9 @@ class RoomView @JvmOverloads constructor(
         const val TAG = "EchoMuseRoom"
         /** The round frame's size in design units. */
         const val CIRCLE = 400
-        /** The centred circle: 288 units across from y 48, clear of the notice line under it. */
+        /** The centred circle: 288 units across from y 80, clear of the notice line under it (y 400). */
         private const val CENTRED_SCALE = 0.72f
-        private const val CENTRED_TOP = 48
+        private const val CENTRED_TOP = 80
     }
 
     private var lastPos = -1
@@ -101,9 +102,15 @@ class RoomView @JvmOverloads constructor(
 
     override fun onDetachedFromWindow() {
         removeCallbacks(watchdog)
+        markPulse.cancel()
         super.onDetachedFromWindow()
     }
 
+    /** The empty white room, there until Muse makes one; Muse's round frame stands in it. */
+    private val backdrop = ImageView(context).apply {
+        setImageResource(R.drawable.room_empty)
+        scaleType = ImageView.ScaleType.MATRIX
+    }
     // Not opaque: a scene moved over shows the room's edge colour behind it, not black.
     private val video = TextureView(context).apply { isOpaque = false }
     private val picture = ImageView(context).apply {
@@ -115,11 +122,21 @@ class RoomView @JvmOverloads constructor(
         scaleType = ImageView.ScaleType.FIT_XY
         visibility = View.GONE
     }
+    /** Behind the avatar (its media has a white background). */
+    private val circleFilled = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setColor(Color.WHITE)
+        // A hairline, so the white frame still has an edge against the white wall and the floor.
+        setStroke(2, 0x1F1B2338)
+    }
+    /** While the avatar is still coming: a faint ring on the white room. */
+    private val circleWaiting = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setColor(0x0A1B2338)
+        setStroke(3, 0x261B2338)
+    }
     private val circle = FrameLayout(context).apply {
-        background = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(Color.WHITE)
-        }
+        background = circleFilled
         outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(view: View, outline: Outline) = outline.setOval(0, 0, view.width, view.height)
         }
@@ -128,6 +145,21 @@ class RoomView @JvmOverloads constructor(
     }
     private val circleStill = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
     private val circleVideo = TextureView(context).apply { isOpaque = false }
+    /** Muse's mark, breathing in the ring while the avatar downloads. */
+    private val circleMark = ImageView(context).apply {
+        setImageResource(R.drawable.ic_wave)
+        scaleType = ImageView.ScaleType.FIT_CENTER
+        visibility = View.GONE
+    }
+    private val markPulse = android.animation.ObjectAnimator.ofFloat(circleMark, View.ALPHA, 1f, 0.3f).apply {
+        duration = 900L
+        repeatMode = android.animation.ValueAnimator.REVERSE
+        repeatCount = android.animation.ValueAnimator.INFINITE
+    }
+    /** Whether there is an avatar (still or clip) to put in the round frame. */
+    private var hasAvatar = false
+    /** The avatar is being fetched; the round frame shows the waiting ring until it comes. */
+    private var loading = false
 
     private var player: MediaPlayer? = null
     private var playerFile: File? = null
@@ -145,11 +177,13 @@ class RoomView @JvmOverloads constructor(
 
     init {
         setBackgroundColor(0xFF11172E.toInt())
+        addView(backdrop, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(video, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(picture, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(freeze, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         circle.addView(circleStill, LayoutParams(364, 364).apply { leftMargin = 18; topMargin = 36 })
         circle.addView(circleVideo, LayoutParams(364, 364).apply { leftMargin = 18; topMargin = 36 })
+        circle.addView(circleMark, LayoutParams(112, 112).apply { gravity = android.view.Gravity.CENTER })
         // Laid out in design units and scaled to the screen from its top left corner.
         addView(circle, LayoutParams(CIRCLE, CIRCLE))
         circle.pivotX = 0f
@@ -177,9 +211,7 @@ class RoomView @JvmOverloads constructor(
         private set
 
     fun setCentred(on: Boolean) {
-        if (centred == on) return
         centred = on
-        placeCircle()
     }
 
     // Nothing inside reacts to touch: a tap on the scene is the screen's "talk" gesture,
@@ -202,7 +234,12 @@ class RoomView @JvmOverloads constructor(
     private val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
     private val backToRest = Runnable { animatePan(restPan, 1400L) }
 
-    private fun panRange(): Float = if (height == 0) 0f else maxOf(0f, (height * contentAspect - width) / 2f)
+    private fun panRange(): Float {
+        if (height == 0) return 0f
+        // The empty room is a 3:1 panorama too, so it slides the same way as Muse's rooms.
+        val aspect = if (scene == null) 3f else contentAspect
+        return maxOf(0f, (height * aspect - width) / 2f)
+    }
     /** Muse can always be moved over to its place; a scene too narrow for that shows its edge colour beyond. */
     private fun panLimit(): Float = maxOf(panRange(), kotlin.math.abs(restPan))
 
@@ -270,7 +307,10 @@ class RoomView @JvmOverloads constructor(
 
     /** Where Muse is on the panel, left and right edge in px: the middle of the scene, or the round frame. */
     fun characterSpan(): Pair<Float, Float> {
-        if (scene == null) return circle.left.toFloat() to circle.left + circle.width * circle.scaleX
+        if (scene == null) {
+            val left = circle.left + circle.translationX
+            return left to left + circle.width * circle.scaleX
+        }
         // Half the width the brief asks Muse to stay within (x 550-890 of a 1440x480 panorama).
         val half = geo.characterHalf
         val mid = width / 2f + pan
@@ -320,6 +360,19 @@ class RoomView @JvmOverloads constructor(
 
     private fun applyTransforms() {
         fitPlaying()
+        // In the empty room Muse's frame stands in the middle of the room and moves with it.
+        circle.translationX = if (scene == null) pan else 0f
+        backdrop.drawable?.let { d ->
+            val bw = d.intrinsicWidth.toFloat()
+            val bh = d.intrinsicHeight.toFloat()
+            if (bw > 0f && bh > 0f && width > 0) {
+                val s = maxOf(width / bw, height / bh)
+                backdrop.imageMatrix = Matrix().apply {
+                    setScale(s, s)
+                    postTranslate((width - bw * s) / 2f + pan, (height - bh * s) / 2f)
+                }
+            }
+        }
         val d = picture.drawable ?: return
         val bw = d.intrinsicWidth.toFloat()
         val bh = d.intrinsicHeight.toFloat()
@@ -394,10 +447,22 @@ class RoomView @JvmOverloads constructor(
     /** The official avatar media, used only until Muse has made a scene. */
     fun setAvatar(still: Bitmap?, clip: File?) {
         circleStill.setImageBitmap(still)
-        if (clip == idleClip) return
+        val has = still != null || clip != null
+        if (clip == idleClip && has == hasAvatar) return
         idleClip = clip
+        hasAvatar = has
         refresh()
     }
+
+    /** While the avatar downloads and none is here yet, the round frame shows a waiting ring. */
+    fun setLoading(on: Boolean) {
+        if (loading == on) return
+        loading = on
+        refresh()
+    }
+
+    /** True while the waiting ring is up (no avatar yet, one on its way). */
+    val waiting: Boolean get() = loading && !hasAvatar && !inCall
 
     fun setActive(on: Boolean) {
         if (active == on) return
@@ -412,10 +477,8 @@ class RoomView @JvmOverloads constructor(
     fun setCall(call: Boolean) {
         if (inCall == call) return
         inCall = call
-        circle.animate().alpha(0f).setDuration(180).withEndAction {
-            placeCircle()
-            circle.animate().alpha(1f).setDuration(320).start()
-        }.start()
+        refresh()
+        // The room slides Muse over beside the captions (setRestShift); the frame itself stays put.
     }
 
     /** Plays a one-shot action clip Muse made, then returns to the loop. */
@@ -429,22 +492,25 @@ class RoomView @JvmOverloads constructor(
 
     private fun placeCircle() {
         val lp = circle.layoutParams as LayoutParams
-        // Centred on the height; in a call at the left, else 40 units in from the right (520, 60 at 960x480).
-        val top = (geo.designH - CIRCLE) / 2
-        val k = if (centred && !inCall) CENTRED_SCALE else 1f
-        circle.scaleX = geo.scale * k
-        circle.scaleY = geo.scale * k
-        when {
-            inCall -> { lp.leftMargin = geo.px(40); lp.topMargin = geo.px(top) }
-            centred -> { lp.leftMargin = geo.px(((geo.designW - CIRCLE * k) / 2).toInt()); lp.topMargin = geo.px(CENTRED_TOP) }
-            else -> { lp.leftMargin = geo.px(geo.designW - CIRCLE - 40); lp.topMargin = geo.px(top + 20) }
-        }
+        // Always in the middle of the room, 288 units across from y 80; the room's slide moves it.
+        circle.scaleX = geo.scale * CENTRED_SCALE
+        circle.scaleY = geo.scale * CENTRED_SCALE
+        lp.leftMargin = geo.px(((geo.designW - CIRCLE * CENTRED_SCALE) / 2).toInt())
+        lp.topMargin = geo.px(CENTRED_TOP)
         circle.layoutParams = lp
     }
 
     private fun refresh() {
         val sceneShown = scene != null
-        circle.visibility = if (sceneShown) View.GONE else View.VISIBLE
+        // No empty white disc: the frame is there for an avatar, or for the ring while one comes.
+        val wait = waiting
+        backdrop.visibility = if (sceneShown) View.GONE else View.VISIBLE
+        circle.visibility = if (!sceneShown && (hasAvatar || wait)) View.VISIBLE else View.GONE
+        val bg = if (wait) circleWaiting else circleFilled
+        if (circle.background !== bg) circle.background = bg
+        circleMark.visibility = if (wait) View.VISIBLE else View.GONE
+        if (wait && !sceneShown) { if (!markPulse.isStarted) markPulse.start() }
+        else if (markPulse.isStarted) { markPulse.cancel(); circleMark.alpha = 1f }
         val clip = action != null || stateLoop != null
         picture.visibility = if (sceneShown && !sceneIsVideo && !clip) View.VISIBLE else View.GONE
         video.visibility = if (sceneShown && (sceneIsVideo || clip)) View.VISIBLE else View.INVISIBLE
@@ -533,7 +599,9 @@ class RoomView @JvmOverloads constructor(
      * left 380x180. Null when there is no scene to read (an HTML scene, or the avatar circle).
      */
     fun cornerLuma(left: Int = 0, top: Int = 0, right: Int = 380, bottom: Int = 180, spaceW: Int = 960, spaceH: Int = 480): Float? {
-        if (scene == null || width == 0) return null
+        // The empty room is white all over.
+        if (scene == null) return if (width != 0 && backdrop.visibility == View.VISIBLE) 0.95f else null
+        if (width == 0) return null
         val small = when {
             player != null && playerTarget === video -> video.getBitmap(96, 48)
             picture.visibility == View.VISIBLE && picture.drawable != null ->

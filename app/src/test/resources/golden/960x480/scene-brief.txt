@@ -29,10 +29,12 @@ Where things go (x, y in the 1440x480 panorama)
 
 Look
 - A simple, calm room: a few pieces of furniture, soft colours, gentle light. Nothing busy.
+- Until you make a room, the screen shows an empty white room with a light grey floor (https://raw.githubusercontent.com/muserooms/android/main/docs/images/empty-room-base-1440x480.png, 1440x480). Take it only as a rough guide for the room still below (where the walls, the floor line and the space sit); furnish, colour and light the room as the owner wants.
 - You are the star: large, near the centre. Appear exactly as the avatar you have now, the one in your idle video, whatever it looks like (character, outfit and style), using it as the reference. Do not invent or redesign a character.
 
 Form: video made with your video generation
 - You can make at most 6 videos in one go, so build the room in rounds. First round, day only, exactly these 6: the main loop, connecting (or waking), listening, thinking (or working), speaking and sleeping. Make nothing else in that round. One-shot clips and the night versions come later, each in a round of up to 6, when the owner asks.
+- Start from two base pictures, each exactly 1440x480: first the room alone, with no character in it (not even you); show it to the owner and talk it over, and remake it until they are happy. Then the same room with you in it, made from the room picture in one generation, so you and the room are drawn together; never lay your avatar over the room as a transparent or cut-out layer. Keep both and give them to the owner (they can be shared and reused as the base for other rooms). Make no video before the owner says yes to both. The picture with you in it is the reference frame for every video ("Keeping every clip aligned" below).
 - A seamless looping H.264 MP4, exactly 1440x480, about 5-10 seconds, of you relaxing in the room. Show it with display.set_scene.
 - The room must not shift between videos. Follow "Keeping every clip aligned" below for every clip.
 - With the same camera, room, framing and 1440x480 size (no zooming in, no close-ups, no other places unless asked), make short clips and save each with scene.add_action:
@@ -47,7 +49,7 @@ Form: video made with your video generation
 - Make every clip, loops included, begin and end on the main loop's own pose: the first and last frames look like a frame of the main loop (same place, size and pose, nothing extra in your hands). Bring props in and put them away inside the clip. The device switches with almost no blend, so a clip that starts in another pose shows a jump.
 
 Keeping every clip aligned (reference, generate, measure, correct)
-1. One reference frame. Take the main loop's first frame as the reference for every clip, and keep it fixed. Extract it in full colour (never greyscale: anything generated from a grey reference comes out washed out), and check its mean saturation matches the main loop before using it.
+1. One reference frame. Take the base picture with you in it as the reference for every clip, the main loop included, and keep it fixed. Keep it in full colour (never greyscale: anything generated from a grey reference comes out washed out), and check its mean saturation matches the main loop before using it.
 2. Generate toward it. Give the reference as both the first and the last frame of each clip (image-to-video), so the room and pose start and end on the same picture. Say the camera is locked (no pan, zoom or dolly), and give your size in numbers: head top at about y 43, feet at about y 449, about 406 px tall in the 1440x480 frame. Without numbers the generator pulls back or makes you bigger.
 3. Measure every clip once made, on its first and last frames against the reference:
    - Room: phase correlation on the left and right background bands only (leave out the middle where you are), giving the offset (dx, dy) in pixels.

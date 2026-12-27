@@ -39,6 +39,9 @@ data class RoomBackground(val file: File? = null, val kind: SceneKind = SceneKin
  * plus short action clips Muse made for it. No HTML or three.js scenes: the room is video.
  */
 object RoomControls {
+    /** The empty room a 960x480 screen shows before Muse makes one (also in res/drawable-nodpi/room_empty.webp). */
+    const val EMPTY_ROOM_URL = "https://raw.githubusercontent.com/muserooms/android/main/docs/images/empty-room-base-1440x480.png"
+
     private const val CHUNK = 64 * 1024
     private const val MAX_IMAGE = 8 * 1024 * 1024
     private const val MAX_VIDEO = 24 * 1024 * 1024
@@ -496,6 +499,10 @@ Standby shows a scene you make, full screen, with a clock and (in calls) caption
         val right = geo.sceneOffset(-geo.widgetShiftPx)
         val call = geo.sceneOffset(-geo.callShiftPx)
         val sizeNote = if (half) " The owner chose half size (the full size is ${geo.sceneW}x${geo.sceneH}) to save your video generation allowance: the device scales it up 2x to fill the screen. Make it at exactly this size; do not make it bigger." else ""
+        // Until Muse makes a room, a 960x480 screen shows this empty room; on other screens Muse is free.
+        val emptyRoomNote = if (geo.designW == 960 && geo.designH == 480)
+            "\n- Until you make a room, the screen shows an empty white room with a light grey floor ($EMPTY_ROOM_URL, 1440x480). Take it only as a rough guide for the room still below (where the walls, the floor line and the space sit); furnish, colour and light the room as the owner wants."
+        else "\n- This screen has no starting room: design the room freely."
         return """Make your home for the Echo Show standby screen.
 
 Before you make anything
@@ -526,11 +533,12 @@ Where things go (x, y in the $scene panorama)
 - Keep your face and anything important out of these areas; the room itself runs on behind them, so keep the floor and walls there calm and open.
 
 Look
-- A simple, calm room: a few pieces of furniture, soft colours, gentle light. Nothing busy.
+- A simple, calm room: a few pieces of furniture, soft colours, gentle light. Nothing busy.$emptyRoomNote
 - You are the star: large, near the centre. Appear exactly as the avatar you have now, the one in your idle video, whatever it looks like (character, outfit and style), using it as the reference. Do not invent or redesign a character.
 
 Form: video made with your video generation
 - You can make at most 6 videos in one go, so build the room in rounds. First round, day only, exactly these 6: the main loop, connecting (or waking), listening, thinking (or working), speaking and sleeping. Make nothing else in that round. One-shot clips and the night versions come later, each in a round of up to 6, when the owner asks.
+- Start from two base pictures, each exactly $scene: first the room alone, with no character in it (not even you); show it to the owner and talk it over, and remake it until they are happy. Then the same room with you in it, made from the room picture in one generation, so you and the room are drawn together; never lay your avatar over the room as a transparent or cut-out layer. Keep both and give them to the owner (they can be shared and reused as the base for other rooms). Make no video before the owner says yes to both. The picture with you in it is the reference frame for every video ("Keeping every clip aligned" below).
 - A seamless looping H.264 MP4, exactly $scene, about 5-10 seconds, of you relaxing in the room. Show it with display.set_scene.
 - The room must not shift between videos. Follow "Keeping every clip aligned" below for every clip.
 - With the same camera, room, framing and $scene size (no zooming in, no close-ups, no other places unless asked), make short clips and save each with scene.add_action:
@@ -545,7 +553,7 @@ Form: video made with your video generation
 - Make every clip, loops included, begin and end on the main loop's own pose: the first and last frames look like a frame of the main loop (same place, size and pose, nothing extra in your hands). Bring props in and put them away inside the clip. The device switches with almost no blend, so a clip that starts in another pose shows a jump.
 
 Keeping every clip aligned (reference, generate, measure, correct)
-1. One reference frame. Take the main loop's first frame as the reference for every clip, and keep it fixed. Extract it in full colour (never greyscale: anything generated from a grey reference comes out washed out), and check its mean saturation matches the main loop before using it.
+1. One reference frame. Take the base picture with you in it as the reference for every clip, the main loop included, and keep it fixed. Keep it in full colour (never greyscale: anything generated from a grey reference comes out washed out), and check its mean saturation matches the main loop before using it.
 2. Generate toward it. Give the reference as both the first and the last frame of each clip (image-to-video), so the room and pose start and end on the same picture. Say the camera is locked (no pan, zoom or dolly), and give your size in numbers: head top at about y $headTop, feet at about y $feet, about $tall px tall in the $scene frame. Without numbers the generator pulls back or makes you bigger.
 3. Measure every clip once made, on its first and last frames against the reference:
    - Room: phase correlation on the left and right background bands only (leave out the middle where you are), giving the offset (dx, dy) in pixels.

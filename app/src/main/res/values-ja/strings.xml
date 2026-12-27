@@ -92,6 +92,7 @@
     <string name="standby_action_repair">再ペアリングを開始</string>
     <string name="standby_action_reconnect">再接続</string>
     <string name="standby_action_unmute_top">本体上部のボタンでマイクをON</string>
+    <string name="standby_avatar_loading">Museを読み込んでいます</string>
     <string name="standby_room_hint">Museに「部屋を作って」と頼んでみてください</string>
     <string name="standby_action_tap_to_talk">タップして話す</string>
     <string name="standby_mic_off">マイクOFF</string>
@@ -190,7 +191,11 @@
     <string name="dialog_token_error_title">トークン形式エラー</string>
     <string name="dialog_token_error_fallback">無効なトークンです</string>
     <string name="dialog_retry_input">再入力</string>
-    <string name="talk_card_empty">Muse と話しましょう。</string>
+    <string name="widget_howto_title">ウィジェット</string>
+    <string name="widget_howto_lead">Museに頼むと、ここに出ます。</string>
+    <string name="widget_howto_example1">「天気のウィジェットを作って」</string>
+    <string name="widget_howto_example2">「毎朝ニュースを出して」</string>
+    <string name="talk_card_empty">Museと話しましょう。</string>
     <string name="talk_card_hint">タップして話す</string>
     <string name="mic_hint_press">長押しでマイクON</string>
     <string name="standby_no_wifi">Wi-Fi に接続できません</string>
