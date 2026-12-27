@@ -30,7 +30,7 @@ so everything is under Unreleased. For every difference from
 ### Added
 
 - A setup in four screens in the settings' style: the SDK token, connecting the Muse app, the
-  passcode, and a done screen with how to talk. A bar shows the progress. When an update adds a setup
+  passcode, and a done screen with how to talk and the owner's Muse in a round frame. A bar shows the progress. When an update adds a setup
   screen, devices set up earlier see only that screen once after the update.
 - Kiosk mode for the Echo Show 5 1st generation (`checkers`) on LineageOS 18.1, with an overlay
   that removes the system bars and a key layout for the top button.

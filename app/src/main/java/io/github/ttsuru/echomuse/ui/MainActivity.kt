@@ -2692,6 +2692,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     }
 
     private lateinit var setupProgress: LinearLayout
+    private lateinit var setupAvatar: FrameLayout
+    private lateinit var setupAvatarImage: ImageView
     private val setupPrefs by lazy { getSharedPreferences("setup", MODE_PRIVATE) }
     /** True while the setup shows only what an update added. */
     private var setupForUpdate = false
@@ -2763,6 +2765,25 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         setupPrimaryBtn = label("", 20, true).apply { setPadding(32, 0, 32, 0) }
         actions.addView(setupPrimaryBtn, WRAP_CONTENT, 56)
         place(actions, 48, geo.designH - 92, geo.designW - 96, 56)
+        // The owner's Muse in a round frame on the done screen.
+        setupAvatarImage = ImageView(context).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: android.graphics.Outline) = outline.setOval(0, 0, view.width, view.height)
+            }
+            clipToOutline = true
+        }
+        setupAvatar = FrameLayout(context).apply {
+            visibility = View.GONE
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(0x12FFFFFF)
+                setStroke(4, MUSE_BLUE)
+            }
+            setPadding(8, 8, 8, 8)
+            addView(setupAvatarImage, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        }
+        place(setupAvatar, geo.designW - 48 - 200, 120, 200, 200)
     }
 
     private fun buildSettingsOverlay() = FrameLayout(this).apply {
@@ -3712,6 +3733,12 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private fun renderSetup(st: EchoMuseUiState) {
         val step = st.effectiveSetupStep
         setupCloseBtn.visibility = if (st.hasSdkToken && st.isPaired) View.VISIBLE else View.GONE
+        if (step > SETUP_STEPS) ensureStillBitmapLoaded(st.avatarAssets)
+        val avatar = loadedStillBitmap?.takeIf { step > SETUP_STEPS }
+        if (setupAvatarImage.drawable == null || (setupAvatarImage.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap !== avatar) {
+            setupAvatarImage.setImageBitmap(avatar)
+        }
+        setupAvatar.visibility = if (avatar != null) View.VISIBLE else View.GONE
         for (i in 0 until setupProgress.childCount) {
             setupProgress.getChildAt(i).background = roundedBg(if (i < step) MUSE_BLUE else 0x2BFFFFFF, 3f)
         }
