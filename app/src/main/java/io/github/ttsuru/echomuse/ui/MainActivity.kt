@@ -1788,7 +1788,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         val st = EchoMuseRuntime.state.value
         val waitingCall = st.effectiveStage == ScreenStage.CALL && !callEngaged
         val home = (st.effectiveStage == ScreenStage.STANDBY || waitingCall) && st.suspendedVmId == null && st.isPaired &&
-            !musePanel.isOpen && talk.visibility != View.VISIBLE
+            !musePanel.isOpen && (talk.visibility != View.VISIBLE || musicNoticeShown)
         val nowMs = System.currentTimeMillis()
         val now = java.time.LocalTime.now()
         if (sideLook != null && (!home || SystemClock.elapsedRealtime() - lastInteractionMs > SIDE_LOOK_MS)) sideLook = null
@@ -1830,6 +1830,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             ?: WidgetControls.forSide(false, nowMs, now) ?: memoWidget()
 
     private var nowPlayingEntry: Widget? = null
+    /** The notice line names the track: it gives way to a widget, unlike a real notice. */
+    private var musicNoticeShown = false
     /** Until when the music card stays at the front by itself (elapsedRealtime). */
     private var npFrontUntil = 0L
     private val npAway = Runnable { nowPlayingAway() }
@@ -4119,6 +4121,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             else -> nowPlayingNotice()
         }
         val musicNotice = notice.isNotEmpty() && notice == nowPlayingNotice()
+        musicNoticeShown = musicNotice
         if (talk.text != notice) {
             talk.text = notice
             talk.setPadding(24, 0, 24, 0)
