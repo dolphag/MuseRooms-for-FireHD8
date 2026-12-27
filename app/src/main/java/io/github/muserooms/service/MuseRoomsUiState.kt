@@ -30,7 +30,7 @@ enum class ErrorSeverity {
     AUTH_REQUIRED,
 }
 
-data class EchoMuseUiState(
+data class MuseRoomsUiState(
     val initialized: Boolean = false,
     val hasMicPermission: Boolean = false,
     val bleName: String = "MuseGadget------",
@@ -97,7 +97,7 @@ data class EchoMuseUiState(
     val setupOverrideStep: Int? = null,
     val postHangupGuardUntilElapsedMs: Long = 0L,
 ) {
-    internal fun observeVm(owner: String, vmId: String, suspended: Boolean): EchoMuseUiState {
+    internal fun observeVm(owner: String, vmId: String, suspended: Boolean): MuseRoomsUiState {
         if (!isPaired || pairedOwnerKey != owner || linkConnected) return this
         // Keep the notice until the control link registers, even if the VM is already starting.
         if (suspendedVmId == vmId) return this

@@ -86,7 +86,7 @@
         </service>
 
         <service
-            android:name=".service.EchoMuseService"
+            android:name=".service.MuseRoomsService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
 

@@ -43,7 +43,7 @@ internal class WakeCallGuard {
 
 internal class AudioCaptureLoop(
     private val scope: CoroutineScope,
-    private val _state: MutableStateFlow<EchoMuseUiState>,
+    private val _state: MutableStateFlow<MuseRoomsUiState>,
     private val preRollBuffer: PreRollFrameBuffer,
     private val wakeCalls: WakeCallGuard,
     private val isCallActive: () -> Boolean,
@@ -64,7 +64,7 @@ internal class AudioCaptureLoop(
          * The first reason the wake word is not being listened for, or null while it is. The reason
          * goes to the log and the service dump, so a deaf device can be explained afterwards.
          */
-        fun listenBlock(s: EchoMuseUiState, now: Long, callActive: Boolean, service: String?, hwMuted: Boolean): String? = when {
+        fun listenBlock(s: MuseRoomsUiState, now: Long, callActive: Boolean, service: String?, hwMuted: Boolean): String? = when {
             callActive -> "call"
             service != null -> service
             now < s.postHangupGuardUntilElapsedMs -> "after_hangup"

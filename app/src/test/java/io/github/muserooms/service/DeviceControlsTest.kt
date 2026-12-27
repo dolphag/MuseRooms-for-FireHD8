@@ -17,12 +17,12 @@ import java.io.Closeable
 class DeviceControlsTest {
     private val commands = listOf("audio.set_volume", "display.set_brightness")
 
-    private fun dummyCommands() = EchoMuseRuntime.buildDeviceCommands(
+    private fun dummyCommands() = MuseRoomsRuntime.buildDeviceCommands(
         session = LinkSession(
             noiseHost = "localhost",
             vmId = "vm",
             vmAuthToken = "token",
-            device = EchoMuseRuntime.buildDeviceDescription("test"),
+            device = MuseRoomsRuntime.buildDeviceDescription("test"),
         ),
         ownerKey = "owner",
         player = object : SoundPlayer {
@@ -46,7 +46,7 @@ class DeviceControlsTest {
     }
 
     @Test fun registersExpectedCommandsAndGuide() {
-        val description = EchoMuseRuntime.buildDeviceDescription("test")
+        val description = MuseRoomsRuntime.buildDeviceDescription("test")
         val guide = requireNotNull(description.guide)
         assertTrue(guide.toByteArray(Charsets.UTF_8).size in 1..4096)
         // On a Japanese device the first chat message is longer: the guide must still fit, or the app stops at start.
@@ -110,7 +110,7 @@ class DeviceControlsTest {
     }
 
     @Test fun guideExplainsVoiceDestinationsAndCreationConsent() {
-        val guide = requireNotNull(EchoMuseRuntime.buildDeviceDescription("test").guide)
+        val guide = requireNotNull(MuseRoomsRuntime.buildDeviceDescription("test").guide)
         assertTrue(guide.contains("voice and video calls in side chats"))
         for (command in listOf("chat.list", "chat.current", "chat.create", "chat.switch")) {
             assertTrue(guide.contains(command))
@@ -123,7 +123,7 @@ class DeviceControlsTest {
 
     @Test fun rejectsUnpairedMediaAccess() {
         for (name in listOf("media.play", "media.pause", "media.next", "media.previous", "media.restart", "media.now_playing", "media.queue", "media.show_queue", "media.play_item")) {
-            val failure = expectFailure { EchoMuseRuntime.executeDeviceCommand(name, JSONObject()) }
+            val failure = expectFailure { MuseRoomsRuntime.executeDeviceCommand(name, JSONObject()) }
             assertEquals("unpaired", failure.code)
         }
     }
@@ -132,14 +132,14 @@ class DeviceControlsTest {
         for (name in commands) {
             for (value in listOf(null, JSONObject.NULL, "50", true, -1, 0.5, 101)) {
                 val failure = expectFailure {
-                    EchoMuseRuntime.executeDeviceCommand(name, JSONObject().put("percent", value))
+                    MuseRoomsRuntime.executeDeviceCommand(name, JSONObject().put("percent", value))
                 }
                 assertEquals("invalid_params", failure.code)
                 assertEquals("percent must be an integer from 0 to 100", failure.message)
             }
             for (value in listOf(0, 50, 100)) {
                 val failure = expectFailure {
-                    EchoMuseRuntime.executeDeviceCommand(name, JSONObject().put("percent", value))
+                    MuseRoomsRuntime.executeDeviceCommand(name, JSONObject().put("percent", value))
                 }
                 assertEquals("unpaired", failure.code)
             }
@@ -147,12 +147,12 @@ class DeviceControlsTest {
     }
 
     @Test fun rejectsLegacyDeviceHealthCommandName() {
-        val failure = expectFailure { EchoMuseRuntime.executeDeviceCommand("device.health", JSONObject()) }
+        val failure = expectFailure { MuseRoomsRuntime.executeDeviceCommand("device.health", JSONObject()) }
         assertEquals("unsupported", failure.code)
     }
 
     @Test fun healthReportsValidSdkVersionTag() {
-        val health = EchoMuseRuntime.executeDeviceCommand("muserooms.health", JSONObject())
+        val health = MuseRoomsRuntime.executeDeviceCommand("muserooms.health", JSONObject())
         val sdkVersion = health.getString("sdk_version")
         assertEquals(BuildConfig.MUSE_GADGET_SDK_VERSION, sdkVersion)
         assertTrue("Expected v-prefixed SemVer tag, got $sdkVersion", Regex("^v\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.]+)?$").matches(sdkVersion))
@@ -164,11 +164,11 @@ class DeviceControlsTest {
     }
 
     @Test fun roundsToNearestDeviceStep() {
-        assertEquals(0, EchoMuseRuntime.levelForPercent(0, 15))
-        assertEquals(5, EchoMuseRuntime.levelForPercent(30, 15))
-        assertEquals(15, EchoMuseRuntime.levelForPercent(100, 15))
-        assertEquals(128, EchoMuseRuntime.levelForPercent(50, 255))
-        assertEquals(255, EchoMuseRuntime.levelForPercent(100, 255))
+        assertEquals(0, MuseRoomsRuntime.levelForPercent(0, 15))
+        assertEquals(5, MuseRoomsRuntime.levelForPercent(30, 15))
+        assertEquals(15, MuseRoomsRuntime.levelForPercent(100, 15))
+        assertEquals(128, MuseRoomsRuntime.levelForPercent(50, 255))
+        assertEquals(255, MuseRoomsRuntime.levelForPercent(100, 255))
     }
 
     @Test fun runtimeSoundPlayerRecoversAfterClose() {
@@ -192,52 +192,52 @@ class DeviceControlsTest {
         }
 
         val created = mutableListOf<FakeSoundPlayer>()
-        EchoMuseRuntime.closeSoundPlayer()
-        EchoMuseRuntime.soundPlayerFactory = { FakeSoundPlayer().also { created += it } }
+        MuseRoomsRuntime.closeSoundPlayer()
+        MuseRoomsRuntime.soundPlayerFactory = { FakeSoundPlayer().also { created += it } }
         try {
-            assertEquals(SoundPlayer.State.IDLE, EchoMuseRuntime.runtimeSoundPlayer.state)
+            assertEquals(SoundPlayer.State.IDLE, MuseRoomsRuntime.runtimeSoundPlayer.state)
 
-            val generation = EchoMuseRuntime.runtimeSoundPlayer.interruptions
+            val generation = MuseRoomsRuntime.runtimeSoundPlayer.interruptions
             var started = false
             assertEquals(3, runBlocking {
-                EchoMuseRuntime.runtimeSoundPlayer.play(byteArrayOf(1, 2, 3), 5_000) { started = true }
+                MuseRoomsRuntime.runtimeSoundPlayer.play(byteArrayOf(1, 2, 3), 5_000) { started = true }
             })
             assertTrue(started)
             assertEquals(1, created.size)
             assertEquals(1, created[0].playCalls)
 
             created[0].state = SoundPlayer.State.BUSY
-            assertEquals(SoundPlayer.State.BUSY, EchoMuseRuntime.runtimeSoundPlayer.state)
+            assertEquals(SoundPlayer.State.BUSY, MuseRoomsRuntime.runtimeSoundPlayer.state)
 
-            EchoMuseRuntime.closeSoundPlayer()
-            assertEquals(generation + 1, EchoMuseRuntime.runtimeSoundPlayer.interruptions)
+            MuseRoomsRuntime.closeSoundPlayer()
+            assertEquals(generation + 1, MuseRoomsRuntime.runtimeSoundPlayer.interruptions)
             assertEquals(1, created[0].closeCalls)
             assertEquals(SoundPlayer.State.CLOSED, created[0].state)
-            assertEquals(SoundPlayer.State.IDLE, EchoMuseRuntime.runtimeSoundPlayer.state)
+            assertEquals(SoundPlayer.State.IDLE, MuseRoomsRuntime.runtimeSoundPlayer.state)
 
             val failure = expectFailure {
                 runBlocking {
-                    EchoMuseRuntime.runtimeSoundPlayer.play(byteArrayOf(1), 3_000) {
-                        if (generation != EchoMuseRuntime.runtimeSoundPlayer.interruptions)
+                    MuseRoomsRuntime.runtimeSoundPlayer.play(byteArrayOf(1), 3_000) {
+                        if (generation != MuseRoomsRuntime.runtimeSoundPlayer.interruptions)
                             throw CommandFailure("interrupted", "The call interrupted the download")
                     }
                 }
             }
             assertEquals("interrupted", failure.code)
             assertEquals(0, created[1].playCalls)
-            assertEquals(2, runBlocking { EchoMuseRuntime.runtimeSoundPlayer.play(byteArrayOf(4, 5), 3_000) {} })
+            assertEquals(2, runBlocking { MuseRoomsRuntime.runtimeSoundPlayer.play(byteArrayOf(4, 5), 3_000) {} })
             assertEquals(2, created.size)
             assertEquals(1, created[1].playCalls)
 
             created[1].state = SoundPlayer.State.CLOSED
-            assertEquals(SoundPlayer.State.IDLE, EchoMuseRuntime.runtimeSoundPlayer.state)
+            assertEquals(SoundPlayer.State.IDLE, MuseRoomsRuntime.runtimeSoundPlayer.state)
 
-            assertEquals(1, runBlocking { EchoMuseRuntime.runtimeSoundPlayer.play(byteArrayOf(6), 1_000) {} })
+            assertEquals(1, runBlocking { MuseRoomsRuntime.runtimeSoundPlayer.play(byteArrayOf(6), 1_000) {} })
             assertEquals(3, created.size)
             assertEquals(1, created[2].playCalls)
         } finally {
-            EchoMuseRuntime.closeSoundPlayer()
-            EchoMuseRuntime.soundPlayerFactory = ::AndroidSoundPlayer
+            MuseRoomsRuntime.closeSoundPlayer()
+            MuseRoomsRuntime.soundPlayerFactory = ::AndroidSoundPlayer
         }
     }
 }

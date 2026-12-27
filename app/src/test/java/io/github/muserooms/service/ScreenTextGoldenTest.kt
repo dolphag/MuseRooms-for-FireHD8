@@ -27,19 +27,19 @@ class ScreenTextGoldenTest {
     private fun texts(geo: ScreenGeometry): Map<String, String> {
         ScreenGeometry.current = geo
         val texts = linkedMapOf<String, String>()
-        texts["device-guide"] = EchoMuseRuntime.buildDeviceDescription("test").guide!!
+        texts["device-guide"] = MuseRoomsRuntime.buildDeviceDescription("test").guide!!
         texts["scene-brief"] = RoomControls.brief(geo)
         texts["scene-guide"] = RoomControls.GUIDE
         texts["widgets-guide"] = WidgetControls.guide(geo)
         texts["notices-guide"] = NoticeControls.GUIDE
-        val session = LinkSession(noiseHost = "localhost", vmId = "vm", vmAuthToken = "token", device = EchoMuseRuntime.buildDeviceDescription("test"))
+        val session = LinkSession(noiseHost = "localhost", vmId = "vm", vmAuthToken = "token", device = MuseRoomsRuntime.buildDeviceDescription("test"))
         val player = object : SoundPlayer {
             override val state = SoundPlayer.State.IDLE
             override val interruptions = 0L
             override suspend fun play(mp3: ByteArray, limitMs: Int, beforeStart: () -> Unit): Int = 0
         }
         val sb = StringBuilder()
-        for (c in EchoMuseRuntime.buildDeviceCommands(session, "owner", player)) {
+        for (c in MuseRoomsRuntime.buildDeviceCommands(session, "owner", player)) {
             sb.append("## ").append(c.name).append('\n').append(c.description).append('\n')
             for (f in listOf("required", "optional")) for ((k, p) in params(c, f)) {
                 sb.append("- ").append(f).append(' ').append(k).append(": ").append(p.description).append('\n')

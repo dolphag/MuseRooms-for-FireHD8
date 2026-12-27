@@ -7,7 +7,7 @@ import io.github.muserooms.muse.protocol.VoiceCallEvent
 import io.github.muserooms.muse.rtc.VideoCallEvent
 
 internal class CallCoordinator(
-    private val _state: MutableStateFlow<EchoMuseUiState>,
+    private val _state: MutableStateFlow<MuseRoomsUiState>,
     private val active: () -> Boolean,
     private val silenceTimer: CallSilenceTimer,
     /** The user's first words were only an end word ("never mind"): close the call. */
@@ -23,7 +23,7 @@ internal class CallCoordinator(
     private val transcript = CallTranscript()
     private var thought = false
 
-    private inline fun updateCall(change: (EchoMuseUiState) -> EchoMuseUiState) {
+    private inline fun updateCall(change: (MuseRoomsUiState) -> MuseRoomsUiState) {
         _state.update { if (active() && it.callPhase != CallPhase.IDLE) change(it) else it }
     }
 

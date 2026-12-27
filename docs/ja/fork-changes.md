@@ -27,7 +27,7 @@
 | 説明の最初に、何より優先する条件を3つ書いた。キャラクターの大きさ、背景の全景のフレーミングの一致、キャラクターのデザインの一致。1つでも外れた動画は作り直す | `service/RoomControls.kt` |
 | フォーク元の待機中の動き（`StandbyMotion.kt`）を削除した | — |
 | 左上のMuseのマークで、接続中、切断、休止中を表す。Museが端末のコマンドを使っている間と、聞き取っている間は、マークの中の色が動く | `ui/MainActivity.kt`、`service/MuseBusy.kt` |
-| MuseのVMが休止中のときは、Museが寝ている映像と控えめな案内を表示する。再接続のループではVMを起こさない | `ui/MainActivity.kt`、`service/EchoMuseRuntime.kt` |
+| MuseのVMが休止中のときは、Museが寝ている映像と控えめな案内を表示する。再接続のループではVMを起こさない | `ui/MainActivity.kt`、`service/MuseRoomsRuntime.kt` |
 | 夜は画面を自動で暗くする | `ui/MainActivity.kt` |
 
 ## ウィジェット、お知らせ、スペース
@@ -51,9 +51,9 @@
 | 「さようなら」などの終わりの言葉だけを言うと、通話を終える | `service/EndWords.kt` |
 | 「Hey Muse、次の曲」「天気予報を表示して」のように決まった言葉だけを言うと、会話の画面を開かずに操作して通話を終える。言葉はMuseに頼んで登録もできる（[quick-actions.md](quick-actions.md)） | `service/QuickActions.kt`、`service/QuickMusic.kt` |
 | 送信できなかった通話終了の通知を、あとで再送する（フォーク元のPR #39から） | `service/PendingEndCalls.kt` |
-| 接続の前にペアリング情報を読み込んでおき、通話を早く始める | `service/EchoMuseRuntime.kt` |
+| 接続の前にペアリング情報を読み込んでおき、通話を早く始める | `service/MuseRoomsRuntime.kt` |
 | マイクを実際に動いている周波数（Echo Show 5では16kHz）で開き、24kHzへの変換はSDKで行う。Androidの直線補間を通すと、日本語の発音の「Hey Muse」を逃しやすい | `service/AudioCaptureLoop.kt` |
-| 閉じ終わらない通話（名前解決の待ちなど）が8秒を超えたら、次の通話とウェイクワードの聞き取りを止めない | `service/EchoMuseRuntime.kt` |
+| 閉じ終わらない通話（名前解決の待ちなど）が8秒を超えたら、次の通話とウェイクワードの聞き取りを止めない | `service/MuseRoomsRuntime.kt` |
 | ウェイクワードを聞いていない理由、惜しかった点数、つながらなかった理由をログとサービスのdumpに残す。デバッグビルドでは、検出器に渡した音の書き出し（`ACTION_MIC_TAP`）と、WAVの採点（`ACTION_WAKE_TEST`）ができる | `service/AudioCaptureLoop.kt`、`service/MicTap.kt` |
 | 設定した端末がBluetoothで接続している間だけ話せるように、スイッチで切り替えられる（[phone-gate.md](phone-gate.md)） | `service/PhoneGate.kt` |
 | 端末からBluetoothで流す音楽を再生中のカードに表示し、Museから操作と再生キューの確認ができる（[bluetooth-music.md](bluetooth-music.md)） | `service/BluetoothMusic.kt`、`service/BluetoothMusicModel.kt`、`service/MediaControls.kt` |
@@ -73,17 +73,17 @@
 | ウィジェット、音楽の再生カード、前回の会話のカードの背景を、会話のカードと同じすりガラス（部屋の映像をぼかしたもの）にした。ウィジェットのページの背景は、透明か薄い色にするようMuseに伝える | `ui/MainActivity.kt`、`service/WidgetControls.kt` |
 | 前回の会話のカードと会話のカードで、1つのウィンドウ（すりガラスと枠）を共有する。前回の会話のカードをタップすると、ウィンドウはそのままで、中身だけが会話に変わる | `ui/MainActivity.kt` |
 | 無音で終わるまでの時間は、Museの返事を最後まで流し終えてから数える。会話の上限に来ても、Museが話している途中なら話し終わるまで待つ（最大2分）。SDK v0.6.5 | `gradle/libs.versions.toml` |
-| 会話の上限を5分から30分にした。黙っている会話は、これまでどおり無音の時間で終わる | `service/EchoMuseRuntime.kt` |
+| 会話の上限を5分から30分にした。黙っている会話は、これまでどおり無音の時間で終わる | `service/MuseRoomsRuntime.kt` |
 | 操作しない時間が続くと、ボタンを押したときと同じように休む。この場合は、休んでいる間も「Hey Muse」を聞き取る | `ui/MainActivity.kt` |
 
 ## 接続
 
 | 内容 | 場所 |
 | --- | --- |
-| 制御用の接続は、SDKの`GadgetService`が担当する。フォーク元はアプリの中のループで接続していた | `service/EchoMuseRuntime.kt`、`service/LinkCoordinator.kt` |
-| Wi-Fiが戻ったら、すぐに再接続する。再接続のボタンはない。2分たっても切断したままのときだけ、文字で知らせる | `service/EchoMuseRuntime.kt` |
-| ペアリングがなくなったら、前の持ち主のデータを消す | `service/EchoMuseRuntime.kt` |
-| クラッシュレポートは、初期設定では送らない | `service/EchoMuseRuntime.kt` |
+| 制御用の接続は、SDKの`GadgetService`が担当する。フォーク元はアプリの中のループで接続していた | `service/MuseRoomsRuntime.kt`、`service/LinkCoordinator.kt` |
+| Wi-Fiが戻ったら、すぐに再接続する。再接続のボタンはない。2分たっても切断したままのときだけ、文字で知らせる | `service/MuseRoomsRuntime.kt` |
+| ペアリングがなくなったら、前の持ち主のデータを消す | `service/MuseRoomsRuntime.kt` |
+| クラッシュレポートは、初期設定では送らない | `service/MuseRoomsRuntime.kt` |
 
 ## 設定画面
 

@@ -8,7 +8,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CallCoordinatorTest {
-    private val state = MutableStateFlow(EchoMuseUiState(callPhase = CallPhase.CONNECTING))
+    private val state = MutableStateFlow(MuseRoomsUiState(callPhase = CallPhase.CONNECTING))
     private var active = true
     private var chimes = 0
     private val events = CallCoordinator(state, { active }, CallSilenceTimer {}) { chimes++ }
@@ -37,7 +37,7 @@ class CallCoordinatorTest {
         events.onVideo(VideoCallEvent.Connected("tcp"))
         assertSame(before, state.value)
         active = true
-        state.value = EchoMuseUiState()
+        state.value = MuseRoomsUiState()
         events.onVoice(VoiceCallEvent.Ready)
         assertEquals(CallPhase.IDLE, state.value.callPhase)
         assertEquals(1, chimes)

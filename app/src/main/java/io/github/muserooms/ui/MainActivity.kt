@@ -77,9 +77,9 @@ import kotlinx.coroutines.withContext
 import io.github.muserooms.service.CallPhase
 import io.github.muserooms.service.MuseBusy
 import io.github.muserooms.service.CommandPermissions
-import io.github.muserooms.service.EchoMuseRuntime
-import io.github.muserooms.service.EchoMuseService
-import io.github.muserooms.service.EchoMuseUiState
+import io.github.muserooms.service.MuseRoomsRuntime
+import io.github.muserooms.service.MuseRoomsService
+import io.github.muserooms.service.MuseRoomsUiState
 import io.github.muserooms.service.RoomControls
 import io.github.muserooms.service.SpaceControls
 import io.github.muserooms.service.Widget
@@ -138,7 +138,7 @@ class MainActivity : Activity() {
 
     private var markShown = false
     private var lastMuted: Boolean? = null
-    private val markRecheck = Runnable { updateMuseMark(EchoMuseRuntime.state.value, markShown) }
+    private val markRecheck = Runnable { updateMuseMark(MuseRoomsRuntime.state.value, markShown) }
 
     /**
      * Online: Muse blue. At work (thinking or waking in a call, or using this device's
@@ -146,7 +146,7 @@ class MainActivity : Activity() {
      * breathing slowly while it tries. Suspended: solid white, still. Hidden in setup and
      * over muse.ai.
      */
-    private fun updateMuseMark(st: EchoMuseUiState, shown: Boolean) {
+    private fun updateMuseMark(st: MuseRoomsUiState, shown: Boolean) {
         markShown = shown
         museMark.visibility = if (shown) View.VISIBLE else View.GONE
         val busy = st.callPhase == CallPhase.THINKING || st.callPhase == CallPhase.CONNECTING ||
@@ -682,8 +682,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         geo = readScreenGeometry(this)
         ensureScreenUnlockedAndAwake()
 
-        EchoMuseRuntime.initialize(this)
-        EchoMuseService.start(this)
+        MuseRoomsRuntime.initialize(this)
+        MuseRoomsService.start(this)
 
         blockLocalServiceWorkers()
         buildLayout()
@@ -694,14 +694,14 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         // The mic level changes 25 times a second in a call; only the visualizer needs it,
         // so the rest of the screen renders only when something else changes.
         uiScope.launch {
-            EchoMuseRuntime.state.map { it.copy(micRms = 0) }.distinctUntilChanged().collect { st ->
+            MuseRoomsRuntime.state.map { it.copy(micRms = 0) }.distinctUntilChanged().collect { st ->
                 renderState(st)
             }
         }
         uiScope.launch {
-            EchoMuseRuntime.state.map { it.micRms }.distinctUntilChanged().collect { rms ->
+            MuseRoomsRuntime.state.map { it.micRms }.distinctUntilChanged().collect { rms ->
                 if (stageVisualizer.visibility == View.VISIBLE) {
-                    stageVisualizer.updateState(EchoMuseRuntime.state.value.callPhase, rms)
+                    stageVisualizer.updateState(MuseRoomsRuntime.state.value.callPhase, rms)
                 }
                 if (markState == "listening" && markPulse == null && museMark.visibility == View.VISIBLE) drawMarkLevel(rms)
             }
@@ -711,22 +711,22 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 room.setScene(bg.file, bg.kind == SceneKind.VIDEO)
                 // A new scene drops its state loop: choose it again for the new one.
                 lastScenePhase = ""
-                renderState(EchoMuseRuntime.state.value)
+                renderState(MuseRoomsRuntime.state.value)
             }
         }
         uiScope.launch { WidgetControls.widgets.collect { updateWidget(); askWidgetHosts() } }
         // A newer version found: the standby pill says so, and the settings row follows.
         uiScope.launch {
             kotlinx.coroutines.flow.combine(AppUpdater.available, AppUpdater.working, AppUpdater.autoHour, AppUpdater.autoOn) { _, _, _, _ -> }
-                .collect { renderUpdate(); renderState(EchoMuseRuntime.state.value) }
+                .collect { renderUpdate(); renderState(MuseRoomsRuntime.state.value) }
         }
         // A tap or "Hey Muse" while the device the owner set is away: the edge glows red once.
-        uiScope.launch { EchoMuseRuntime.talkRefused.collect { perimeterView.flash(MARK_MUTED) } }
+        uiScope.launch { MuseRoomsRuntime.talkRefused.collect { perimeterView.flash(MARK_MUTED) } }
         // A request that came during a call is asked about once the call is over.
         uiScope.launch {
-            EchoMuseRuntime.state.map { it.callPhase == CallPhase.IDLE }.distinctUntilChanged().collect { idle -> if (idle) askWidgetHosts() }
+            MuseRoomsRuntime.state.map { it.callPhase == CallPhase.IDLE }.distinctUntilChanged().collect { idle -> if (idle) askWidgetHosts() }
         }
-        uiScope.launch { MuseBusy.at.collect { updateMuseMark(EchoMuseRuntime.state.value, markShown) } }
+        uiScope.launch { MuseBusy.at.collect { updateMuseMark(MuseRoomsRuntime.state.value, markShown) } }
         uiScope.launch {
             WidgetControls.shown.collect { shown ->
                 // A widget asked for by name ("天気予報を表示して") comes forward over a look chosen earlier.
@@ -756,7 +756,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 if (track != null) lastTrack = track
                 // Muse's music loop, when it has one, starts and stops with the music; the notice
                 // line names the track.
-                if (playing != wasPlaying || newTrack) renderState(EchoMuseRuntime.state.value)
+                if (playing != wasPlaying || newTrack) renderState(MuseRoomsRuntime.state.value)
                 wasPlaying = playing
                 bindNowPlaying()
                 updateWidget()
@@ -804,7 +804,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 // Another request while the card shows keeps it up a while longer.
                 if (callEngaged) { musicAskedInCall = true; callWidgetDismissed = null; scheduleMusicCardAway() }
                 updateWidget()
-                updateCallWidget(callEngaged && EchoMuseRuntime.state.value.let { it.effectiveStage == ScreenStage.CALL && !it.videoCallEnabled })
+                updateCallWidget(callEngaged && MuseRoomsRuntime.state.value.let { it.effectiveStage == ScreenStage.CALL && !it.videoCallEnabled })
             }
         }
         uiScope.launch {
@@ -822,7 +822,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                     // The page stays while the panel fades out, then goes.
                     musePanel.release(fadeMs = 420L)
                 }
-                renderState(EchoMuseRuntime.state.value)
+                renderState(MuseRoomsRuntime.state.value)
             }
         }
         uiScope.launch {
@@ -842,7 +842,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 updateChromeInk()
                 updateWidget()
                 if (widgetShown?.name == NOW_PLAYING_NAME || callWidgetShown?.name == NOW_PLAYING_NAME) bindNowPlaying()
-                updateCallWidget(callEngaged && EchoMuseRuntime.state.value.let { it.effectiveStage == ScreenStage.CALL && !it.videoCallEnabled })
+                updateCallWidget(callEngaged && MuseRoomsRuntime.state.value.let { it.effectiveStage == ScreenStage.CALL && !it.videoCallEnabled })
                 if (System.currentTimeMillis() / 1000 % 30 == 0L) RoomControls.refreshTime()
                 refreshGlasses(force = true)
                 // Wake on the next whole second, so the clock never runs late and the % checks hit.
@@ -868,17 +868,17 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         super.onResume()
         resumed = true
         registerReceiver(volumeChanged, IntentFilter("android.media.VOLUME_CHANGED_ACTION"))
-        renderState(EchoMuseRuntime.state.value)
+        renderState(MuseRoomsRuntime.state.value)
         applyImmersiveFullscreen()
         io.github.muserooms.kiosk.Kiosk.enter(this)
-        EchoMuseRuntime.refreshPermissions()
-        val permissions = EchoMuseRuntime.commandPermissions
+        MuseRoomsRuntime.refreshPermissions()
+        val permissions = MuseRoomsRuntime.commandPermissions
         permissions.openSettings = ::openCommandSettings
         val command = permissions.takeOnReturn() ?: return
         uiScope.launch {
             val message = withContext(Dispatchers.IO) {
                 command.retry(SystemClock.elapsedRealtime(), this@MainActivity) { name, params, owner ->
-                    EchoMuseRuntime.executeDeviceCommand(name, params, owner)
+                    MuseRoomsRuntime.executeDeviceCommand(name, params, owner)
                 }
             }
             showCommandResult(message)
@@ -951,15 +951,15 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             if (!musePanel.back()) SpaceControls.close()
             return
         }
-        val st = EchoMuseRuntime.state.value
+        val st = MuseRoomsRuntime.state.value
         when (st.effectiveStage) {
             ScreenStage.CALL -> {
-                EchoMuseRuntime.hangupCall("back_button")
+                MuseRoomsRuntime.hangupCall("back_button")
                 return
             }
             ScreenStage.SETUP -> {
                 if (st.setupOverrideStep != null && st.hasSdkToken && st.isPaired) {
-                    EchoMuseRuntime.openSetupStep(null)
+                    MuseRoomsRuntime.openSetupStep(null)
                     return
                 }
             }
@@ -974,7 +974,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
 
     override fun onPause() {
         runCatching { unregisterReceiver(volumeChanged) }
-        EchoMuseRuntime.commandPermissions.openSettings = null
+        MuseRoomsRuntime.commandPermissions.openSettings = null
         resumed = false
         super.onPause()
         room.setActive(false)
@@ -983,7 +983,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private fun setSettingsShown(shown: Boolean) {
         settingsOverlay.visibility = if (shown) View.VISIBLE else View.GONE
         if (!shown) ownerUnlocked = false
-        renderState(EchoMuseRuntime.state.value)
+        renderState(MuseRoomsRuntime.state.value)
     }
 
     override fun onDestroy() {
@@ -997,7 +997,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         io.github.muserooms.service.BrowserControls.bridge = null
         musePanel.release()
         room.release()
-        EchoMuseRuntime.attachVideoSurface(null)
+        MuseRoomsRuntime.attachVideoSurface(null)
         callLiveSurface?.release()
         callLiveSurface = null
         clockJob?.cancel()
@@ -1028,13 +1028,13 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         if (needed.isNotEmpty()) {
             requestPermissions(needed.toTypedArray(), REQ_PERMISSIONS)
         } else {
-            EchoMuseRuntime.refreshPermissions()
+            MuseRoomsRuntime.refreshPermissions()
         }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        EchoMuseRuntime.refreshPermissions()
+        MuseRoomsRuntime.refreshPermissions()
     }
 
     private fun buildLayout() {
@@ -1044,10 +1044,10 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         // Tapping anywhere on the scene (outside the buttons) starts a call.
         room = RoomView(this, geo).apply {
             setOnClickListener {
-                val st = EchoMuseRuntime.state.value
+                val st = MuseRoomsRuntime.state.value
                 if (st.effectiveStage == ScreenStage.STANDBY && st.errorSeverity == ErrorSeverity.NONE &&
                     !st.hardwareMicMuted) {
-                    EchoMuseRuntime.startVoiceCall()
+                    MuseRoomsRuntime.startVoiceCall()
                 }
                 if (st.effectiveStage == ScreenStage.STANDBY && st.hardwareMicMuted) flashMicHint()
             }
@@ -1055,7 +1055,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         room.onTap = { x -> onRoomTap(x) }
         // On the home screen a drag rests in one of three places: centre, or beside a side's widgets.
         room.snapStops = {
-            val st = EchoMuseRuntime.state.value
+            val st = MuseRoomsRuntime.state.value
             // Elsewhere (a call, muse.ai) the scene springs back to where it rests.
             if (st.effectiveStage != ScreenStage.STANDBY || musePanel.isOpen) listOf(room.restShift)
             else buildList {
@@ -1066,7 +1066,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             }
         }
         room.onSnap = snap@{ to ->
-            if (EchoMuseRuntime.state.value.effectiveStage != ScreenStage.STANDBY || musePanel.isOpen) return@snap
+            if (MuseRoomsRuntime.state.value.effectiveStage != ScreenStage.STANDBY || musePanel.isOpen) return@snap
             lastInteractionMs = SystemClock.elapsedRealtime()
             sideLook = if (to > 0f) false else null
             centreLook = to == 0f
@@ -1074,7 +1074,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             stackPick = null
             updateWidget()
         }
-        room.onDrag = { on -> if (!on || EchoMuseRuntime.state.value.effectiveStage == ScreenStage.STANDBY) hideHomeForDrag(on) }
+        room.onDrag = { on -> if (!on || MuseRoomsRuntime.state.value.effectiveStage == ScreenStage.STANDBY) hideHomeForDrag(on) }
         rootFrame.addView(room, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
 
         standbyContainer = buildStandbyLayout()
@@ -1086,7 +1086,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         perimeterView = PerimeterFrameView(this).apply {
             voiceLevel = { m ->
                 if (m == PerimeterFrameView.SignalMode.SPEAKING) io.github.muserooms.service.VoiceLevel.current()
-                else (EchoMuseRuntime.state.value.micRms / 1800f).coerceIn(0f, 1f)
+                else (MuseRoomsRuntime.state.value.micRms / 1800f).coerceIn(0f, 1f)
             }
         }
         dimScrimView = View(this).apply {
@@ -1142,11 +1142,11 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         rootFrame.placeScaled(volumeHud, (geo.designW - VOLUME_HUD_W) / 2, 20, VOLUME_HUD_W, 48)
         museMark.contentDescription = getString(R.string.cd_settings)
         museMark.setOnClickListener {
-            if (EchoMuseRuntime.state.value.effectiveStage == ScreenStage.CALL) return@setOnClickListener
+            if (MuseRoomsRuntime.state.value.effectiveStage == ScreenStage.CALL) return@setOnClickListener
             lastInteractionMs = SystemClock.elapsedRealtime()
             withOwner {
                 ownerUnlocked = true
-                renderSettings(EchoMuseRuntime.state.value)
+                renderSettings(MuseRoomsRuntime.state.value)
                 setSettingsShown(true)
             }
         }
@@ -1240,7 +1240,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
      */
     private lateinit var micHint: LinearLayout
     private var micHintUntil = 0L
-    private val micHintTick = Runnable { updateMicHint(EchoMuseRuntime.state.value) }
+    private val micHintTick = Runnable { updateMicHint(MuseRoomsRuntime.state.value) }
 
     private fun buildMicHint() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
@@ -1263,10 +1263,10 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
 
     private fun flashMicHint() {
         micHintUntil = SystemClock.uptimeMillis() + 3_000L
-        updateMicHint(EchoMuseRuntime.state.value)
+        updateMicHint(MuseRoomsRuntime.state.value)
     }
 
-    private fun updateMicHint(st: EchoMuseUiState) {
+    private fun updateMicHint(st: MuseRoomsUiState) {
         if (!::micHint.isInitialized) return
         val now = SystemClock.uptimeMillis()
         val inCall = st.effectiveStage == ScreenStage.CALL && st.callPhase != CallPhase.IDLE
@@ -1323,7 +1323,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         if (event.keyCode == KeyEvent.KEYCODE_F12) {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
                 restKeyDown = event.eventTime
-                restKeyMuted = EchoMuseRuntime.state.value.hardwareMicMuted
+                restKeyMuted = MuseRoomsRuntime.state.value.hardwareMicMuted
             } else if (event.action == KeyEvent.ACTION_UP && restKeyDown != 0L) {
                 val short = event.eventTime - restKeyDown < REST_PRESS_MS
                 android.util.Log.i("EchoMuseRest", "top button held ${event.eventTime - restKeyDown} ms (muted at press: $restKeyMuted)")
@@ -1349,18 +1349,18 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     }
 
     private fun toggleRest() {
-        val st = EchoMuseRuntime.state.value
+        val st = MuseRoomsRuntime.state.value
         autoDimmed = false
         lastInteractionMs = SystemClock.elapsedRealtime()
-        if (st.resting) EchoMuseRuntime.setResting(false)
-        else if (st.effectiveStage == ScreenStage.STANDBY && st.callPhase == CallPhase.IDLE) EchoMuseRuntime.setResting(true)
+        if (st.resting) MuseRoomsRuntime.setResting(false)
+        else if (st.effectiveStage == ScreenStage.STANDBY && st.callPhase == CallPhase.IDLE) MuseRoomsRuntime.setResting(true)
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_DOWN && EchoMuseRuntime.state.value.resting) {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN && MuseRoomsRuntime.state.value.resting) {
             // A touch while resting only wakes the screen.
             autoDimmed = false
-            EchoMuseRuntime.setResting(false)
+            MuseRoomsRuntime.setResting(false)
             lastInteractionMs = SystemClock.elapsedRealtime()
             swallowTouch = true
             return true
@@ -1499,7 +1499,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         talkCard = FrameLayout(context).apply {
             visibility = View.GONE
             setOnClickListener {
-                val st = EchoMuseRuntime.state.value
+                val st = MuseRoomsRuntime.state.value
                 if (st.effectiveStage == ScreenStage.STANDBY && st.errorSeverity == ErrorSeverity.NONE && !st.hardwareMicMuted) {
                     val wasEngaged = callEngaged
                     val wasFromTalk = callFromTalkMs
@@ -1507,7 +1507,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                     // The card is already where the call's card goes: it becomes that card in place.
                     callFromTalkMs = SystemClock.elapsedRealtime()
                     // Refused (just hung up, or the phone is away): nothing changes, so neither does the card.
-                    if (!EchoMuseRuntime.startVoiceCall()) {
+                    if (!MuseRoomsRuntime.startVoiceCall()) {
                         callEngaged = wasEngaged
                         callFromTalkMs = wasFromTalk
                     }
@@ -1547,7 +1547,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
      */
     private fun updateWidget() {
         if (!::widgetCard.isInitialized) return
-        val st = EchoMuseRuntime.state.value
+        val st = MuseRoomsRuntime.state.value
         val waitingCall = st.effectiveStage == ScreenStage.CALL && !callEngaged
         val home = (st.effectiveStage == ScreenStage.STANDBY || waitingCall) && st.suspendedVmId == null && st.isPaired &&
             !musePanel.isOpen && (talk.visibility != View.VISIBLE || !realNoticeShown)
@@ -1651,14 +1651,14 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private fun nowPlayingAway() {
         val now = SystemClock.elapsedRealtime()
         // Not while a call is on: "Hey Muse, 次の曲" near the end would send the card away and bring it back.
-        if (EchoMuseRuntime.state.value.callPhase != CallPhase.IDLE) {
+        if (MuseRoomsRuntime.state.value.callPhase != CallPhase.IDLE) {
             npFrontUntil = now + NP_CALL_WAIT_MS + 50
             rootFrame.removeCallbacks(npAway)
             rootFrame.postDelayed(npAway, NP_CALL_WAIT_MS)
             return
         }
         // The line may name the track again now.
-        if (widgetShown?.name != NOW_PLAYING_NAME || stackPick != null) { updateWidget(); renderState(EchoMuseRuntime.state.value); return }
+        if (widgetShown?.name != NOW_PLAYING_NAME || stackPick != null) { updateWidget(); renderState(MuseRoomsRuntime.state.value); return }
         val idle = now - lastInteractionMs
         if (idle < BluetoothMusicModel.CARD_FRONT_MS) {
             npFrontUntil = lastInteractionMs + BluetoothMusicModel.CARD_FRONT_MS
@@ -2001,7 +2001,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
      * written to the cache, in the widgets' translucent style, its text shrunk to fit.
      */
     private fun memoWidget(): Widget? {
-        val text = EchoMuseRuntime.state.value.pinnedNotice.trim()
+        val text = MuseRoomsRuntime.state.value.pinnedNotice.trim()
         if (text.isEmpty()) { memoText = ""; memoCache = null; return null }
         if (text == memoText && memoCache != null) return memoCache
         val esc = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>")
@@ -2083,7 +2083,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             }
         }
         applyClockVisibility()
-        renderState(EchoMuseRuntime.state.value)
+        renderState(MuseRoomsRuntime.state.value)
     }
     private var homeDragging = false
     private var settleUntil = 0L
@@ -2172,7 +2172,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
 
     /** The microphone is off while Muse speaks, so a tap on the screen is how to cut in. */
     private fun interruptIfSpeaking() {
-        if (EchoMuseRuntime.state.value.callPhase == CallPhase.SPEAKING) EchoMuseRuntime.bargeInCall()
+        if (MuseRoomsRuntime.state.value.callPhase == CallPhase.SPEAKING) MuseRoomsRuntime.bargeInCall()
     }
 
     /**
@@ -2181,7 +2181,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
      */
     private fun onRoomTap(x: Float) {
         lastInteractionMs = SystemClock.elapsedRealtime()
-        val st = EchoMuseRuntime.state.value
+        val st = MuseRoomsRuntime.state.value
         if (st.effectiveStage == ScreenStage.CALL && callEngaged) {
             interruptIfSpeaking()
             return
@@ -2444,7 +2444,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private var musicAskedInCall = false
     private val musicCardAway = Runnable {
         musicAskedInCall = false
-        updateCallWidget(callEngaged && EchoMuseRuntime.state.value.let { it.effectiveStage == ScreenStage.CALL && !it.videoCallEnabled })
+        updateCallWidget(callEngaged && MuseRoomsRuntime.state.value.let { it.effectiveStage == ScreenStage.CALL && !it.videoCallEnabled })
     }
 
     /** The music card in a call is a brief look: it slides away after [CALL_MUSIC_CARD_MS]. */
@@ -2685,7 +2685,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                     callLiveSurface?.release()
                     val surf = Surface(st)
                     callLiveSurface = surf
-                    EchoMuseRuntime.attachVideoSurface(surf)
+                    MuseRoomsRuntime.attachVideoSurface(surf)
                     if (lastLiveVideoW > 0 && lastLiveVideoH > 0) {
                         applyAspectFitMatrix(callLiveVideoView, lastLiveVideoW, lastLiveVideoH)
                     }
@@ -2698,7 +2698,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 }
 
                 override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
-                    EchoMuseRuntime.attachVideoSurface(null)
+                    MuseRoomsRuntime.attachVideoSurface(null)
                     callLiveSurface?.release()
                     callLiveSurface = null
                     return true
@@ -2808,7 +2808,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             contentDescription = getString(R.string.call_hangup)
             val handset = getDrawable(R.drawable.ic_hangup)!!.mutate().apply { setTint(Color.WHITE) }
             foreground = android.graphics.drawable.InsetDrawable(handset, 9)
-            setOnClickListener { EchoMuseRuntime.hangupCall() }
+            setOnClickListener { MuseRoomsRuntime.hangupCall() }
             visibility = View.GONE
         }
     }
@@ -2828,18 +2828,18 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private fun finishSetup() {
         setupPrefs.edit().putInt("done", SETUP_VERSION).apply()
         setupForUpdate = false
-        EchoMuseRuntime.openSetupStep(null)
+        MuseRoomsRuntime.openSetupStep(null)
     }
 
     /** Once per start, on standby: shows the setup screens an update added since this device was set up. */
-    private fun offerNewSetup(st: EchoMuseUiState) {
+    private fun offerNewSetup(st: MuseRoomsUiState) {
         if (setupUpdateChecked || !st.hasSdkToken || !st.isPaired || st.effectiveStage != ScreenStage.STANDBY) return
         setupUpdateChecked = true
         val done = setupDone()
         val first = SETUP_STEP_SINCE.indexOfFirst { it > done }
         if (first < 0) return
         setupForUpdate = true
-        EchoMuseRuntime.openSetupStep(first + 1)
+        MuseRoomsRuntime.openSetupStep(first + 1)
     }
 
     /**
@@ -2861,7 +2861,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         place(setupProgress, (geo.designW - 300) / 2, 44, 300, 6)
         setupCloseBtn = roundButton(R.drawable.ic_close, getString(R.string.cd_back_to_standby)) {
             // Closing what an update added counts as seen: it is not offered again.
-            if (setupForUpdate) finishSetup() else EchoMuseRuntime.openSetupStep(null)
+            if (setupForUpdate) finishSetup() else MuseRoomsRuntime.openSetupStep(null)
         }
         place(setupCloseBtn, geo.designW - 94, 24, 54, 54)
         fun text(size: Int, color: Int, bold: Boolean = false) = label("", size, bold).apply {
@@ -2961,7 +2961,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         }
 
         section(getString(R.string.settings_section_talk))
-        wakeSwitch = museSwitch(getString(R.string.cd_wake_listening)) { EchoMuseRuntime.setWakeWordEnabled(it) }
+        wakeSwitch = museSwitch(getString(R.string.cd_wake_listening)) { MuseRoomsRuntime.setWakeWordEnabled(it) }
         row(getString(R.string.settings_row_wake)).addView(wakeSwitch, 90, 60)
         val sensitivity = row(getString(R.string.settings_row_sensitivity))
         sensitivityButtons = mapOf(
@@ -2969,7 +2969,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             WakeSensitivity.DEFAULT to getString(R.string.settings_sensitivity_default),
             WakeSensitivity.HIGH to getString(R.string.settings_sensitivity_high),
         ).mapValues { (level, name) ->
-            sensitivity.option(name) { EchoMuseRuntime.setWakeSensitivity(level) }
+            sensitivity.option(name) { MuseRoomsRuntime.setWakeSensitivity(level) }
         }
         quickSwitch = museSwitch(getString(R.string.settings_row_quick)) { QuickActions.setEnabled(it) }
         quickSwitch.isChecked = QuickActions.enabled.value
@@ -2993,13 +2993,13 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         val modes = row(getString(R.string.settings_row_call_mode))
         modeButtons = listOf(getString(R.string.settings_mode_voice), getString(R.string.settings_mode_video)).mapIndexed { index, name ->
             modes.option(name) {
-                if (EchoMuseRuntime.state.value.videoCallEnabled != (index == 1)) EchoMuseRuntime.toggleVideoCallMode()
+                if (MuseRoomsRuntime.state.value.videoCallEnabled != (index == 1)) MuseRoomsRuntime.toggleVideoCallMode()
             }
         }
         // How long a call waits through silence before it hangs up.
         val silence = row(getString(R.string.settings_row_silence))
         silenceButtons = listOf(R.string.settings_silence_short, R.string.settings_silence_standard, R.string.settings_silence_long)
-            .mapIndexed { i, res -> silence.option(getString(res)) { EchoMuseRuntime.setSilenceLength(i) } }
+            .mapIndexed { i, res -> silence.option(getString(res)) { MuseRoomsRuntime.setSilenceLength(i) } }
         chatButton = row(getString(R.string.settings_row_chat)).option("") { showChatPicker() }.apply {
             maxWidth = 520
             maxLines = 1
@@ -3008,11 +3008,11 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         // Talk only while the device the owner set is connected over Bluetooth.
         phoneRequiredSwitch = museSwitch(getString(R.string.settings_row_phone_required)) { on ->
             // Turning it on with no device set asks for one; cancelling leaves it off.
-            if (on && EchoMuseRuntime.phoneAddress() == null) {
+            if (on && MuseRoomsRuntime.phoneAddress() == null) {
                 phoneRequiredSwitch.isChecked = false
                 showPhonePicker(turnOn = true)
             } else {
-                EchoMuseRuntime.setPhoneRequired(on)
+                MuseRoomsRuntime.setPhoneRequired(on)
             }
         }
         row(getString(R.string.settings_row_phone_required)).addView(phoneRequiredSwitch, 90, 60)
@@ -3024,15 +3024,15 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         // The Echo Show asks the set device to connect while it is away (a system install only).
         phoneAutoSwitch = museSwitch(getString(R.string.settings_row_phone_auto)) { on ->
             when {
-                on && !EchoMuseRuntime.canReachPhone() -> {
+                on && !MuseRoomsRuntime.canReachPhone() -> {
                     phoneAutoSwitch.isChecked = false
                     showCommandResult(getString(R.string.settings_phone_auto_unavailable))
                 }
-                on && EchoMuseRuntime.phoneAddress() == null -> {
+                on && MuseRoomsRuntime.phoneAddress() == null -> {
                     phoneAutoSwitch.isChecked = false
                     showPhonePicker(turnOn = false)
                 }
-                else -> EchoMuseRuntime.setPhoneAutoConnect(on)
+                else -> MuseRoomsRuntime.setPhoneAutoConnect(on)
             }
         }
         row(getString(R.string.settings_row_phone_auto)).addView(phoneAutoSwitch, 90, 60)
@@ -3048,7 +3048,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                     if (minutes != 0) putInt(PREF_AUTO_DIM_MINUTES, minutes)
                 }.apply()
                 lastInteractionMs = SystemClock.elapsedRealtime()
-                renderSettings(EchoMuseRuntime.state.value)
+                renderSettings(MuseRoomsRuntime.state.value)
             }
         }
         // Full size, or half size that the device scales up (much less of Muse's video allowance).
@@ -3056,7 +3056,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         sceneSizeButtons = listOf(R.string.settings_scene_full, R.string.settings_scene_half).mapIndexed { i, res ->
             sceneSize.option(getString(res)) {
                 io.github.muserooms.service.SceneSize.set(this@MainActivity, i == 1)
-                renderSettings(EchoMuseRuntime.state.value)
+                renderSettings(MuseRoomsRuntime.state.value)
             }
         }
 
@@ -3066,7 +3066,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         pairing.addView(pairStatus)
         pairing.option(getString(R.string.settings_action_repair)) {
             setSettingsShown(false)
-            EchoMuseRuntime.openSetupStep(2)
+            MuseRoomsRuntime.openSetupStep(2)
         }
         val pinRow = row(getString(R.string.settings_row_pin))
         pinStatus = label("", 17).apply { setTextColor(0xFFB4C1DF.toInt()) }
@@ -3074,7 +3074,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         pinButton = pinRow.option(getString(R.string.settings_action_change)) { setNewPin() }
         pinClearButton = pinRow.option(getString(R.string.settings_action_pin_clear)) {
             ownerPin.clear()
-            renderSettings(EchoMuseRuntime.state.value)
+            renderSettings(MuseRoomsRuntime.state.value)
         }
         val token = row(getString(R.string.settings_row_token))
         tokenStatus = label("", 17).apply { setTextColor(0xFFB4C1DF.toInt()) }
@@ -3130,7 +3130,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
      * set it runs at once (the settings then ask for one). Returns true when [action] ran now.
      */
     private fun withOwner(action: () -> Unit): Boolean {
-        val st = EchoMuseRuntime.state.value
+        val st = MuseRoomsRuntime.state.value
         if (ownerUnlocked || (st.phoneName.isNotEmpty() && st.phoneConnected) || !ownerPin.isSet) {
             action()
             return true
@@ -3153,7 +3153,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             showPinPad(getString(R.string.dialog_pin_new_title), getString(R.string.dialog_pin_again_lead)) { second ->
                 if (second != first) return@showPinPad getString(R.string.dialog_pin_mismatch)
                 ownerPin.set(first)
-                if (settingsOverlay.visibility == View.VISIBLE) renderSettings(EchoMuseRuntime.state.value)
+                if (settingsOverlay.visibility == View.VISIBLE) renderSettings(MuseRoomsRuntime.state.value)
                 onSet()
                 null
             }
@@ -3315,7 +3315,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
      */
     private fun askWidgetHosts() {
         if (hostsDialog?.isShowing == true || chatDialog?.isShowing == true || pinOverlay != null) return
-        if (EchoMuseRuntime.state.value.callPhase != CallPhase.IDLE) return
+        if (MuseRoomsRuntime.state.value.callPhase != CallPhase.IDLE) return
         val w = WidgetControls.widgets.value.firstOrNull { it.hosts.pending.isNotEmpty() } ?: return
         val hosts = w.hosts.pending
         val card = MuseCard(600)
@@ -3536,7 +3536,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     }
 
     private fun showChatPicker() {
-        val state = EchoMuseRuntime.state.value
+        val state = MuseRoomsRuntime.state.value
         val chats = state.chats ?: return
         val keys = listOf(ChatTargets.MAIN) + chats.threads.keys
         val mainLabel = getString(R.string.chat_main)
@@ -3600,7 +3600,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         val found = AppUpdater.available.value ?: return
         if (!AppUpdater.canUpdate()) { showCommandResult(getString(R.string.settings_update_cannot)); return }
         showCommandResult(getString(R.string.settings_update_started, found.version))
-        EchoMuseRuntime.updateAppAsync()
+        MuseRoomsRuntime.updateAppAsync()
     }
 
     private fun onCheckButton() {
@@ -3667,8 +3667,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
 
     /** Picks the device the switch waits for; [turnOn] also turns the switch on once one is picked. */
     private fun showPhonePicker(turnOn: Boolean) {
-        val phones = EchoMuseRuntime.bondedPhones()
-        val current = EchoMuseRuntime.phoneAddress()
+        val phones = MuseRoomsRuntime.bondedPhones()
+        val current = MuseRoomsRuntime.phoneAddress()
         val labels = phones.map { it.name }.toTypedArray()
         val checked = phones.indexOfFirst { it.address.equals(current, ignoreCase = true) }
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
@@ -3676,8 +3676,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             .apply { if (phones.isEmpty()) setMessage(getString(R.string.dialog_phone_empty)) }
             .setSingleChoiceItems(labels, checked) { dialog, index ->
                 dialog.dismiss()
-                EchoMuseRuntime.setPhone(phones[index])
-                if (turnOn) EchoMuseRuntime.setPhoneRequired(true)
+                MuseRoomsRuntime.setPhone(phones[index])
+                if (turnOn) MuseRoomsRuntime.setPhoneRequired(true)
             }
             // Pair a phone first in the Bluetooth settings; it then shows in this list.
             .setNeutralButton(getString(R.string.dialog_phone_bluetooth_settings)) { _, _ ->
@@ -3707,7 +3707,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private fun applyChat(owner: String, name: String, action: ChatAction = ChatAction.SELECT) {
         uiScope.launch {
             try {
-                EchoMuseRuntime.changeChat(owner, name, action)
+                MuseRoomsRuntime.changeChat(owner, name, action)
             } catch (e: CommandFailure) {
                 Toast.makeText(this@MainActivity, e.message, Toast.LENGTH_LONG).show()
             }
@@ -3755,7 +3755,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             .setTitle(getString(R.string.dialog_token_title))
             .setView(container)
             .setPositiveButton(getString(R.string.dialog_save)) { _, _ ->
-                val res = EchoMuseRuntime.setSdkToken(input.text.toString())
+                val res = MuseRoomsRuntime.setSdkToken(input.text.toString())
                 if (res.isFailure) {
                     val errMsg = when (val ex = res.exceptionOrNull()) {
                         is IllegalArgumentException, null -> getString(R.string.dialog_token_error_fallback)
@@ -3775,7 +3775,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
 
     private fun updateClockText() {
         if (!::clockTextView.isInitialized) return
-        val now = EchoMuseRuntime.state.value.previewTime ?: LocalDateTime.now()
+        val now = MuseRoomsRuntime.state.value.previewTime ?: LocalDateTime.now()
         val timeText = TIME_FMT.format(now)
         val dateText = dateFormat.format(now)
         if (clockTextView.text.toString() != timeText) {
@@ -3857,7 +3857,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
 
     /** Called every second: turns night mode on after the idle time, and back off on activity. */
     private fun autoDimTick() {
-        val st = EchoMuseRuntime.state.value
+        val st = MuseRoomsRuntime.state.value
         val now = SystemClock.elapsedRealtime()
         // muse.ai left open with nobody touching it closes after a while, back to the home screen.
         if (musePanel.isOpen && st.callPhase == CallPhase.IDLE && now - lastInteractionMs >= MUSE_IDLE_CLOSE_MS) {
@@ -3876,7 +3876,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             // After a while untouched Muse goes to sleep, as with the top button, but still hears its name.
             autoDimmed = true
             android.util.Log.i("EchoMuseRest", "resting after ${autoDimMinutes()} idle minutes")
-            EchoMuseRuntime.setResting(true, listens = true)
+            MuseRoomsRuntime.setResting(true, listens = true)
         }
     }
 
@@ -3884,7 +3884,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private fun restoreFromAutoDim() {
         autoDimmed = false
         lastInteractionMs = SystemClock.elapsedRealtime()
-        if (EchoMuseRuntime.state.value.restListens) EchoMuseRuntime.setResting(false)
+        if (MuseRoomsRuntime.state.value.restListens) MuseRoomsRuntime.setResting(false)
     }
     private var lastRenderedStage: ScreenStage? = null
 
@@ -3898,18 +3898,18 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private var engageAt = 0L
 
     /** True while a new error is in its first [ERROR_FRAME_MS]; later it schedules a render to turn the frame off. */
-    private fun errorFrameOn(st: EchoMuseUiState): Boolean {
+    private fun errorFrameOn(st: MuseRoomsUiState): Boolean {
         val key = if (st.errorSeverity == ErrorSeverity.NONE) null else "${st.errorSeverity}|${st.errorMessage}"
         val now = SystemClock.elapsedRealtime()
         if (key != errorFrameKey) {
             errorFrameKey = key
             errorFrameSinceMs = now
-            if (key != null) perimeterView.postDelayed({ renderState(EchoMuseRuntime.state.value) }, ERROR_FRAME_MS + 50)
+            if (key != null) perimeterView.postDelayed({ renderState(MuseRoomsRuntime.state.value) }, ERROR_FRAME_MS + 50)
         }
         return errorFrameShows(key != null, errorFrameSinceMs, now)
     }
 
-    private fun renderState(st: EchoMuseUiState) {
+    private fun renderState(st: MuseRoomsUiState) {
         // A delayed re-render may still arrive after onDestroy.
         if (isDestroyed) return
         if (st.previewTime != lastPreviewTime) { lastPreviewTime = st.previewTime; updateClockText() }
@@ -3932,7 +3932,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             val now = SystemClock.uptimeMillis()
             if (engageAt == 0L) {
                 engageAt = now + ENGAGE_DELAY_MS
-                rootFrame.postDelayed({ renderState(EchoMuseRuntime.state.value) }, ENGAGE_DELAY_MS + 16)
+                rootFrame.postDelayed({ renderState(MuseRoomsRuntime.state.value) }, ENGAGE_DELAY_MS + 16)
             } else if (now >= engageAt) callEngaged = true
         }
         val callShown = stage == ScreenStage.CALL && callEngaged
@@ -4078,9 +4078,9 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private fun musicLoop(): File? = RoomControls.actionFile("music")
 
     private var offlineSince = 0L
-    private val offlineTick = Runnable { renderState(EchoMuseRuntime.state.value) }
+    private val offlineTick = Runnable { renderState(MuseRoomsRuntime.state.value) }
 
-    private fun offlineLong(st: EchoMuseUiState): Boolean {
+    private fun offlineLong(st: MuseRoomsUiState): Boolean {
         // Any link outage (no Wi-Fi, or Wi-Fi up but Muse out of reach) that has lasted a while.
         // The link loop does not always raise a warning (an unreachable host only drops the link),
         // so the link itself decides; a sleeping VM and a needed re-pair have their own screens.
@@ -4095,7 +4095,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         return now - offlineSince >= OFFLINE_WORDS_MS
     }
 
-    private fun renderStandby(st: EchoMuseUiState) {
+    private fun renderStandby(st: MuseRoomsUiState) {
         val label = when (val selected = st.chats?.selected) {
             ChatTargets.MAIN -> ""
             null -> getString(R.string.standby_chat_load_error)
@@ -4156,15 +4156,15 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 // A newer version: the settings, at the update row (behind the passcode, as always).
                 updateShown -> withOwner {
                     ownerUnlocked = true
-                    renderSettings(EchoMuseRuntime.state.value)
+                    renderSettings(MuseRoomsRuntime.state.value)
                     setSettingsShown(true)
                     settingsScroll?.post { updateRow?.let { settingsScroll?.smoothScrollTo(0, it.top - 120) } }
                 }
-                st.errorSeverity == ErrorSeverity.AUTH_REQUIRED -> EchoMuseRuntime.openSetupStep(2)
-                outage || st.errorSeverity == ErrorSeverity.NETWORK_WARNING -> EchoMuseRuntime.reconnectNow()
+                st.errorSeverity == ErrorSeverity.AUTH_REQUIRED -> MuseRoomsRuntime.openSetupStep(2)
+                outage || st.errorSeverity == ErrorSeverity.NETWORK_WARNING -> MuseRoomsRuntime.reconnectNow()
                 // Refused while the device is away; the refusal flashes the edge red.
-                phoneAway -> EchoMuseRuntime.startVoiceCall()
-                else -> if (!blocked) EchoMuseRuntime.startVoiceCall() else flashMicHint()
+                phoneAway -> MuseRoomsRuntime.startVoiceCall()
+                else -> if (!blocked) MuseRoomsRuntime.startVoiceCall() else flashMicHint()
             }
         }
         talk.setOnLongClickListener(if (st.errorSeverity == ErrorSeverity.NETWORK_WARNING) View.OnLongClickListener {
@@ -4184,7 +4184,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         if (!room.hasScene && chromeLaidOut && !callEngaged) setChromeInk(dark = true)
     }
 
-    private fun renderCall(st: EchoMuseUiState) {
+    private fun renderCall(st: MuseRoomsUiState) {
         // The home screen's hints (how to get a room, tap to talk) are not for a call.
         talk.fadeTo(false, rise = 8f)
         callMode.text = when {
@@ -4219,7 +4219,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         callAvatarImage.visibility = if (still) View.VISIBLE else View.GONE
         val visualize = !inRoom && !live && !still
         stageVisualizer.visibility = if (visualize) View.VISIBLE else View.GONE
-        if (visualize) stageVisualizer.updateState(st.callPhase, EchoMuseRuntime.state.value.micRms)
+        if (visualize) stageVisualizer.updateState(st.callPhase, MuseRoomsRuntime.state.value.micRms)
         val transcript = st.transcriptText
         if (transcript.isNotBlank()) lastTalk = transcript.takeLast(1500)
         if (transcript != lastRenderedTranscript) {
@@ -4229,7 +4229,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         }
     }
 
-    private fun renderSetup(st: EchoMuseUiState) {
+    private fun renderSetup(st: MuseRoomsUiState) {
         val step = st.effectiveSetupStep
         setupCloseBtn.visibility = if (st.hasSdkToken && st.isPaired) View.VISIBLE else View.GONE
         if (step > SETUP_STEPS) ensureStillBitmapLoaded(st.avatarAssets)
@@ -4263,7 +4263,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 setupTitle.text = getString(R.string.setup_token_title)
                 if (st.hasSdkToken) {
                     setupStatus.text = getString(R.string.setup_token_done, st.sdkTokenMasked)
-                    primary(getString(R.string.setup_next)) { EchoMuseRuntime.openSetupStep(2) }
+                    primary(getString(R.string.setup_next)) { MuseRoomsRuntime.openSetupStep(2) }
                     secondary(getString(R.string.setup_token_again)) { showTokenInputDialog() }
                 } else {
                     setupStatus.text = getString(R.string.setup_token_lead)
@@ -4278,16 +4278,16 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 if (st.pairingWindowOpen) {
                     setupStatus.text = getString(R.string.setup_pair_open, st.pairingRemainingSec / 60, st.pairingRemainingSec % 60) +
                         st.pairingStatusText.takeIf { it.isNotBlank() }?.let { "\n$it" }.orEmpty()
-                    primary(getString(R.string.setup_pair_stop), filled = false) { EchoMuseRuntime.stopBlePairing() }
+                    primary(getString(R.string.setup_pair_stop), filled = false) { MuseRoomsRuntime.stopBlePairing() }
                 } else {
                     setupStatus.text = st.pairingStatusText.ifEmpty {
                         getString(if (st.needsPairingRepair) R.string.setup_pair_repair else R.string.setup_pair_lead)
                     }
-                    primary(getString(R.string.setup_pair_start)) { EchoMuseRuntime.startBlePairing(force = st.isPaired) }
+                    primary(getString(R.string.setup_pair_start)) { MuseRoomsRuntime.startBlePairing(force = st.isPaired) }
                 }
                 secondary(getString(R.string.setup_back)) {
-                    EchoMuseRuntime.stopBlePairing()
-                    EchoMuseRuntime.openSetupStep(1)
+                    MuseRoomsRuntime.stopBlePairing()
+                    MuseRoomsRuntime.openSetupStep(1)
                 }
                 setupHelpTitle.text = getString(R.string.setup_pair_help_title)
                 setupHelp.text = getString(R.string.setup_pair_help, st.bleName)
@@ -4296,12 +4296,12 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 setupTitle.text = getString(R.string.setup_pin_title)
                 if (ownerPin.isSet) {
                     setupStatus.text = getString(R.string.setup_pin_done)
-                    primary(getString(R.string.setup_next)) { EchoMuseRuntime.openSetupStep(4) }
-                    secondary(getString(R.string.setup_pin_again)) { setNewPin { renderSetup(EchoMuseRuntime.state.value) } }
+                    primary(getString(R.string.setup_next)) { MuseRoomsRuntime.openSetupStep(4) }
+                    secondary(getString(R.string.setup_pin_again)) { setNewPin { renderSetup(MuseRoomsRuntime.state.value) } }
                 } else {
                     setupStatus.text = getString(R.string.setup_pin_lead)
-                    primary(getString(R.string.setup_pin_set)) { setNewPin { EchoMuseRuntime.openSetupStep(4) } }
-                    secondary(getString(R.string.setup_later)) { EchoMuseRuntime.openSetupStep(4) }
+                    primary(getString(R.string.setup_pin_set)) { setNewPin { MuseRoomsRuntime.openSetupStep(4) } }
+                    secondary(getString(R.string.setup_later)) { MuseRoomsRuntime.openSetupStep(4) }
                 }
                 setupHelpTitle.text = getString(R.string.setup_pin_help_title)
                 setupHelp.text = getString(R.string.setup_pin_help)
@@ -4318,7 +4318,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         }
     }
 
-    private fun renderSettings(st: EchoMuseUiState) {
+    private fun renderSettings(st: MuseRoomsUiState) {
         fun TextView.selectOption(selected: Boolean) {
             if (tag == selected) return
             tag = selected
@@ -4383,7 +4383,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             val bitmap = withContext(Dispatchers.IO) { runCatching { BitmapFactory.decodeFile(path) }.getOrNull() }
             if (loadedStillKey != key) return@launch
             loadedStillBitmap = bitmap
-            renderState(EchoMuseRuntime.state.value)
+            renderState(MuseRoomsRuntime.state.value)
         }
     }
 

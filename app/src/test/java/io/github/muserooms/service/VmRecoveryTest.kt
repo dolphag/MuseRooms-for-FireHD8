@@ -4,7 +4,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class VmRecoveryTest {
-    private val offline = EchoMuseUiState(isPaired = true, pairedOwnerKey = "a")
+    private val offline = MuseRoomsUiState(isPaired = true, pairedOwnerKey = "a")
 
     @Test fun onlySuspensionOfTheCurrentPairingShowsTheWebNotice() {
         assertNull(offline.observeVm("a", "vm", false).suspendedVmId)

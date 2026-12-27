@@ -47,9 +47,9 @@ class CallRoutingTest {
     }
 
     @Test fun cleanupIsBoundToBothOwnerAndVmAndPreservesTheOriginalThreadBody() {
-        val runtime = EchoMuseRuntime
+        val runtime = MuseRoomsRuntime
         val body = """{"call_id":"example","thread_id":"side-A"}""".encodeToByteArray()
-        runtime.attachStoreForTest(null, initialState = EchoMuseUiState(pairedOwnerKey = "owner"))
+        runtime.attachStoreForTest(null, initialState = MuseRoomsUiState(pairedOwnerKey = "owner"))
         try {
             runtime.enqueuePendingEndCall("owner", "one", "example", body, autoFlush = false)
             assertTrue(runtime.pendingEndCallsFor("owner", "two").isEmpty())
@@ -62,7 +62,7 @@ class CallRoutingTest {
             runtime.enqueuePendingEndCall("new-owner", "one", "new", byteArrayOf(), autoFlush = false)
             assertTrue(runtime.pendingEndCallsFor("owner", "one").isEmpty())
         } finally {
-            runtime.attachStoreForTest(null, initialState = EchoMuseUiState())
+            runtime.attachStoreForTest(null, initialState = MuseRoomsUiState())
         }
     }
 }

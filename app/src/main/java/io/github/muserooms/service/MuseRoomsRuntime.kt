@@ -83,16 +83,16 @@ import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
 @SuppressLint("StaticFieldLeak")
-object EchoMuseRuntime {
+object MuseRoomsRuntime {
     private const val TAG = "EchoMuse"
     private val runtimeExceptionHandler = CoroutineExceptionHandler { _, throwable ->
         Log.e(TAG, "Unhandled background coroutine exception", throwable)
     }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + runtimeExceptionHandler)
-    private val _state = MutableStateFlow(EchoMuseUiState())
+    private val _state = MutableStateFlow(MuseRoomsUiState())
     /** Pinged by the mic loop after each frame; a call's input waits on it. */
     private val frameReady = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
-    val state: StateFlow<EchoMuseUiState> = _state.asStateFlow()
+    val state: StateFlow<MuseRoomsUiState> = _state.asStateFlow()
     internal val commandPermissions = CommandPermissions()
 
     private var appContext: Context? = null
@@ -185,7 +185,7 @@ object EchoMuseRuntime {
      */
     @Volatile private var quickCandidateGen = 0L
     @Volatile private var quickCandidateUntil = 0L
-    /** The call whose first words hold the talk card back ([EchoMuseUiState.quickPending]). */
+    /** The call whose first words hold the talk card back ([MuseRoomsUiState.quickPending]). */
     @Volatile private var quickPendingGen = 0L
     /** What Muse may run for such a request; the call closes once it has. */
     private val museQuickCommands = setOf(
@@ -535,7 +535,7 @@ When you enter Muse Rooms, read each guide with `muserooms.guide` to learn what 
     internal fun attachStoreForTest(
         testStore: GadgetStateStore?,
         testStoreDir: File? = null,
-        initialState: EchoMuseUiState? = null,
+        initialState: MuseRoomsUiState? = null,
     ) {
         closeSoundPlayer()
         stopGadgetService()
@@ -1705,10 +1705,10 @@ When you enter Muse Rooms, read each guide with `muserooms.guide` to learn what 
         }
     }
 
-    private fun EchoMuseUiState.showsEndWarning() =
+    private fun MuseRoomsUiState.showsEndWarning() =
         errorMessage.isNotEmpty() && errorMessage == endWarningText
 
-    private fun EchoMuseUiState.clearEndWarning() =
+    private fun MuseRoomsUiState.clearEndWarning() =
         if (showsEndWarning()) copy(errorSeverity = ErrorSeverity.NONE, errorMessage = "") else this
 
     internal fun enqueuePendingEndCall(

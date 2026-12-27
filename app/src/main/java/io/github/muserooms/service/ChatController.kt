@@ -16,7 +16,7 @@ import java.io.IOException
 import java.io.File
 
 internal class ChatController(
-    private val _state: MutableStateFlow<EchoMuseUiState>,
+    private val _state: MutableStateFlow<MuseRoomsUiState>,
     private val matchesOwner: (String) -> Boolean,
     private val activeSession: () -> LinkSession?,
     private val storeDir: () -> File?,

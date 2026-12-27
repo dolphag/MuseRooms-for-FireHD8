@@ -11,16 +11,16 @@ class TokenOwnerTest {
     private val hint = GadgetStateStore.sdkTokenHint(old)
 
     @Test fun anotherTokenUnpairs() {
-        assertTrue(EchoMuseRuntime.tokenChangesOwner(hint, "zzzz" + other))
+        assertTrue(MuseRoomsRuntime.tokenChangesOwner(hint, "zzzz" + other))
     }
 
     @Test fun theSameTokenKeepsThePairing() {
-        assertFalse(EchoMuseRuntime.tokenChangesOwner(hint, old))
-        assertFalse(EchoMuseRuntime.tokenChangesOwner(hint, "  $old\n"))
+        assertFalse(MuseRoomsRuntime.tokenChangesOwner(hint, old))
+        assertFalse(MuseRoomsRuntime.tokenChangesOwner(hint, "  $old\n"))
     }
 
     @Test fun anUnknownHintKeepsThePairing() {
-        assertFalse(EchoMuseRuntime.tokenChangesOwner("none", other))
-        assertFalse(EchoMuseRuntime.tokenChangesOwner("", other))
+        assertFalse(MuseRoomsRuntime.tokenChangesOwner("none", other))
+        assertFalse(MuseRoomsRuntime.tokenChangesOwner("", other))
     }
 }

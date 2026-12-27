@@ -16,7 +16,7 @@ import org.json.JSONObject
 internal fun GadgetStateStore.matchesPairing(owner: String): Boolean = loadPairing()?.pairingId == owner
 
 internal class DeviceCommandHandler(
-    private val _state: MutableStateFlow<EchoMuseUiState>,
+    private val _state: MutableStateFlow<MuseRoomsUiState>,
     private val store: () -> GadgetStateStore?,
     private val appContext: () -> Context?,
     private val closeSoundPlayer: () -> Unit,
@@ -66,7 +66,7 @@ internal class DeviceCommandHandler(
                     val stream = AudioManager.STREAM_MUSIC
                     val max = audio.getStreamMaxVolume(stream)
                     // During a call that has the music down, this is the level it comes back to.
-                    CallVolume.setMusicIndex(ctx, EchoMuseRuntime.levelForPercent(value.toInt(), max))
+                    CallVolume.setMusicIndex(ctx, MuseRoomsRuntime.levelForPercent(value.toInt(), max))
                     val actual = CallVolume.musicIndex(audio)
                     if (actual == 0) closeSoundPlayer()
                     payload.put("percent", (actual * 100.0 / max).roundToInt())
@@ -76,7 +76,7 @@ internal class DeviceCommandHandler(
                         throw CommandPermissions.missingAccess()
                     }
                     val resolver = ctx.contentResolver
-                    val level = EchoMuseRuntime.levelForPercent(value.toInt(), 255).coerceAtLeast(1)
+                    val level = MuseRoomsRuntime.levelForPercent(value.toInt(), 255).coerceAtLeast(1)
                     if (!Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS, level) ||
                         !Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
                     ) throw CommandFailure("failed", "could not set manual brightness")

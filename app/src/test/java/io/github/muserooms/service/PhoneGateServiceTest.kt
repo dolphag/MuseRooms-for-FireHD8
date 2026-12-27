@@ -12,7 +12,7 @@ import java.nio.file.Files
 
 /** "Talk only while my phone is connected", through the service the screen uses. */
 class PhoneGateServiceTest {
-    private val runtime = EchoMuseRuntime
+    private val runtime = MuseRoomsRuntime
     private val dir = Files.createTempDirectory("phone-gate").toFile()
     private val store = GadgetStateStore(dir)
     private val pairing = SavedPairing("access", "refresh", "device", "user", "", "", "", 0, "none", "gadget-123abc")
@@ -21,7 +21,7 @@ class PhoneGateServiceTest {
 
     @Before fun paired() {
         store.saveNewPairing(pairing)
-        runtime.attachStoreForTest(store, dir, initialState = EchoMuseUiState())
+        runtime.attachStoreForTest(store, dir, initialState = MuseRoomsUiState())
         runtime.refreshStateFromDisk()
         assertTrue(state.isPaired)
         runtime.setPhoneRequired(true)
@@ -30,7 +30,7 @@ class PhoneGateServiceTest {
     @After fun detach() {
         runtime.setPhone(null)
         runtime.setPhoneRequired(false)
-        runtime.attachStoreForTest(null, initialState = EchoMuseUiState())
+        runtime.attachStoreForTest(null, initialState = MuseRoomsUiState())
         dir.deleteRecursively()
     }
 

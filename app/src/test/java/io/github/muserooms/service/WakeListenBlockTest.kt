@@ -5,10 +5,10 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class WakeListenBlockTest {
-    private val ready = EchoMuseUiState(isPaired = true, hasSdkToken = true, wakeWordEnabled = true)
+    private val ready = MuseRoomsUiState(isPaired = true, hasSdkToken = true, wakeWordEnabled = true)
 
     private fun block(
-        s: EchoMuseUiState = ready,
+        s: MuseRoomsUiState = ready,
         now: Long = 10_000L,
         call: Boolean = false,
         service: String? = null,
@@ -46,14 +46,14 @@ class WakeListenBlockTest {
 class WakeSensitivitySavedTest {
     @Test
     fun theSavedSensitivityComesBack() {
-        assertEquals(io.github.muserooms.muse.wakeword.WakeSensitivity.HIGH, EchoMuseRuntime.savedSensitivity("HIGH"))
-        assertEquals(io.github.muserooms.muse.wakeword.WakeSensitivity.LOW, EchoMuseRuntime.savedSensitivity("LOW"))
+        assertEquals(io.github.muserooms.muse.wakeword.WakeSensitivity.HIGH, MuseRoomsRuntime.savedSensitivity("HIGH"))
+        assertEquals(io.github.muserooms.muse.wakeword.WakeSensitivity.LOW, MuseRoomsRuntime.savedSensitivity("LOW"))
     }
 
     @Test
     fun nothingOrJunkIsTheDefault() {
-        assertEquals(io.github.muserooms.muse.wakeword.WakeSensitivity.DEFAULT, EchoMuseRuntime.savedSensitivity(null))
-        assertEquals(io.github.muserooms.muse.wakeword.WakeSensitivity.DEFAULT, EchoMuseRuntime.savedSensitivity("LOUD"))
+        assertEquals(io.github.muserooms.muse.wakeword.WakeSensitivity.DEFAULT, MuseRoomsRuntime.savedSensitivity(null))
+        assertEquals(io.github.muserooms.muse.wakeword.WakeSensitivity.DEFAULT, MuseRoomsRuntime.savedSensitivity("LOUD"))
     }
 }
 
@@ -62,18 +62,18 @@ class ClosingHoldTest {
 
     @Test
     fun aClosingCallHoldsTheNextOneForAWhile() {
-        org.junit.Assert.assertTrue(EchoMuseRuntime.closingHolds(running, 1_000L, 3_000L))
+        org.junit.Assert.assertTrue(MuseRoomsRuntime.closingHolds(running, 1_000L, 3_000L))
     }
 
     @Test
     fun aStuckCloseStopsHoldingAfterEightSeconds() {
-        org.junit.Assert.assertFalse(EchoMuseRuntime.closingHolds(running, 1_000L, 9_000L))
+        org.junit.Assert.assertFalse(MuseRoomsRuntime.closingHolds(running, 1_000L, 9_000L))
     }
 
     @Test
     fun aFinishedOrMissingCloseHoldsNothing() {
         val done = kotlinx.coroutines.Job().also { it.complete() }
-        org.junit.Assert.assertFalse(EchoMuseRuntime.closingHolds(done, 1_000L, 1_500L))
-        org.junit.Assert.assertFalse(EchoMuseRuntime.closingHolds(null, 1_000L, 1_500L))
+        org.junit.Assert.assertFalse(MuseRoomsRuntime.closingHolds(done, 1_000L, 1_500L))
+        org.junit.Assert.assertFalse(MuseRoomsRuntime.closingHolds(null, 1_000L, 1_500L))
     }
 }

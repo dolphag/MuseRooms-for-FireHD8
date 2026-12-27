@@ -13,7 +13,7 @@ import android.os.IBinder
 import io.github.muserooms.R
 import io.github.muserooms.ui.MainActivity
 
-class EchoMuseService : Service() {
+class MuseRoomsService : Service() {
     override fun dump(fd: java.io.FileDescriptor, writer: java.io.PrintWriter, args: Array<out String>) {
         CallDiagnostics.snapshot().forEach { writer.println(it) }
     }
@@ -23,7 +23,7 @@ class EchoMuseService : Service() {
         const val NOTIFICATION_ID = 1001
 
         fun start(context: Context) {
-            val intent = Intent(context, EchoMuseService::class.java)
+            val intent = Intent(context, MuseRoomsService::class.java)
             context.startForegroundService(intent)
         }
     }
@@ -32,17 +32,17 @@ class EchoMuseService : Service() {
         super.onCreate()
         createNotificationChannel()
         startForeground(NOTIFICATION_ID, buildNotification())
-        EchoMuseRuntime.initialize(this)
+        MuseRoomsRuntime.initialize(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        EchoMuseRuntime.initialize(this)
-        EchoMuseRuntime.refreshPermissions()
+        MuseRoomsRuntime.initialize(this)
+        MuseRoomsRuntime.refreshPermissions()
         return START_STICKY
     }
 
     override fun onDestroy() {
-        EchoMuseRuntime.closeSoundPlayer()
+        MuseRoomsRuntime.closeSoundPlayer()
         super.onDestroy()
     }
 
@@ -54,7 +54,7 @@ class EchoMuseService : Service() {
         ) {
             getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, buildNotification())
         }
-        EchoMuseRuntime.onConfigurationChanged()
+        MuseRoomsRuntime.onConfigurationChanged()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

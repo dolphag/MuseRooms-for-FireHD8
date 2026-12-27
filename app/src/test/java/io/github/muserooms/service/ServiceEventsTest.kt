@@ -13,7 +13,7 @@ import java.nio.file.Files
 
 /** How the SDK's GadgetService events show on screen. */
 class ServiceEventsTest {
-    private val runtime = EchoMuseRuntime
+    private val runtime = MuseRoomsRuntime
     private val dir = Files.createTempDirectory("service-events").toFile()
     private val store = GadgetStateStore(dir)
     private val pairing = SavedPairing("access", "refresh", "device", "user", "", "", "", 0, "none", "gadget-123abc")
@@ -21,13 +21,13 @@ class ServiceEventsTest {
 
     @Before fun paired() {
         store.saveNewPairing(pairing)
-        runtime.attachStoreForTest(store, dir, initialState = EchoMuseUiState())
+        runtime.attachStoreForTest(store, dir, initialState = MuseRoomsUiState())
         runtime.refreshStateFromDisk()
         assertTrue(state.isPaired)
     }
 
     @After fun detach() {
-        runtime.attachStoreForTest(null, initialState = EchoMuseUiState())
+        runtime.attachStoreForTest(null, initialState = MuseRoomsUiState())
         dir.deleteRecursively()
     }
 

@@ -28,37 +28,37 @@ class AdminCommandReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
         val act = intent?.action ?: return
-        EchoMuseRuntime.initialize(context)
+        MuseRoomsRuntime.initialize(context)
         when (act) {
             ACTION_SET_TOKEN -> {
                 val tok = intent.getStringExtra("token") ?: ""
-                val res = EchoMuseRuntime.setSdkToken(tok)
+                val res = MuseRoomsRuntime.setSdkToken(tok)
                 resultCode = if (res.isSuccess) 0 else 1
                 resultData = if (res.isSuccess) {
-                    "OK: ${EchoMuseRuntime.state.value.sdkTokenFingerprint}"
+                    "OK: ${MuseRoomsRuntime.state.value.sdkTokenFingerprint}"
                 } else {
                     "ERROR: ${res.exceptionOrNull()?.message}"
                 }
             }
             ACTION_START_PAIRING -> {
-                EchoMuseRuntime.openSetupStep(2)
-                EchoMuseRuntime.startBlePairing(force = intent.getBooleanExtra("force", false))
-                val state = EchoMuseRuntime.state.value
+                MuseRoomsRuntime.openSetupStep(2)
+                MuseRoomsRuntime.startBlePairing(force = intent.getBooleanExtra("force", false))
+                val state = MuseRoomsRuntime.state.value
                 resultCode = if (state.pairingWindowOpen) 0 else 1
                 resultData = if (state.pairingWindowOpen) "OK: BLE advertising as ${state.bleName}" else state.pairingStatusText
             }
             ACTION_STOP_PAIRING -> {
-                EchoMuseRuntime.stopBlePairing()
+                MuseRoomsRuntime.stopBlePairing()
                 resultCode = 0
                 resultData = "OK: stopped"
             }
             ACTION_START_CALL -> {
-                val started = startCall(intent) { EchoMuseRuntime.startVoiceCall(threadId = it) }
+                val started = startCall(intent) { MuseRoomsRuntime.startVoiceCall(threadId = it) }
                 resultCode = if (started) 0 else 1
                 resultData = if (started) "OK: starting call" else "ERROR: invalid thread_id or call unavailable"
             }
             ACTION_HANGUP -> {
-                EchoMuseRuntime.hangupCall()
+                MuseRoomsRuntime.hangupCall()
                 resultCode = 0
                 resultData = "OK: hangup"
             }
@@ -75,8 +75,8 @@ class AdminCommandReceiver : BroadcastReceiver() {
                 resultCode = if (resultData.startsWith("OK")) 0 else 1
             }
             ACTION_TOGGLE_WAKEWORD -> {
-                val next = !EchoMuseRuntime.state.value.wakeWordEnabled
-                EchoMuseRuntime.setWakeWordEnabled(next)
+                val next = !MuseRoomsRuntime.state.value.wakeWordEnabled
+                MuseRoomsRuntime.setWakeWordEnabled(next)
                 resultCode = 0
                 resultData = "OK: wakeWordEnabled=$next"
             }
@@ -94,7 +94,7 @@ class AdminCommandReceiver : BroadcastReceiver() {
                 // adb check without waiting for the time: --es name <notice>.
                 val n = NoticeControls.forTest(intent.getStringExtra("name") ?: "")
                 if (n == null) { resultData = "ERROR: no such notice"; resultCode = 1 }
-                else { EchoMuseRuntime.sendNoticeNow(n); resultData = "OK: sending ${n.name}"; resultCode = 0 }
+                else { MuseRoomsRuntime.sendNoticeNow(n); resultData = "OK: sending ${n.name}"; resultCode = 0 }
             }
             "io.github.muserooms.ACTION_WAKE_TEST" -> {
                 // Debug builds only: feeds cache/<file> (24 kHz mono 16-bit WAV) to a fresh detector.
@@ -166,7 +166,7 @@ class AdminCommandReceiver : BroadcastReceiver() {
                 val pending = goAsync()
                 kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
                     try {
-                        pending.resultData = "OK: " + if (install) EchoMuseRuntime.updateApp()
+                        pending.resultData = "OK: " + if (install) MuseRoomsRuntime.updateApp()
                             else AppUpdater.check()?.let { "found ${it.version}" } ?: "up to date"
                         pending.resultCode = 0
                     } catch (e: Exception) {
@@ -193,7 +193,7 @@ class AdminCommandReceiver : BroadcastReceiver() {
             }
             "io.github.muserooms.ACTION_PREVIEW_UI" -> {
                 val mode = intent.getStringExtra("mode") ?: "reset"
-                EchoMuseRuntime.applyUiPreview(mode)
+                MuseRoomsRuntime.applyUiPreview(mode)
                 resultCode = 0
                 resultData = "OK: preview=$mode"
             }
