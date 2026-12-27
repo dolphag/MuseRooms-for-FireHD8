@@ -8,6 +8,12 @@ All notable changes to this fork are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A long reply from Muse could be cut off by the silence timeout: the timer now starts only after
+  Muse's reply has fully played. At the 5-minute call limit, a reply still playing finishes first
+  (up to two more minutes). SDK v0.6.5.
+
 ## [0.1.0] - 2026-12-27
 
 The first release of this fork.
