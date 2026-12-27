@@ -24,6 +24,8 @@ say() { echo "$*" >&2; }
 
 adb=${ADB:-adb}
 command -v "$adb" >/dev/null 2>&1 || die "adb was not found. Set ADB or put platform-tools on PATH."
+# adb never reads the script's input, which is kept for the answer to "Continue?".
+run_adb() { "$adb" "$@" </dev/null; }
 
 find_build_tools() {
     if [ -n "${BUILD_TOOLS:-}" ]; then echo "$BUILD_TOOLS"; return; fi
@@ -45,7 +47,7 @@ trap 'rm -rf "$tmp"' EXIT INT TERM
 
 # SHA-256 of the certificate the device's framework trusts for com.google.android.webview.
 trusted_cert() {
-    "$adb" pull /system/framework/framework-res.apk "$tmp/fr.apk" >/dev/null 2>&1 || die "Could not read framework-res.apk from the device."
+    run_adb pull /system/framework/framework-res.apk "$tmp/fr.apk" >/dev/null 2>&1 || die "Could not read framework-res.apk from the device."
     sig=$("$BT/aapt2" dump xmltree --file res/xml/config_webview_packages.xml "$tmp/fr.apk" 2>/dev/null |
         awk -v pkg="packageName=\"$PKG\"" 'index($0, pkg) { want = 1; next } /packageName=/ { want = 0 }
             want && /T: '\''/ { sub(/.*T: '\''/, ""); sub(/'\''.*/, ""); print; exit }')
@@ -65,7 +67,7 @@ check_apk() {
     version=$(printf '%s\n' "$badging" | sed -n "s/^package: .*versionName='\([^']*\)'.*/\1/p")
     min_sdk=$(printf '%s\n' "$badging" | sed -n "s/^minSdkVersion:'\([0-9]*\)'.*/\1/p")
     [ "$name" = "$PKG" ] || die "The package is '$name', not $PKG."
-    device_sdk=$("$adb" shell getprop ro.build.version.sdk | tr -d '\r')
+    device_sdk=$(run_adb shell getprop ro.build.version.sdk | tr -d '\r')
     [ -n "$min_sdk" ] && [ "$min_sdk" -le "$device_sdk" ] || die "It needs Android API $min_sdk; the device has $device_sdk."
     printf '%s\n' "$badging" | grep -E "^(alt-)?native-code:.*'armeabi-v7a'" >/dev/null ||
         die "It has no armeabi-v7a code; this device runs only 32-bit apps."
@@ -79,7 +81,7 @@ check_apk() {
 
 # Stops unless the last call line in the log is an end, as AGENTS.md asks before touching the device.
 check_no_call() {
-    last=$("$adb" logcat -d -s EchoMuseChat 2>/dev/null | grep ' call ' | tail -1 || true)
+    last=$(run_adb logcat -d -s EchoMuseChat 2>/dev/null | grep ' call ' | tail -1 || true)
     if [ -z "$last" ]; then
         say "No call in the log since it was last cleared; check the screen shows no call."
         printf 'Continue? [y/N] ' >&2; read -r ans; [ "$ans" = y ] || die "Stopped."
@@ -91,11 +93,11 @@ check_no_call() {
     esac
 }
 
-current_provider() { "$adb" shell dumpsys webviewupdate | sed -n 's/.*Current WebView package (name, version): (\(.*\))/\1/p' | tr -d '\r'; }
+current_provider() { run_adb shell dumpsys webviewupdate | sed -n 's/.*Current WebView package (name, version): (\(.*\))/\1/p' | tr -d '\r'; }
 
 restart_app() {
-    "$adb" shell am force-stop "$APP"
-    "$adb" shell am start -n "$ACTIVITY" >/dev/null
+    run_adb shell am force-stop "$APP"
+    run_adb shell am start -n "$ACTIVITY" >/dev/null
 }
 
 case "${1:-}" in
@@ -106,8 +108,8 @@ case "${1:-}" in
         check_apk "$2" ;;
     --revert)
         check_no_call
-        "$adb" shell cmd webviewupdate set-webview-implementation "$BUILTIN" >/dev/null
-        "$adb" shell pm uninstall "$PKG" >/dev/null 2>&1 || true
+        run_adb shell cmd webviewupdate set-webview-implementation "$BUILTIN" >/dev/null
+        run_adb shell pm uninstall "$PKG" >/dev/null 2>&1 || true
         restart_app
         say "Now: $(current_provider)" ;;
     ""|-h|--help)
@@ -118,8 +120,8 @@ case "${1:-}" in
         check_apk "$1"
         check_no_call
         say "Installing (this takes a while)..."
-        "$adb" install -r "$1" >/dev/null || die "Install failed; the device still uses $(current_provider)."
-        "$adb" shell cmd webviewupdate set-webview-implementation "$PKG" | tr -d '\r' >&2
+        run_adb install -r "$1" >/dev/null || die "Install failed; the device still uses $(current_provider)."
+        run_adb shell cmd webviewupdate set-webview-implementation "$PKG" | tr -d '\r' >&2
         now=$(current_provider)
         case "$now" in
             "$PKG",*) ;;
