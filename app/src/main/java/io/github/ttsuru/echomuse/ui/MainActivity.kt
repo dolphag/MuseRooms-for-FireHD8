@@ -1010,6 +1010,17 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         }
         uiScope.launch { BluetoothMusic.art.collect { bindNowPlaying() } }
         uiScope.launch {
+            // Muse played or changed the music: its card comes to the front, in a call too.
+            BluetoothMusic.asked.collect { at ->
+                if (at == 0L) return@collect
+                stackPick = null
+                npQueueShown = false
+                if (callEngaged) { musicAskedInCall = true; callWidgetDismissed = null }
+                updateWidget()
+                updateCallWidget(callEngaged && EchoMuseRuntime.state.value.let { it.effectiveStage == ScreenStage.CALL && !it.videoCallEnabled })
+            }
+        }
+        uiScope.launch {
             SpaceControls.open.collect { req ->
                 lastInteractionMs = SystemClock.elapsedRealtime()
                 if (autoDimmed) restoreFromAutoDim()
@@ -1038,7 +1049,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 driftChrome()
                 updateChromeInk()
                 updateWidget()
-                if (widgetShown?.name == NOW_PLAYING_NAME) bindNowPlaying()
+                if (widgetShown?.name == NOW_PLAYING_NAME || callWidgetShown?.name == NOW_PLAYING_NAME) bindNowPlaying()
                 updateCallWidget(callEngaged && EchoMuseRuntime.state.value.let { it.effectiveStage == ScreenStage.CALL && !it.videoCallEnabled })
                 if (System.currentTimeMillis() / 1000 % 30 == 0L) RoomControls.refreshTime()
                 if (callEngaged) refreshGlass()
@@ -2451,6 +2462,17 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
      * Two panels side by side: the mark steps away, the room dims, and the hang-up button moves
      * into the conversation card's corner with the captions ending above it.
      */
+    /** Set when Muse plays or changes the music during this call. */
+    private var musicAskedInCall = false
+
+    /** Puts the now-playing card in [parent]: the standby widget card, or the call's widget slot. */
+    private fun moveNowPlayingCard(parent: FrameLayout) {
+        if (nowPlayingCard.parent === parent) return
+        (nowPlayingCard.parent as? android.view.ViewGroup)?.removeView(nowPlayingCard)
+        parent.addView(nowPlayingCard, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        nowPlayingCard.visibility = if (parent === callWidget || widgetShown?.name == NOW_PLAYING_NAME) View.VISIBLE else View.GONE
+    }
+
     private fun setCallWidgetLayout(on: Boolean) {
         callScrim.fadeTo(on, ms = 520L)
         if (on) museMark.visibility = View.GONE  // the next render brings it back when off
@@ -2458,11 +2480,13 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
 
     private fun updateCallWidget(inCall: Boolean) {
         // The one flipped to in the stack, if any, so a call does not jump back to another widget.
-        if (!inCall) callWidgetDismissed = null
+        if (!inCall) { callWidgetDismissed = null; musicAskedInCall = false }
         // In a call only what Muse shows there (widget.show, or a widget it saves during the call),
-        // not the scheduled ones or the memo: those belong to the home screen.
+        // not the scheduled ones or the memo: those belong to the home screen. The music card shows
+        // once Muse plays or changes the music in the call.
         val shown = WidgetControls.shown.value?.takeIf { System.currentTimeMillis() < it.until }
-        val due = (if (!inCall || shown == null) null else WidgetControls.widgets.value.firstOrNull { it.name == shown.name })
+        val music = if (inCall && musicAskedInCall) nowPlayingWidget() else null
+        val due = (music ?: if (!inCall || shown == null) null else WidgetControls.widgets.value.firstOrNull { it.name == shown.name })
             ?.takeIf { it.name != callWidgetDismissed }
         val same = due?.name == callWidgetShown?.name && due?.stamp == callWidgetShown?.stamp
         if (same) return
@@ -2476,12 +2500,22 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 leftMargin = box.x
                 topMargin = box.y
             }
-            callWidgetWeb = bindWidget(callWidget, callWidgetImage, callWidgetWeb, due)
+            if (due.name == NOW_PLAYING_NAME) {
+                // The same card as on standby, moved into the call's slot while it shows there.
+                callWidgetWeb?.let { it.loadUrl("about:blank"); it.visibility = View.GONE }
+                callWidgetImage.setImageDrawable(null)
+                moveNowPlayingCard(callWidget)
+                bindNowPlaying()
+            } else {
+                moveNowPlayingCard(widgetCard)
+                callWidgetWeb = bindWidget(callWidget, callWidgetImage, callWidgetWeb, due)
+            }
             callWidget.fadeTo(true, ms = 520L)
         } else {
             callWidget.fadeTo(false, ms = 360L)
             callWidget.postDelayed({
                 if (callWidgetShown == null) {
+                    moveNowPlayingCard(widgetCard)
                     callWidgetWeb?.let { callWidget.removeView(it); it.destroy() }
                     callWidgetWeb = null
                     callWidgetImage.setImageDrawable(null)

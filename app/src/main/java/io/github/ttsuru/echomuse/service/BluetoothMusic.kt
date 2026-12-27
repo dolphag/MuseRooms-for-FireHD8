@@ -97,11 +97,6 @@ internal object BluetoothMusic {
         val c = controller
         if (!s.active || c == null) return null
         val now = SystemClock.elapsedRealtime()
-        // Muse working the music in a call takes it over: it follows the request now, and the call's
-        // end does not resume it. A track change while the call holds the music plays at once.
-        val held = heldForCall
-        if (name != "media.now_playing" && name != "media.queue") heldForCall = false
-        val playAfter = held && name in setOf("media.next", "media.previous", "media.play_item")
         when (name) {
             "media.now_playing" -> return BluetoothMusicModel.nowPlayingJson(s, now)
             "media.queue" -> return BluetoothMusicModel.queueJson(s.queue, current(s), s.queueTitle)
@@ -118,8 +113,14 @@ internal object BluetoothMusic {
                 if (s.playback == "paused") return payload.put("result", "already in requested state")
                 controls.pause()
             }
-            "media.next" -> controls.skipToNext()
-            "media.previous" -> controls.skipToPrevious()
+            "media.next" -> {
+                controls.skipToNext()
+                queueTitle(s, +1)?.let { payload.put("title", it) }
+            }
+            "media.previous" -> {
+                controls.skipToPrevious()
+                queueTitle(s, -1)?.let { payload.put("title", it) }
+            }
             "media.play_item" -> {
                 val (index, entry) = BluetoothMusicModel.pickEntry(s.queue, params)
                 when {
@@ -131,41 +132,56 @@ internal object BluetoothMusic {
             }
             else -> return null
         }
-        if (playAfter) controls.play()
+        if (name != "media.pause") _asked.value = SystemClock.elapsedRealtime()
         return payload.put("result", "sent")
     }
 
     /** The card's play/pause button. */
     fun togglePlay() {
         val c = controller ?: return
-        heldForCall = false
         if (_state.value.playback == "playing") c.transportControls.pause() else c.transportControls.play()
     }
 
-    fun next() { heldForCall = false; controller?.transportControls?.skipToNext() }
-    fun previous() { heldForCall = false; controller?.transportControls?.skipToPrevious() }
+    fun next() { controller?.transportControls?.skipToNext() }
+    fun previous() { controller?.transportControls?.skipToPrevious() }
 
-    /** Set while music this app paused for a call waits to play again. */
-    @Volatile private var heldForCall = false
+    /** When Muse last started or changed the music (elapsedRealtime); the screen shows the card then. */
+    private val _asked = MutableStateFlow(0L)
+    val asked: StateFlow<Long> = _asked
 
-    /** A call starts: music playing from the phone pauses, to play on when the call ends. */
-    fun holdForCall() {
-        val c = controller ?: return
-        if (!_state.value.active || _state.value.playback != "playing") return
-        heldForCall = true
-        runCatching { c.transportControls.pause() }
-        Log.i(TAG, "music paused for the call")
+    private var duckFocus: android.media.AudioFocusRequest? = null
+
+    /**
+     * A call starts: the phone's music plays on, quieter. Asking for transient focus that may duck
+     * makes the Bluetooth app lower its own stream; it comes back up when the focus is given back.
+     */
+    fun duckForCall(ctx: Context) {
+        if (duckFocus != null || !_state.value.active || _state.value.playback != "playing") return
+        val am = ctx.getSystemService(android.media.AudioManager::class.java) ?: return
+        val request = android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+            .setAudioAttributes(android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_ASSISTANT)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                .build())
+            .setWillPauseWhenDucked(false)
+            .build()
+        if (am.requestAudioFocus(request) == android.media.AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+            duckFocus = request
+            Log.i(TAG, "music ducked for the call")
+        }
     }
 
-    /** The call ended: music paused for it plays on, unless someone worked the music meanwhile. */
-    fun resumeAfterCall() {
-        if (!heldForCall) return
-        heldForCall = false
-        val c = controller ?: return
-        if (_state.value.playback == "playing") return
-        runCatching { c.transportControls.play() }
-        Log.i(TAG, "music resumed after the call")
+    /** The call ended: the music returns to its volume. */
+    fun unduckAfterCall(ctx: Context) {
+        val request = duckFocus ?: return
+        duckFocus = null
+        ctx.getSystemService(android.media.AudioManager::class.java)?.abandonAudioFocusRequest(request)
+        Log.i(TAG, "music back to its volume")
     }
+
+    /** The title [step] places from the current track in the queue, when the queue knows it. */
+    private fun queueTitle(s: BluetoothMusicState, step: Int): String? =
+        current(s)?.let { s.queue.getOrNull(it + step)?.title }?.takeIf { it.isNotBlank() }
 
     private fun current(s: BluetoothMusicState) =
         BluetoothMusicModel.currentIndex(s.queue, s.activeQueueId, s.title, s.artist)

@@ -29,9 +29,9 @@ so everything is under Unreleased. For every difference from
 
 ### Added
 
-- The phone's music pauses when a call starts and plays on when it ends. Asked during the call,
-  Muse's play, next, previous or play-item plays at once, and pause keeps it paused; either way the
-  call's end leaves it as asked.
+- The phone's music plays on, quieter, during a call. When Muse plays or changes the music, the
+  now-playing card comes to the front, in a call too. `media.next` and `media.previous` name the
+  track they go to when the queue knows it, and Muse is asked to say changes lightly.
 - An optional `music` loop Muse can make: it plays on standby, looping, while the phone's music
   plays through the Echo Show. Muse's scene guide and brief describe it.
 - "Connect automatically" in the settings: while the device set for the phone switch is away, the

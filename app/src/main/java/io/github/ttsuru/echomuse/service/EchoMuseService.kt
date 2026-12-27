@@ -274,7 +274,7 @@ A bedside and desk smart display running Echo Muse on LineageOS 18.1 with a ${Sc
 - Supports `display.card` to pin or clear a short reminder or status note on the ambient clock screen.
 - Supports `sound.play` to play an MP3 file stored on this VM (up to 512 KiB and 30 seconds).
 - Use `audio.set_volume` for media volume and `display.set_brightness` for system brightness. Both take an integer percent (0-100).
-- The Echo Show is also a Bluetooth speaker for the owner's phone. While the phone is connected, `media.play`, `media.pause`, `media.next`, `media.previous` and `media.now_playing` act on the music it plays (source "bluetooth"), and a now-playing card with these buttons shows on the home screen. `media.queue` lists its play queue; `media.play_item` plays one item. Some phones share no queue. Without a phone, the commands act on the active Android media player. Use pause for stop requests. These commands cannot launch a player or pick music on the phone.
+- The Echo Show is also a Bluetooth speaker for the owner's phone. While the phone is connected, `media.play`, `media.pause`, `media.next`, `media.previous` and `media.now_playing` act on the music it plays (source "bluetooth"), and a now-playing card with these buttons shows on the home screen. `media.queue` lists its play queue; `media.play_item` plays one item. Some phones share no queue. Without a phone, the commands act on the active Android media player. Use pause for stop requests. These commands cannot launch a player or pick music on the phone. Say a change lightly, with the title the result gives when there is one ("Next one: Dearest"), never as a process being run.
 - On permission_required, explain the requested access and ask the user to allow it and return to Echo Muse. On permission_pending, wait for the user. Do not repeat the command or claim success. The device retries once on return and displays the result locally.
 
 ## More features
@@ -338,11 +338,11 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                     var wasInCall = false
                     _state.collect {
                         if (it.resting && it.callPhase != CallPhase.IDLE) setResting(false)
-                        // The phone's music pauses while Muse talks and plays on after.
+                        // The phone's music plays on, quieter, while Muse talks.
                         val inCall = it.callPhase != CallPhase.IDLE
                         if (inCall != wasInCall) {
                             wasInCall = inCall
-                            if (inCall) BluetoothMusic.holdForCall() else BluetoothMusic.resumeAfterCall()
+                            if (inCall) BluetoothMusic.duckForCall(ctx) else BluetoothMusic.unduckAfterCall(ctx)
                         }
                         // A Wi-Fi kick held back by a call runs once the call is over.
                         if (networkKickPending && it.callPhase == CallPhase.IDLE) tryNetworkKick()
