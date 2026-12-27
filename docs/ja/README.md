@@ -31,7 +31,7 @@ MuseRoomsは、画面付きのスマートスピーカーをMuseのスマート�
 
 | 機能 | 内容 |
 | --- | --- |
-| Museの部屋 | 待機画面に、Museが作って変える部屋の場面を表示します。 |
+| [Museの部屋](rooms.md) | 待機画面に、Museが作って変える部屋の場面を表示します。 |
 | [ウィジェット](widgets.md)と[お知らせ](notices.md) | Museが作り、待機画面に表示する小さなパネルです。毎朝のニュースのまとめなどにも使えます。 |
 | [Bluetoothで流す音楽](bluetooth-music.md) | スマートフォンの音楽を、再生カードに表示します。Museから再生、一時停止、曲送りができます。 |
 | [クイックアクション](quick-actions.md) | 「Hey Muse」のあとに「次の曲」「音量下げて」のような短い言葉を言うと、会話を開かずに操作します。 |
@@ -45,7 +45,8 @@ MuseRoomsは、画面付きのスマートスピーカーをMuseのスマート�
 | 文書 | 内容 |
 | --- | --- |
 | [install.md](install.md) | APKのインストール、ペアリング、アップデート |
-| [user-guide.md](user-guide.md) | 話しかけ方、部屋の動画の作り方、ウィジェット、音楽、設定 |
+| [user-guide.md](user-guide.md) | 話しかけ方、部屋、ウィジェット、音楽、設定 |
+| [rooms.md](rooms.md) | Museに部屋を作ってもらう流れ、例の画像、動画 |
 | [kiosk.md](kiosk.md) | 端末を専用の機械にする |
 | [security.md](security.md) | 送るもの、保存するもの、分かっている弱点 |
 | [top-button.md](top-button.md) | 上のボタン |

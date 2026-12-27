@@ -31,7 +31,7 @@ The full steps, updates and the release signing certificate are in [docs/install
 
 | Feature | What it does |
 | --- | --- |
-| Muse's room | The standby screen shows a room scene that Muse makes and changes. |
+| [Muse's room](docs/rooms.md) | The standby screen shows a room scene that Muse makes and changes. |
 | [Widgets](docs/widgets.md) and [notices](docs/notices.md) | Small panels that Muse makes for the standby screen, such as a morning news summary. |
 | [Bluetooth music](docs/bluetooth-music.md) | Music from your phone shows on a now-playing card; Muse can play, pause and skip. |
 | [Quick actions](docs/quick-actions.md) | "Hey Muse" and a short request ("next song", "volume down") runs on the device without opening a conversation. |
@@ -45,7 +45,8 @@ For people who use it:
 | Document | Contents |
 | --- | --- |
 | [docs/install.md](docs/install.md) | Installing the APK, pairing, updating |
-| [docs/user-guide.md](docs/user-guide.md) | Talking, making the room videos, widgets, music, settings |
+| [docs/user-guide.md](docs/user-guide.md) | Talking, the room, widgets, music, settings |
+| [docs/rooms.md](docs/rooms.md) | Having Muse make its room: steps, example pictures, videos |
 | [docs/kiosk.md](docs/kiosk.md) | Using the device only for Muse |
 | [docs/security.md](docs/security.md) | What is sent, what is stored, known gaps |
 

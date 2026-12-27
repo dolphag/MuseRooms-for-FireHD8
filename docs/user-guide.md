@@ -59,49 +59,9 @@ Tap the Muse mark at the top left to open the settings. When "the device you set
 
 The background of the standby screen is a video that Muse made. Muse is in a room, and the video changes with the state of the conversation (listening, thinking, speaking). At night (6 p.m. to 6 a.m.), the night video plays if there is one.
 
-### Have Muse make it
+Ask Muse "Make a room in MuseRooms" (in Japanese, 「MuseRoomsに部屋を作って」). Muse first talks it over with you, makes a picture of the room alone and one with Muse in it, and makes the videos once you agree. Until then, an empty white room shows with Muse's avatar in a circle. To go back to no room, ask "Delete the room".
 
-While there is no room yet, an empty white room shows, with Muse's avatar as a circle in the middle and "Ask Muse to "make a room in MuseRooms"." below it. The empty room slides left and right like Muse's rooms.
-
-Ask Muse something like "Make a room in MuseRooms" (in Japanese, 「MuseRoomsに部屋を作って」); in front of the device, "Make the room" works too. Muse receives instructions on how to make it from the device. It first makes a picture of the room alone and one with Muse in it and talks them over with you; once you agree, it makes the videos. For example, the two pictures can look like this:
-
-![An example of the room alone](images/room-example-empty.png)
-
-![An example of the room with Muse in it](images/room-example-with-muse.png)
-
- The device tells Muse the screen size, so you do not need to.
-
-Before Muse starts, it asks what kind of room and mood you want. Then it sums up the plan and asks "Is this OK?". When you agree, it starts generating. It does the same when it remakes videos.
-
-In every video, Muse puts these three things above everything else. If a video misses even one, Muse makes it again.
-
-- Muse is the same size as in the usual loop
-- The full view of the background matches the reference framing (the room does not shift or zoom in)
-- Muse's design (shape, face, colors, clothes) is the same
-
-The room is made over several rounds.
-
-1. The first round makes six daytime videos: the usual loop, connecting, listening, thinking, speaking and sleeping.
-2. In later rounds, Muse makes night videos and short moves such as waving or jumping when you ask. Each round can make up to six videos.
-
-You can also have Muse make a video for while music plays. Ask for whichever you like: Muse listening to music, or Muse as a DJ (for example, "Make a video of you listening to music" or "Make a video of you DJing"). If you do not say which, Muse asks. Either way, Muse saves it under the name `music`. If this video exists, it loops on the standby screen while music from your phone plays on the Echo Show. If not, the usual loop plays.
-
-To go back to no room, ask "Delete the room". The avatar in the middle shows again.
-
-### Video generation has a limit
-
-Generating videos uses a lot of your Muse usage quota (tokens). As a rough guide, you can make a round of six videos about twice a week. Remaking videos uses the same quota, so sort out what you want before you ask.
-
-If you choose "Half (scaled up)" for "Room video generation size" in the settings, Muse makes videos at half the width and height, and the device shows them at twice the size. The picture is a little rougher, but it uses less quota. The default is "Full". The new size applies to videos made after you change it.
-
-### Fix shifts by remaking the video
-
-If the room's position or Muse's size shifts between videos, the screen jumps when the video changes. The device does not fix shifts. It uses the generated videos as they are, and it does not cut the character out and composite it onto a background.
-
-If you notice a shift, tell Muse which video is off and how, and have Muse remake it.
-
-- "In the listening video, the room is a little too low. Remake it to match the first frame of the usual loop."
-- "In the speaking video, Muse is too big. Make it the same size as in the usual loop."
+[rooms.md](rooms.md) has the steps with example pictures, the videos Muse makes, what to ask, the generation limit, and how to fix shifts.
 
 ## Widgets
 
