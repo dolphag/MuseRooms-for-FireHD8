@@ -8,6 +8,17 @@ This repository is a fork of [nuitsjp/echo-muse](https://github.com/nuitsjp/echo
 
 No prebuilt APKs are distributed. Build the app yourself and install it on your own device.
 
+## Screenshots
+
+| | |
+| --- | --- |
+| ![Standby screen with Muse's room](docs/images/home-en.jpg) | ![Now-playing card for music from a phone](docs/images/music-en.jpg) |
+| Standby: Muse's room and the clock | Music from your phone, with Muse's music clip |
+| ![A conversation with captions](docs/images/call-en.jpg) | ![The last conversation beside Muse](docs/images/talk-en.jpg) |
+| A conversation with live captions | The last conversation; tap to talk |
+
+The time, track and conversation in these screenshots are samples.
+
 ## What this fork adds
 
 | Feature | What it does |

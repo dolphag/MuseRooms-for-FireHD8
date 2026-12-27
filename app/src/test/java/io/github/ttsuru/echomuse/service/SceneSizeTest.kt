@@ -30,6 +30,7 @@ class SceneSizeTest {
             val brief = RoomControls.brief(geo, half = half)
             assertTrue(brief.contains("Something like this?"))
             assertTrue(brief.contains("Generate nothing until the owner says yes"))
+            assertTrue(brief.contains("must meet all three of these, ahead of anything else"))
         }
     }
 

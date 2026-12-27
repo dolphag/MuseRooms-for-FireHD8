@@ -29,6 +29,9 @@ so everything is under Unreleased. For every difference from
 
 ### Added
 
+- Screenshots in the README (English and Japanese). The UI preview has a sample clock
+  (`ACTION_PREVIEW_UI --es mode clock`) and an English sample conversation; debug builds can show
+  the app in another language for screenshots (`ACTION_PREVIEW_LOCALE --es locale en-US`).
 - Settings › Room video size: Full, or Half (scaled up). At half size Muse makes scenes and clips
   at half the width and height (720x240 on a 960x480 screen), and the device scales them up 2x;
   this uses much less of Muse's video generation allowance. Full is the default.
@@ -135,6 +138,9 @@ so everything is under Unreleased. For every difference from
   then goes off; the message stays.
 - Before generating any room video, Muse talks with the owner about what to make, sums up the plan,
   asks "Something like this?", and starts only after the owner agrees; remakes too.
+- The room brief puts three things ahead of everything else, and a clip that misses any is remade:
+  the same character size, the whole background matching the reference framing, and the same
+  character design.
 - Muse makes loops that join without a fade: the reference frame starts and ends each loop (or it is
   cut where the motion comes back), and the join is checked, instead of a 0.4 s crossfade that showed
   two of Muse at once. Loops made before keep their fade until Muse makes them again.

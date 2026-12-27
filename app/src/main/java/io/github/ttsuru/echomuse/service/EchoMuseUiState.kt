@@ -45,6 +45,8 @@ data class EchoMuseUiState(
     val activeChatName: String = "",
     val pairedUsername: String = "",
     val museName: String = "Muse",
+    /** A fixed time for the clock in a screenshot preview (ACTION_PREVIEW_UI clock); null shows the real time. */
+    val previewTime: java.time.LocalDateTime? = null,
     val linkConnected: Boolean = false,
     val suspendedVmId: String? = null,
     val linkStatusText: String = "Unpaired",

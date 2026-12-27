@@ -24,6 +24,7 @@
 | 待機画面に、Museが作った部屋の映像を表示する。昼と夜の映像、横にゆっくり動く1440×480のパノラマ、通話の状態ごとの短い映像を使う | `ui/RoomView.kt`、`service/RoomControls.kt` |
 | 生成した映像はそのまま使い、キャラクターを切り抜いて背景に合成することはしない。この方針はMuseに渡す説明にも書いてある | `service/RoomControls.kt` |
 | 動画を生成する前に、Museが作る内容をユーザーと話して決め、「こんな感じでいい？」と確かめて了承をもらってから作り始めるよう、説明に書いた。作り直しも同じ | `service/RoomControls.kt` |
+| 説明の最初に、何より優先する条件を3つ書いた。キャラクターの大きさ、背景の全景のフレーミングの一致、キャラクターのデザインの一致。1つでも外れた動画は作り直す | `service/RoomControls.kt` |
 | フォーク元の待機中の動き（`StandbyMotion.kt`）を削除した | — |
 | 左上のMuseのマークで、接続中、切断、休止中を表す。Museが端末のコマンドを使っている間と、聞き取っている間は、マークの中の色が動く | `ui/MainActivity.kt`、`service/MuseBusy.kt` |
 | MuseのVMが休止中のときは、Museが寝ている映像と控えめな案内を表示する。再接続のループではVMを起こさない | `ui/MainActivity.kt`、`service/EchoMuseService.kt` |

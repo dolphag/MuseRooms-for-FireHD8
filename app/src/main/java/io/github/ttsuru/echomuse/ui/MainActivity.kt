@@ -963,6 +963,10 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         private const val AUTO_DIM_DEFAULT_MINUTES = 10
     }
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(io.github.ttsuru.echomuse.service.PreviewLocale.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         geo = readScreenGeometry(this)
@@ -3877,7 +3881,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
 
     private fun updateClockText() {
         if (!::clockTextView.isInitialized) return
-        val now = LocalDateTime.now()
+        val now = EchoMuseRuntime.state.value.previewTime ?: LocalDateTime.now()
         val timeText = TIME_FMT.format(now)
         val dateText = dateFormat.format(now)
         if (clockTextView.text.toString() != timeText) {
@@ -3942,6 +3946,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private var lastAppliedDimBrightness: Boolean? = null
     // The error the red frame last flashed for, and when it started.
     private var errorFrameKey: String? = null
+    private var lastPreviewTime: LocalDateTime? = null
     private var errorFrameSinceMs = 0L
 
     // Auto night mode: dim after the standby screen has been idle for a while.
@@ -4011,6 +4016,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     }
 
     private fun renderState(st: EchoMuseUiState) {
+        if (st.previewTime != lastPreviewTime) { lastPreviewTime = st.previewTime; updateClockText() }
         val stage = st.effectiveStage
         // The link came back while another screen showed: the next outage counts from its own start.
         if (offlineSince != 0L && st.linkConnected) {

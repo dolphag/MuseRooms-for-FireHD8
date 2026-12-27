@@ -376,6 +376,8 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         val ctx = context.applicationContext
         synchronized(this) {
             if (appContext == null) {
+                // A debug build may show another language for screenshots (ACTION_PREVIEW_LOCALE).
+                PreviewLocale.wrap(ctx)
                 appContext = ctx
                 // Before anything tells Muse about the screen: the briefs and guides use its size.
                 readScreenGeometry(ctx)
@@ -962,6 +964,8 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
 
     private var previewStream: Job? = null
 
+    private fun previewJapanese() = appContext?.resources?.configuration?.locales?.get(0)?.language == "ja"
+
     fun applyUiPreview(mode: String) {
         previewStream?.cancel()
         BluetoothMusic.previewForUi(mode == "now_playing")
@@ -1019,11 +1023,19 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
             "conversation" -> _state.update {
                 it.copy(
                     callPhase = CallPhase.LISTENING,
-                    transcriptText = "${USER_LINE}今日の天気は？\n\n" +
-                        "東京は晴れで、最高気温は14度です。夕方から少し冷えます。\n\n" +
-                        "${USER_LINE}じゃあ傘はいらないね",
+                    transcriptText = if (previewJapanese()) {
+                        "${USER_LINE}今日の天気は？\n\n" +
+                            "東京は晴れで、最高気温は14度です。夕方から少し冷えます。\n\n" +
+                            "${USER_LINE}じゃあ傘はいらないね"
+                    } else {
+                        "${USER_LINE}What's the weather today?\n\n" +
+                            "Sunny in Tokyo, with a high of 14°C. It gets a little cold in the evening.\n\n" +
+                            "${USER_LINE}So no umbrella, then"
+                    },
                 )
             }
+            // A fixed time for screenshots; "reset" shows the real time again.
+            "clock" -> _state.update { it.copy(previewTime = java.time.LocalDateTime.of(2026, 12, 12, 10, 8)) }
             "speaking-long" -> _state.update {
                 it.copy(
                     callPhase = CallPhase.SPEAKING,
@@ -1052,6 +1064,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                 hangupCall("ui_preview")
                 _state.update {
                     it.copy(
+                        previewTime = null,
                         callPhase = CallPhase.IDLE,
                         hangupSeconds = 0,
                         transcriptText = "",
@@ -2568,6 +2581,16 @@ class AdminCommandReceiver : BroadcastReceiver() {
                 OwnerPin.of(context).clear()
                 resultCode = 0
                 resultData = "OK: settings PIN removed"
+            }
+            "jp.nuits.echomuse.ACTION_PREVIEW_LOCALE" -> {
+                // Debug builds only: --es locale en|ja (empty: the device's). The app restarts to apply it.
+                if (!io.github.ttsuru.echomuse.BuildConfig.DEBUG) { resultCode = 1; resultData = "ERROR: debug builds only"; return }
+                val tag = intent.getStringExtra("locale").orEmpty()
+                PreviewLocale.set(context, tag)
+                resultCode = 0
+                resultData = "OK: locale=${tag.ifEmpty { "device" }}; the app restarts"
+                // The language is read when the app starts: end the process; the home screen brings it back.
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ android.os.Process.killProcess(android.os.Process.myPid()) }, 500)
             }
             "jp.nuits.echomuse.ACTION_PREVIEW_UI" -> {
                 val mode = intent.getStringExtra("mode") ?: "reset"
