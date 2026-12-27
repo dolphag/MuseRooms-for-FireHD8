@@ -2738,12 +2738,12 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             override fun getBottomFadingEdgeStrength() = 1f
             override fun getTopFadingEdgeStrength() = if (scrollY > 0) 1f else 0f
         }.apply {
-            setPadding(0, 18, 0, 6)
+            // No top padding: the top fade starts at the view's own edge. With padding (and
+            // clipToPadding off) words drew unfaded in it and were cut at the edge as they rose.
+            setPadding(0, 0, 0, 6)
             clipToPadding = false
             isVerticalScrollBarEnabled = false
             // Older lines fade out at the top instead of being cut off mid-sentence.
-            isVerticalFadingEdgeEnabled = true
-            setFadingEdgeLength(72)
             // Only a real drag counts as reading back; a tap leaves the captions following along.
             val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
             var downY = 0f
@@ -2784,7 +2784,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             }
         }
         // The card's full height for words now that the hang-up button sits beside Muse.
-        place(captionScrollView, glassX + 24, 40, glassW - 48, glassH - 106 + CAPTION_FADE_PX)  // 24 units in from both sides; ends above the hang-up button
+        // From the card's top edge, so old lines fade out inside it; the bottom stays where it was.
+        place(captionScrollView, glassX + 24, glassY, glassW - 48, 40 - glassY + glassH - 106 + CAPTION_FADE_PX)  // 24 units in from both sides; ends above the hang-up button
         jumpLatestBtn = TextView(context).apply {
             text = getString(R.string.call_jump_latest)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
