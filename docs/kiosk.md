@@ -46,7 +46,7 @@ The steps from here change the device's system area. You need to turn on "Rooted
 | Receive album art | Lets the now-playing card show album art for music from your phone | [bluetooth-music.md](bluetooth-music.md) |
 | Update WebView | Checks and then replaces the WebView that widgets and the browser use | The WebView section in [security.md](security.md) |
 
-The "Connect automatically" setting (the Echo Show asks the device you set to connect) works only when MuseRooms is installed as a system app. This document does not yet cover how to install it that way.
+The "Connect automatically" setting (the Echo Show asks the device you set to connect) works only when MuseRooms is installed as a system app. For how to install it that way, see [phone-gate.md](phone-gate.md#install-as-a-system-app).
 
 ## Pause or stop the kiosk
 

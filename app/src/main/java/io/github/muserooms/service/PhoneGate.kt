@@ -57,8 +57,8 @@ data class BondedPhone(val address: String, val name: String)
 /**
  * Watches Bluetooth connections for [PhoneGate] and lists bonded devices.
  *
- * A device counts as connected only while its audio (A2DP) or media control (AVRCP) profile is
- * connected. Both need the bond's key. A bare Bluetooth link (ACL) does not count: it comes up before
+ * A device counts as connected only while its audio (A2DP), media control (AVRCP) or phone call (HFP)
+ * profile is connected. All of them need the bond's key. A bare Bluetooth link (ACL) does not count: it comes up before
  * any authentication, so another device that copies the phone's address could raise it.
  */
 internal class PhoneWatcher(private val context: Context, private val onEvent: (address: String?, connected: Boolean) -> Unit) {
@@ -84,6 +84,7 @@ internal class PhoneWatcher(private val context: Context, private val onEvent: (
             when (intent.action) {
                 ACTION_SINK_STATE -> device?.let { update(it.address, A2DP_SINK, state == android.bluetooth.BluetoothProfile.STATE_CONNECTED) }
                 ACTION_AVRCP_STATE -> device?.let { update(it.address, AVRCP_CONTROLLER, state == android.bluetooth.BluetoothProfile.STATE_CONNECTED) }
+                ACTION_HFP_STATE -> device?.let { update(it.address, HEADSET_CLIENT, state == android.bluetooth.BluetoothProfile.STATE_CONNECTED) }
                 BluetoothDevice.ACTION_ACL_DISCONNECTED -> device?.let {
                     synchronized(profiles) { profiles.remove(it.address.uppercase()) }
                     onEvent(it.address.uppercase(), false)
@@ -102,12 +103,14 @@ internal class PhoneWatcher(private val context: Context, private val onEvent: (
         context.registerReceiver(receiver, IntentFilter().apply {
             addAction(ACTION_SINK_STATE)
             addAction(ACTION_AVRCP_STATE)
+            addAction(ACTION_HFP_STATE)
             addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
             addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
         })
         registered = true
         ensureSink()
         ensureAvrcp()
+        ensureHandsFree()
     }
 
     @SuppressLint("MissingPermission")
@@ -128,7 +131,7 @@ internal class PhoneWatcher(private val context: Context, private val onEvent: (
     fun isConnected(address: String): Boolean = try {
         val adapter = BluetoothAdapter.getDefaultAdapter()
         val device = adapter?.takeIf { it.isEnabled }?.getRemoteDevice(address.uppercase())
-        device != null && listOfNotNull(sink, avrcp).any {
+        device != null && listOfNotNull(sink, avrcp, handsFree).any {
             it.getConnectionState(device) == android.bluetooth.BluetoothProfile.STATE_CONNECTED
         }
     } catch (e: Exception) {
@@ -174,21 +177,45 @@ internal class PhoneWatcher(private val context: Context, private val onEvent: (
         }, A2DP_SINK)
     }
 
+    @Volatile private var handsFree: android.bluetooth.BluetoothProfile? = null
+
+    /** Ask for the HFP client profile once. It never comes where HFP is off, as on LineageOS 18.1. */
+    private fun ensureHandsFree() {
+        if (handsFree != null) return
+        val adapter = BluetoothAdapter.getDefaultAdapter() ?: return
+        adapter.getProfileProxy(context, object : android.bluetooth.BluetoothProfile.ServiceListener {
+            override fun onServiceConnected(profile: Int, proxy: android.bluetooth.BluetoothProfile) {
+                handsFree = proxy
+                reportConnected(proxy, HEADSET_CLIENT)
+            }
+            override fun onServiceDisconnected(profile: Int) { handsFree = null }
+        }, HEADSET_CLIENT)
+    }
+
     /**
-     * Reach out to the phone: an iPhone does not always come back to the Echo Show on its own. Uses the
-     * A2DP sink profile's connect(), which Android 11 keeps out of the public SDK. Returns whether the
-     * request was taken; the connection itself shows up later as the profile's state change.
+     * Reach out to the phone: an iPhone does not always come back to the Echo Show on its own. Asks for
+     * music (the A2DP sink profile) and, where HFP is on, phone calls (the HFP client profile), each by
+     * its own connect(), which Android 11 keeps out of the public SDK. Not every enabled profile, as
+     * Settings does: that would also join the phone's Bluetooth tethering (PAN), which then takes over
+     * from Wi-Fi. Returns whether the music request was taken; the connection itself shows up later as
+     * the profile's state change.
      */
     @SuppressLint("MissingPermission")
     fun connect(address: String): Boolean {
         if (refused) return false
         ensureSink()
+        ensureHandsFree()
         val proxy = sink ?: return false
         return try {
             val adapter = BluetoothAdapter.getDefaultAdapter()?.takeIf { it.isEnabled } ?: return false
             val device = adapter.getRemoteDevice(address.uppercase())
-            (proxy.javaClass.getMethod("connect", BluetoothDevice::class.java).invoke(proxy, device) == true)
-                .also { lastFailure = null }
+            val taken = proxy.javaClass.getMethod("connect", BluetoothDevice::class.java).invoke(proxy, device) == true
+            // Phone calls are extra: music works without them, so a refusal here changes nothing.
+            handsFree?.let { hf ->
+                runCatching { hf.javaClass.getMethod("connect", BluetoothDevice::class.java).invoke(hf, device) }
+                    .onFailure { Log.w(TAG, "cannot ask for phone calls: ${it.javaClass.simpleName}") }
+            }
+            taken.also { lastFailure = null }
         } catch (e: Exception) {
             val cause = (e as? java.lang.reflect.InvocationTargetException)?.targetException ?: e
             val why = "${cause.javaClass.simpleName}: ${cause.message}"
@@ -208,7 +235,10 @@ internal class PhoneWatcher(private val context: Context, private val onEvent: (
         /** BluetoothProfile.A2DP_SINK and AVRCP_CONTROLLER, hidden in the public SDK. */
         const val A2DP_SINK = 11
         const val AVRCP_CONTROLLER = 12
+        /** BluetoothProfile.HEADSET_CLIENT, hidden too: the Echo Show as the phone's hands-free. */
+        const val HEADSET_CLIENT = 16
         const val ACTION_SINK_STATE = "android.bluetooth.a2dp-sink.profile.action.CONNECTION_STATE_CHANGED"
         const val ACTION_AVRCP_STATE = "android.bluetooth.avrcp-controller.profile.action.CONNECTION_STATE_CHANGED"
+        const val ACTION_HFP_STATE = "android.bluetooth.headsetclient.profile.action.CONNECTION_STATE_CHANGED"
     }
 }

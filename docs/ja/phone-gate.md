@@ -21,7 +21,7 @@
 
 ## 注意
 
-ここでいう「接続している」は、端末のオーディオ（A2DP）か、メディア操作（AVRCP）のプロファイルが接続していることを指します。どちらも、ペアリングの鍵がないと接続できません。Bluetoothのつながりができただけ（ACL）では、接続しているとはみなしません。ACLは認証の前にできるので、端末のアドレスを真似た別の機器でも作れるためです。Echo ShowはスピーカーとしてA2DPの受信側になれるので、端末からはオーディオ機器として接続されます。
+ここでいう「接続している」は、端末のオーディオ（A2DP）、メディア操作（AVRCP）、通話（HFP）のどれかのプロファイルが接続していることを指します。どれも、ペアリングの鍵がないと接続できません。HFPは、Echo Showで有効にしたときだけ数えます。LineageOS 18.1では無効になっています。Bluetoothのつながりができただけ（ACL）では、接続しているとはみなしません。ACLは認証の前にできるので、端末のアドレスを真似た別の機器でも作れるためです。Echo ShowはスピーカーとしてA2DPの受信側になれるので、端末からはオーディオ機器として接続されます。
 
 そのため、接続している間は、端末の音楽や動画の音がEcho Showから出ることがあります。Androidでは、その機器の設定で音の出力先を選べます。iPhoneとiPadでは、コントロールセンターで出力先を選び直してください。Echo Showで流れている音楽は、Museからも操作できます（[bluetooth-music.md](bluetooth-music.md)）。
 
@@ -29,7 +29,29 @@
 
 設定の「自動でつなぐ」をオンにすると、設定した端末が接続していない間、Echo Showから30秒ごとに接続を試みます。iPhoneは、Bluetoothをオンにし直したときや家に帰ってきたときに、自分からEcho Showにつながらないことがあるためです。初期設定はオフです。
 
+Echo Showが接続を求めるのは、音楽（A2DP）と、有効にしてあれば通話（HFP）です。端末のBluetoothテザリング（PAN）には接続を求めません。つながると、Wi-Fiの代わりにそちらが使われて、端末のモバイルデータを使ってしまうためです。
+
 Androidは、ほかの機器へ接続を求める操作を、システムに組み込まれたアプリにしか許していません。そのため、この機能はMuseRoomsをシステムアプリとして入れたときだけ使えます。そうでないときにオンにしようとすると、その旨が表示されます。
+
+### システムアプリとして入れる
+
+MuseRoomsをシステムアプリとして入れるには、`scripts/install-system-app.sh`を使います。`adb root`が使えるuserdebugのビルドが必要です。この端末向けのLineageOS 18.1は、これに当たります。APKは、入っているMuseRoomsと同じ証明書で署名されている必要があります。スクリプトがこれを確かめるので、設定とペアリングはそのまま残ります。
+
+```sh
+scripts/install-system-app.sh muse-rooms-v0.2.2.apk
+```
+
+スクリプトは、`/system`に次の3つのファイルを置いて、Echo Showを再起動します。
+
+- `/system/priv-app/MuseRooms/MuseRooms.apk`：アプリ本体です。
+- `/system/etc/permissions/privapp-permissions-muserooms.xml`：ほかの機器へ接続を求めるための権限`BLUETOOTH_PRIVILEGED`を許可します。
+- `/system/etc/sysconfig/muserooms-hiddenapi.xml`：Android 11が公開していないBluetoothのメソッドを、MuseRoomsにだけ使えるようにします。
+
+このLineageOSは、システムアプリが一覧にない特権の権限を求めると起動しません。そのため、APKが`BLUETOOTH_PRIVILEGED`のほかに特権の権限を求めていたら、スクリプトは何も変えずに止まります。通話中のときも止まります。
+
+再起動のあと、`adb shell dumpsys package io.github.muserooms | grep "BLUETOOTH_PRIVILEGED: granted=true"`で1行が表示されれば、入っています。アプリの更新の確認からのアップデートは、これまでどおり入ります。
+
+普通のアプリに戻すには、`scripts/install-system-app.sh --revert`を実行します。先に同じAPKを普通のアプリとして入れてから、3つのファイルを消して再起動するので、設定は残ります。
 
 Bluetoothの電波が届く範囲（家の中程度）であれば、端末が別の部屋にあっても接続は切れません。
 

@@ -44,7 +44,7 @@ adb shell pm disable-user --user 0 com.android.launcher3
 | ジャケット写真を受け取る | スマホの音楽のジャケット写真を、再生カードに出せるようにします | [bluetooth-music.md](bluetooth-music.md) |
 | WebViewを新しくする | ウィジェットとブラウザが使うWebViewを、検証してから入れ替えます | [security.md](security.md)のWebViewの節 |
 
-設定の「自動でつなぐ」（設定した端末に、Echo Showから接続を求める）は、MuseRoomsをシステムアプリとして入れたときだけ使えます。その入れ方は、まだこの文書では扱っていません。
+設定の「自動でつなぐ」（設定した端末に、Echo Showから接続を求める）は、MuseRoomsをシステムアプリとして入れたときだけ使えます。入れ方は、[phone-gate.md](phone-gate.md#システムアプリとして入れる)を見てください。
 
 ## キオスクを止める、やめる
 

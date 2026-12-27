@@ -8,6 +8,13 @@ All notable changes to this fork are recorded here. The format follows
 
 ## [Unreleased]
 
+- New script `scripts/install-system-app.sh` installs MuseRooms as a system app, so that "Connect
+  automatically" can ask the set phone to connect (and `--revert` makes it an ordinary app again).
+  See [docs/phone-gate.md](docs/phone-gate.md).
+- "Connect automatically" also asks for phone calls (HFP) where they are turned on, besides music.
+  It never asks for the phone's Bluetooth tethering. An HFP connection counts as connected for "Talk
+  only while the device I set is connected".
+
 ## [0.2.2] - 2026-12-28
 
 - New page [docs/rooms.md](docs/rooms.md) (and Japanese): how Muse makes its room with you, with the example pictures.
