@@ -72,16 +72,6 @@ Sign later builds with the same key. An APK with a different signature can't be 
 
 After pairing, the standby screen appears. Say "Hey Muse" or tap the screen to talk.
 
-### Building the token into the app
-
-Instead of step 2's token, you can build the token into the app: write `museSdkToken=mgst_…` in
-`local.properties` (it is not committed), or set `MUSE_SDK_TOKEN`. On start the app saves it if it has
-not saved that token before; a token set later on the device stays until you build with a different
-one. Opening pairing is still needed.
-
-Anyone who has the APK can read the token from it. Keep such an APK to your own devices and do not
-publish it; a person you give a device to should create their own token.
-
 ## Documents
 
 | Document | Contents |

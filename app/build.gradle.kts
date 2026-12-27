@@ -1,23 +1,8 @@
-import java.util.Properties
-
 plugins {
     alias(libs.plugins.android.application)
 }
 
 val museGadgetSdkVersion = libs.versions.museGadget.get()
-
-// An SDK token to build into the app, so the device needs none typed in: museSdkToken in
-// local.properties (never committed), -PmuseSdkToken, or MUSE_SDK_TOKEN. Empty by default.
-// Anyone with the APK can read it, so do not hand the APK out.
-val localProperties = Properties().apply {
-    rootProject.file("local.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
-}
-val museSdkToken = (providers.gradleProperty("museSdkToken").orNull
-    ?: providers.environmentVariable("MUSE_SDK_TOKEN").orNull
-    ?: localProperties.getProperty("museSdkToken")).orEmpty().trim()
-require(museSdkToken.isEmpty() || Regex("^mgst_[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$").matches(museSdkToken)) {
-    "museSdkToken is not a 48-character mgst_... SDK token"
-}
 
 android {
     namespace = "io.github.ttsuru.echomuse"
@@ -31,7 +16,6 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         buildConfigField("String", "MUSE_GADGET_SDK_VERSION", "\"$museGadgetSdkVersion\"")
-        buildConfigField("String", "MUSE_SDK_TOKEN", "\"$museSdkToken\"")
     }
 
     buildFeatures {

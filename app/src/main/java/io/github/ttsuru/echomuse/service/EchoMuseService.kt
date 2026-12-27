@@ -45,7 +45,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import io.github.ttsuru.echomuse.BuildConfig
 import io.github.ttsuru.echomuse.R
 import io.github.ttsuru.echomuse.audio.EarconPlayer
 import io.github.ttsuru.echomuse.ui.MainActivity
@@ -347,7 +346,6 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                 )
             }
         }
-        applyEmbeddedToken(ctx)
         refreshStateFromDisk()
         callPrefs()?.getInt("silence_length", 1)?.let { v -> _state.update { it.copy(silenceLength = v) } }
         if (phoneWatcher == null) {
@@ -555,20 +553,6 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                 errorSeverity = if (pairing != null && prev.errorSeverity == ErrorSeverity.AUTH_REQUIRED) ErrorSeverity.NONE else prev.errorSeverity,
                 errorMessage = if (pairing != null && prev.errorSeverity == ErrorSeverity.AUTH_REQUIRED) "" else prev.errorMessage,
             )
-        }
-    }
-
-    /** Saves the SDK token built into the app, once per built token (see [EmbeddedToken]). */
-    private fun applyEmbeddedToken(ctx: Context) {
-        val prefs = ctx.getSharedPreferences("embedded_token", Context.MODE_PRIVATE)
-        val token = EmbeddedToken.toApply(BuildConfig.MUSE_SDK_TOKEN, prefs.getString("applied", null)) ?: return
-        val st = store ?: return
-        try {
-            st.saveSdkToken(token)
-            prefs.edit().putString("applied", EmbeddedToken.hash(token)).apply()
-            Log.i(TAG, "Saved the SDK token built into the app")
-        } catch (e: Exception) {
-            Log.w(TAG, "The SDK token built into the app was not saved: ${e.javaClass.simpleName}")
         }
     }
 

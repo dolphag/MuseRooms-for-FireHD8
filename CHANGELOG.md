@@ -27,7 +27,6 @@ so everything is under Unreleased. For every difference from
   and Muse can read the track and play queue (`media.queue`, `media.play_item`) and control playback.
   A button on the card swaps the track details for the playlist, showing only the rows that fit.
 - `scripts/set-sdk-token.sh` for macOS and Linux; both token scripts ask for the token with the input hidden.
-- Building the SDK token into the app (`museSdkToken` in `local.properties`, or `MUSE_SDK_TOKEN`).
 - Widget network access per widget: a widget page reaches nothing outside unless Muse lists the host
   in `widget.save` (`hosts`) and the owner allows it on the screen. Answers can be changed in Settings.
 - An overlay that turns on AVRCP cover art in the Bluetooth stack (`device/bt-coverart-overlay/`).
