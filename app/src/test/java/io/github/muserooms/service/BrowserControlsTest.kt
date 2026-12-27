@@ -66,4 +66,16 @@ class BrowserControlsTest {
         BrowserControls.reset()
         assertFalse(BrowserControls.personHolds)
     }
+
+    @Test fun badArgumentsAreTheCallersMistake() {
+        BrowserControls.reset()
+        for ((name, params) in listOf("click" to "{}", "click" to """{"id":"x"}""", "type" to """{"id":1}""", "scroll" to "{}")) {
+            try {
+                kotlinx.coroutines.runBlocking { BrowserControls.perform(name, org.json.JSONObject(params)) }
+                org.junit.Assert.fail("accepted $name $params")
+            } catch (e: CommandFailure) {
+                assertEquals("$name $params", "invalid_params", e.code)
+            }
+        }
+    }
 }

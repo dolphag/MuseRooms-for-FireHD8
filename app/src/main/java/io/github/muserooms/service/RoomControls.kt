@@ -102,9 +102,11 @@ object RoomControls {
     }
 
     /** A saved clip by name, e.g. the "listening" loop for the call state. */
-    fun actionFile(name: String): File? {
-        val files = actionFiles() ?: return null
-        if (isNight()) files.firstOrNull { it.nameWithoutExtension == "$name-night" }?.let { return it }
+    fun actionFile(name: String): File? = actionFiles()?.let { pickAction(it, name, isNight()) }
+
+    /** The clip saved as [name], or at [night] its name-night version when there is one. */
+    internal fun pickAction(files: List<File>, name: String, night: Boolean): File? {
+        if (night) files.firstOrNull { it.nameWithoutExtension == "$name-night" }?.let { return it }
         return files.firstOrNull { it.nameWithoutExtension == name }
     }
 

@@ -445,11 +445,7 @@ class MainActivity : Activity() {
             else -> room.cornerLuma(spaceW = geo.designW, spaceH = geo.designH)
         } ?: return setChromeInk(dark = false)
         // Deep ink only on a really bright wall (like the empty white room); white reads well elsewhere.
-        when {
-            fresh -> setChromeInk(dark = luma > INK_DARK_AT)
-            !darkInk && luma > INK_DARK_AT -> setChromeInk(dark = true)
-            darkInk && luma < INK_WHITE_AT -> setChromeInk(dark = false)
-        }
+        setChromeInk(dark = chromeInkDark(luma, fresh, darkInk))
     }
     private var inkSceneKey = Long.MIN_VALUE
     private var inkFreshUntil = 0L
@@ -566,12 +562,9 @@ class MainActivity : Activity() {
         /** How long a side the owner tapped stays in view untouched. */
         private const val SIDE_LOOK_MS = 60_000L
         private const val MEMO_NAME = "memo"
-        /** The clock turns deep ink above this brightness behind it, and white again below the other. */
-        private const val INK_DARK_AT = 0.75f
         /** The dark edge under the white clock, and the light one around the deep ink clock. */
         private const val CLOCK_SHADOW = 0xCC000000.toInt()
         private const val CLOCK_HALO = 0xF2FFFFFF.toInt()
-        private const val INK_WHITE_AT = 0.62f
         /** The how-to card shown before any widget exists; "#" keeps it apart from Muse's names. */
         private const val HOWTO_NAME = "#how_to"
         private val HOWTO_PAGE = """<!doctype html><meta charset="utf-8">

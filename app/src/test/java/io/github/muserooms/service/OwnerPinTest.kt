@@ -67,4 +67,12 @@ class OwnerPinTest {
         assertFalse(pin.isSet)
         assertEquals(0L, pin.waitMs())
     }
+
+    @Test fun theWaitStaysShortWhenTheClockGoesBack() {
+        pin.set("2580")
+        repeat(10) { clock += OwnerPin.MAX_WAIT_MS; pin.check("0000") }
+        // The clock was days ahead and is put right: the wait it saved is far in the future.
+        clock -= 3 * 24 * 60 * 60_000L
+        assertTrue(pin.waitMs() <= OwnerPin.MAX_WAIT_MS)
+    }
 }

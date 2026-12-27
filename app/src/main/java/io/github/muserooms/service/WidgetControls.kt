@@ -84,6 +84,12 @@ object WidgetControls {
         reload()
     }
 
+    /** Tests use a temp folder in place of the app's own. */
+    internal fun attachDirForTest(d: File?) {
+        dir = d
+        if (d != null) reload() else _widgets.value = emptyList()
+    }
+
     /** Reads the folder again, e.g. when a widget's files went missing under the screen. */
     fun refresh() = reload()
 
