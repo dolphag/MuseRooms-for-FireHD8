@@ -4,7 +4,7 @@ Rules for anyone (people or coding agents) changing this repository.
 
 ## What this is
 
-The Echo Muse Android app, for an Echo Show 5 1st generation (`checkers`) on LineageOS 18.1, used as a
+The Muse Room Android app, for an Echo Show 5 1st generation (`checkers`) on LineageOS 18.1, used as a
 kiosk. A fork of nuitsjp/echo-muse.
 
 - `main` is the working branch. `upstream` mirrors nuitsjp's `main`; never commit to it.
@@ -92,7 +92,7 @@ end event (`user_hangup`, `idle_timeout`, `end_word`, `quick_action`, `remote_st
 - Push with the GitHub CLI's credentials (a plain `git push` waits for a password):
 
   ```sh
-  git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push ttsuru main
+  git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin main
   ```
 
 ## GitHub Actions and Dependabot

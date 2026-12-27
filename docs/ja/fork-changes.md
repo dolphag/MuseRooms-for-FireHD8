@@ -1,17 +1,17 @@
 # フォーク元からの変更
 
-このリポジトリ（[ttsuru/echo-muse](https://github.com/ttsuru/echo-muse)）は、[nuitsjp/echo-muse](https://github.com/nuitsjp/echo-muse)のフォークです。
+このリポジトリ（[muserooms/android](https://github.com/muserooms/android)）は、[nuitsjp/echo-muse](https://github.com/nuitsjp/echo-muse)のフォークです。
 
 作業用のブランチは`main`です。フォーク元の`main`は、ブランチ`upstream`にそのまま置いています。フォーク元の`main`はPR #43（コミット`a64acb5`）までマージ済みです。フォーク元でまだマージされていないPR #39（v0.3.0候補のアプリ側）も取り込んでいます。差分の全体は`git diff upstream main`で確認できます。
 
-フォーク元にない変更を、以下に分類して挙げます。表の「場所」は、`app/src/main/java/io/github/ttsuru/echomuse/`からの相対パスです。
+フォーク元にない変更を、以下に分類して挙げます。表の「場所」は、`app/src/main/java/io/github/muserooms/`からの相対パスです。
 
 ## 対象の端末
 
 | 内容 | 場所 |
 | --- | --- |
 | LineageOS 18.1を入れたEcho Show 5の第1世代（`checkers`）で使う。フォーク元は第2世代（`cronos`）向け | README |
-| キオスク。アプリをデバイスオーナーにすると、画面をこのアプリに固定する。デバイスオーナーとして登録するクラス`jp.nuits.echomuse.kiosk.KioskAdminReceiver`は、登録が外れないよう元の名前のまま | `kiosk/Kiosk.kt`、`res/xml/kiosk_device_admin.xml` |
+| キオスク。アプリをデバイスオーナーにすると、画面をこのアプリに固定する。デバイスオーナーとして登録するクラス`io.github.muserooms.kiosk.KioskAdminReceiver`は、登録が外れないよう元の名前のまま | `kiosk/Kiosk.kt`、`res/xml/kiosk_device_admin.xml` |
 | システムバーの高さを0にして消すオーバーレイ | `device/nobars-overlay/` |
 | 本体上部のマイクのボタンのキーレイアウト | `scripts/gpio-privacy-button.kl` |
 | 見出しのアプリ名を、ビルドの設定で隠せる | `res/values/bools.xml` |

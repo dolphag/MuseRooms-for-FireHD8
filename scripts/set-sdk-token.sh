@@ -1,5 +1,5 @@
 #!/bin/sh
-# Registers a Muse SDK token on Echo Muse over ADB, for macOS and Linux.
+# Registers a Muse SDK token on Muse Room over ADB, for macOS and Linux.
 #
 #   scripts/set-sdk-token.sh [--open-pairing]
 #
@@ -45,22 +45,22 @@ if ! printf '%s' "$token" | grep -Eq '^mgst_[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$
     exit 1
 fi
 
-receiver=jp.nuits.echomuse/io.github.ttsuru.echomuse.service.AdminCommandReceiver
-echo "Sending the SDK token to Echo Muse..." >&2
+receiver=io.github.muserooms/io.github.muserooms.service.AdminCommandReceiver
+echo "Sending the SDK token to Muse Room..." >&2
 # The token goes to the device on standard input and is read there.
 out=$(printf '%s\n' "$token" | "$adb" shell \
-    "read -r t; am broadcast --include-stopped-packages -a jp.nuits.echomuse.ACTION_SET_TOKEN -n $receiver --es token \"\$t\"")
+    "read -r t; am broadcast --include-stopped-packages -a io.github.muserooms.ACTION_SET_TOKEN -n $receiver --es token \"\$t\"")
 token=
 echo "$out"
 case "$out" in
     *result=0*'data="OK:'*) ;;
-    *) echo "Failed to set the SDK token. Make sure Echo Muse is installed." >&2; exit 1 ;;
+    *) echo "Failed to set the SDK token. Make sure Muse Room is installed." >&2; exit 1 ;;
 esac
 
 if [ "$open_pairing" = 1 ]; then
-    "$adb" shell am start -n jp.nuits.echomuse/io.github.ttsuru.echomuse.ui.MainActivity >/dev/null
+    "$adb" shell am start -n io.github.muserooms/io.github.muserooms.ui.MainActivity >/dev/null
     echo "Opening BLE pairing (10 minutes)..." >&2
-    pout=$("$adb" shell am broadcast --include-stopped-packages -a jp.nuits.echomuse.ACTION_START_PAIRING -n "$receiver")
+    pout=$("$adb" shell am broadcast --include-stopped-packages -a io.github.muserooms.ACTION_START_PAIRING -n "$receiver")
     echo "$pout"
     case "$pout" in
         *result=0*'data="OK:'*) ;;

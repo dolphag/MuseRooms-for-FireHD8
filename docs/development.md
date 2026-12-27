@@ -2,18 +2,18 @@
 
 [日本語](ja/development.md)
 
-This page is for people who build or change Echo Muse themselves. If you only want to use it, install the release APK with the steps in [install.md](install.md). The working rules (commits, documents, care in a public repository) are in [AGENTS.md](../AGENTS.md).
+This page is for people who build or change Muse Room themselves. If you only want to use it, install the release APK with the steps in [install.md](install.md). The working rules (commits, documents, care in a public repository) are in [AGENTS.md](../AGENTS.md).
 
 ## Building
 
 You need Git, JDK 17 or later, and the Android SDK (`platforms;android-35`). Set `ANDROID_HOME`, or write `sdk.dir=<path>` in `local.properties`. The SDK's native libraries are taken prebuilt from JitPack, so you do not need the NDK.
 
 ```sh
-git clone https://github.com/ttsuru/echo-muse.git
-cd echo-muse
+git clone https://github.com/muserooms/android.git
+cd android
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk
-adb shell appops set jp.nuits.echomuse SYSTEM_ALERT_WINDOW allow
+adb shell appops set io.github.muserooms SYSTEM_ALERT_WINDOW allow
 ```
 
 To build the SDK from a local clone instead of JitPack, write `museGadgetSdkDir=../muse-gadget-android` in `local.properties`. See [sdk.md](sdk.md) for details.
@@ -26,11 +26,11 @@ Meta's sounds (`res/raw/earcon_*.wav`) and the official icon (`app/src/debug/`) 
 
 | Path | Contents |
 | --- | --- |
-| `app/src/main/java/io/github/ttsuru/echomuse/service/` | The resident service. Connection, calls, the wake word, device commands |
-| `app/src/main/java/io/github/ttsuru/echomuse/ui/` | Screens. Standby, the room, widgets, settings |
-| `app/src/main/java/io/github/ttsuru/echomuse/screen/` | Sizes and positions computed from the device's screen size. Also used for the sizes of things Muse makes |
-| `app/src/main/java/io/github/ttsuru/echomuse/kiosk/` | The kiosk (device owner policies) |
-| `app/src/main/java/io/github/ttsuru/echomuse/audio/` | Signal sounds and audio processing parts |
+| `app/src/main/java/io/github/muserooms/service/` | The resident service. Connection, calls, the wake word, device commands |
+| `app/src/main/java/io/github/muserooms/ui/` | Screens. Standby, the room, widgets, settings |
+| `app/src/main/java/io/github/muserooms/screen/` | Sizes and positions computed from the device's screen size. Also used for the sizes of things Muse makes |
+| `app/src/main/java/io/github/muserooms/kiosk/` | The kiosk (device owner policies) |
+| `app/src/main/java/io/github/muserooms/audio/` | Signal sounds and audio processing parts |
 | `gradle/libs.versions.toml` | Dependency versions. The SDK is `museGadget` |
 | `scripts/` | Registering the SDK token (`set-sdk-token.*`), replacing WebView (`install-webview.sh`), the key layout for the top button |
 | `device/` | Overlays placed in the system. System bars, the volume panel, cover art. See [kiosk.md](kiosk.md) for how to use them |
@@ -46,10 +46,10 @@ The app's display language follows the device's language. The default is English
 The app accepts broadcasts from ADB. It accepts them only from ADB (`com.android.shell`) and the system.
 
 ```sh
-adb shell am broadcast -n jp.nuits.echomuse/io.github.ttsuru.echomuse.service.AdminCommandReceiver -a <action>
+adb shell am broadcast -n io.github.muserooms/io.github.muserooms.service.AdminCommandReceiver -a <action>
 ```
 
-| Action (after `jp.nuits.echomuse.`) | What it does |
+| Action (after `io.github.muserooms.`) | What it does |
 | --- | --- |
 | `ACTION_SET_TOKEN`, `ACTION_START_PAIRING`, `ACTION_STOP_PAIRING` | Registering the SDK token and pairing (used by `scripts/set-sdk-token.*`) |
 | `ACTION_START_CALL`, `ACTION_HANGUP`, `ACTION_TOGGLE_WAKEWORD` | Start or end a conversation. Turn listening for "Hey Muse" on or off |
@@ -79,9 +79,9 @@ What the person making the release does:
 
    ```sh
    git tag -a vX.Y.Z -m "vX.Y.Z"
-   git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push ttsuru main vX.Y.Z
+   git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin main vX.Y.Z
    ```
 
 The signing key is in the repository's Secrets: `RELEASE_KEYSTORE_BASE64` (the key file in base64) and `RELEASE_KEY_PASSWORD`. The key's name is `echo-muse`. The key is never put in the repository. If the key is lost, the next release cannot be installed over the current one, so the person who manages it keeps it safe. The app's automatic update also installs only an APK signed with the same certificate. If the key changes, devices already out there stop getting updates by themselves.
 
-The repository where the app looks for new versions is `UPDATE_REPOSITORY` in `app/build.gradle.kts` (`ttsuru/echo-muse`). Change it if you fork the app and ship it yourself.
+The repository where the app looks for new versions is `UPDATE_REPOSITORY` in `app/build.gradle.kts` (`muserooms/android`). Change it if you fork the app and ship it yourself.

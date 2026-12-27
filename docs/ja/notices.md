@@ -50,8 +50,8 @@ Museは`notice.schedule`で予定を登録します。登録した予定は`noti
 時刻を待たずに送信するには、adbで次のコマンドを実行してください。実際にMuseへメッセージが届きます。
 
 ```sh
-adb shell am broadcast -n jp.nuits.echomuse/io.github.ttsuru.echomuse.service.AdminCommandReceiver \
-  -a jp.nuits.echomuse.ACTION_SEND_NOTICE --es name <予定の名前>
+adb shell am broadcast -n io.github.muserooms/io.github.muserooms.service.AdminCommandReceiver \
+  -a io.github.muserooms.ACTION_SEND_NOTICE --es name <予定の名前>
 ```
 
 ## コード

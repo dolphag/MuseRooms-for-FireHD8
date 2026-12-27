@@ -9,19 +9,19 @@ val commitDate: String = runCatching {
 }.getOrDefault("").takeIf { Regex("\\d{4}-\\d{2}-\\d{2}").matches(it) } ?: ""
 
 android {
-    namespace = "io.github.ttsuru.echomuse"
+    namespace = "io.github.muserooms"
     compileSdk = 35
 
     defaultConfig {
         // The installed app keeps its original ID so updates keep its data and device-owner status.
-        applicationId = "jp.nuits.echomuse"
+        applicationId = "io.github.muserooms"
         minSdk = 30
         targetSdk = 34
         versionCode = 3
         versionName = "0.1.2"
         buildConfigField("String", "MUSE_GADGET_SDK_VERSION", "\"$museGadgetSdkVersion\"")
         // Where the app looks for new versions (GitHub Releases).
-        buildConfigField("String", "UPDATE_REPOSITORY", "\"ttsuru/echo-muse\"")
+        buildConfigField("String", "UPDATE_REPOSITORY", "\"muserooms/android\"")
         buildConfigField("String", "BUILD_DATE", "\"$commitDate\"")
     }
 

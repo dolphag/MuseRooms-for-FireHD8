@@ -61,9 +61,9 @@ The background of the standby screen is a video that Muse made. Muse is in a roo
 
 ### Have Muse make it
 
-While there is no room yet, Muse's avatar shows as a circle in the middle of the standby screen, with "Ask Muse to "make the Echo's room"." below it.
+While there is no room yet, Muse's avatar shows as a circle in the middle of the standby screen, with "Ask Muse to "make the room"." below it.
 
-Ask Muse something like "Make the Echo's room". Muse receives instructions on how to make it from the device and makes the videos by following them. The device tells Muse the screen size, so you do not need to.
+Ask Muse something like "Make the room" (in Japanese, 「部屋を作って」 or 「ルームを作って」). Muse receives instructions on how to make it from the device and makes the videos by following them. The device tells Muse the screen size, so you do not need to.
 
 Before Muse starts, it asks what kind of room and mood you want. Then it sums up the plan and asks "Is this OK?". When you agree, it starts generating. It does the same when it remakes videos.
 

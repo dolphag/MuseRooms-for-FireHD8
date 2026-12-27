@@ -1,8 +1,8 @@
-# echo-muse
+# Muse Room
 
 [日本語](ja/README.md)
 
-Echo Muse is an app that turns an Amazon Echo Show 5 into a Muse smart display. Say "Hey Muse" or tap the screen, and you can talk to [Muse](https://muse.ai/) hands-free. On the standby screen, Muse is in a room. The conversation shows as captions.
+Muse Room is an app that turns an Amazon Echo Show 5 into a Muse smart display. Say "Hey Muse" or tap the screen, and you can talk to [Muse](https://muse.ai/) hands-free. On the standby screen, Muse is in a room. The conversation shows as captions.
 
 | | |
 | --- | --- |
@@ -19,10 +19,10 @@ The app is tuned most for the Echo Show 5, 1st and 2nd generation (960x480 scree
 
 ## Install
 
-We recommend installing the signed APK from [GitHub Releases](https://github.com/ttsuru/echo-muse/releases).
+We recommend installing the signed APK from [GitHub Releases](https://github.com/muserooms/android/releases).
 
-1. Download `echo-muse-vX.Y.Z.apk` and `SHA256SUMS`, and check the file with `shasum -a 256 -c SHA256SUMS`.
-2. Install it with `adb install -r -g echo-muse-vX.Y.Z.apk`.
+1. Download `muse-room-vX.Y.Z.apk` and `SHA256SUMS`, and check the file with `shasum -a 256 -c SHA256SUMS`.
+2. Install it with `adb install -r -g muse-room-vX.Y.Z.apk`.
 3. Follow the steps on the screen. Register your SDK token (made at [gadgets.muse.ai](https://gadgets.muse.ai/settings/sdk-tokens)), and pair with the Muse app on your phone.
 
 [install.md](install.md) has the full steps, updating, and the certificate that signs releases. To make the Echo Show a machine only for Muse, see [kiosk.md](kiosk.md).

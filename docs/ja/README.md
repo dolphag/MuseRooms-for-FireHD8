@@ -1,8 +1,8 @@
-# echo-muse
+# Muse Room
 
 [English](../../README.md)
 
-Echo Museは、Amazon Echo Show 5をMuseのスマートディスプレイにするアプリです。「Hey Muse」と言うか画面をタップすると、手を使わずに[Muse](https://muse.ai/)と話せます。待機画面ではMuseが部屋の中にいて、会話は字幕で表示されます。
+Muse Roomは、Amazon Echo Show 5をMuseのスマートディスプレイにするアプリです。「Hey Muse」と言うか画面をタップすると、手を使わずに[Muse](https://muse.ai/)と話せます。待機画面ではMuseが部屋の中にいて、会話は字幕で表示されます。
 
 | | |
 | --- | --- |
@@ -19,10 +19,10 @@ Echo Museは、Amazon Echo Show 5をMuseのスマートディスプレイにす�
 
 ## インストール
 
-[GitHub Releases](https://github.com/ttsuru/echo-muse/releases)にある、署名済みのAPKで入れることをおすすめします。
+[GitHub Releases](https://github.com/muserooms/android/releases)にある、署名済みのAPKで入れることをおすすめします。
 
-1. `echo-muse-vX.Y.Z.apk`と`SHA256SUMS`をダウンロードし、`shasum -a 256 -c SHA256SUMS`でファイルを確かめます。
-2. `adb install -r -g echo-muse-vX.Y.Z.apk`でインストールします。
+1. `muse-room-vX.Y.Z.apk`と`SHA256SUMS`をダウンロードし、`shasum -a 256 -c SHA256SUMS`でファイルを確かめます。
+2. `adb install -r -g muse-room-vX.Y.Z.apk`でインストールします。
 3. 画面の案内に従って、SDKトークン（[gadgets.muse.ai](https://gadgets.muse.ai/settings/sdk-tokens)で作成）を登録し、スマホのMuseアプリとペアリングします。
 
 詳しい手順、アップデート、リリースの署名の証明書は[install.md](install.md)にあります。Echo ShowをMuse専用の機械にするときは[kiosk.md](kiosk.md)を参照してください。

@@ -11,7 +11,7 @@ It is off by default. When it is off, you can talk at any time, as before.
 1. In the settings, turn on "Talk only while the device you set is connected". If you have not set a device yet, a screen to choose one opens.
 2. If your device is not in the list, press "Bluetooth settings". On the screen that opens, press "Pair new device". The Echo Show is visible to your device only while this screen is open.
 3. In your device's Bluetooth settings, choose the Echo Show ("Echo Show 5-…") and pair. Check that both screens show the same number, then press "Pair" on both.
-4. Go back to Echo Muse's settings, tap the "Device" row, and choose the device you paired.
+4. Go back to Muse Room's settings, tap the "Device" row, and choose the device you paired.
 
 The "Device" row shows the name of the device you set and whether it is connected now. If you turn the switch off, the device you set stays. Turn it on again and you can use it without choosing again.
 
@@ -31,7 +31,7 @@ So while connected, the sound of music or video on your device may come out of t
 
 If you turn on "Connect automatically" in the settings, the Echo Show tries to connect to the device you set every 30 seconds while it is not connected. This is because an iPhone sometimes does not connect to the Echo Show on its own when you turn Bluetooth back on or come back home. It is off by default.
 
-Android lets only apps built into the system ask other machines to connect. So this feature works only when Echo Muse is installed as a system app. If it is not and you try to turn it on, the app tells you so.
+Android lets only apps built into the system ask other machines to connect. So this feature works only when Muse Room is installed as a system app. If it is not and you try to turn it on, the app tells you so.
 
 Within Bluetooth range (about the size of a house), the connection does not drop even if the device is in another room.
 

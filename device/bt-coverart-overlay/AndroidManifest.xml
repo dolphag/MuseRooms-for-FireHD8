@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Turns on AVRCP cover art in the Bluetooth stack, so album art of music played from a phone
-     reaches Echo Muse (when the phone sends it). Installed under /system/product/overlay. -->
+     reaches Muse Room (when the phone sends it). Installed under /system/product/overlay. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="jp.nuits.echomuse.overlay.btcoverart">
     <overlay android:targetPackage="com.android.bluetooth" android:isStatic="true" android:priority="900" />

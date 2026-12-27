@@ -2,7 +2,7 @@
 
 [日本語](ja/security.md)
 
-This page explains what Echo Muse sends, what it stores, and what it protects. It also lists what it does not protect, so that people who use it can decide for themselves.
+This page explains what Muse Room sends, what it stores, and what it protects. It also lists what it does not protect, so that people who use it can decide for themselves.
 
 ## Microphone and voice
 
@@ -101,7 +101,7 @@ The app's settings include Android's settings, the SDK token, pairing and the "T
 - If you forget the passcode, you can clear it from ADB.
 
 ```sh
-adb shell am broadcast -n jp.nuits.echomuse/io.github.ttsuru.echomuse.service.AdminCommandReceiver -a jp.nuits.echomuse.ACTION_RESET_PIN
+adb shell am broadcast -n io.github.muserooms/io.github.muserooms.service.AdminCommandReceiver -a io.github.muserooms.ACTION_RESET_PIN
 ```
 
 ## Talk only while the device you set is connected

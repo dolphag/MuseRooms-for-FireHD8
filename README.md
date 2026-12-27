@@ -1,8 +1,8 @@
-# echo-muse
+# Muse Room
 
 [日本語](docs/ja/README.md)
 
-Echo Muse turns an Amazon Echo Show 5 into a Muse smart display. Say "Hey Muse" or tap the screen to talk to [Muse](https://muse.ai/) hands-free. Muse lives in a room on the standby screen, and the conversation shows as captions.
+Muse Room turns an Amazon Echo Show 5 into a Muse smart display. Say "Hey Muse" or tap the screen to talk to [Muse](https://muse.ai/) hands-free. Muse lives in a room on the standby screen, and the conversation shows as captions.
 
 | | |
 | --- | --- |
@@ -15,14 +15,14 @@ The time, track and conversation in these screenshots are samples.
 
 ## Devices
 
-Echo Muse is tuned best for the Echo Show 5, 1st and 2nd generation (960x480 screen). The device must be unlocked and run Android 11 or later with USB debugging; this fork is tested on a 1st generation (`checkers`) running LineageOS 18.1. How to unlock the device is outside the scope of this repository.
+Muse Room is tuned best for the Echo Show 5, 1st and 2nd generation (960x480 screen). The device must be unlocked and run Android 11 or later with USB debugging; this fork is tested on a 1st generation (`checkers`) running LineageOS 18.1. How to unlock the device is outside the scope of this repository.
 
 ## Install
 
-Install the signed APK from [GitHub Releases](https://github.com/ttsuru/echo-muse/releases); this is the recommended way.
+Install the signed APK from [GitHub Releases](https://github.com/muserooms/android/releases); this is the recommended way.
 
-1. Download `echo-muse-vX.Y.Z.apk` and `SHA256SUMS`, and check the file: `shasum -a 256 -c SHA256SUMS`.
-2. Install it: `adb install -r -g echo-muse-vX.Y.Z.apk`
+1. Download `muse-room-vX.Y.Z.apk` and `SHA256SUMS`, and check the file: `shasum -a 256 -c SHA256SUMS`.
+2. Install it: `adb install -r -g muse-room-vX.Y.Z.apk`
 3. Follow the setup on the screen: an SDK token from [gadgets.muse.ai](https://gadgets.muse.ai/settings/sdk-tokens), then pairing with the Muse phone app.
 
 The full steps, updates and the release signing certificate are in [docs/install.md](docs/install.md). To make the Echo Show a dedicated Muse device (kiosk), see [docs/kiosk.md](docs/kiosk.md).

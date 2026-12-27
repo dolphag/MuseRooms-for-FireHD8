@@ -1,0 +1,79 @@
+package io.github.muserooms.service
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class WakeListenBlockTest {
+    private val ready = EchoMuseUiState(isPaired = true, hasSdkToken = true, wakeWordEnabled = true)
+
+    private fun block(
+        s: EchoMuseUiState = ready,
+        now: Long = 10_000L,
+        call: Boolean = false,
+        service: String? = null,
+        muted: Boolean = false,
+    ) = AudioCaptureLoop.listenBlock(s, now, call, service, muted)
+
+    @Test
+    fun aReadyStandbyListens() {
+        assertEquals(ScreenStage.STANDBY, ready.effectiveStage)
+        assertNull(block())
+    }
+
+    @Test
+    fun eachReasonIsNamed() {
+        assertEquals("call", block(call = true))
+        assertEquals("end_unconfirmed", block(service = "end_unconfirmed"))
+        assertEquals("after_hangup", block(ready.copy(postHangupGuardUntilElapsedMs = 20_000L)))
+        assertEquals("switched_off", block(ready.copy(wakeWordEnabled = false)))
+        assertEquals("vm_asleep", block(ready.copy(suspendedVmId = "vm")))
+        assertEquals("resting", block(ready.copy(resting = true)))
+        assertEquals("mic_muted", block(muted = true))
+    }
+
+    @Test
+    fun anIdleRestStillListens() {
+        assertNull(block(ready.copy(resting = true, restListens = true)))
+    }
+
+    @Test
+    fun aCallComesBeforeEverythingElse() {
+        assertEquals("call", block(ready.copy(wakeWordEnabled = false), call = true, muted = true))
+    }
+}
+
+class WakeSensitivitySavedTest {
+    @Test
+    fun theSavedSensitivityComesBack() {
+        assertEquals(io.github.ttsuru.muse.wakeword.WakeSensitivity.HIGH, EchoMuseRuntime.savedSensitivity("HIGH"))
+        assertEquals(io.github.ttsuru.muse.wakeword.WakeSensitivity.LOW, EchoMuseRuntime.savedSensitivity("LOW"))
+    }
+
+    @Test
+    fun nothingOrJunkIsTheDefault() {
+        assertEquals(io.github.ttsuru.muse.wakeword.WakeSensitivity.DEFAULT, EchoMuseRuntime.savedSensitivity(null))
+        assertEquals(io.github.ttsuru.muse.wakeword.WakeSensitivity.DEFAULT, EchoMuseRuntime.savedSensitivity("LOUD"))
+    }
+}
+
+class ClosingHoldTest {
+    private val running = kotlinx.coroutines.Job()
+
+    @Test
+    fun aClosingCallHoldsTheNextOneForAWhile() {
+        org.junit.Assert.assertTrue(EchoMuseRuntime.closingHolds(running, 1_000L, 3_000L))
+    }
+
+    @Test
+    fun aStuckCloseStopsHoldingAfterEightSeconds() {
+        org.junit.Assert.assertFalse(EchoMuseRuntime.closingHolds(running, 1_000L, 9_000L))
+    }
+
+    @Test
+    fun aFinishedOrMissingCloseHoldsNothing() {
+        val done = kotlinx.coroutines.Job().also { it.complete() }
+        org.junit.Assert.assertFalse(EchoMuseRuntime.closingHolds(done, 1_000L, 1_500L))
+        org.junit.Assert.assertFalse(EchoMuseRuntime.closingHolds(null, 1_000L, 1_500L))
+    }
+}

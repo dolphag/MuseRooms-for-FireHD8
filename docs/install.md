@@ -2,7 +2,7 @@
 
 [日本語](ja/install.md)
 
-Steps to install and pair Echo Muse, for people who use it. To build it yourself, see [development.md](development.md).
+Steps to install and pair Muse Room, for people who use it. To build it yourself, see [development.md](development.md).
 
 ## What you need
 
@@ -12,9 +12,9 @@ Steps to install and pair Echo Muse, for people who use it. To build it yourself
 
 ## Install the APK (recommended)
 
-We recommend installing the signed APK from [GitHub Releases](https://github.com/ttsuru/echo-muse/releases). GitHub Actions builds and signs the release APK.
+We recommend installing the signed APK from [GitHub Releases](https://github.com/muserooms/android/releases). GitHub Actions builds and signs the release APK.
 
-1. Download `echo-muse-vX.Y.Z.apk` and `SHA256SUMS` for the version you want into the same folder.
+1. Download `muse-room-vX.Y.Z.apk` and `SHA256SUMS` for the version you want into the same folder.
 2. Check that the file is not broken. If it prints `OK`, the file is fine.
 
    ```sh
@@ -24,12 +24,12 @@ We recommend installing the signed APK from [GitHub Releases](https://github.com
 3. Connect the Echo Show over USB, then install and start the app.
 
    ```sh
-   adb install -r -g echo-muse-vX.Y.Z.apk
-   adb shell appops set jp.nuits.echomuse SYSTEM_ALERT_WINDOW allow
-   adb shell am start -n jp.nuits.echomuse/io.github.ttsuru.echomuse.ui.MainActivity
+   adb install -r -g muse-room-vX.Y.Z.apk
+   adb shell appops set io.github.muserooms SYSTEM_ALERT_WINDOW allow
+   adb shell am start -n io.github.muserooms/io.github.muserooms.ui.MainActivity
    ```
 
-The release APK is signed with the certificate below. To check it, compare it with the SHA-256 that the Android SDK's `apksigner verify --print-certs echo-muse-vX.Y.Z.apk` prints.
+The release APK is signed with the certificate below. To check it, compare it with the SHA-256 that the Android SDK's `apksigner verify --print-certs muse-room-vX.Y.Z.apk` prints.
 
 ```text
 e901ffb4561804868e9d433bbaf5b4e73bc75b933afba733fa42d6f426b0cd18
@@ -50,7 +50,7 @@ When you finish, the standby screen appears. Say "Hey Muse" or tap the screen to
 
 The app checks GitHub Releases for a new version 3 minutes after it starts and then every 6 hours. When there is one, the standby screen shows "New version vX.Y.Z" at the bottom. Tap it to open the settings.
 
-In the settings, "Update" under "Connection" shows the current version and its date, or the new version and its date. "Check" checks now, and "Update" installs the new version. The app starts again when it is done. It never installs during a conversation; it waits for the conversation to end. You can also ask Muse "is there an update?" or "update the app" (`echomuse.update`).
+In the settings, "Update" under "Connection" shows the current version and its date, or the new version and its date. "Check" checks now, and "Update" installs the new version. The app starts again when it is done. It never installs during a conversation; it waits for the conversation to end. You can also ask Muse "is there an update?" or "update the app" (`museroom.update`).
 
 When "Automatic updates" is "Daily", the app installs a new version by itself at the set time (3:00 at first). It is "Daily" at first. Set it to "Off" to get only the notice.
 
@@ -65,17 +65,17 @@ The app installs the APK only when all of these hold. If any one fails, it does 
 To update by hand, install the APK of the new version over the old one with the same command. Pairing, settings, room videos and widgets stay as they are.
 
 ```sh
-adb install -r -g echo-muse-vX.Y.Z.apk
+adb install -r -g muse-room-vX.Y.Z.apk
 ```
 
 When an update adds setup items, the app shows only the new items once after the update.
 
 ## Switch from an APK you built yourself
 
-You cannot install an APK with a different signature over the old one. To switch from an APK you built yourself (a debug build, for example) to the release APK, uninstall it first. Uninstalling removes the pairing, settings, room videos, widgets and passcode. If you made Echo Muse a dedicated machine, first follow the "stop it for good" steps in [kiosk.md](kiosk.md).
+You cannot install an APK with a different signature over the old one. To switch from an APK you built yourself (a debug build, for example) to the release APK, uninstall it first. Uninstalling removes the pairing, settings, room videos, widgets and passcode. If you made Muse Room a dedicated machine, first follow the "stop it for good" steps in [kiosk.md](kiosk.md).
 
 ```sh
-adb uninstall jp.nuits.echomuse
+adb uninstall io.github.muserooms
 ```
 
 Then start again from "Install the APK".
@@ -85,5 +85,5 @@ Then start again from "Install the APK".
 You can clear it over ADB. After you clear it, anyone can open the settings, so set it again in the settings.
 
 ```sh
-adb shell am broadcast -n jp.nuits.echomuse/io.github.ttsuru.echomuse.service.AdminCommandReceiver -a jp.nuits.echomuse.ACTION_RESET_PIN
+adb shell am broadcast -n io.github.muserooms/io.github.muserooms.service.AdminCommandReceiver -a io.github.muserooms.ACTION_RESET_PIN
 ```

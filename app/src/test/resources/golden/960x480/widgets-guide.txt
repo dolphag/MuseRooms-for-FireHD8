@@ -52,7 +52,7 @@ Widgets on the same side form a stack, like on iPhone: the owner swipes up or do
 ### When it shows
 - `widget.save` with a daily from/to window (HH:mm) shows it at that time every day; without one it waits in the stack.
 - `widget.show` shows one now for some minutes; `widget.hide` ends that.
-- `widget.list`, `widget.remove`. For content rebuilt every day at a set time (morning news, weather), use a notice (`echomuse.guide` topic notices): it asks you then and you send fresh data with `widget.save_data`.
+- `widget.list`, `widget.remove`. For content rebuilt every day at a set time (morning news, weather), use a notice (`museroom.guide` topic notices): it asks you then and you send fresh data with `widget.save_data`.
 
 ### Good widgets
 Things worth a glance at a time of day: today's weather, the day's plan, a countdown, a short news digest, a word for the day. One idea per widget. A soft, calm look that suits your scene; no bright full-white backgrounds, no flashing or fast animation (slow fades are fine).

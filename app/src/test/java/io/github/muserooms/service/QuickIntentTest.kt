@@ -1,0 +1,64 @@
+package io.github.muserooms.service
+
+import io.github.muserooms.service.QuickIntent.Act
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class QuickIntentTest {
+    private val widgets = listOf(QuickActions.WidgetRef("morning-news"), QuickActions.WidgetRef("weather-week", listOf("天気予報")))
+    private val topics = mapOf("天気" to listOf("weather"), "ニュス" to listOf("news"), "予定" to listOf("calendar"), "weather" to listOf("weather"))
+
+    private fun act(said: String) = QuickIntent.parse(said, widgets, topics)
+
+    @Test fun musicInManyWordings() {
+        val cases = mapOf(
+            "音楽ちょっと止めて" to Act.PAUSE, "一旦音楽止めてください" to Act.PAUSE, "Stop the music." to Act.PAUSE, "pause" to Act.PAUSE,
+            "曲を飛ばして" to Act.NEXT, "次の曲お願い" to Act.NEXT, "Skip this song" to Act.NEXT, "next track please" to Act.NEXT,
+            "一つ前の曲に戻して" to Act.PREVIOUS, "Go back" to Act.PREVIOUS,
+            "音楽かけて" to Act.PLAY, "Play some music" to Act.PLAY, "Play music" to Act.PLAY, "続きから再開して" to null,
+            "今の曲をもう最初から" to Act.RESTART, "Start over" to Act.RESTART,
+        )
+        for ((said, want) in cases) assertEquals(said, want, act(said)?.act)
+    }
+
+    @Test fun widgetsInManyWordings() {
+        assertEquals("weather-week", act("天気予報見せて")?.widget)
+        assertEquals("weather-week", act("天気をちょっと表示して")?.widget)
+        assertEquals("weather-week", act("Show me the weather")?.widget)
+        assertEquals("morning-news", act("ニュース出して")?.widget)
+        assertEquals(Act.SHOW, act("ウィジェット見せて")?.act)
+        assertNull(act("ウィジェット見せて")?.widget)
+        assertEquals(Act.HIDE, act("それ閉じて")?.act.let { if (it == null) Act.HIDE else it }) // それ is not known: conversation is fine too
+        assertEquals(Act.HIDE, act("Close the widget")?.act)
+        assertEquals(Act.HIDE, act("天気予報消して")?.act)
+    }
+
+    @Test fun talkIsNotAQuickAction() {
+        for (said in listOf("次の予定", "天気を教えて", "次の曲は何？", "音楽について話そう", "名前を表示して", "What's the weather?",
+                "前に言ったこと覚えてる", "出かけてくる", "カレンダーを表示して", "")) {
+            assertNull(said, act(said))
+        }
+    }
+
+    @Test fun volumeAndScreen() {
+        val cases = mapOf(
+            "音量ちょっと下げて" to Act.VOLUME_DOWN, "音量上げて" to Act.VOLUME_UP, "ボリューム大きくして" to Act.VOLUME_UP,
+            "音を小さく" to Act.VOLUME_DOWN, "うるさい" to Act.VOLUME_DOWN, "too loud" to Act.VOLUME_DOWN, "音楽をもう少し小さくして" to Act.VOLUME_DOWN,
+            "Turn the volume down" to Act.VOLUME_DOWN, "volume up" to Act.VOLUME_UP, "louder" to null,
+            "画面を明るくして" to Act.BRIGHTER, "画面ちょっと暗くして" to Act.DARKER, "明るさを下げて" to Act.DARKER,
+            "Screen brighter" to Act.BRIGHTER,
+            "上げて" to null, "音量上げて下げて" to null, "天気の音量を上げて" to null,
+        )
+        for ((said, want) in cases) assertEquals(said, want, act(said)?.act)
+        assertEquals(true, act("音量ちょっと下げて")?.small)
+        assertEquals(false, act("音量下げて")?.small)
+    }
+
+    @Test fun playlist() {
+        for (said in listOf("プレイリストを開いて", "プレイリスト見せて", "キューを表示して", "Show the playlist", "Open the queue")) {
+            assertEquals(said, Act.QUEUE, act(said)?.act)
+        }
+        for (said in listOf("プレイリストを閉じて", "プレイリストについて教えて", "プレイリスト")) assertNull(said, act(said))
+    }
+}

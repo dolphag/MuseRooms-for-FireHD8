@@ -2,31 +2,31 @@
 
 [日本語](ja/kiosk.md)
 
-Steps to make the Echo Show a machine only for Muse. Only Echo Muse shows on the screen, and you cannot move to other apps or the Android home screen. None of these steps are required. Do only the ones you need.
+Steps to make the Echo Show a machine only for Muse. Only Muse Room shows on the screen, and you cannot move to other apps or the Android home screen. None of these steps are required. Do only the ones you need.
 
-First install Echo Muse with the steps in [install.md](install.md).
+First install Muse Room with the steps in [install.md](install.md).
 
-## 1. Make Echo Muse the device owner
+## 1. Make Muse Room the device owner
 
-This is the core of the kiosk. When Echo Muse is the device owner (the app that manages the device), Echo Muse does the following:
+This is the core of the kiosk. When Muse Room is the device owner (the app that manages the device), Muse Room does the following:
 
-- Locks the screen to Echo Muse (you can still move to the Android Settings app).
-- Makes Echo Muse the home app.
+- Locks the screen to Muse Room (you can still move to the Android Settings app).
+- Makes Muse Room the home app.
 - Hides the status bar, notifications, the lock screen and the power menu.
 - Blocks factory reset, safe mode, adding and switching users, and allowing apps from unknown sources in the Android settings. ADB still works.
 
 You can make an app the device owner only when the device has no accounts (Google or others). If there is an account, the command below fails.
 
 ```sh
-adb shell dpm set-device-owner jp.nuits.echomuse/.kiosk.KioskAdminReceiver
-adb shell am start -n jp.nuits.echomuse/io.github.ttsuru.echomuse.ui.MainActivity
+adb shell dpm set-device-owner io.github.muserooms/.kiosk.KioskAdminReceiver
+adb shell am start -n io.github.muserooms/io.github.muserooms.ui.MainActivity
 ```
 
-You can open the Android settings from "Android settings" in Echo Muse's settings. Use it for things like Wi-Fi settings.
+You can open the Android settings from "Android settings" in Muse Room's settings. Use it for things like Wi-Fi settings.
 
 ## 2. Turn off the standard launcher
 
-If the standard Android launcher is installed, the app switcher comes to the front when Echo Muse stops for a moment (when you reinstall it, for example). If you turn the launcher off, Echo Muse comes back right away.
+If the standard Android launcher is installed, the app switcher comes to the front when Muse Room stops for a moment (when you reinstall it, for example). If you turn the launcher off, Muse Room comes back right away.
 
 ```sh
 adb shell pm disable-user --user 0 com.android.launcher3
@@ -42,11 +42,11 @@ The steps from here change the device's system area. You need to turn on "Rooted
 | --- | --- | --- |
 | Remove the bars at the top and bottom edges | Stops the empty status bar and navigation bar from showing when you swipe from an edge | "Remove the bars at the top and bottom edges" in [top-button.md](top-button.md) |
 | Sleep the screen with the top button | A short press on the top mic button puts the screen to sleep | "Device setup" in [top-button.md](top-button.md) |
-| Hide the Android volume panel | When you change the volume from your phone, only Echo Muse's volume display shows | [bluetooth-music.md](bluetooth-music.md) |
+| Hide the Android volume panel | When you change the volume from your phone, only Muse Room's volume display shows | [bluetooth-music.md](bluetooth-music.md) |
 | Receive album art | Lets the now-playing card show album art for music from your phone | [bluetooth-music.md](bluetooth-music.md) |
 | Update WebView | Checks and then replaces the WebView that widgets and the browser use | The WebView section in [security.md](security.md) |
 
-The "Connect automatically" setting (the Echo Show asks the device you set to connect) works only when Echo Muse is installed as a system app. This document does not yet cover how to install it that way.
+The "Connect automatically" setting (the Echo Show asks the device you set to connect) works only when Muse Room is installed as a system app. This document does not yet cover how to install it that way.
 
 ## Pause or stop the kiosk
 
@@ -54,12 +54,12 @@ You can stop the kiosk only over ADB. You cannot stop it from the screen.
 
 | What to do | Value to pass to `-a` in the command |
 | --- | --- |
-| Pause it (stays device owner) | `jp.nuits.echomuse.ACTION_KIOSK_OFF` |
-| Start it again | `jp.nuits.echomuse.ACTION_KIOSK_ON` |
-| Stop it for good (removes the device owner) | `jp.nuits.echomuse.ACTION_KIOSK_REMOVE_OWNER` |
+| Pause it (stays device owner) | `io.github.muserooms.ACTION_KIOSK_OFF` |
+| Start it again | `io.github.muserooms.ACTION_KIOSK_ON` |
+| Stop it for good (removes the device owner) | `io.github.muserooms.ACTION_KIOSK_REMOVE_OWNER` |
 
 ```sh
-adb shell am broadcast -n jp.nuits.echomuse/io.github.ttsuru.echomuse.service.AdminCommandReceiver -a jp.nuits.echomuse.ACTION_KIOSK_OFF
+adb shell am broadcast -n io.github.muserooms/io.github.muserooms.service.AdminCommandReceiver -a io.github.muserooms.ACTION_KIOSK_OFF
 ```
 
 You cannot uninstall a device owner app. Remove the device owner before you uninstall it.

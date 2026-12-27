@@ -1,6 +1,6 @@
 # セキュリティとプライバシー
 
-Echo Museが何を送り、何を保存し、どこを守っているかの説明です。使う人が判断できるように、守れていないところも書きます。
+Muse Roomが何を送り、何を保存し、どこを守っているかの説明です。使う人が判断できるように、守れていないところも書きます。
 
 ## マイクと音声
 
@@ -99,7 +99,7 @@ ADBのブロードキャストで受け付ける操作（トークンの登録�
 - パスコードを忘れたときは、ADBから消せます。
 
 ```sh
-adb shell am broadcast -n jp.nuits.echomuse/io.github.ttsuru.echomuse.service.AdminCommandReceiver -a jp.nuits.echomuse.ACTION_RESET_PIN
+adb shell am broadcast -n io.github.muserooms/io.github.muserooms.service.AdminCommandReceiver -a io.github.muserooms.ACTION_RESET_PIN
 ```
 
 ## 設定した端末がつながっているときだけ話す

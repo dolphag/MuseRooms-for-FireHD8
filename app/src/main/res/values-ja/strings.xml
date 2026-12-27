@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="notif_channel_name">Echo Muse 常駐サービス</string>
+    <string name="notif_channel_name">Muse Room 常駐サービス</string>
     <string name="notif_channel_desc">Hey Muse ウェイクワード待受と Muse 接続を維持します</string>
     <string name="notif_content_text">Muse スマートディスプレイ待受中</string>
 
     <string name="chat_side_label">サイドチャット</string>
     <string name="chat_main">メイン</string>
     <string name="chat_main_full">メインチャット</string>
-    <string name="chat_first_message">このチャットを Echo Muse での会話に使います。</string>
+    <string name="chat_first_message">このチャットを Muse Room での会話に使います。</string>
     <string name="chat_temporary">一時指定</string>
     <string name="chat_error_unknown">この端末に登録されていない会話先です</string>
     <string name="chat_error_invalid_name">メイン以外の名前を1〜32文字で入力してください</string>
@@ -91,7 +91,7 @@
     <string name="standby_action_repair">再ペアリングを開始</string>
     <string name="standby_action_reconnect">再接続</string>
     <string name="standby_action_unmute_top">本体上部のボタンでマイクをON</string>
-    <string name="standby_room_hint">Museに「Echoの部屋を作って」と頼んでみてください</string>
+    <string name="standby_room_hint">Museに「部屋を作って」と頼んでみてください</string>
     <string name="standby_action_tap_to_talk">タップして話す</string>
     <string name="standby_mic_off">マイクOFF</string>
     <string name="standby_long_press_wifi">\n長押しでWi-Fi設定</string>
@@ -117,7 +117,7 @@
     <string name="settings_phone_connected">%1$s（つながっています）</string>
     <string name="settings_phone_away">%1$s（つながっていません）</string>
     <string name="settings_row_phone_auto">自動でつなぐ</string>
-    <string name="settings_phone_auto_unavailable">この機能は、Echo Museをシステムアプリとして入れたときに使えます</string>
+    <string name="settings_phone_auto_unavailable">この機能は、Muse Roomをシステムアプリとして入れたときに使えます</string>
     <string name="settings_row_phone_required">設定した端末がつながっているときだけ話す</string>
     <string name="dialog_phone_title">この端末がBluetoothでつながっている間だけ話せます</string>
     <string name="dialog_phone_empty">Bluetoothの設定で端末をペアリングすると、ここに表示されます。</string>

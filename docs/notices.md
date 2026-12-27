@@ -52,8 +52,8 @@ Schedules are stored in `files/notices.json` on the device. The ID of the device
 To send without waiting for the time, run the command below with adb. A message actually reaches Muse.
 
 ```sh
-adb shell am broadcast -n jp.nuits.echomuse/io.github.ttsuru.echomuse.service.AdminCommandReceiver \
-  -a jp.nuits.echomuse.ACTION_SEND_NOTICE --es name <schedule name>
+adb shell am broadcast -n io.github.muserooms/io.github.muserooms.service.AdminCommandReceiver \
+  -a io.github.muserooms.ACTION_SEND_NOTICE --es name <schedule name>
 ```
 
 ## Code

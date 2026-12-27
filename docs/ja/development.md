@@ -1,17 +1,17 @@
 # 開発
 
-Echo Museを自分でビルドしたり、変更したりする人に向けた説明です。使うだけなら、[install.md](install.md)の手順でリリースのAPKを入れてください。作業の決まり（コミット、文書、公開リポジトリでの注意）は[AGENTS.md](../../AGENTS.md)にあります。
+Muse Roomを自分でビルドしたり、変更したりする人に向けた説明です。使うだけなら、[install.md](install.md)の手順でリリースのAPKを入れてください。作業の決まり（コミット、文書、公開リポジトリでの注意）は[AGENTS.md](../../AGENTS.md)にあります。
 
 ## ビルド
 
 Git、JDK 17以降、Android SDK（`platforms;android-35`）が必要です。`ANDROID_HOME`を設定するか、`local.properties`に`sdk.dir=<場所>`と書いてください。SDKのネイティブライブラリはビルド済みのものをJitPackから取得するので、NDKは不要です。
 
 ```sh
-git clone https://github.com/ttsuru/echo-muse.git
-cd echo-muse
+git clone https://github.com/muserooms/android.git
+cd android
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk
-adb shell appops set jp.nuits.echomuse SYSTEM_ALERT_WINDOW allow
+adb shell appops set io.github.muserooms SYSTEM_ALERT_WINDOW allow
 ```
 
 SDKをJitPackではなく手元のcloneからビルドするときは、`local.properties`に`museGadgetSdkDir=../muse-gadget-android`と書きます。詳しくは[sdk.md](sdk.md)を参照してください。
@@ -24,11 +24,11 @@ Metaの音（`res/raw/earcon_*.wav`）と公式のアイコン（`app/src/debug/
 
 | 場所 | 中身 |
 | --- | --- |
-| `app/src/main/java/io/github/ttsuru/echomuse/service/` | 常駐サービス。接続、通話、ウェイクワード、端末のコマンド |
-| `app/src/main/java/io/github/ttsuru/echomuse/ui/` | 画面。待機、部屋、ウィジェット、設定 |
-| `app/src/main/java/io/github/ttsuru/echomuse/screen/` | 端末の画面サイズから計算するサイズと位置。Museに作らせるもののサイズにも使います |
-| `app/src/main/java/io/github/ttsuru/echomuse/kiosk/` | キオスク（デバイスオーナーの方針） |
-| `app/src/main/java/io/github/ttsuru/echomuse/audio/` | 合図の音と、音声処理の部品 |
+| `app/src/main/java/io/github/muserooms/service/` | 常駐サービス。接続、通話、ウェイクワード、端末のコマンド |
+| `app/src/main/java/io/github/muserooms/ui/` | 画面。待機、部屋、ウィジェット、設定 |
+| `app/src/main/java/io/github/muserooms/screen/` | 端末の画面サイズから計算するサイズと位置。Museに作らせるもののサイズにも使います |
+| `app/src/main/java/io/github/muserooms/kiosk/` | キオスク（デバイスオーナーの方針） |
+| `app/src/main/java/io/github/muserooms/audio/` | 合図の音と、音声処理の部品 |
 | `gradle/libs.versions.toml` | 依存関係のバージョン。SDKは`museGadget` |
 | `scripts/` | SDKトークンの登録（`set-sdk-token.*`）、WebViewの入れ替え（`install-webview.sh`）、上のボタンのキーレイアウト |
 | `device/` | システムに置くオーバーレイ。システムバー、音量パネル、ジャケット写真。使い方は[kiosk.md](kiosk.md) |
@@ -44,10 +44,10 @@ Museとの接続は、[ttsuru/muse-gadget-android](https://github.com/ttsuru/mus
 アプリは、ADBからのブロードキャストを受け付けます。受け取るのはADB（`com.android.shell`）とシステムからだけです。
 
 ```sh
-adb shell am broadcast -n jp.nuits.echomuse/io.github.ttsuru.echomuse.service.AdminCommandReceiver -a <アクション>
+adb shell am broadcast -n io.github.muserooms/io.github.muserooms.service.AdminCommandReceiver -a <アクション>
 ```
 
-| アクション（`jp.nuits.echomuse.`のあと） | すること |
+| アクション（`io.github.muserooms.`のあと） | すること |
 | --- | --- |
 | `ACTION_SET_TOKEN`、`ACTION_START_PAIRING`、`ACTION_STOP_PAIRING` | SDKトークンの登録とペアリング（`scripts/set-sdk-token.*`が使います） |
 | `ACTION_START_CALL`、`ACTION_HANGUP`、`ACTION_TOGGLE_WAKEWORD` | 会話を始める、終える。「Hey Muse」の待ち受けを切り替える |
@@ -77,9 +77,9 @@ READMEのスクリーンショットは、`ACTION_PREVIEW_UI`の`clock`、`now_p
 
    ```sh
    git tag -a vX.Y.Z -m "vX.Y.Z"
-   git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push ttsuru main vX.Y.Z
+   git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin main vX.Y.Z
    ```
 
 署名の鍵は、リポジトリのSecretsの`RELEASE_KEYSTORE_BASE64`（鍵ファイルをbase64にしたもの）と`RELEASE_KEY_PASSWORD`に入れています。鍵の名前は`echo-muse`です。鍵はリポジトリに入れません。鍵をなくすと、次のリリースを上書きインストールできなくなるので、管理する人が保管しておきます。アプリの自動アップデートも、署名の証明書が同じAPKしか入れません。鍵を変えると、配布済みの端末には自動で届かなくなります。
 
-アプリが新しいバージョンを探すリポジトリは、`app/build.gradle.kts`の`UPDATE_REPOSITORY`（`ttsuru/echo-muse`）です。フォークして自分で配るときは、ここを変えます。
+アプリが新しいバージョンを探すリポジトリは、`app/build.gradle.kts`の`UPDATE_REPOSITORY`（`muserooms/android`）です。フォークして自分で配るときは、ここを変えます。

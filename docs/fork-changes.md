@@ -2,18 +2,18 @@
 
 [日本語](ja/fork-changes.md)
 
-This repository ([ttsuru/echo-muse](https://github.com/ttsuru/echo-muse)) is a fork of [nuitsjp/echo-muse](https://github.com/nuitsjp/echo-muse).
+This repository ([muserooms/android](https://github.com/muserooms/android)) is a fork of [nuitsjp/echo-muse](https://github.com/nuitsjp/echo-muse).
 
 The working branch is `main`. The branch `upstream` holds the upstream repository's `main` as it is. The upstream `main` is merged up to PR #43 (commit `a64acb5`). This fork also takes in PR #39 (the app side of the v0.3.0 candidate), which the upstream repository has not merged yet. To see the whole difference, run `git diff upstream main`.
 
-The changes that the upstream repository does not have are listed below by category. The "Location" column is a path relative to `app/src/main/java/io/github/ttsuru/echomuse/`.
+The changes that the upstream repository does not have are listed below by category. The "Location" column is a path relative to `app/src/main/java/io/github/muserooms/`.
 
 ## Target device
 
 | Change | Location |
 | --- | --- |
 | Runs on an Echo Show 5 1st generation (`checkers`) with LineageOS 18.1. The upstream repository targets the 2nd generation (`cronos`) | README |
-| Kiosk. When the app is the device owner, it locks the screen to this app. The class that is registered as the device owner, `jp.nuits.echomuse.kiosk.KioskAdminReceiver`, keeps its original name so that the registration does not break | `kiosk/Kiosk.kt`, `res/xml/kiosk_device_admin.xml` |
+| Kiosk. When the app is the device owner, it locks the screen to this app. The class that is registered as the device owner, `io.github.muserooms.kiosk.KioskAdminReceiver`, keeps its original name so that the registration does not break | `kiosk/Kiosk.kt`, `res/xml/kiosk_device_admin.xml` |
 | An overlay that hides the system bars by setting their height to 0 | `device/nobars-overlay/` |
 | A key layout for the microphone button on top of the device | `scripts/gpio-privacy-button.kl` |
 | A build setting can hide the app name in the header | `res/values/bools.xml` |

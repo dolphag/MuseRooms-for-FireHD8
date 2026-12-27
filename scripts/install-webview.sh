@@ -16,8 +16,8 @@ set -eu
 
 PKG=com.google.android.webview
 BUILTIN=com.android.webview
-APP=jp.nuits.echomuse
-ACTIVITY=$APP/io.github.ttsuru.echomuse.ui.MainActivity
+APP=io.github.muserooms
+ACTIVITY=$APP/io.github.muserooms.ui.MainActivity
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 say() { echo "$*" >&2; }

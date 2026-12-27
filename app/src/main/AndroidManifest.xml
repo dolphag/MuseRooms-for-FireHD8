@@ -55,7 +55,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Kiosk: Echo Muse is the home app -->
+            <!-- Kiosk: Muse Room is the home app -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.HOME" />
@@ -65,7 +65,7 @@
 
         <!-- Kiosk: device owner (set once with `dpm set-device-owner`) -->
         <receiver
-            android:name="jp.nuits.echomuse.kiosk.KioskAdminReceiver"
+            android:name="io.github.muserooms.kiosk.KioskAdminReceiver"
             android:exported="true"
             android:permission="android.permission.BIND_DEVICE_ADMIN">
             <meta-data
