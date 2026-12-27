@@ -1816,9 +1816,10 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         val barGap = 22
         val barY = buttonsY - barGap - NP_BAR_H
         val contentBottom = barY - barGap
-        // The art a little smaller than the room above, resting on that gap, so the words weigh as much.
+        // The art a little smaller than the room above, so the words weigh as much; it and the words
+        // sit midway between the card's top and the bar.
         val art = ((contentBottom - pad) * 84 / 100).coerceAtMost(box.w * 2 / 5).coerceAtLeast(40)
-        val artY = contentBottom - art
+        val artY = (barY - art) / 2
         npArtNote = label("\u266A", art * 2 / 5).apply {
             background = roundedBg(0x33FFFFFF, 14f)
             setTextColor(0xCCFFFFFF.toInt())
