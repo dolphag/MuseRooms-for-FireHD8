@@ -870,6 +870,8 @@ class MainActivity : Activity() {
         /** One playlist row on the now-playing card, in design units. */
         private const val NP_ROW_H = 32
         private const val CALL_MUSIC_CARD_MS = 8_000L
+        /** How long the card keeps the last title while the phone sends none (between tracks). */
+        private const val NP_TITLE_GAP_MS = 3_000L
         private const val NP_BAR_H = 6
         private const val NP_FADE_OUT_MS = 140L
         private const val NP_FADE_IN_MS = 220L
@@ -1832,6 +1834,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private var nowPlayingEntry: Widget? = null
     /** The notice line names the track: it gives way to a widget, unlike a real notice. */
     private var musicNoticeShown = false
+    private var npTitleAt = 0L
     /** Until when the music card stays at the front by itself (elapsedRealtime). */
     private var npFrontUntil = 0L
     private val npAway = Runnable { nowPlayingAway() }
@@ -1842,8 +1845,11 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
      */
     private fun nowPlayingNotice(): String {
         if (widgetShown != null) return ""
+        val now = SystemClock.elapsedRealtime()
+        // The card is due: no track on the line meanwhile, even in a gap between its updates.
+        if (now < npFrontUntil && !centreLook) return ""
         val s = BluetoothMusic.state.value
-        if (!s.active || s.playback != "playing") return ""
+        if (!BluetoothMusicModel.playingNow(s, now)) return ""
         val title = s.title?.trim().orEmpty().ifEmpty { return "" }
         return listOfNotNull(title, s.artist?.trim()?.takeIf { it.isNotEmpty() }).joinToString("  ·  ")
     }
@@ -1860,7 +1866,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     /** Its time is up: back to the centre, unless the owner is still using the card. */
     private fun nowPlayingAway() {
         val now = SystemClock.elapsedRealtime()
-        if (widgetShown?.name != NOW_PLAYING_NAME || stackPick != null) { updateWidget(); return }
+        // The line may name the track again now.
+        if (widgetShown?.name != NOW_PLAYING_NAME || stackPick != null) { updateWidget(); renderState(EchoMuseRuntime.state.value); return }
         val idle = now - lastInteractionMs
         if (idle < BluetoothMusicModel.CARD_FRONT_MS) {
             npFrontUntil = lastInteractionMs + BluetoothMusicModel.CARD_FRONT_MS
@@ -2065,7 +2072,11 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         val now = SystemClock.elapsedRealtime()
         if (npQueueShown && now - lastInteractionMs > SIDE_LOOK_MS) npQueueShown = false
         bindQueue(s)
-        val title = s.title?.takeIf { it.isNotBlank() } ?: getString(R.string.np_idle)
+        // Between tracks the phone may send no title for a moment: keep the last one meanwhile.
+        s.title?.takeIf { it.isNotBlank() }?.let { npTitleAt = now }
+        val title = s.title?.takeIf { it.isNotBlank() }
+            ?: npTitle.text.toString().takeIf { s.active && it.isNotEmpty() && now - npTitleAt < NP_TITLE_GAP_MS }
+            ?: getString(R.string.np_idle)
         if (npTitle.text.toString() != title) { npTitle.text = title; npTitle.restartScroll() }
         // Up next needs the playing track in the phone's queue: an iPhone may send another playlist
         // than the one playing. Without it, no button.
@@ -4122,7 +4133,9 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         }
         val musicNotice = notice.isNotEmpty() && notice == nowPlayingNotice()
         musicNoticeShown = musicNotice
-        if (talk.text != notice) {
+        // Going away, the pill keeps its words and colours while it fades: emptied, it would shrink
+        // to a white dot first.
+        if (notice.isNotEmpty() && talk.text != notice) {
             talk.text = notice
             talk.setPadding(24, 0, 24, 0)
             val calm = blocked || phoneAway || room.centred || musicNotice

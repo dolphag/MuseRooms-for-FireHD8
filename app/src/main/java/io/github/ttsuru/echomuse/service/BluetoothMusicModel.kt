@@ -84,7 +84,18 @@ object BluetoothMusicModel {
      * Whether the card comes to the front by itself at [now]: while it may show at all, and only
      * until [frontUntil] (set when the music starts, the track changes, or it is asked for).
      */
-    fun cardFront(s: BluetoothMusicState, now: Long, frontUntil: Long): Boolean = now < frontUntil && cardVisible(s, now)
+    fun cardFront(s: BluetoothMusicState, now: Long, frontUntil: Long): Boolean = now < frontUntil && s.active
+
+    /** How long a gap in playing (a track change, the phone's updates in between) still counts as playing. */
+    const val PLAYING_GAP_MS = 3_000L
+
+    /** Playing, or was a moment ago: what the notice line follows, so it does not blink between tracks. */
+    fun playingNow(s: BluetoothMusicState, now: Long): Boolean {
+        if (!s.active) return false
+        if (s.playback == "playing" || s.playback == "buffering") return true
+        val seen = s.playingSeenAt ?: return false
+        return now - seen < PLAYING_GAP_MS
+    }
 
     fun cardVisible(s: BluetoothMusicState, now: Long): Boolean {
         if (!s.active || s.title.isNullOrBlank()) return false

@@ -188,7 +188,12 @@ class BluetoothMusicModelTest {
         val s = BluetoothMusicState(session = true, phoneConnected = true, playback = "playing", title = "Song", artist = "Band")
         assertTrue(BluetoothMusicModel.cardFront(s, 1_000L, 1_000L + BluetoothMusicModel.CARD_FRONT_MS))
         assertFalse(BluetoothMusicModel.cardFront(s, 20_000L, 15_000L))
-        assertFalse(BluetoothMusicModel.cardFront(s.copy(title = null), 1_000L, 16_000L))
+        // Between tracks the title may be missing for a moment: the card stays.
+        assertTrue(BluetoothMusicModel.cardFront(s.copy(title = null), 1_000L, 16_000L))
+        assertFalse(BluetoothMusicModel.cardFront(s.copy(phoneConnected = false, session = false), 1_000L, 16_000L))
+        val paused = s.copy(playback = "paused", playingSeenAt = 10_000L)
+        assertTrue(BluetoothMusicModel.playingNow(paused, 11_000L))
+        assertFalse(BluetoothMusicModel.playingNow(paused, 20_000L))
         assertEquals(BluetoothMusicModel.trackKey(s), BluetoothMusicModel.trackKey(s.copy(playback = "paused")))
         assertNotEquals(BluetoothMusicModel.trackKey(s), BluetoothMusicModel.trackKey(s.copy(title = "Other")))
         assertNull(BluetoothMusicModel.trackKey(s.copy(title = " ")))
