@@ -29,7 +29,7 @@ The changes that the upstream repository does not have are listed below by categ
 | The instructions start with three conditions that come before everything else: the character's size, a matching framing of the full background, and a matching character design. A video that misses any one of them is made again | `service/RoomControls.kt` |
 | Removed the upstream standby motion (`StandbyMotion.kt`) | — |
 | The Muse mark at the top left shows connected, disconnected and suspended. While Muse uses a device command, and while it listens, the color inside the mark moves | `ui/MainActivity.kt`, `service/MuseBusy.kt` |
-| When Muse's VM is suspended, the app shows a video of Muse sleeping and a quiet notice. The reconnect loop does not wake the VM | `ui/MainActivity.kt`, `service/EchoMuseService.kt` |
+| When Muse's VM is suspended, the app shows a video of Muse sleeping and a quiet notice. The reconnect loop does not wake the VM | `ui/MainActivity.kt`, `service/EchoMuseRuntime.kt` |
 | At night the screen dims automatically | `ui/MainActivity.kt` |
 
 ## Widgets, notices and spaces
@@ -53,9 +53,9 @@ The changes that the upstream repository does not have are listed below by categ
 | Saying only an end word such as 「さようなら」 ("goodbye") ends the call | `service/EndWords.kt` |
 | Saying only a set phrase such as 「Hey Muse、次の曲」 ("Hey Muse, next song") or 「天気予報を表示して」 ("show the weather forecast") performs the action without opening the conversation screen, then ends the call. Users can also ask Muse to register phrases ([quick-actions.md](quick-actions.md)) | `service/QuickActions.kt`, `service/QuickMusic.kt` |
 | End-of-call notifications that could not be sent are sent again later (from upstream PR #39) | `service/PendingEndCalls.kt` |
-| The app loads the pairing information before connecting, so calls start sooner | `service/EchoMuseService.kt` |
+| The app loads the pairing information before connecting, so calls start sooner | `service/EchoMuseRuntime.kt` |
 | The app opens the microphone at the rate it actually runs at (16 kHz on the Echo Show 5), and the SDK converts it to 24 kHz. Android's linear interpolation tends to miss "Hey Muse" said with Japanese pronunciation | `service/AudioCaptureLoop.kt` |
-| When a call does not finish closing (for example, while it waits for name resolution) for more than 8 seconds, it no longer blocks the next call or wake word listening | `service/EchoMuseService.kt` |
+| When a call does not finish closing (for example, while it waits for name resolution) for more than 8 seconds, it no longer blocks the next call or wake word listening | `service/EchoMuseRuntime.kt` |
 | The log and the service dump record why the app is not listening for the wake word, near-miss scores, and why a connection failed. Debug builds can write out the audio passed to the detector (`ACTION_MIC_TAP`) and score a WAV file (`ACTION_WAKE_TEST`) | `service/AudioCaptureLoop.kt`, `service/MicTap.kt` |
 | A switch lets the user talk only while a chosen device is connected over Bluetooth ([phone-gate.md](phone-gate.md)) | `service/PhoneGate.kt` |
 | Music streamed from a device over Bluetooth is shown on a now-playing card. Muse can control it and check the play queue ([bluetooth-music.md](bluetooth-music.md)) | `service/BluetoothMusic.kt`, `service/BluetoothMusicModel.kt`, `service/MediaControls.kt` |
@@ -75,17 +75,17 @@ For details, see [top-button.md](top-button.md).
 | Widgets, the now-playing card and the last-conversation card now have the same frosted glass (a blurred room video) behind them as the conversation card. Muse is told to make widget page backgrounds transparent or lightly tinted | `ui/MainActivity.kt`, `service/WidgetControls.kt` |
 | The last-conversation card and the conversation card share one window (frosted glass and frame). Tapping the last-conversation card keeps the window and changes only its content to the conversation | `ui/MainActivity.kt` |
 | The time until a call ends in silence is counted from when Muse's reply has finished playing. When the conversation reaches its limit while Muse is still speaking, the app waits until Muse finishes (up to 2 minutes). SDK v0.6.5 | `gradle/libs.versions.toml` |
-| The conversation limit changed from 5 minutes to 30 minutes. A silent conversation still ends after the silence time, as before | `service/EchoMuseService.kt` |
+| The conversation limit changed from 5 minutes to 30 minutes. A silent conversation still ends after the silence time, as before | `service/EchoMuseRuntime.kt` |
 | When nobody touches the device for a while, it rests in the same way as when the button is pressed. In this case the app still listens for "Hey Muse" while resting | `ui/MainActivity.kt` |
 
 ## Connection
 
 | Change | Location |
 | --- | --- |
-| The SDK's `GadgetService` handles the control connection. The upstream repository connected in a loop inside the app | `service/EchoMuseService.kt`, `service/LinkCoordinator.kt` |
-| When Wi-Fi comes back, the app reconnects at once. There is no reconnect button. The app shows a text notice only when it is still disconnected after 2 minutes | `service/EchoMuseService.kt` |
-| When the pairing is gone, the app deletes the previous owner's data | `service/EchoMuseService.kt` |
-| Crash reports are not sent by default | `service/EchoMuseService.kt` |
+| The SDK's `GadgetService` handles the control connection. The upstream repository connected in a loop inside the app | `service/EchoMuseRuntime.kt`, `service/LinkCoordinator.kt` |
+| When Wi-Fi comes back, the app reconnects at once. There is no reconnect button. The app shows a text notice only when it is still disconnected after 2 minutes | `service/EchoMuseRuntime.kt` |
+| When the pairing is gone, the app deletes the previous owner's data | `service/EchoMuseRuntime.kt` |
+| Crash reports are not sent by default | `service/EchoMuseRuntime.kt` |
 
 ## Settings screen
 

@@ -1,0 +1,202 @@
+package io.github.muserooms.service
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import io.github.muserooms.muse.wakeword.WakeSensitivity
+import org.json.JSONObject
+import java.io.File
+
+class AdminCommandReceiver : BroadcastReceiver() {
+    companion object {
+        const val ACTION_SET_TOKEN = "io.github.muserooms.ACTION_SET_TOKEN"
+        const val ACTION_START_PAIRING = "io.github.muserooms.ACTION_START_PAIRING"
+        const val ACTION_STOP_PAIRING = "io.github.muserooms.ACTION_STOP_PAIRING"
+        const val ACTION_START_CALL = "io.github.muserooms.ACTION_START_CALL"
+        const val ACTION_HANGUP = "io.github.muserooms.ACTION_HANGUP"
+        const val ACTION_TOGGLE_WAKEWORD = "io.github.muserooms.ACTION_TOGGLE_WAKEWORD"
+
+        internal fun startCall(intent: Intent, start: (String?) -> Boolean): Boolean {
+            if (!intent.hasExtra("thread_id")) return start(null)
+            val threadId = intent.getStringExtra("thread_id")?.takeIf { it.isNotBlank() } ?: return false
+            return start(threadId)
+        }
+    }
+
+    override fun onReceive(context: Context, intent: Intent?) {
+        val act = intent?.action ?: return
+        EchoMuseRuntime.initialize(context)
+        when (act) {
+            ACTION_SET_TOKEN -> {
+                val tok = intent.getStringExtra("token") ?: ""
+                val res = EchoMuseRuntime.setSdkToken(tok)
+                resultCode = if (res.isSuccess) 0 else 1
+                resultData = if (res.isSuccess) {
+                    "OK: ${EchoMuseRuntime.state.value.sdkTokenFingerprint}"
+                } else {
+                    "ERROR: ${res.exceptionOrNull()?.message}"
+                }
+            }
+            ACTION_START_PAIRING -> {
+                EchoMuseRuntime.openSetupStep(2)
+                EchoMuseRuntime.startBlePairing(force = intent.getBooleanExtra("force", false))
+                val state = EchoMuseRuntime.state.value
+                resultCode = if (state.pairingWindowOpen) 0 else 1
+                resultData = if (state.pairingWindowOpen) "OK: BLE advertising as ${state.bleName}" else state.pairingStatusText
+            }
+            ACTION_STOP_PAIRING -> {
+                EchoMuseRuntime.stopBlePairing()
+                resultCode = 0
+                resultData = "OK: stopped"
+            }
+            ACTION_START_CALL -> {
+                val started = startCall(intent) { EchoMuseRuntime.startVoiceCall(threadId = it) }
+                resultCode = if (started) 0 else 1
+                resultData = if (started) "OK: starting call" else "ERROR: invalid thread_id or call unavailable"
+            }
+            ACTION_HANGUP -> {
+                EchoMuseRuntime.hangupCall()
+                resultCode = 0
+                resultData = "OK: hangup"
+            }
+            "io.github.muserooms.ACTION_KIOSK_ON" -> {
+                resultData = io.github.muserooms.kiosk.Kiosk.turnOn(context)
+                resultCode = if (resultData.startsWith("OK")) 0 else 1
+            }
+            "io.github.muserooms.ACTION_KIOSK_OFF" -> {
+                resultData = io.github.muserooms.kiosk.Kiosk.turnOff(context)
+                resultCode = if (resultData.startsWith("OK")) 0 else 1
+            }
+            "io.github.muserooms.ACTION_KIOSK_REMOVE_OWNER" -> {
+                resultData = io.github.muserooms.kiosk.Kiosk.removeOwner(context)
+                resultCode = if (resultData.startsWith("OK")) 0 else 1
+            }
+            ACTION_TOGGLE_WAKEWORD -> {
+                val next = !EchoMuseRuntime.state.value.wakeWordEnabled
+                EchoMuseRuntime.setWakeWordEnabled(next)
+                resultCode = 0
+                resultData = "OK: wakeWordEnabled=$next"
+            }
+            "io.github.muserooms.ACTION_SCENE_ACTION" -> {
+                val name = intent.getStringExtra("name") ?: ""
+                resultData = RoomControls.playLocally(name)
+                resultCode = if (resultData.startsWith("OK")) 0 else 1
+            }
+            "io.github.muserooms.ACTION_SHOW_WIDGET" -> {
+                // adb check without Muse: --es name <widget> [--ei minutes N]; 0 minutes hides it.
+                resultData = WidgetControls.showLocally(intent.getStringExtra("name") ?: "", intent.getIntExtra("minutes", 10))
+                resultCode = if (resultData.startsWith("OK")) 0 else 1
+            }
+            "io.github.muserooms.ACTION_SEND_NOTICE" -> {
+                // adb check without waiting for the time: --es name <notice>.
+                val n = NoticeControls.forTest(intent.getStringExtra("name") ?: "")
+                if (n == null) { resultData = "ERROR: no such notice"; resultCode = 1 }
+                else { EchoMuseRuntime.sendNoticeNow(n); resultData = "OK: sending ${n.name}"; resultCode = 0 }
+            }
+            "io.github.muserooms.ACTION_WAKE_TEST" -> {
+                // Debug builds only: feeds cache/<file> (24 kHz mono 16-bit WAV) to a fresh detector.
+                if (!io.github.muserooms.BuildConfig.DEBUG) { resultCode = 1; resultData = "ERROR: debug builds only"; return }
+                val f = java.io.File(context.cacheDir, intent.getStringExtra("file") ?: "mic.wav")
+                val sens = runCatching { io.github.muserooms.muse.wakeword.WakeSensitivity.valueOf(intent.getStringExtra("sensitivity") ?: "DEFAULT") }
+                    .getOrDefault(io.github.muserooms.muse.wakeword.WakeSensitivity.DEFAULT)
+                resultData = runCatching {
+                    val b = f.readBytes()
+                    val pcm = java.nio.ByteBuffer.wrap(b, 44, b.size - 44).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+                    val all = ShortArray(pcm.remaining()).also { pcm.get(it) }
+                    val det = io.github.muserooms.muse.wakeword.WakeWordDetector(sens)
+                    var hits = 0; var peak = 0f
+                    try {
+                        var i = 0
+                        while (i < all.size) {
+                            val n = minOf(480, all.size - i)
+                            if (det.feed(all.copyOfRange(i, i + n), n)) { hits++; det.reset() }
+                            peak = maxOf(peak, det.takePeakScore())
+                            i += n
+                        }
+                    } finally { det.close() }
+                    "OK: hits=$hits peak=${"%.2f".format(peak)} samples=${all.size} ($sens)"
+                }.getOrElse { "ERROR: ${it.message}" }
+                resultCode = 0
+            }
+            "io.github.muserooms.ACTION_MIC_TAP" -> {
+                // Debug builds only: writes the last 8 s the wake word detector heard to cache/mic.wav.
+                if (!io.github.muserooms.BuildConfig.DEBUG) { resultCode = 1; resultData = "ERROR: debug builds only"; return }
+                val bytes = MicTap.writeWav(java.io.File(context.cacheDir, "mic.wav"))
+                MicTap.clear()
+                resultData = "OK: $bytes bytes"
+                resultCode = 0
+            }
+            "io.github.muserooms.ACTION_BROWSER" -> {
+                // Debug builds only: Muse's browser actions from adb, to check them without Muse.
+                // --es op read|click|type|scroll|back, --ei id N, --es text T, --ez submit true, --es direction down
+                if (!io.github.muserooms.BuildConfig.DEBUG) { resultCode = 1; resultData = "ERROR: debug builds only"; return }
+                val params = JSONObject()
+                intent.extras?.keySet()?.filter { it != "op" }?.forEach { k -> params.put(k, intent.extras?.get(k)) }
+                val pending = goAsync()
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
+                    try {
+                        val r = BrowserControls.perform(intent.getStringExtra("op") ?: "read", params)
+                        pending.resultCode = 0
+                        pending.resultData = r.toString().take(6000)
+                    } catch (e: Exception) {
+                        pending.resultCode = 1
+                        pending.resultData = "ERROR: ${e.message}"
+                    } finally { pending.finish() }
+                }
+            }
+            "io.github.muserooms.ACTION_OPEN_MUSE" -> {
+                // adb check without Muse: --es url <address, muse.ai path or words>, or --ez close true.
+                if (intent.getBooleanExtra("close", false)) {
+                    SpaceControls.close()
+                    resultData = "OK: closed"
+                } else {
+                    val url = runCatching { SpaceControls.resolve(intent.getStringExtra("url") ?: "") }.getOrNull()
+                    if (url == null) { resultCode = 1; resultData = "ERROR: http(s) pages only"; return }
+                    SpaceControls.show(url)
+                    resultData = "OK: $url"
+                }
+                resultCode = 0
+            }
+            "io.github.muserooms.ACTION_CHECK_UPDATE" -> {
+                // Checks GitHub Releases now; --ez install true also installs a valid newer version.
+                val install = intent.getBooleanExtra("install", false)
+                val pending = goAsync()
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                    try {
+                        pending.resultData = "OK: " + if (install) EchoMuseRuntime.updateApp()
+                            else AppUpdater.check()?.let { "found ${it.version}" } ?: "up to date"
+                        pending.resultCode = 0
+                    } catch (e: Exception) {
+                        pending.resultCode = 1
+                        pending.resultData = "ERROR: ${e.message}"
+                    } finally { pending.finish() }
+                }
+            }
+            "io.github.muserooms.ACTION_RESET_PIN" -> {
+                // For an owner who forgot the settings PIN: needs ADB, like every action here.
+                OwnerPin.of(context).clear()
+                resultCode = 0
+                resultData = "OK: settings PIN removed"
+            }
+            "io.github.muserooms.ACTION_PREVIEW_LOCALE" -> {
+                // Debug builds only: --es locale en|ja (empty: the device's). The app restarts to apply it.
+                if (!io.github.muserooms.BuildConfig.DEBUG) { resultCode = 1; resultData = "ERROR: debug builds only"; return }
+                val tag = intent.getStringExtra("locale").orEmpty()
+                PreviewLocale.set(context, tag)
+                resultCode = 0
+                resultData = "OK: locale=${tag.ifEmpty { "device" }}; the app restarts"
+                // The language is read when the app starts: end the process; the home screen brings it back.
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ android.os.Process.killProcess(android.os.Process.myPid()) }, 500)
+            }
+            "io.github.muserooms.ACTION_PREVIEW_UI" -> {
+                val mode = intent.getStringExtra("mode") ?: "reset"
+                EchoMuseRuntime.applyUiPreview(mode)
+                resultCode = 0
+                resultData = "OK: preview=$mode"
+            }
+        }
+    }
+}
