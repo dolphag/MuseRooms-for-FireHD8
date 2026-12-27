@@ -226,36 +226,6 @@ internal object BluetoothMusic {
     private val _asked = MutableStateFlow(0L)
     val asked: StateFlow<Long> = _asked
 
-    private var duckFocus: android.media.AudioFocusRequest? = null
-
-    /**
-     * A call starts: the phone's music plays on, quieter. Asking for transient focus that may duck
-     * makes the Bluetooth app lower its own stream; it comes back up when the focus is given back.
-     */
-    fun duckForCall(ctx: Context) {
-        if (duckFocus != null || !_state.value.active || _state.value.playback != "playing") return
-        val am = ctx.getSystemService(android.media.AudioManager::class.java) ?: return
-        val request = android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-            .setAudioAttributes(android.media.AudioAttributes.Builder()
-                .setUsage(android.media.AudioAttributes.USAGE_ASSISTANT)
-                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
-                .build())
-            .setWillPauseWhenDucked(false)
-            .build()
-        if (am.requestAudioFocus(request) == android.media.AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
-            duckFocus = request
-            Log.i(TAG, "music ducked for the call")
-        }
-    }
-
-    /** The call ended: the music returns to its volume. */
-    fun unduckAfterCall(ctx: Context) {
-        val request = duckFocus ?: return
-        duckFocus = null
-        ctx.getSystemService(android.media.AudioManager::class.java)?.abandonAudioFocusRequest(request)
-        Log.i(TAG, "music back to its volume")
-    }
-
     /** The title [step] places from the current track in the queue, when the queue knows it. */
     private fun queueTitle(s: BluetoothMusicState, step: Int): String? =
         current(s)?.let { s.queue.getOrNull(it + step)?.title }?.takeIf { it.isNotBlank() }

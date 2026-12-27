@@ -191,7 +191,8 @@ object EarconPlayer {
                 track = AudioTrack.Builder()
                     .setAudioAttributes(
                         AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                            // With Muse's voice, on its own stream: the call may turn the music down.
+                            .setUsage(io.github.ttsuru.echomuse.service.CallVolume.VOICE_USAGE)
                             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                             .build()
                     )

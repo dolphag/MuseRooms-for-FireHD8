@@ -29,6 +29,10 @@ so everything is under Unreleased. For every difference from
 
 ### Added
 
+- During a call the phone's music really goes down (to about a third) and comes back after. Android's
+  ducking had no effect on Bluetooth music (AAudio), so the music stream itself goes down; Muse's voice
+  and the chimes play on the voice call stream, kept as loud as the volume setting (SDK v0.6.0,
+  `AndroidPcm24kTrack(usage = ...)`). The volume keys and Muse change the level it comes back to.
 - Quick actions read varied wording: the device finds what to do and what to do it on in any order
   ("音楽ちょっと止めて", "Stop the music"), and refuses questions. "音量ちょっと下げて" and "画面を明るくして"
   step the volume and brightness; "プレイリストを開いて" opens the music card's list (new

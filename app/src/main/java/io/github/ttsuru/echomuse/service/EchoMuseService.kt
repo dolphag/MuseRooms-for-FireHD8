@@ -353,6 +353,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                 WidgetControls.inCall = { _state.value.callPhase != CallPhase.IDLE }
                 NoticeControls.load(ctx)
                 QuickActions.load(ctx)
+                CallVolume.syncVoice(ctx)
                 watchNetwork(ctx)
                 // A call that starts while Muse rests (wake word, or Muse calling) wakes it.
                 scope.launch {
@@ -363,7 +364,8 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                         val inCall = it.callPhase != CallPhase.IDLE
                         if (inCall != wasInCall) {
                             wasInCall = inCall
-                            if (inCall) BluetoothMusic.duckForCall(ctx) else BluetoothMusic.unduckAfterCall(ctx)
+                            val music = BluetoothMusic.state.value.let { m -> m.active && m.playback == "playing" }
+                            if (!inCall) CallVolume.restore(ctx) else if (music) CallVolume.duck(ctx) else CallVolume.syncVoice(ctx)
                         }
                         // A Wi-Fi kick held back by a call runs once the call is over.
                         if (networkKickPending && it.callPhase == CallPhase.IDLE) tryNetworkKick()
@@ -1247,7 +1249,8 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                 }
 
                 if (!isCallGenActive(callGen)) return@launch
-                val createdTrack = AndroidPcm24kTrack()
+                // Muse's voice on its own stream, so the music can go down while it talks.
+                val createdTrack = AndroidPcm24kTrack(usage = CallVolume.VOICE_USAGE)
                 synchronized(callLock) {
                     if (!isCallGenActive(callGen)) {
                         createdTrack.close()
@@ -1549,7 +1552,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                 val max = audio.getStreamMaxVolume(stream)
                 // About a fifth of the range, a tenth for "a little"; at least one step.
                 val by = maxOf(1, max / if (step.params.optBoolean("small")) 10 else 5)
-                val now = audio.getStreamVolume(stream)
+                val now = CallVolume.musicIndex(audio)
                 val next = (if (step.command == "audio.volume_up") now + by else now - by).coerceIn(0, max)
                 deviceCommands.executeDeviceCommand("audio.set_volume", JSONObject().put("percent", (next * 100 + max / 2) / max), ownerKey, quick = true)
             }

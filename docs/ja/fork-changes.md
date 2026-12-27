@@ -52,6 +52,7 @@
 | 接続の前にペアリング情報を読み込んでおき、通話を早く始める | `service/EchoMuseService.kt` |
 | 設定した端末がBluetoothで接続している間だけ話せるように、スイッチで切り替えられる（[phone-gate.md](phone-gate.md)） | `service/PhoneGate.kt` |
 | 端末からBluetoothで流す音楽を再生中のカードに表示し、Museから操作と再生キューの確認ができる（[bluetooth-music.md](bluetooth-music.md)） | `service/BluetoothMusic.kt`、`service/BluetoothMusicModel.kt`、`service/MediaControls.kt` |
+| 会話の間は音楽の音量を下げ、Museの声と効果音は通話の音で同じ大きさに流す（[bluetooth-music.md](bluetooth-music.md)） | `service/CallVolume.kt` |
 | Bluetoothのジャケット写真（AVRCPのカバーアート）を有効にするオーバーレイ | `device/bt-coverart-overlay/` |
 | 接続時と切断時の音を`res/raw`から鳴らす。音のファイルはリポジトリに含めていない | `audio/AndroidAudioEngine.kt` |
 

@@ -65,8 +65,9 @@ internal class DeviceCommandHandler(
                     if (audio.isVolumeFixed) throw CommandFailure("unsupported", "volume is fixed")
                     val stream = AudioManager.STREAM_MUSIC
                     val max = audio.getStreamMaxVolume(stream)
-                    audio.setStreamVolume(stream, EchoMuseRuntime.levelForPercent(value.toInt(), max), 0)
-                    val actual = audio.getStreamVolume(stream)
+                    // During a call that has the music down, this is the level it comes back to.
+                    CallVolume.setMusicIndex(ctx, EchoMuseRuntime.levelForPercent(value.toInt(), max))
+                    val actual = CallVolume.musicIndex(audio)
                     if (actual == 0) closeSoundPlayer()
                     payload.put("percent", (actual * 100.0 / max).roundToInt())
                         .put("level", actual).put("max_level", max)

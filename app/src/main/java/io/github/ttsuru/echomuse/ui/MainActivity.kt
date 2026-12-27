@@ -872,6 +872,8 @@ class MainActivity : Activity() {
         private const val CALL_MUSIC_CARD_MS = 8_000L
         /** How long the card keeps the last title while the phone sends none (between tracks). */
         private const val NP_TITLE_GAP_MS = 3_000L
+        /** How often the card, due to go during a call, looks again whether the call is over. */
+        private const val NP_CALL_WAIT_MS = 3_000L
         private const val NP_BAR_H = 6
         private const val NP_FADE_OUT_MS = 140L
         private const val NP_FADE_IN_MS = 220L
@@ -1467,7 +1469,12 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private val hideVolumeHud = Runnable { volumeHud.animate().alpha(0f).setDuration(360L).start() }
     private val volumeChanged = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1) == AudioManager.STREAM_MUSIC) showVolumeHud()
+            if (intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1) != AudioManager.STREAM_MUSIC) return
+            // The call turning the music down or back up is not shown; a change from the phone is,
+            // and Muse's voice follows it.
+            if (io.github.ttsuru.echomuse.service.CallVolume.selfChange()) return
+            if (!io.github.ttsuru.echomuse.service.CallVolume.ducked) io.github.ttsuru.echomuse.service.CallVolume.syncVoice(context)
+            showVolumeHud()
         }
     }
 
@@ -1533,7 +1540,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private fun showVolumeHud() {
         val audio = getSystemService(AudioManager::class.java) ?: return
         val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
-        val level = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+        val level = io.github.ttsuru.echomuse.service.CallVolume.musicIndex(audio)
         val trackW = VOLUME_HUD_W - 62 - 22
         val target = trackW * level / max
         val lp = volumeFill.layoutParams as FrameLayout.LayoutParams
@@ -1575,8 +1582,12 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         val up = event.keyCode == KeyEvent.KEYCODE_VOLUME_UP
         if (!up && event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN) return super.dispatchKeyEvent(event)
         if (event.action == KeyEvent.ACTION_DOWN) {
-            getSystemService(AudioManager::class.java)?.adjustStreamVolume(AudioManager.STREAM_MUSIC,
-                if (up) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER, 0)
+            // While a call has the music down, the key moves the level it comes back to.
+            if (!io.github.ttsuru.echomuse.service.CallVolume.step(this, up)) {
+                getSystemService(AudioManager::class.java)?.adjustStreamVolume(AudioManager.STREAM_MUSIC,
+                    if (up) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER, 0)
+                io.github.ttsuru.echomuse.service.CallVolume.syncVoice(this)
+            }
             showVolumeHud()
         }
         return true
@@ -1790,7 +1801,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         val st = EchoMuseRuntime.state.value
         val waitingCall = st.effectiveStage == ScreenStage.CALL && !callEngaged
         val home = (st.effectiveStage == ScreenStage.STANDBY || waitingCall) && st.suspendedVmId == null && st.isPaired &&
-            !musePanel.isOpen && (talk.visibility != View.VISIBLE || musicNoticeShown)
+            !musePanel.isOpen && (talk.visibility != View.VISIBLE || !realNoticeShown)
         val nowMs = System.currentTimeMillis()
         val now = java.time.LocalTime.now()
         if (sideLook != null && (!home || SystemClock.elapsedRealtime() - lastInteractionMs > SIDE_LOOK_MS)) sideLook = null
@@ -1808,6 +1819,11 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         val due = base?.let { b -> stackPick?.let { p -> stackFor(b.right).firstOrNull { it.name == p } } ?: b }
         val same = due?.name == widgetShown?.name && due?.stamp == widgetShown?.stamp
         if (!same) {
+            // Debug builds only: why the card changed, to follow a flicker.
+            if (io.github.ttsuru.echomuse.BuildConfig.DEBUG) android.util.Log.d("EchoMuseWidget",
+                "show ${due?.name} (was ${widgetShown?.name}) home=$home stage=${st.effectiveStage} engaged=$callEngaged " +
+                    "centre=$centreLook side=$sideLook talk=$talkLook front=${npFrontUntil - SystemClock.elapsedRealtime()} " +
+                    "play=${BluetoothMusic.state.value.playback} active=${BluetoothMusic.state.value.active} pill=${talk.visibility == View.VISIBLE}/music=$musicNoticeShown/real=$realNoticeShown")
             widgetShown = due
             if (due != null) loadWidget(due)
             renderState(st)
@@ -1834,6 +1850,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private var nowPlayingEntry: Widget? = null
     /** The notice line names the track: it gives way to a widget, unlike a real notice. */
     private var musicNoticeShown = false
+    private var realNoticeShown = false
     private var npTitleAt = 0L
     /** Until when the music card stays at the front by itself (elapsedRealtime). */
     private var npFrontUntil = 0L
@@ -1866,6 +1883,13 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     /** Its time is up: back to the centre, unless the owner is still using the card. */
     private fun nowPlayingAway() {
         val now = SystemClock.elapsedRealtime()
+        // Not while a call is on: "Hey Muse, 次の曲" near the end would send the card away and bring it back.
+        if (EchoMuseRuntime.state.value.callPhase != CallPhase.IDLE) {
+            npFrontUntil = now + NP_CALL_WAIT_MS + 50
+            rootFrame.removeCallbacks(npAway)
+            rootFrame.postDelayed(npAway, NP_CALL_WAIT_MS)
+            return
+        }
         // The line may name the track again now.
         if (widgetShown?.name != NOW_PLAYING_NAME || stackPick != null) { updateWidget(); renderState(EchoMuseRuntime.state.value); return }
         val idle = now - lastInteractionMs
@@ -4133,6 +4157,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         }
         val musicNotice = notice.isNotEmpty() && notice == nowPlayingNotice()
         musicNoticeShown = musicNotice
+        // Only a real notice keeps the widgets away; the track name, also while it fades out, does not.
+        realNoticeShown = notice.isNotEmpty() && !musicNotice
         // Going away, the pill keeps its words and colours while it fades: emptied, it would shrink
         // to a white dot first.
         if (notice.isNotEmpty() && talk.text != notice) {
