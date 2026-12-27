@@ -34,6 +34,9 @@ so everything is under Unreleased. For every difference from
   another address or words to search on Google. A line shows loading, and a video's full screen
   button works. App links and files still do not open. The commands are now `display.open_browser`
   and `display.close_browser` (were `display.open_muse` and `display.close_muse`).
+  Muse can use it too: `browser.read` gives the page's text and numbered links, buttons and fields;
+  `browser.click`, `browser.type`, `browser.scroll` and `browser.back` act on them, shown on the screen.
+  It never types into a password field. Debug builds can try them from ADB (`ACTION_BROWSER`).
   Its bar has the settings screen's look (colour, round outlined back and close buttons), and it
   fades out on close before the page goes.
 - During a call the phone's music really goes down (to about a third) and comes back after. Android's

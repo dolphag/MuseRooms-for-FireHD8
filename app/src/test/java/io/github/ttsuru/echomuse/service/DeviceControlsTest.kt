@@ -91,6 +91,7 @@ class DeviceControlsTest {
                 "notice.remove",
                 "display.open_browser",
                 "display.close_browser",
+                "browser.read", "browser.click", "browser.type", "browser.scroll", "browser.back",
                 "quick.add",
                 "quick.list",
                 "quick.remove",

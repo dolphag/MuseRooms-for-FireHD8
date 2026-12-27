@@ -94,5 +94,5 @@ object SpaceControls {
     const val GUIDE = """
 ## The browser on the screen
 - When someone asks to open a site, a search, muse.ai or a space on the screen, call `display.open_browser` (url: the address, or words to search; empty for muse.ai). `display.close_browser` closes it. Only on request.
-- It is a plain browser in the app: they tap and type in it themselves. You cannot read or click the page."""
+- It is a plain browser in the app: the person can tap and type in it too."""
 }

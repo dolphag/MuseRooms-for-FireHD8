@@ -1261,6 +1261,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         markPulse = null
         widgetWeb?.destroy()
         widgetWeb = null
+        io.github.ttsuru.echomuse.service.BrowserControls.bridge = null
         musePanel.release()
         room.setActive(false)
         EchoMuseRuntime.attachVideoSurface(null)
@@ -1370,6 +1371,18 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         rootFrame.addView(setupContainer, canvasParams(setupContainer))
         rootFrame.addView(suspendedPanel, canvasParams(suspendedPanel))
         musePanel = MuseWebPanel(this, geo) { SpaceControls.close() }.apply { visibility = View.GONE }
+        // Muse reads and uses the page shown; each step counts as use, so the browser stays open.
+        io.github.ttsuru.echomuse.service.BrowserControls.bridge = object : io.github.ttsuru.echomuse.service.BrowserControls.Bridge {
+            override suspend fun eval(script: String): String? = withContext(Dispatchers.Main) {
+                lastInteractionMs = SystemClock.elapsedRealtime()
+                musePanel.eval(script)
+            }
+            override suspend fun back(): Boolean = withContext(Dispatchers.Main) {
+                lastInteractionMs = SystemClock.elapsedRealtime()
+                musePanel.isOpen && musePanel.back()
+            }
+            override suspend fun settle(maxMs: Long) = withContext(Dispatchers.Main) { musePanel.settle(maxMs) }
+        }
         rootFrame.addView(musePanel, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         // Muse's mark, top left on every screen; its colour tells online, offline or suspended.
         museMark = ImageView(this).apply {

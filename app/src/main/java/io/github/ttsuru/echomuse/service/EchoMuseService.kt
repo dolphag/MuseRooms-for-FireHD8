@@ -301,14 +301,14 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
 - scene: your home on the standby screen, a video scene with clips (`display.set_scene`, `scene.*`).
 - widgets: small panels beside you on the screen (`widget.*`).
 - notices: a widget made fresh at the same time each day, like morning news (`notice.*`).
-- browser: web pages and muse.ai full screen on request (`display.open_browser`)."""
+- browser: web pages and muse.ai full screen on request, which you can read and use (`display.open_browser`, `browser.*`)."""
 
     /** The detailed guides behind the index in [deviceGuide], read with echomuse.guide. */
     private val FEATURE_GUIDES: Map<String, () -> String> = mapOf(
         "scene" to { RoomControls.GUIDE },
         "widgets" to { WidgetControls.guide() },
         "notices" to { NoticeControls.GUIDE },
-        "browser" to { SpaceControls.GUIDE },
+        "browser" to { SpaceControls.GUIDE + BrowserControls.GUIDE },
     )
 
     /** Reloads the owner's things after the store wiped them, and drops the pinned notes. */
@@ -2220,6 +2220,8 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
             if (store?.matchesPairing(ownerKey) != true) throw CommandFailure("unpaired", "unpaired")
         } + SpaceControls.commands {
             if (store?.matchesPairing(ownerKey) != true) throw CommandFailure("unpaired", "unpaired")
+        } + BrowserControls.commands {
+            if (store?.matchesPairing(ownerKey) != true) throw CommandFailure("unpaired", "unpaired")
         } + QuickActions.commands {
             if (store?.matchesPairing(ownerKey) != true) throw CommandFailure("unpaired", "unpaired")
         } + MediaControls.descriptions.map { (name, description) ->
@@ -2445,6 +2447,24 @@ class AdminCommandReceiver : BroadcastReceiver() {
                 val n = NoticeControls.forTest(intent.getStringExtra("name") ?: "")
                 if (n == null) { resultData = "ERROR: no such notice"; resultCode = 1 }
                 else { EchoMuseRuntime.sendNoticeNow(n); resultData = "OK: sending ${n.name}"; resultCode = 0 }
+            }
+            "jp.nuits.echomuse.ACTION_BROWSER" -> {
+                // Debug builds only: Muse's browser actions from adb, to check them without Muse.
+                // --es op read|click|type|scroll|back, --ei id N, --es text T, --ez submit true, --es direction down
+                if (!io.github.ttsuru.echomuse.BuildConfig.DEBUG) { resultCode = 1; resultData = "ERROR: debug builds only"; return }
+                val params = JSONObject()
+                intent.extras?.keySet()?.filter { it != "op" }?.forEach { k -> params.put(k, intent.extras?.get(k)) }
+                val pending = goAsync()
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
+                    try {
+                        val r = BrowserControls.perform(intent.getStringExtra("op") ?: "read", params)
+                        pending.resultCode = 0
+                        pending.resultData = r.toString().take(6000)
+                    } catch (e: Exception) {
+                        pending.resultCode = 1
+                        pending.resultData = "ERROR: ${e.message}"
+                    } finally { pending.finish() }
+                }
             }
             "jp.nuits.echomuse.ACTION_OPEN_MUSE" -> {
                 // adb check without Muse: --es url <address, muse.ai path or words>, or --ez close true.

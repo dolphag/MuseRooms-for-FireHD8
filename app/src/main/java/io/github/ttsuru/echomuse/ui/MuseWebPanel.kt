@@ -157,6 +157,7 @@ class MuseWebPanel(
 
     private fun setProgress(view: WebView, percent: Int) {
         if (view !== stack.lastOrNull()) return
+        loading = percent < 100
         if (percent >= 100) { progress.visibility = View.INVISIBLE; return }
         progress.layoutParams = progress.layoutParams.apply { width = geo.widthPx * maxOf(percent, 5) / 100 }
         progress.visibility = View.VISIBLE
@@ -183,6 +184,24 @@ class MuseWebPanel(
         address.setText(SpaceControls.label(url))
     }
 
+    /** Runs [script] in the page shown, for Muse; null when the browser is closed. */
+    suspend fun eval(script: String): String? {
+        val top = stack.lastOrNull()?.takeIf { shown } ?: return null
+        return kotlinx.coroutines.suspendCancellableCoroutine { cont ->
+            top.evaluateJavascript(script) { if (cont.isActive) cont.resume(it) {} }
+        }
+    }
+
+    /** Waits until the page shown has loaded, at most [maxMs]; a moment first, for a click to start one. */
+    suspend fun settle(maxMs: Long) {
+        kotlinx.coroutines.delay(400L)
+        val until = android.os.SystemClock.uptimeMillis() + maxMs
+        while (shown && loading && android.os.SystemClock.uptimeMillis() < until) kotlinx.coroutines.delay(150L)
+    }
+
+    /** Whether the page shown is still loading. */
+    private var loading = false
+
     /** Leaves typing or a video's full screen, closes a popup, steps back a page, or returns false at the first page. */
     fun back(): Boolean {
         if (fullView != null) { exitFullScreen(); return true }
@@ -190,6 +209,9 @@ class MuseWebPanel(
         val top = stack.lastOrNull() ?: return false
         return when {
             top.canGoBack() -> { top.goBack(); true }
+            // Pages Muse opened by script have no user tap, and Chromium leaves them out of
+            // canGoBack; the history still has them, so the page steps back itself.
+            top.copyBackForwardList().currentIndex > 0 -> { top.evaluateJavascript("history.back()", null); true }
             stack.size > 1 -> { pop(); true }
             else -> false
         }
