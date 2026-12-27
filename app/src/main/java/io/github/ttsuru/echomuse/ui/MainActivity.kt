@@ -2692,6 +2692,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     }
 
     private lateinit var setupProgress: LinearLayout
+    private val SETUP_DONE_COLUMN = 220
     private lateinit var setupAvatar: FrameLayout
     private lateinit var setupAvatarImage: ImageView
     private val setupPrefs by lazy { getSharedPreferences("setup", MODE_PRIVATE) }
@@ -2783,7 +2784,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             setPadding(8, 8, 8, 8)
             addView(setupAvatarImage, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         }
-        place(setupAvatar, geo.designW - 48 - 200, 120, 200, 200)
+        // Centred over the done button, which takes the column's width on that screen.
+        place(setupAvatar, geo.designW - 48 - SETUP_DONE_COLUMN / 2 - 92, 124, 184, 184)
     }
 
     private fun buildSettingsOverlay() = FrameLayout(this).apply {
@@ -3739,6 +3741,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             setupAvatarImage.setImageBitmap(avatar)
         }
         setupAvatar.visibility = if (avatar != null) View.VISIBLE else View.GONE
+        setupPrimaryBtn.minWidth = if (avatar != null) SETUP_DONE_COLUMN else 0
         for (i in 0 until setupProgress.childCount) {
             setupProgress.getChildAt(i).background = roundedBg(if (i < step) MUSE_BLUE else 0x2BFFFFFF, 3f)
         }
