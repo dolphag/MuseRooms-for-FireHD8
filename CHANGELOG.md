@@ -25,6 +25,7 @@ so everything is under Unreleased. For every difference from
   off with a switch in Settings.
 - Bluetooth music: music from a phone shows on a now-playing card with play/pause and skip buttons,
   and Muse can read the track and play queue (`media.queue`, `media.play_item`) and control playback.
+  A button on the card swaps the track details for the playlist, showing only the rows that fit.
 - An overlay that turns on AVRCP cover art in the Bluetooth stack (`device/bt-coverart-overlay/`).
 - Settings grouped on one screen, opened from the Muse mark.
 - GitHub Actions CI, a lockfile for the actions, and Dependabot.

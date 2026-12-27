@@ -194,4 +194,6 @@
     <string name="np_pause">Pause</string>
     <string name="np_next">Next track</string>
     <string name="np_previous">Previous track</string>
+    <string name="np_queue">Playlist</string>
+    <string name="np_queue_empty">This device does not share its playlist.</string>
 </resources>

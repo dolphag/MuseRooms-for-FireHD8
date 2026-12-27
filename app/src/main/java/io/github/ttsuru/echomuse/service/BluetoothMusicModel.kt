@@ -111,6 +111,18 @@ object BluetoothMusicModel {
         return listOfNotNull(s.device?.takeIf { it.isNotBlank() }, time).joinToString(" · ")
     }
 
+    /**
+     * Which queue items the card's playlist view shows when it has room for [rows]: all of a short
+     * queue, else a window that holds the current item one row from the top (or as near as the
+     * ends allow). Nothing scrolls, so this is all the card shows.
+     */
+    fun queueWindow(size: Int, current: Int?, rows: Int): IntRange {
+        if (size <= 0 || rows <= 0) return IntRange.EMPTY
+        if (size <= rows) return 0 until size
+        val start = ((current ?: 0) - 1).coerceIn(0, size - rows)
+        return start until start + rows
+    }
+
     /** The index in [queue] of the current track: by the session's active queue id, else by title and artist. */
     fun currentIndex(queue: List<QueueEntry>, activeQueueId: Long?, title: String?, artist: String?): Int? {
         if (activeQueueId != null) {

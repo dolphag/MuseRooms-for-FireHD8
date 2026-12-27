@@ -171,4 +171,14 @@ class BluetoothMusicModelTest {
         fail("expected CommandFailure")
         throw AssertionError()
     }
+
+    @Test fun thePlaylistViewShowsWhatFitsAroundTheCurrentItem() {
+        assertEquals(0 until 3, BluetoothMusicModel.queueWindow(3, current = 2, rows = 4))
+        assertEquals(0 until 4, BluetoothMusicModel.queueWindow(10, current = 0, rows = 4))
+        assertEquals(4 until 8, BluetoothMusicModel.queueWindow(10, current = 5, rows = 4))
+        assertEquals(6 until 10, BluetoothMusicModel.queueWindow(10, current = 9, rows = 4))
+        assertEquals(0 until 4, BluetoothMusicModel.queueWindow(10, current = null, rows = 4))
+        assertTrue(BluetoothMusicModel.queueWindow(0, current = null, rows = 4).isEmpty())
+        assertTrue(BluetoothMusicModel.queueWindow(5, current = 1, rows = 0).isEmpty())
+    }
 }

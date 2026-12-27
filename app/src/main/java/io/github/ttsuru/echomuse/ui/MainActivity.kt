@@ -863,6 +863,8 @@ class MainActivity : Activity() {
         private const val MEMO_NAME = "memo"
         /** The now-playing card's name in the stack; widget names Muse gives cannot hold "#". */
         private const val NOW_PLAYING_NAME = "#now_playing"
+        /** One playlist row on the now-playing card, in design units. */
+        private const val NP_ROW_H = 36
         private val MEMO_PAGE = """<!doctype html><meta charset="utf-8">
 <style>
 html,body{margin:0;width:100%;height:100%;overflow:hidden}
@@ -950,7 +952,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             BluetoothMusic.state.collect { s ->
                 // Music starting puts its card at the front: drop a page the owner flipped to earlier.
                 val playing = s.active && s.playback == "playing"
-                if (playing && !wasPlaying) stackPick = null
+                if (playing && !wasPlaying) { stackPick = null; npQueueShown = false }
                 wasPlaying = playing
                 bindNowPlaying()
                 updateWidget()
@@ -1718,6 +1720,17 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
     private lateinit var npTrack: View
     private lateinit var npProgress: View
     private lateinit var npPlay: ImageView
+    private lateinit var npQueueButton: ImageView
+    private lateinit var npQueueList: LinearLayout
+    private lateinit var npQueueEmpty: TextView
+    /** The track's art, title, artist and time; hidden while the playlist shows in their place. */
+    private var npInfoViews: List<View> = emptyList()
+    /** How many playlist rows fit on the card. */
+    private var npQueueRows = 0
+    /** The playlist shows in place of the track's details; back to the track after a minute untouched. */
+    private var npQueueShown = false
+    /** What the playlist rows show now, so they are rebuilt only when it changes. */
+    private var npQueueKey = ""
 
     /**
      * The now-playing card, laid out in [box] (design units): cover art (or a plain note) with the
@@ -1749,7 +1762,9 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         }
         at(npArt, pad, pad, art, art)
         val textX = pad + art + 18
-        val textW = box.w - textX - pad
+        // Room on the right for the playlist button.
+        val queueButton = 44
+        val textW = box.w - textX - pad - queueButton - 4
         npTitle = label("", 26, true).apply {
             gravity = Gravity.START or Gravity.TOP
             maxLines = 2
@@ -1771,6 +1786,34 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             setTextColor(0xB3FFFFFF.toInt())
         }
         at(npDetail, textX, pad + 104, textW, 24)
+        npInfoViews = listOf(npArt, npArtNote, npTitle, npArtist, npDetail)
+        // The playlist: as many rows as fit above the progress line; nothing scrolls.
+        val listH = barY - 10 - (pad - 6)
+        npQueueRows = listH / NP_ROW_H
+        npQueueList = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        at(npQueueList, pad - 8, pad - 6, box.w - 2 * pad - queueButton, npQueueRows * NP_ROW_H)
+        npQueueEmpty = label(getString(R.string.np_queue_empty), 18).apply {
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            setTextColor(0xB3FFFFFF.toInt())
+            maxLines = 3
+            visibility = View.GONE
+        }
+        at(npQueueEmpty, pad, pad, box.w - 2 * pad - queueButton, listH - 6)
+        npQueueButton = ImageView(context).apply {
+            setImageResource(R.drawable.ic_np_queue)
+            contentDescription = getString(R.string.np_queue)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(9, 9, 9, 9)
+            setOnClickListener {
+                lastInteractionMs = SystemClock.elapsedRealtime()
+                npQueueShown = !npQueueShown
+                bindNowPlaying()
+            }
+        }
+        at(npQueueButton, box.w - pad - queueButton + 8, pad - 6, queueButton, queueButton)
         npTrack = View(context).apply { background = roundedBg(0x40FFFFFF, 2f) }
         at(npTrack, pad, barY, box.w - 2 * pad, 4)
         npProgress = View(context).apply { background = roundedBg(Color.WHITE, 2f); pivotX = 0f }
@@ -1805,10 +1848,12 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         if (!::nowPlayingCard.isInitialized) return
         val s = BluetoothMusic.state.value
         val now = SystemClock.elapsedRealtime()
+        if (npQueueShown && now - lastInteractionMs > SIDE_LOOK_MS) npQueueShown = false
+        bindQueue(s)
         if (npTitle.text.toString() != s.title.orEmpty()) npTitle.text = s.title.orEmpty()
         val artist = s.artist ?: s.album
         npArtist.text = artist.orEmpty()
-        npArtist.visibility = if (artist.isNullOrBlank()) View.INVISIBLE else View.VISIBLE
+        if (!npQueueShown) npArtist.visibility = if (artist.isNullOrBlank()) View.INVISIBLE else View.VISIBLE
         npDetail.text = BluetoothMusicModel.cardDetail(s, now)
         val pos = BluetoothMusicModel.position(s, now)
         val dur = s.durationMs?.takeIf { it > 0L }
@@ -1825,8 +1870,60 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         }
         val art = BluetoothMusic.art.value
         if (npArt.drawable.let { (it as? android.graphics.drawable.BitmapDrawable)?.bitmap } !== art) npArt.setImageBitmap(art)
-        npArt.visibility = if (art != null) View.VISIBLE else View.GONE
-        npArtNote.visibility = if (art != null) View.GONE else View.VISIBLE
+        npArt.visibility = if (npQueueShown) View.INVISIBLE else if (art != null) View.VISIBLE else View.GONE
+        npArtNote.visibility = if (npQueueShown) View.INVISIBLE else if (art != null) View.GONE else View.VISIBLE
+    }
+
+    /** Shows the playlist or the track's details, and fills the playlist rows that fit. */
+    private fun bindQueue(s: io.github.ttsuru.echomuse.service.BluetoothMusicState) {
+        val shown = npQueueShown
+        npQueueButton.background = if (shown) roundedBg(0x33FFFFFF, 22f) else null
+        npInfoViews.forEach { v ->
+            // Art and its placeholder are chosen in bindNowPlaying; here they are only hidden.
+            if (shown) v.visibility = View.INVISIBLE else if (v !== npArt && v !== npArtNote) v.visibility = View.VISIBLE
+        }
+        if (!shown) {
+            npQueueList.visibility = View.GONE
+            npQueueEmpty.visibility = View.GONE
+            npArtist.visibility = if ((s.artist ?: s.album).isNullOrBlank()) View.INVISIBLE else View.VISIBLE
+            return
+        }
+        val queue = s.queue
+        npQueueEmpty.visibility = if (queue.isEmpty()) View.VISIBLE else View.GONE
+        npQueueList.visibility = if (queue.isEmpty()) View.GONE else View.VISIBLE
+        val current = BluetoothMusicModel.currentIndex(queue, s.activeQueueId, s.title, s.artist)
+        val window = BluetoothMusicModel.queueWindow(queue.size, current, npQueueRows)
+        val key = window.joinToString("|") { i -> "${queue[i].title}\u0000${queue[i].artist}" } + "#$current"
+        if (key == npQueueKey) return
+        npQueueKey = key
+        npQueueList.removeAllViews()
+        for (i in window) {
+            val e = queue[i]
+            val isCurrent = i == current
+            val text = android.text.SpannableStringBuilder(e.title)
+            e.artist?.takeIf { it.isNotBlank() }?.let { a ->
+                val start = text.length
+                text.append("  ").append(a)
+                text.setSpan(android.text.style.ForegroundColorSpan(0x99FFFFFF.toInt()), start, text.length, 0)
+            }
+            val row = label("", 18, isCurrent).apply {
+                this.text = text
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setPadding(12, 0, 12, 0)
+                if (isCurrent) background = roundedBg(0x26FFFFFF, 10f)
+                setOnClickListener {
+                    lastInteractionMs = SystemClock.elapsedRealtime()
+                    val index = i + 1
+                    // A binder call to the Bluetooth app: off the main thread.
+                    uiScope.launch(Dispatchers.IO) {
+                        runCatching { BluetoothMusic.execute("media.play_item", org.json.JSONObject().put("index", index)) }
+                    }
+                }
+            }
+            npQueueList.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, NP_ROW_H))
+        }
     }
 
     private var memoText = ""

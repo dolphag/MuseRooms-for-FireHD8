@@ -193,4 +193,6 @@
     <string name="np_pause">一時停止</string>
     <string name="np_next">次の曲</string>
     <string name="np_previous">前の曲</string>
+    <string name="np_queue">プレイリスト</string>
+    <string name="np_queue_empty">この端末はプレイリストを送っていません。</string>
 </resources>

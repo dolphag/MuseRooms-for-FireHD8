@@ -299,6 +299,11 @@ internal object BluetoothMusic {
             title = "Morning Light", artist = "Sample Artist", album = "Preview",
             durationMs = 225_000L, positionMs = 83_000L, positionAt = now, hasArt = true,
             playingSeenAt = now,
+            queue = listOf("First Snow", "Window Seat", "Morning Light", "Quiet Street", "Paper Boats",
+                "Long Way Home", "Evening Tea", "Last Train").mapIndexed { i, t ->
+                QueueEntry(title = t, artist = "Sample Artist", queueId = i.toLong())
+            },
+            queueTitle = "Preview", activeQueueId = 2L,
         )
         _art.value = sampleArt()
     }
