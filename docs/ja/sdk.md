@@ -38,11 +38,15 @@ SDKは[JitPack](https://jitpack.io/#ttsuru/muse-gadget-android)から取得し�
 
 1. SDKのリポジトリで`main`にコミットし、`vX.Y.Z`のタグを付けてpushします。
 2. `https://jitpack.io/api/builds/com.github.ttsuru/muse-gadget-android/vX.Y.Z`を開き、`"status" : "ok"`になるまで待ちます。ビルドは、このURLを初めて開いたときに始まります。
-3. このアプリの`gradle/libs.versions.toml`で`museGadget`を新しいタグに変え、ビルドとテストを実行します。
+3. このアプリの`gradle/libs.versions.toml`で`museGadget`を新しいタグに変えます。
+4. SDKのファイルのSHA-256を[gradle/verification-metadata.xml](../../gradle/verification-metadata.xml)に書き込み、ビルドとテストを実行します。古いバージョンの`<component>`は消してください。
 
 ```sh
+./gradlew --write-verification-metadata sha256 :app:assembleDebug
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
+
+書き込まなかった場合、ビルドは「Dependency verification failed」で止まります。DependabotはSDKのバージョンを上げません（`.github/dependabot.yml`で除外しています）。
 
 ## 手元のSDKでビルドする
 

@@ -83,7 +83,7 @@ data class WidgetHosts(
             (scheme == "https" || scheme == "wss") && host != null && host.lowercase() in allowed
 
         /**
-         * A Content-Security-Policy for a widget page: its own files (https://widget.local),
+         * A Content-Security-Policy for a widget page: its own files (its own host under widget.local),
          * inline code, data: and blob:, and only the allowed hosts. It also covers WebSocket,
          * which the WebView's request hook does not see.
          */

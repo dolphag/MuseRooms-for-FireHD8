@@ -19,6 +19,13 @@ so everything is under Unreleased. For every difference from
 - The phone switch counts the device as connected only while its A2DP or AVRCP profile is
   connected, not on a bare Bluetooth link, which a device copying the phone's address could raise.
 - The SDK token field hides what is typed and keeps it out of the keyboard's learning.
+- Each widget page has its own origin (no shared storage). WebRTC is removed before a page runs, in
+  every frame it makes; DNS prefetch and service workers are off for widgets.
+- An HTML room scene is handed over as text from `https://room.local/`, with no file access.
+- The muse.ai panel moves only to muse.ai and its sign-in sites over https; unpairing clears its
+  cookies and storage.
+- The Muse Gadget SDK from JitPack is checked against SHA-256 hashes (Gradle dependency
+  verification); Dependabot no longer bumps it.
 
 ### Added
 

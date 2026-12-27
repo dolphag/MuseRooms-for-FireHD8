@@ -21,6 +21,7 @@ Small panels you make for the Echo Show home screen. The home screen rests in th
 ### Network
 - A page reaches nothing outside by default. If it must fetch live data itself (for example weather from api.open-meteo.com), list the hosts in widget.save's `hosts`. The owner is asked on the screen to allow each one, for this widget only; widget.save and widget.list report allowed, pending and denied hosts.
 - Only HTTPS (and WSS) to an allowed host works; local names and IP addresses are refused. Handle a failed fetch calmly (show the last data or a placeholder): a host may be pending or denied.
+- WebRTC is not available, and each widget has its own storage.
 - Prefer data.json with `widget.save_data` when you can fetch the data yourself: it needs no permission.
 
 ### Frame and data

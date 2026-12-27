@@ -46,6 +46,8 @@ android {
 dependencies {
     implementation(libs.coroutines.core)
     implementation(libs.coroutines.android)
+    // Document-start scripts for widget pages (WebRTC is removed before a page runs).
+    implementation(libs.androidx.webkit)
     implementation(libs.muse.gadget.mediartc)
     implementation(libs.muse.gadget.wakeword)
 

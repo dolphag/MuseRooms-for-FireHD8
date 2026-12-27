@@ -14,6 +14,7 @@ import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
+import io.github.ttsuru.echomuse.service.SpaceControls
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.TextView
@@ -117,11 +118,11 @@ class MuseWebPanel(
         }
         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
         webViewClient = object : WebViewClient() {
-            // Web pages only: app links (intent:, market:) would leave the kiosk.
-            override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
-                val scheme = req.url.scheme?.lowercase()
-                return scheme != "https" && scheme != "http"
-            }
+            // Pages go only to muse.ai and the sites its sign-in uses, over https. App links
+            // (intent:, market:) would leave the kiosk, and other sites would make this a browser
+            // holding the owner's sign-in. What a page loads inside itself is not limited here.
+            override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean =
+                !SpaceControls.mayNavigate(req.url.scheme, req.url.host)
             override fun onPageFinished(view: WebView, url: String) {
                 if (view === stack.lastOrNull()) titleView.text = view.title?.takeIf { it.isNotBlank() } ?: android.net.Uri.parse(url).host
             }

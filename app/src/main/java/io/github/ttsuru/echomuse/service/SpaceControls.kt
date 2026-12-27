@@ -17,6 +17,16 @@ object SpaceControls {
     const val HOME = "https://muse.ai/"
     private val HOSTS = setOf("muse.ai", "www.muse.ai")
 
+    /** Sites the muse.ai panel may move to: muse.ai and the accounts its sign-in may go through. */
+    private val NAVIGABLE = listOf("muse.ai", "meta.com", "facebook.com", "instagram.com", "google.com", "apple.com")
+
+    /** Whether the panel may move to [host]: https only, muse.ai or a sign-in site, or a subdomain of one. */
+    fun mayNavigate(scheme: String?, host: String?): Boolean {
+        if (scheme?.lowercase() != "https" || host == null) return false
+        val h = host.lowercase().trimEnd('.')
+        return NAVIGABLE.any { h == it || h.endsWith(".$it") }
+    }
+
     /** The page to show, or null when muse.ai is closed. The stamp reopens the same page. */
     data class Request(val url: String, val stamp: Long = System.nanoTime())
 

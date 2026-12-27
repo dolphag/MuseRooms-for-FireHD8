@@ -885,6 +885,33 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         private const val CARD_SLIDE_MS = 600L
         /** Muse's brand blue, as on muse.ai; it reads on bright and dark scenes alike. */
         private const val MUSE_BLUE = 0xFF1A6EF0.toInt()
+        /** Widget pages live under this made-up domain, one host per widget; it never reaches the network. */
+        private const val WIDGET_DOMAIN = "widget.local"
+        /**
+         * Removes WebRTC from a widget page before its code runs, and from every frame it makes:
+         * adding nodes, or reaching into a frame, runs the same script inside each new frame first.
+         */
+        private const val NO_WEBRTC_JS = """(function f(){
+var names=['RTCPeerConnection','webkitRTCPeerConnection','RTCDataChannel','RTCIceCandidate','RTCSessionDescription','RTCRtpSender','RTCRtpReceiver','RTCRtpTransceiver','RTCDtlsTransport','RTCIceTransport','RTCSctpTransport','RTCCertificate','RTCDTMFSender','RTCPeerConnectionIceEvent','RTCTrackEvent','RTCDataChannelEvent'];
+names.forEach(function(n){try{Object.defineProperty(window,n,{value:undefined,writable:false,configurable:false})}catch(e){}});
+if(window.__noRtc)return;
+Object.defineProperty(window,'__noRtc',{value:1});
+var src='('+f+')()';
+function fix(w){try{if(w&&!w.__noRtc)w.eval(src)}catch(e){}}
+function sweep(){var l=document.querySelectorAll('iframe,frame,object,embed');for(var i=0;i<l.length;i++)fix(l[i].contentWindow);for(var j=0;j<window.length;j++)fix(window[j])}
+function wrap(o,k){var d=o&&Object.getOwnPropertyDescriptor(o,k);if(!d)return;
+if(typeof d.value=='function'){var fn=d.value;o[k]=function(){var r=fn.apply(this,arguments);sweep();return r}}
+else if(d.set){Object.defineProperty(o,k,{get:d.get,set:function(v){d.set.call(this,v);sweep()},configurable:true})}}
+[[Node.prototype,['appendChild','insertBefore','replaceChild']],
+[Element.prototype,['append','prepend','after','before','replaceWith','replaceChildren','insertAdjacentElement','insertAdjacentHTML','innerHTML','outerHTML','setHTMLUnsafe']],
+[Document.prototype,['write','writeln','append','prepend','replaceChildren']],
+[DocumentFragment.prototype,['append','prepend','replaceChildren']],
+[window.ShadowRoot&&ShadowRoot.prototype,['innerHTML','setHTMLUnsafe']]].forEach(function(p){p[1].forEach(function(k){wrap(p[0],k)})});
+[window.HTMLIFrameElement,window.HTMLFrameElement,window.HTMLObjectElement].forEach(function(C){if(!C)return;
+['contentWindow','contentDocument'].forEach(function(k){var d=Object.getOwnPropertyDescriptor(C.prototype,k);if(!d||!d.get)return;
+Object.defineProperty(C.prototype,k,{get:function(){var v=d.get.call(this);fix(k=='contentWindow'?v:(v&&v.defaultView));return v},configurable:true})})});
+new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
+})();"""
         /** The light end of the working sweep on the mark. */
         private const val MARK_GLOW = 0xFF9BE3FF.toInt()
         private const val MARK_SWEEP_MS = 1500L
@@ -919,6 +946,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         EchoMuseRuntime.initialize(this)
         EchoMuseService.start(this)
 
+        blockLocalServiceWorkers()
         buildLayout()
         applyImmersiveFullscreen()
         window.decorView.post { applyImmersiveFullscreen() }
@@ -2190,15 +2218,25 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             v.settings.useWideViewPort = true
             v.settings.loadWithOverviewMode = true
             v.settings.setSupportZoom(false)
+            // WebRTC reaches any address, LAN included, and neither the request hook nor the CSP sees
+            // it: remove it in every frame before the page's own code runs.
+            if (androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                androidx.webkit.WebViewCompat.addDocumentStartJavaScript(v, NO_WEBRTC_JS, setOf("*"))
+            }
             v.webViewClient = object : android.webkit.WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: android.webkit.WebView, req: android.webkit.WebResourceRequest) = true
-                // A zip widget's files are served from its folder under https://widget.local/. Other
+                // Each widget has its own origin (https://<hash of its name>.widget.local/), so pages
+                // cannot share storage. A zip widget's files are served from its folder there. Other
                 // requests go out only to hosts the owner allowed for this widget; the rest are refused.
                 override fun shouldInterceptRequest(view: android.webkit.WebView, req: android.webkit.WebResourceRequest): android.webkit.WebResourceResponse? {
                     val page = view.tag as? WidgetPage ?: return blockedResponse()
                     // A single-file page is handed over as data (its main frame comes as data:); leave that alone.
                     if (req.isForMainFrame && req.url.scheme == "data") return null
-                    if (req.url.host == "widget.local") return page.root?.let { widgetFile(it, req.url, page.allowed) } ?: blockedResponse()
+                    val host = req.url.host.orEmpty()
+                    if (host == WIDGET_DOMAIN || host.endsWith(".$WIDGET_DOMAIN")) {
+                        if (host != page.host) return blockedResponse()
+                        return page.root?.let { widgetFile(it, req.url, page.host, page.allowed) } ?: blockedResponse()
+                    }
                     return if (WidgetHosts.allows(page.allowed, req.url.scheme, req.url.host)) null else blockedResponse()
                 }
                 // A page that cannot load (its files gone) shows nothing rather than the browser's error page.
@@ -2214,13 +2252,14 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
             card.addView(v, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         }
         image.tag = null
+        val host = widgetHost(w.name)
         if (w.bundle) {
-            web.tag = WidgetPage(w.file.parentFile, w.hosts.allowed)
-            web.loadUrl("https://widget.local/index.html")
+            web.tag = WidgetPage(w.file.parentFile, host, w.hosts.allowed)
+            web.loadUrl("https://$host/index.html")
         } else {
-            web.tag = WidgetPage(null, w.hosts.allowed)
+            web.tag = WidgetPage(null, host, w.hosts.allowed)
             val html = runCatching { w.file.readText() }.getOrDefault("")
-            web.loadDataWithBaseURL("https://widget.local/", withViewport(html, w.hosts.allowed), "text/html", "utf-8", null)
+            web.loadDataWithBaseURL("https://$host/", withViewport(html, w.hosts.allowed), "text/html", "utf-8", null)
         }
         web.visibility = View.VISIBLE
         image.setImageDrawable(null)
@@ -2239,13 +2278,19 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
      * Paths that climb out of the folder, and missing files, get a 404.
      */
     /** What a widget's WebView may load: its unpacked folder (a zip widget) and the hosts the owner allowed. */
-    private data class WidgetPage(val root: java.io.File?, val allowed: Set<String>)
+    private data class WidgetPage(val root: java.io.File?, val host: String, val allowed: Set<String>)
+
+    /** A widget's own host under [WIDGET_DOMAIN]: names may hold "_", which a host may not. */
+    private fun widgetHost(name: String): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(name.toByteArray())
+        return "w" + digest.take(8).joinToString("") { "%02x".format(it) } + ".$WIDGET_DOMAIN"
+    }
 
     private fun blockedResponse() =
         android.webkit.WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", null, java.io.ByteArrayInputStream(ByteArray(0)))
 
-    private fun widgetFile(root: java.io.File, url: android.net.Uri, allowed: Set<String>): android.webkit.WebResourceResponse? {
-        if (url.host != "widget.local") return null
+    private fun widgetFile(root: java.io.File, url: android.net.Uri, host: String, allowed: Set<String>): android.webkit.WebResourceResponse? {
+        if (url.host != host) return null
         val base = root.canonicalFile
         val rel = (url.path ?: "/").trimStart('/').ifEmpty { "index.html" }
         val f = java.io.File(base, rel).canonicalFile
@@ -2280,8 +2325,12 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         val html = raw.replace(Regex("<meta[^>]*name\\s*=\\s*[\"']?viewport[^>]*>", RegexOption.IGNORE_CASE), "")
         // The policy limits the page to its own files and the allowed hosts, WebSocket included. A
         // policy the page adds itself can only narrow this one.
+        // DNS prefetch would look up hosts the policy does not cover. The script removes WebRTC where
+        // the WebView cannot add it before the page (an older WebView).
         val meta = "<meta name=\"viewport\" content=\"width=${geo.paneW}, user-scalable=no\">" +
-            "<meta http-equiv=\"Content-Security-Policy\" content=\"${WidgetHosts.csp(allowed)}\">"
+            "<meta http-equiv=\"Content-Security-Policy\" content=\"${WidgetHosts.csp(allowed)}\">" +
+            "<meta http-equiv=\"x-dns-prefetch-control\" content=\"off\">" +
+            "<script>$NO_WEBRTC_JS</script>"
         val doctype = Regex("^\\s*<!doctype[^>]*>", RegexOption.IGNORE_CASE).find(html)
         return if (doctype != null) html.substring(0, doctype.range.last + 1) + meta + html.substring(doctype.range.last + 1)
         else meta + html
@@ -2800,6 +2849,21 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
     }
 
     private var hostsDialog: android.app.Dialog? = null
+
+    /**
+     * Service workers' requests skip the WebViews' request hooks. A widget or room page could
+     * register one to reach any host, so their scripts are refused for the made-up local hosts.
+     * muse.ai's own workers are left alone.
+     */
+    private fun blockLocalServiceWorkers() = runCatching {
+        android.webkit.ServiceWorkerController.getInstance().setServiceWorkerClient(object : android.webkit.ServiceWorkerClient() {
+            override fun shouldInterceptRequest(request: android.webkit.WebResourceRequest): android.webkit.WebResourceResponse? {
+                val host = request.url.host.orEmpty()
+                val local = host == WIDGET_DOMAIN || host.endsWith(".$WIDGET_DOMAIN") || host == "room.local"
+                return if (local) blockedResponse() else null
+            }
+        })
+    }
 
     private val ownerPin by lazy { io.github.ttsuru.echomuse.service.OwnerPin.of(this) }
     /** True while the settings the owner opened are on screen. */

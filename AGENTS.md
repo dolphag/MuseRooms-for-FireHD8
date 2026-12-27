@@ -10,7 +10,8 @@ kiosk. A fork of nuitsjp/echo-muse.
 - `main` is the working branch. `upstream` mirrors nuitsjp's `main`; never commit to it.
 - The Muse Gadget SDK is ttsuru/muse-gadget-android, taken from JitPack at the version `museGadget` in
   `gradle/libs.versions.toml`. Change the SDK in its own repository, tag it, then bump that version
-  here (see `docs/ja/sdk.md`). Do not vendor or submodule it.
+  here (see `docs/ja/sdk.md`). Do not vendor or submodule it. Bumping it also means writing its
+  SHA-256 into `gradle/verification-metadata.xml` (`--write-verification-metadata sha256`).
 
 ## Public repository
 
@@ -83,4 +84,5 @@ end event (`user_hangup`, `idle_timeout`, `end_word`, `remote_stop`, `remote_end
 - To move to a newer commit of the same major version, run `gh actions-lock --no-narrow --relock`.
 - `verify-lockfile.yml` fails when the lockfile does not cover the workflows.
 - Dependabot (`.github/dependabot.yml`) opens weekly grouped pull requests for actions and Gradle
-  dependencies, and updates the lockfile in the same pull request.
+  dependencies, and updates the lockfile in the same pull request. It leaves the SDK alone (its hashes are
+  updated by hand).

@@ -300,6 +300,13 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         WidgetControls.hideShown()
         NoticeControls.load(ctx)
         _state.update { it.copy(pinnedNotice = "") }
+        // The muse.ai panel's sign-in belongs to the owner too. CookieManager wants the main thread.
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            runCatching {
+                android.webkit.CookieManager.getInstance().removeAllCookies(null)
+                android.webkit.WebStorage.getInstance().deleteAllData()
+            }
+        }
     }
 
     /** The note display.card pinned, kept per owner so a restart or reboot does not drop it. */

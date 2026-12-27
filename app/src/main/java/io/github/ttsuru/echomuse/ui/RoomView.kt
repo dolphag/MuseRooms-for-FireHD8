@@ -371,8 +371,8 @@ class RoomView @JvmOverloads constructor(
                 javaScriptEnabled = true
                 domStorageEnabled = true
                 mediaPlaybackRequiresUserGesture = false
-                // The page may read only itself; no device files, no bridges into the app.
-                allowFileAccess = true
+                // The page is handed over as text (a single-file page): no device files, no bridges into the app.
+                allowFileAccess = false
                 allowContentAccess = false
                 @Suppress("DEPRECATION") allowFileAccessFromFileURLs = false
                 @Suppress("DEPRECATION") allowUniversalAccessFromFileURLs = false
@@ -389,7 +389,15 @@ class RoomView @JvmOverloads constructor(
             web = v
         }
         w.visibility = View.VISIBLE
-        w.loadUrl("file://" + file.absolutePath + "?v=" + file.lastModified())
+        // Read off the UI thread (up to 8 MiB); drop the result if another scene came meanwhile.
+        val stamp = file.lastModified()
+        decoder.execute {
+            val html = runCatching { file.readText() }.getOrNull() ?: return@execute
+            post {
+                if (web !== w || scene != file || sceneStamp != stamp) return@post
+                w.loadDataWithBaseURL("https://room.local/", html, "text/html", "utf-8", null)
+            }
+        }
         if (active) w.onResume() else w.onPause()
     }
 
