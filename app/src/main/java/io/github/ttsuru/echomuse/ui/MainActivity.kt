@@ -819,6 +819,7 @@ class MainActivity : Activity() {
     private lateinit var chatButton: TextView
     private lateinit var phoneButton: TextView
     private lateinit var phoneRequiredSwitch: android.widget.Switch
+    private lateinit var phoneAutoSwitch: android.widget.Switch
     private lateinit var chatLabel: TextView
     private var chatDialog: AlertDialog? = null
     private lateinit var modeButtons: List<TextView>
@@ -866,6 +867,8 @@ class MainActivity : Activity() {
         private const val NOW_PLAYING_NAME = "#now_playing"
         /** One playlist row on the now-playing card, in design units. */
         private const val NP_ROW_H = 36
+        private const val NP_FADE_OUT_MS = 140L
+        private const val NP_FADE_IN_MS = 220L
         private val MEMO_PAGE = """<!doctype html><meta charset="utf-8">
 <style>
 html,body{margin:0;width:100%;height:100%;overflow:hidden}
@@ -997,6 +1000,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 // Music starting puts its card at the front: drop a page the owner flipped to earlier.
                 val playing = s.active && s.playback == "playing"
                 if (playing && !wasPlaying) { stackPick = null; npQueueShown = false }
+                // Muse's music loop, when it has one, starts and stops with the music.
+                if (playing != wasPlaying) renderState(EchoMuseRuntime.state.value)
                 wasPlaying = playing
                 bindNowPlaying()
                 updateWidget()
@@ -1770,6 +1775,9 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private lateinit var npTitle: TextView
     private lateinit var npArtist: TextView
     private lateinit var npDetail: TextView
+    private lateinit var npElapsed: TextView
+    private val npScrollers = HashMap<TextView, TextScroller>()
+    private lateinit var npLength: TextView
     private lateinit var npTrack: View
     private lateinit var npProgress: View
     private lateinit var npPlay: ImageView
@@ -1784,6 +1792,9 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private var npQueueShown = false
     /** What the playlist rows show now, so they are rebuilt only when it changes. */
     private var npQueueKey = ""
+    /** The track the rows were built around, so a step to the next or previous one can glide. */
+    private var npQueueCurrent: Int? = null
+    private var npQueueGlide: android.animation.ValueAnimator? = null
 
     /**
      * The now-playing card, laid out in [box] (design units): cover art (or a plain note) with the
@@ -1800,45 +1811,40 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         val pad = 24
         val buttonH = 64
         val buttonsY = box.h - 18 - buttonH
-        val barY = buttonsY - 14
-        val art = (barY - 14 - pad).coerceAtMost(box.w * 2 / 5).coerceAtLeast(40)
+        // The bar keeps a clear gap above the buttons.
+        val barY = buttonsY - 24
+        // The art a little smaller than the room above the bar, centred in it, so the words weigh as much.
+        val artRoom = barY - 16 - pad
+        val art = (artRoom * 84 / 100).coerceAtMost(box.w * 2 / 5).coerceAtLeast(40)
+        val artY = pad + (artRoom - art) / 2
         npArtNote = label("\u266A", art * 2 / 5).apply {
             background = roundedBg(0x33FFFFFF, 14f)
             setTextColor(0xCCFFFFFF.toInt())
         }
-        at(npArtNote, pad, pad, art, art)
+        at(npArtNote, pad, artY, art, art)
         npArt = ImageView(context).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             clipToOutline = true
             outlineProvider = roundedOutline(14f)
             visibility = View.GONE
         }
-        at(npArt, pad, pad, art, art)
+        at(npArt, pad, artY, art, art)
         val textX = pad + art + 18
-        // Room on the right for the playlist button.
-        val queueButton = 44
-        val textW = box.w - textX - pad - queueButton - 4
-        npTitle = label("", 26, true).apply {
-            gravity = Gravity.START or Gravity.TOP
-            maxLines = 2
-            ellipsize = TextUtils.TruncateAt.END
-            setLineSpacing(0f, 1.1f)
-        }
-        at(npTitle, textX, pad + 2, textW, 64)
-        npArtist = label("", 20).apply {
+        val textW = box.w - textX - pad
+        // One line each; words too long for it glide to the end and fade back (TextScroller).
+        fun line(size: Int, bold: Boolean, color: Int) = label("", size, bold).apply {
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            setTextColor(0xE6FFFFFF.toInt())
+            setTextColor(color)
+            npScrollers[this] = TextScroller(this)
         }
-        at(npArtist, textX, pad + 72, textW, 28)
-        npDetail = label("", 16).apply {
-            gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            setTextColor(0xB3FFFFFF.toInt())
-        }
-        at(npDetail, textX, pad + 104, textW, 24)
+        // Title, artist and source, centred on the art.
+        val blockTop = artY + ((art - 102) / 2).coerceAtLeast(0)
+        npTitle = line(26, true, Color.WHITE)
+        at(npTitle, textX, blockTop, textW, 38)
+        npArtist = line(20, false, 0xE6FFFFFF.toInt())
+        at(npArtist, textX, blockTop + 44, textW, 30)
+        npDetail = line(16, false, 0xB3FFFFFF.toInt())
+        at(npDetail, textX, blockTop + 78, textW, 24)
         npInfoViews = listOf(npArt, npArtNote, npTitle, npArtist, npDetail)
         // The playlist: as many rows as fit above the progress line; nothing scrolls.
         val listH = barY - 10 - (pad - 6)
@@ -1847,30 +1853,41 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
         }
-        at(npQueueList, pad - 8, pad - 6, box.w - 2 * pad - queueButton, npQueueRows * NP_ROW_H)
+        at(npQueueList, pad - 8, pad - 6, box.w - 2 * pad + 16, npQueueRows * NP_ROW_H)
         npQueueEmpty = label(getString(R.string.np_queue_empty), 18).apply {
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
             setTextColor(0xB3FFFFFF.toInt())
             maxLines = 3
             visibility = View.GONE
         }
-        at(npQueueEmpty, pad, pad, box.w - 2 * pad - queueButton, listH - 6)
+        at(npQueueEmpty, pad, pad, box.w - 2 * pad, listH - 6)
         npQueueButton = ImageView(context).apply {
             setImageResource(R.drawable.ic_np_queue)
             contentDescription = getString(R.string.np_queue)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(9, 9, 9, 9)
+            setPadding(10, 10, 10, 10)
             setOnClickListener {
                 lastInteractionMs = SystemClock.elapsedRealtime()
-                npQueueShown = !npQueueShown
-                bindNowPlaying()
+                toggleQueue()
             }
         }
-        at(npQueueButton, box.w - pad - queueButton + 8, pad - 6, queueButton, queueButton)
-        npTrack = View(context).apply { background = roundedBg(0x40FFFFFF, 2f) }
-        at(npTrack, pad, barY, box.w - 2 * pad, 4)
-        npProgress = View(context).apply { background = roundedBg(Color.WHITE, 2f); pivotX = 0f }
-        at(npProgress, pad, barY, box.w - 2 * pad, 4)
+        // Elapsed time left of the bar, the track's length right of it.
+        val timeW = 46
+        fun time(gravity: Int) = label("", 14).apply {
+            this.gravity = gravity or Gravity.CENTER_VERTICAL
+            maxLines = 1
+            setTextColor(0xB3FFFFFF.toInt())
+        }
+        npElapsed = time(Gravity.START)
+        at(npElapsed, pad, barY + 3 - 12, timeW, 24)
+        npLength = time(Gravity.END)
+        at(npLength, box.w - pad - timeW, barY + 3 - 12, timeW, 24)
+        val barX = pad + timeW + 2
+        val barW = box.w - 2 * barX
+        npTrack = View(context).apply { background = roundedBg(0x40FFFFFF, 3f) }
+        at(npTrack, barX, barY, barW, 6)
+        npProgress = View(context).apply { background = roundedBg(Color.WHITE, 3f); pivotX = 0f }
+        at(npProgress, barX, barY, barW, 6)
         fun button(icon: Int, label: Int, size: Int, action: () -> Unit) = ImageView(context).apply {
             setImageResource(icon)
             contentDescription = getString(label)
@@ -1894,7 +1911,27 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         at(npPlay, mid - buttonH / 2, buttonsY, buttonH, buttonH)
         at(button(R.drawable.ic_np_next, R.string.np_next, small) { BluetoothMusic.next() },
             mid + buttonH / 2 + gap, buttonsY + (buttonH - small) / 2, small, small)
+        // Up next sits in the same row at its right end: smaller than the other buttons, a secondary control.
+        val queueSize = 44
+        at(npQueueButton, box.w - pad - queueSize + 6, buttonsY + (buttonH - queueSize) / 2, queueSize, queueSize)
     }
+
+    /** Up next and the track's details trade places with a quick fade. */
+    private fun toggleQueue() {
+        val upper = npInfoViews + npQueueList + npQueueEmpty
+        val leaving = upper.filter { it.visibility == View.VISIBLE }
+        leaving.forEach { it.animate().alpha(0f).setDuration(NP_FADE_OUT_MS).start() }
+        nowPlayingCard.postDelayed({
+            npQueueShown = !npQueueShown
+            bindNowPlaying()
+            val coming = upper.filter { it.visibility == View.VISIBLE }
+            leaving.filter { it !in coming }.forEach { it.animate().cancel(); it.alpha = 1f }
+            coming.forEach { it.animate().cancel(); it.alpha = 0f; it.animate().alpha(1f).setDuration(NP_FADE_IN_MS).start() }
+        }, NP_FADE_OUT_MS)
+    }
+
+    /** New words start from the beginning, once laid out. */
+    private fun TextView.restartScroll() = post { npScrollers[this]?.restart() }
 
     /** Fills the now-playing card from the phone's music; a second's tick moves its time on. */
     private fun bindNowPlaying() {
@@ -1903,17 +1940,26 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         val now = SystemClock.elapsedRealtime()
         if (npQueueShown && now - lastInteractionMs > SIDE_LOOK_MS) npQueueShown = false
         bindQueue(s)
-        if (npTitle.text.toString() != s.title.orEmpty()) npTitle.text = s.title.orEmpty()
+        if (npTitle.text.toString() != s.title.orEmpty()) { npTitle.text = s.title.orEmpty(); npTitle.restartScroll() }
+        // Up next needs the playing track in the phone's queue: an iPhone may send another playlist
+        // than the one playing. Without it, no button.
+        val hasQueue = BluetoothMusicModel.currentIndex(s.queue, s.activeQueueId, s.title, s.artist) != null
+        if (!hasQueue) npQueueShown = false
+        npQueueButton.visibility = if (hasQueue) View.VISIBLE else View.GONE
         val artist = s.artist ?: s.album
-        npArtist.text = artist.orEmpty()
+        if (npArtist.text.toString() != artist.orEmpty()) { npArtist.text = artist.orEmpty(); npArtist.restartScroll() }
         if (!npQueueShown) npArtist.visibility = if (artist.isNullOrBlank()) View.INVISIBLE else View.VISIBLE
-        npDetail.text = BluetoothMusicModel.cardDetail(s, now)
+        // Setting the same text again would restart the scrolling every second.
+        val device = s.device.orEmpty()
+        if (npDetail.text.toString() != device) { npDetail.text = device; npDetail.restartScroll() }
         val pos = BluetoothMusicModel.position(s, now)
         val dur = s.durationMs?.takeIf { it > 0L }
         val known = pos != null && dur != null
         npTrack.visibility = if (known) View.VISIBLE else View.INVISIBLE
         npProgress.visibility = npTrack.visibility
         if (known) npProgress.scaleX = (pos!!.toFloat() / dur!!).coerceIn(0f, 1f)
+        npElapsed.text = pos?.let { BluetoothMusicModel.clock(it) }.orEmpty()
+        npLength.text = dur?.let { BluetoothMusicModel.clock(it) }.orEmpty()
         val playing = s.playback == "playing" || s.playback == "buffering"
         val icon = if (playing) R.drawable.ic_np_pause else R.drawable.ic_np_play
         if (npPlay.tag != icon) {
@@ -1939,43 +1985,83 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             npQueueList.visibility = View.GONE
             npQueueEmpty.visibility = View.GONE
             npArtist.visibility = if ((s.artist ?: s.album).isNullOrBlank()) View.INVISIBLE else View.VISIBLE
+            // Opened again later, the list is built afresh without a glide.
+            npQueueKey = ""
+            npQueueCurrent = null
             return
         }
         val queue = s.queue
-        npQueueEmpty.visibility = if (queue.isEmpty()) View.VISIBLE else View.GONE
-        npQueueList.visibility = if (queue.isEmpty()) View.GONE else View.VISIBLE
         val current = BluetoothMusicModel.currentIndex(queue, s.activeQueueId, s.title, s.artist)
-        val window = BluetoothMusicModel.queueWindow(queue.size, current, npQueueRows)
-        val key = window.joinToString("|") { i -> "${queue[i].title}\u0000${queue[i].artist}" } + "#$current"
+        val slots = BluetoothMusicModel.queueWindow(queue.size, current, npQueueRows)
+        // Up next only; at the end of the playlist, a line says nothing follows.
+        val nothingNext = slots.all { it == null }
+        npQueueEmpty.text = getString(if (queue.isEmpty()) R.string.np_queue_empty else R.string.np_queue_end)
+        npQueueEmpty.visibility = if (nothingNext) View.VISIBLE else View.GONE
+        npQueueList.visibility = if (nothingNext) View.GONE else View.VISIBLE
+        val key = slots.joinToString("|") { i -> if (i == null) "-" else "${queue[i].title}\u0000${queue[i].artist}" } + "#$current"
         if (key == npQueueKey) return
+        // A step to the next or previous track glides the list one row; anything else redraws it.
+        val before = npQueueCurrent
+        val step = if (npQueueKey.isNotEmpty() && before != null && current != null) current - before else 0
         npQueueKey = key
+        npQueueCurrent = current
+        npQueueGlide?.cancel()
         npQueueList.removeAllViews()
-        for (i in window) {
-            val e = queue[i]
-            val isCurrent = i == current
-            val text = android.text.SpannableStringBuilder(e.title)
-            e.artist?.takeIf { it.isNotBlank() }?.let { a ->
-                val start = text.length
-                text.append("  ").append(a)
-                text.setSpan(android.text.style.ForegroundColorSpan(0x99FFFFFF.toInt()), start, text.length, 0)
-            }
-            val row = label("", 18, isCurrent).apply {
-                this.text = text
-                gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-                setPadding(12, 0, 12, 0)
-                if (isCurrent) background = roundedBg(0x26FFFFFF, 10f)
-                setOnClickListener {
-                    lastInteractionMs = SystemClock.elapsedRealtime()
-                    val index = i + 1
-                    // A binder call to the Bluetooth app: off the main thread.
-                    uiScope.launch(Dispatchers.IO) {
-                        runCatching { BluetoothMusic.execute("media.play_item", org.json.JSONObject().put("index", index)) }
-                    }
+        fun slot(i: Int) = i.takeIf { it in queue.indices }
+        val rows = when (step) {
+            // The track now playing was the top row: it comes along and slides out above.
+            1 -> listOf(current?.let { slot(it) }) + slots
+            // Going back, the row leaving at the bottom comes along and slides out below.
+            -1 -> slots + listOf(current?.let { slot(it + 1 + npQueueRows) })
+            else -> slots
+        }
+        for (i in rows) npQueueList.addView(queueRow(queue, i),
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, NP_ROW_H))
+        if (step != 1 && step != -1) return
+        val from = if (step == 1) 0f else -NP_ROW_H.toFloat()
+        val to = if (step == 1) -NP_ROW_H.toFloat() else 0f
+        fun place(y: Float) { for (c in 0 until npQueueList.childCount) npQueueList.getChildAt(c).translationY = y }
+        place(from)
+        npQueueGlide = android.animation.ValueAnimator.ofFloat(from, to).apply {
+            duration = 360L
+            interpolator = android.view.animation.DecelerateInterpolator(1.6f)
+            addUpdateListener { place(it.animatedValue as Float) }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    // Drop the row that slid out; the rest sit in place.
+                    if (npQueueList.childCount > npQueueRows) npQueueList.removeViewAt(if (step == 1) 0 else npQueueList.childCount - 1)
+                    place(0f)
+                    npQueueGlide = null
+                }
+            })
+            start()
+        }
+    }
+
+    /** One playlist row: the title with the artist dimmed; null is an empty row. */
+    private fun queueRow(queue: List<io.github.ttsuru.echomuse.service.QueueEntry>, i: Int?): View {
+        if (i == null) return View(this)
+        val e = queue[i]
+        val text = android.text.SpannableStringBuilder(e.title)
+        e.artist?.takeIf { it.isNotBlank() }?.let { a ->
+            val start = text.length
+            text.append("  ").append(a)
+            text.setSpan(android.text.style.ForegroundColorSpan(0x99FFFFFF.toInt()), start, text.length, 0)
+        }
+        return label("", 18).apply {
+            this.text = text
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(12, 0, 12, 0)
+            setOnClickListener {
+                lastInteractionMs = SystemClock.elapsedRealtime()
+                val index = i + 1
+                // A binder call to the Bluetooth app: off the main thread.
+                uiScope.launch(Dispatchers.IO) {
+                    runCatching { BluetoothMusic.execute("media.play_item", org.json.JSONObject().put("index", index)) }
                 }
             }
-            npQueueList.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, NP_ROW_H))
         }
     }
 
@@ -2879,6 +2965,21 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
         }
+        // The Echo Show asks the set device to connect while it is away (a system install only).
+        phoneAutoSwitch = museSwitch(getString(R.string.settings_row_phone_auto)) { on ->
+            when {
+                on && !EchoMuseRuntime.canReachPhone() -> {
+                    phoneAutoSwitch.isChecked = false
+                    showCommandResult(getString(R.string.settings_phone_auto_unavailable))
+                }
+                on && EchoMuseRuntime.phoneAddress() == null -> {
+                    phoneAutoSwitch.isChecked = false
+                    showPhonePicker(turnOn = false)
+                }
+                else -> EchoMuseRuntime.setPhoneAutoConnect(on)
+            }
+        }
+        row(getString(R.string.settings_row_phone_auto)).addView(phoneAutoSwitch, 90, 60)
 
         section(getString(R.string.settings_section_screen))
         row(getString(R.string.settings_row_widget_hosts)).option(getString(R.string.settings_action_change)) { showWidgetHosts() }
@@ -3584,7 +3685,11 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         // Muse first thinks or speaks.
         if (!callShown) callTurned = false
         else if (phase == "thinking" || phase == "speaking") callTurned = true
-        val loopPhase = if (!callTurned && (phase == "connecting" || phase == "listening")) "idle" else phase
+        val musicPlaying = BluetoothMusic.state.value.let { it.active && it.playback == "playing" }
+        val loopPhase = (if (!callTurned && (phase == "connecting" || phase == "listening")) "idle" else phase).let {
+            // While the phone's music plays on standby, Muse's own music loop if it made one.
+            if (it == "idle" && musicPlaying && RoomControls.actionFile("music") != null) "music" else it
+        }
         if (loopPhase != lastScenePhase) {
             val phase = loopPhase
             lastScenePhase = loopPhase
@@ -3849,6 +3954,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         } + "  ▾"
         wakeSwitch.isChecked = st.wakeWordEnabled
         phoneRequiredSwitch.isChecked = st.phoneRequired
+        phoneAutoSwitch.isChecked = st.phoneAutoConnect
+        phoneAutoSwitch.alpha = if (st.phoneCanReach) 1f else 0.45f
         sensitivityButtons.forEach { (level, button) -> button.selectOption(level == st.wakeSensitivity) }
         modeButtons.forEachIndexed { i, button -> button.selectOption((i == 1) == st.videoCallEnabled) }
         silenceButtons.forEachIndexed { i, button -> button.selectOption(i == st.silenceLength) }

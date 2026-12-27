@@ -71,13 +71,14 @@ class BluetoothMusicModelTest {
         assertEquals("0:00", BluetoothMusicModel.clock(0L))
         assertEquals("3:05", BluetoothMusicModel.clock(185_400L))
         assertEquals("1:02:09", BluetoothMusicModel.clock(3_729_000L))
-        assertEquals("iPhone · 1:10 / 3:20", BluetoothMusicModel.cardDetail(playing, 11_000L))
-        assertEquals("1:00", BluetoothMusicModel.cardDetail(playing.copy(device = null, durationMs = null, playback = "paused"), 0L))
-        assertEquals("", BluetoothMusicModel.cardDetail(playing.copy(device = null, positionMs = null), 0L))
     }
 
     @Test fun findsTheCurrentQueueItem() {
-        assertEquals(2, BluetoothMusicModel.currentIndex(queue, 12L, "Song", "Band"))
+        // The active id names another title: the title decides.
+        assertEquals(1, BluetoothMusicModel.currentIndex(queue, 12L, "Song", "Band"))
+        assertEquals(2, BluetoothMusicModel.currentIndex(queue, 12L, "Three", null))
+        val repeated = listOf(QueueEntry("Song", "Band", queueId = 1L), QueueEntry("Song", "Band", queueId = 2L))
+        assertEquals(1, BluetoothMusicModel.currentIndex(repeated, 2L, "Song", "Band"))
         assertEquals(1, BluetoothMusicModel.currentIndex(queue, null, "Song", "Band"))
         assertEquals(1, BluetoothMusicModel.currentIndex(queue, 99L, "Song", null))
         assertNull(BluetoothMusicModel.currentIndex(queue, null, "Other", "Band"))
@@ -173,11 +174,11 @@ class BluetoothMusicModelTest {
     }
 
     @Test fun thePlaylistViewShowsWhatFitsAroundTheCurrentItem() {
-        assertEquals(0 until 3, BluetoothMusicModel.queueWindow(3, current = 2, rows = 4))
-        assertEquals(0 until 4, BluetoothMusicModel.queueWindow(10, current = 0, rows = 4))
-        assertEquals(4 until 8, BluetoothMusicModel.queueWindow(10, current = 5, rows = 4))
-        assertEquals(6 until 10, BluetoothMusicModel.queueWindow(10, current = 9, rows = 4))
-        assertEquals(0 until 4, BluetoothMusicModel.queueWindow(10, current = null, rows = 4))
+        assertEquals(listOf(null, null, null, null), BluetoothMusicModel.queueWindow(3, current = 2, rows = 4))
+        assertEquals(listOf(1, 2, 3, 4), BluetoothMusicModel.queueWindow(10, current = 0, rows = 4))
+        assertEquals(listOf(6, 7, 8, 9), BluetoothMusicModel.queueWindow(10, current = 5, rows = 4))
+        assertEquals(listOf(9, null, null, null), BluetoothMusicModel.queueWindow(10, current = 8, rows = 4))
+        assertEquals(listOf(0, 1, 2, 3), BluetoothMusicModel.queueWindow(10, current = null, rows = 4))
         assertTrue(BluetoothMusicModel.queueWindow(0, current = null, rows = 4).isEmpty())
         assertTrue(BluetoothMusicModel.queueWindow(5, current = 1, rows = 0).isEmpty())
     }

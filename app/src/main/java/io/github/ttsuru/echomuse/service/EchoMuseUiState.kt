@@ -66,6 +66,9 @@ data class EchoMuseUiState(
     val phoneRequired: Boolean = false,
     val phoneName: String = "",
     val phoneConnected: Boolean = false,
+    /** The owner's "connect automatically" switch, and whether this install may do it (privileged). */
+    val phoneAutoConnect: Boolean = false,
+    val phoneCanReach: Boolean = false,
     /** Resting after idle time still hears the wake word; resting from the top button does not. */
     val restListens: Boolean = false,
     val micRms: Int = 0,

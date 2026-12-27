@@ -365,6 +365,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
             // Before the switch existed, setting a device turned the gate on.
             applyPhoneRequired(prefs?.getBoolean("phone_required", address != null) ?: false)
             applyPhone(address, prefs?.getString("phone_name", null))
+            applyPhoneAutoConnect(prefs?.getBoolean("phone_auto_connect", false) ?: false)
         }
         BluetoothMusic.start(ctx)
         ensureBackgroundLoops()
@@ -632,6 +633,21 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
         synchronized(phoneGate) { phoneGate.enabled = on }
         _state.update { it.copy(phoneRequired = on) }
     }
+
+    /** Reach out to the set device while it is away. Works only for a system (privileged) install. */
+    fun setPhoneAutoConnect(on: Boolean) {
+        callPrefs()?.edit()?.putBoolean("phone_auto_connect", on)?.apply()
+        applyPhoneAutoConnect(on)
+    }
+
+    private fun applyPhoneAutoConnect(on: Boolean) {
+        synchronized(phoneGate) { phoneGate.autoConnect = on }
+        _state.update { it.copy(phoneAutoConnect = on, phoneCanReach = canReachPhone()) }
+    }
+
+    /** Android lets only a privileged app ask a device to connect. */
+    fun canReachPhone(): Boolean = appContext?.checkSelfPermission("android.permission.BLUETOOTH_PRIVILEGED") ==
+        android.content.pm.PackageManager.PERMISSION_GRANTED
 
     /** The device the switch waits for; null clears it. */
     fun setPhone(phone: BondedPhone?) {
@@ -1551,8 +1567,9 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
     private var phoneReachJob: Job? = null
 
     /**
-     * While the chosen phone is away, the Echo Show asks it to connect every so often. An iPhone that
-     * turns Bluetooth back on or comes home does not always connect to the Echo Show by itself.
+     * With the owner's "connect automatically" on, the Echo Show asks the set device to connect every
+     * so often while it is away. An iPhone that turns Bluetooth back on or comes home does not always
+     * connect to the Echo Show by itself. Android allows this only for a privileged (system) install.
      */
     private fun ensurePhoneReachLoop() {
         if (phoneReachJob?.isActive == true) return
@@ -1560,7 +1577,7 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
             var lastTaken: Boolean? = null
             delay(PHONE_REACH_FIRST_MS)
             while (isActive) {
-                val target = synchronized(phoneGate) { phoneGate.address?.takeIf { phoneGate.enabled && !phoneGate.connected } }
+                val target = synchronized(phoneGate) { phoneGate.address?.takeIf { phoneGate.autoConnect && !phoneGate.connected } }
                 if (target != null) {
                     val taken = phoneWatcher?.connect(target) == true
                     if (taken != lastTaken) Log.i(TAG, "reaching out to the phone: ${if (taken) "asked" else "not possible"}")

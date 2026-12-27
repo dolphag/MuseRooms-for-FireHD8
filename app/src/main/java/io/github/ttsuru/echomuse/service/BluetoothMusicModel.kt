@@ -99,35 +99,28 @@ object BluetoothMusicModel {
         return if (h > 0) String.format(Locale.ROOT, "%d:%02d:%02d", h, m, sec) else String.format(Locale.ROOT, "%d:%02d", m, sec)
     }
 
-    /** The line under the artist on the card: "iPhone · 1:23 / 3:45", with what is known. */
-    fun cardDetail(s: BluetoothMusicState, now: Long): String {
-        val pos = position(s, now)
-        val dur = s.durationMs?.takeIf { it > 0L }
-        val time = when {
-            pos != null && dur != null -> "${clock(pos)} / ${clock(dur)}"
-            pos != null -> clock(pos)
-            else -> null
-        }
-        return listOfNotNull(s.device?.takeIf { it.isNotBlank() }, time).joinToString(" · ")
-    }
 
     /**
-     * Which queue items the card's playlist view shows when it has room for [rows]: all of a short
-     * queue, else a window that holds the current item one row from the top (or as near as the
-     * ends allow). Nothing scrolls, so this is all the card shows.
+     * What each of the card's [rows] playlist rows shows: what plays next, from the track after the
+     * current one, as indexes into the queue; null past the end. With no current track known, the
+     * list starts at the top.
      */
-    fun queueWindow(size: Int, current: Int?, rows: Int): IntRange {
-        if (size <= 0 || rows <= 0) return IntRange.EMPTY
-        if (size <= rows) return 0 until size
-        val start = ((current ?: 0) - 1).coerceIn(0, size - rows)
-        return start until start + rows
+    fun queueWindow(size: Int, current: Int?, rows: Int): List<Int?> {
+        if (size <= 0 || rows <= 0) return emptyList()
+        val start = if (current == null) 0 else current + 1
+        return (start until start + rows).map { i -> i.takeIf { it in 0 until size } }
     }
 
-    /** The index in [queue] of the current track: by the session's active queue id, else by title and artist. */
+
+    /**
+     * The index in [queue] of the current track: by the session's active queue id when that item has
+     * the playing title, else by title and artist. The Bluetooth app's active id does not always
+     * point at the playing item (from an iPhone it can be another), so the title decides.
+     */
     fun currentIndex(queue: List<QueueEntry>, activeQueueId: Long?, title: String?, artist: String?): Int? {
         if (activeQueueId != null) {
             val i = queue.indexOfFirst { it.queueId == activeQueueId }
-            if (i >= 0) return i
+            if (i >= 0 && (title.isNullOrBlank() || queue[i].title == title)) return i
         }
         if (title.isNullOrBlank()) return null
         val same = queue.indices.filter { queue[it].title == title }

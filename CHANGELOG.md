@@ -29,6 +29,11 @@ so everything is under Unreleased. For every difference from
 
 ### Added
 
+- An optional `music` loop Muse can make: it plays on standby, looping, while the phone's music
+  plays through the Echo Show. Muse's scene guide and brief describe it.
+- "Connect automatically" in the settings: while the device set for the phone switch is away, the
+  Echo Show asks it to connect every 30 seconds. Off by default; it works only when Echo Muse is
+  installed as a system app, as Android allows that request only there.
 - A setup in four screens in the settings' style: the SDK token, connecting the Muse app, the
   passcode, and a done screen with how to talk and the owner's Muse in a round frame. A bar shows
   the progress. When an update adds a setup
@@ -62,6 +67,12 @@ so everything is under Unreleased. For every difference from
 
 ### Changed
 
+- The now-playing card: one line each for the title, artist and phone; words too long for it rest,
+  glide to the end and fade back to the start. The elapsed time and the track's length sit at the
+  ends of a longer, thicker bar; the art is a little smaller. The playlist button moved to the
+  control row, fades between the track and what plays next, and shows only the tracks after the
+  current one; a step to the next track slides the list up. It hides when the playing track is not
+  in the phone's queue (an iPhone can send another playlist than the one playing).
 - The SDK token and the device's tokens are kept encrypted on disk with a key in Android Keystore
   (muse-gadget-android v0.5.0, `AndroidKeystoreSealer`). Plain files from earlier versions are
   encrypted on the next start.

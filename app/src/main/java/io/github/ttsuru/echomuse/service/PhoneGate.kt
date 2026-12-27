@@ -21,6 +21,8 @@ internal class PhoneGate {
         private set
     /** The owner's switch. Off keeps [address] so turning it on again needs no new choice. */
     var enabled = true
+    /** The owner's "connect automatically": reach out to the set device while it is away. */
+    var autoConnect = false
 
     /** True while the gate is on, a device is set and it is not connected. */
     val blocksTalk get() = enabled && address != null && !connected
