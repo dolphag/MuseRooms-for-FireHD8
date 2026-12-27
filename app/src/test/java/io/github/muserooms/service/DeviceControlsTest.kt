@@ -1,10 +1,10 @@
 package io.github.muserooms.service
 
 import io.github.muserooms.BuildConfig
-import io.github.ttsuru.muse.audio.AndroidSoundPlayer
-import io.github.ttsuru.muse.audio.SoundPlayer
-import io.github.ttsuru.muse.protocol.CommandFailure
-import io.github.ttsuru.muse.protocol.LinkSession
+import io.github.muserooms.muse.audio.AndroidSoundPlayer
+import io.github.muserooms.muse.audio.SoundPlayer
+import io.github.muserooms.muse.protocol.CommandFailure
+import io.github.muserooms.muse.protocol.LinkSession
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals

@@ -1,6 +1,6 @@
 package io.github.muserooms.service
 
-import io.github.ttsuru.muse.protocol.CommandFailure
+import io.github.muserooms.muse.protocol.CommandFailure
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothProfile

@@ -46,14 +46,14 @@ class WakeListenBlockTest {
 class WakeSensitivitySavedTest {
     @Test
     fun theSavedSensitivityComesBack() {
-        assertEquals(io.github.ttsuru.muse.wakeword.WakeSensitivity.HIGH, EchoMuseRuntime.savedSensitivity("HIGH"))
-        assertEquals(io.github.ttsuru.muse.wakeword.WakeSensitivity.LOW, EchoMuseRuntime.savedSensitivity("LOW"))
+        assertEquals(io.github.muserooms.muse.wakeword.WakeSensitivity.HIGH, EchoMuseRuntime.savedSensitivity("HIGH"))
+        assertEquals(io.github.muserooms.muse.wakeword.WakeSensitivity.LOW, EchoMuseRuntime.savedSensitivity("LOW"))
     }
 
     @Test
     fun nothingOrJunkIsTheDefault() {
-        assertEquals(io.github.ttsuru.muse.wakeword.WakeSensitivity.DEFAULT, EchoMuseRuntime.savedSensitivity(null))
-        assertEquals(io.github.ttsuru.muse.wakeword.WakeSensitivity.DEFAULT, EchoMuseRuntime.savedSensitivity("LOUD"))
+        assertEquals(io.github.muserooms.muse.wakeword.WakeSensitivity.DEFAULT, EchoMuseRuntime.savedSensitivity(null))
+        assertEquals(io.github.muserooms.muse.wakeword.WakeSensitivity.DEFAULT, EchoMuseRuntime.savedSensitivity("LOUD"))
     }
 }
 

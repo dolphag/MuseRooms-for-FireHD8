@@ -1,6 +1,6 @@
 # 公式仕様との違い（足りないもの・違うもの）
 
-この文書では、Muse Roomsに足りないものと、作りが公式と違うものをまとめています。Muse Roomsは、このアプリと、フォークしたSDK [ttsuru/muse-gadget-android](https://github.com/ttsuru/muse-gadget-android)を指します。基準にしたのは[公式仕様のまとめ](https://github.com/ttsuru/muse-gadget-android/blob/main/docs/ja/protocol-spec.md)（Meta公式SDK、コミット`761f983`）です。調べた対象は、2026-12-27時点の`main`です。
+この文書では、Muse Roomsに足りないものと、作りが公式と違うものをまとめています。Muse Roomsは、このアプリと、フォークしたSDK [muserooms/muse-gadget-android](https://github.com/muserooms/muse-gadget-android)を指します。基準にしたのは[公式仕様のまとめ](https://github.com/muserooms/muse-gadget-android/blob/main/docs/ja/protocol-spec.md)（Meta公式SDK、コミット`761f983`）です。調べた対象は、2026-12-27時点の`main`です。
 
 重要度は次の3段階で分けています。高に当たるものは見つかりませんでした。
 
@@ -12,7 +12,7 @@
 
 「未確認」と書いた項目は、Museのサーバーやアプリが実際にどう扱うかを確かめていないものです。
 
-SDK自体が公式とどこまで一致しているかは、SDKの[conformance.md](https://github.com/ttsuru/muse-gadget-android/blob/main/docs/ja/conformance.md)にあります。この文書で扱うのは、このアプリの作りと公式との違いです。
+SDK自体が公式とどこまで一致しているかは、SDKの[conformance.md](https://github.com/muserooms/muse-gadget-android/blob/main/docs/ja/conformance.md)にあります。この文書で扱うのは、このアプリの作りと公式との違いです。
 
 ## まとめ
 

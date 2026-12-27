@@ -1,6 +1,6 @@
 package io.github.muserooms.service
 
-import io.github.ttsuru.muse.protocol.EndCallResult
+import io.github.muserooms.muse.protocol.EndCallResult
 import org.junit.Assert.*
 import org.junit.Test
 

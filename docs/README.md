@@ -65,12 +65,12 @@ For developers:
 | [muse-sdk-gaps.md](muse-sdk-gaps.md) | Where the app differs from the official SDK |
 | [AGENTS.md](../AGENTS.md) | Rules for working in this repository |
 
-This repository is a fork of [nuitsjp/echo-muse](https://github.com/nuitsjp/echo-muse), which targets the 2nd generation (`cronos`). See also the upstream repository's site, [echo-muse.dev](https://echo-muse.dev/). To connect to Muse, the app uses [ttsuru/muse-gadget-android](https://github.com/ttsuru/muse-gadget-android), a fork of Meta's [Muse Gadget SDK](https://github.com/meta/muse-gadget-sdk).
+This repository is a fork of [nuitsjp/echo-muse](https://github.com/nuitsjp/echo-muse), which targets the 2nd generation (`cronos`). See also the upstream repository's site, [echo-muse.dev](https://echo-muse.dev/). To connect to Muse, the app uses [muserooms/muse-gadget-android](https://github.com/muserooms/muse-gadget-android), a fork of Meta's [Muse Gadget SDK](https://github.com/meta/muse-gadget-sdk).
 
 ## Notes
 
-The app does not send crash reports. Do not use the device's Wi-Fi tethering (SoftAP). This is to follow the rules for the 5 GHz band.
+The app does not send crash reports.
 
 ## License
 
-[MIT](../LICENSE). It also includes code from the upstream repository [nuitsjp/echo-muse](https://github.com/nuitsjp/echo-muse) (MIT) and the Gradle Wrapper (Apache-2.0). Muse and its name, icon, voice, avatar and sounds belong to Meta. Meta did not make or endorse this app. Meta's sound and icon files are not included. See [third-party-notices.md](third-party-notices.md) for details.
+[MIT](../LICENSE). It also includes code from the upstream repository [nuitsjp/echo-muse](https://github.com/nuitsjp/echo-muse) (MIT) and the Gradle Wrapper (Apache-2.0). Muse and its name, icon, voice, avatar and sounds belong to Meta. Meta did not make or endorse this app. The Muse logo and the connect and disconnect sounds included in this repository are copyrighted works of Meta Platforms, Inc., and are not under the MIT License. See [third-party-notices.md](third-party-notices.md) for details.

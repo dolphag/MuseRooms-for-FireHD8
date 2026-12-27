@@ -2,7 +2,7 @@
 
 [日本語](ja/muse-sdk-gaps.md)
 
-This document lists what Muse Rooms lacks and where its design differs from the official one. Muse Rooms means this app and the forked SDK [ttsuru/muse-gadget-android](https://github.com/ttsuru/muse-gadget-android). The reference is the [summary of the official specification](https://github.com/ttsuru/muse-gadget-android/blob/main/docs/ja/protocol-spec.md) (Meta's official SDK, commit `761f983`). The code checked is `main` as of 2026-12-27.
+This document lists what Muse Rooms lacks and where its design differs from the official one. Muse Rooms means this app and the forked SDK [muserooms/muse-gadget-android](https://github.com/muserooms/muse-gadget-android). The reference is the [summary of the official specification](https://github.com/muserooms/muse-gadget-android/blob/main/docs/ja/protocol-spec.md) (Meta's official SDK, commit `761f983`). The code checked is `main` as of 2026-12-27.
 
 Items have one of three severity levels. No item was found at the high level.
 
@@ -14,7 +14,7 @@ Items have one of three severity levels. No item was found at the high level.
 
 An item marked "unverified" means we have not checked how Muse's server or app actually handles it.
 
-How far the SDK itself matches the official one is in the SDK's [conformance.md](https://github.com/ttsuru/muse-gadget-android/blob/main/docs/ja/conformance.md). This document covers the differences between this app's design and the official one.
+How far the SDK itself matches the official one is in the SDK's [conformance.md](https://github.com/muserooms/muse-gadget-android/blob/main/docs/ja/conformance.md). This document covers the differences between this app's design and the official one.
 
 ## Summary
 

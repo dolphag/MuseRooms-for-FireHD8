@@ -1,9 +1,9 @@
 package io.github.muserooms.service
 
-import io.github.ttsuru.muse.protocol.Command
-import io.github.ttsuru.muse.protocol.CommandFailure
-import io.github.ttsuru.muse.protocol.JsonType
-import io.github.ttsuru.muse.protocol.Parameter
+import io.github.muserooms.muse.protocol.Command
+import io.github.muserooms.muse.protocol.CommandFailure
+import io.github.muserooms.muse.protocol.JsonType
+import io.github.muserooms.muse.protocol.Parameter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONObject

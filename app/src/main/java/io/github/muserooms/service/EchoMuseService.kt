@@ -48,41 +48,41 @@ import kotlinx.coroutines.withContext
 import io.github.muserooms.R
 import io.github.muserooms.audio.EarconPlayer
 import io.github.muserooms.ui.MainActivity
-import io.github.ttsuru.muse.audio.AndroidPcm24kTrack
-import io.github.ttsuru.muse.audio.AndroidSoundPlayer
-import io.github.ttsuru.muse.audio.SoundPlayer
-import io.github.ttsuru.muse.audio.soundPlayCommand
-import io.github.ttsuru.muse.ble.AndroidBlePairingServer
-import io.github.ttsuru.muse.protocol.sendChat
-import io.github.ttsuru.muse.protocol.AvatarAssets
-import io.github.ttsuru.muse.protocol.AvatarSync
-import io.github.ttsuru.muse.protocol.CallSilenceTimer
-import io.github.ttsuru.muse.protocol.Command
-import io.github.ttsuru.muse.protocol.CommandFailure
-import io.github.ttsuru.muse.protocol.DeviceDescription
-import io.github.ttsuru.muse.protocol.GadgetIdentity
-import io.github.ttsuru.muse.protocol.GadgetService
-import io.github.ttsuru.muse.protocol.GadgetStateStore
-import io.github.ttsuru.muse.protocol.AndroidKeystoreSealer
-import io.github.ttsuru.muse.protocol.JsonType
-import io.github.ttsuru.muse.protocol.LinkOutcome
-import io.github.ttsuru.muse.protocol.LinkSession
-import io.github.ttsuru.muse.protocol.MuseApi
-import io.github.ttsuru.muse.protocol.MuseVmEntry
-import io.github.ttsuru.muse.protocol.EndCallResult
-import io.github.ttsuru.muse.protocol.RealtimeCall
-import io.github.ttsuru.muse.protocol.Parameter
-import io.github.ttsuru.muse.protocol.VoiceCall
-import io.github.ttsuru.muse.protocol.SavedPairing
-import io.github.ttsuru.muse.protocol.ServerHosts
-import io.github.ttsuru.muse.protocol.ServiceEvent
-import io.github.ttsuru.muse.protocol.ServicePolicy
-import io.github.ttsuru.muse.protocol.WaitReason
-import io.github.ttsuru.muse.protocol.sendEndCall
-import io.github.ttsuru.muse.rtc.VideoCall
-import io.github.ttsuru.muse.video.AndroidH264SurfaceDecoder
-import io.github.ttsuru.muse.wakeword.PreRollFrameBuffer
-import io.github.ttsuru.muse.wakeword.WakeSensitivity
+import io.github.muserooms.muse.audio.AndroidPcm24kTrack
+import io.github.muserooms.muse.audio.AndroidSoundPlayer
+import io.github.muserooms.muse.audio.SoundPlayer
+import io.github.muserooms.muse.audio.soundPlayCommand
+import io.github.muserooms.muse.ble.AndroidBlePairingServer
+import io.github.muserooms.muse.protocol.sendChat
+import io.github.muserooms.muse.protocol.AvatarAssets
+import io.github.muserooms.muse.protocol.AvatarSync
+import io.github.muserooms.muse.protocol.CallSilenceTimer
+import io.github.muserooms.muse.protocol.Command
+import io.github.muserooms.muse.protocol.CommandFailure
+import io.github.muserooms.muse.protocol.DeviceDescription
+import io.github.muserooms.muse.protocol.GadgetIdentity
+import io.github.muserooms.muse.protocol.GadgetService
+import io.github.muserooms.muse.protocol.GadgetStateStore
+import io.github.muserooms.muse.protocol.AndroidKeystoreSealer
+import io.github.muserooms.muse.protocol.JsonType
+import io.github.muserooms.muse.protocol.LinkOutcome
+import io.github.muserooms.muse.protocol.LinkSession
+import io.github.muserooms.muse.protocol.MuseApi
+import io.github.muserooms.muse.protocol.MuseVmEntry
+import io.github.muserooms.muse.protocol.EndCallResult
+import io.github.muserooms.muse.protocol.RealtimeCall
+import io.github.muserooms.muse.protocol.Parameter
+import io.github.muserooms.muse.protocol.VoiceCall
+import io.github.muserooms.muse.protocol.SavedPairing
+import io.github.muserooms.muse.protocol.ServerHosts
+import io.github.muserooms.muse.protocol.ServiceEvent
+import io.github.muserooms.muse.protocol.ServicePolicy
+import io.github.muserooms.muse.protocol.WaitReason
+import io.github.muserooms.muse.protocol.sendEndCall
+import io.github.muserooms.muse.rtc.VideoCall
+import io.github.muserooms.muse.video.AndroidH264SurfaceDecoder
+import io.github.muserooms.muse.wakeword.PreRollFrameBuffer
+import io.github.muserooms.muse.wakeword.WakeSensitivity
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.Closeable
@@ -651,10 +651,21 @@ Each has its own guide; read it with `muserooms.guide` before you first use the 
         }
     }
 
+    /** True when a new token is not the one the pairing was made with (the hint is unknown for old pairings). */
+    internal fun tokenChangesOwner(pairedHint: String, newToken: String): Boolean =
+        pairedHint != "none" && pairedHint.isNotEmpty() && pairedHint != GadgetStateStore.sdkTokenHint(newToken.trim())
+
     fun setSdkToken(rawToken: String): Result<Unit> {
         val st = store ?: return Result.failure(IllegalStateException("Not initialized"))
         return try {
+            val before = st.loadPairing()
             st.saveSdkToken(rawToken)
+            // A token for another Muse account: the old pairing, its room, widgets, notices and
+            // phrases belong to the old owner. Unpair now (that wipes them) and pair again.
+            if (before != null && tokenChangesOwner(before.sdkTokenHint, rawToken)) {
+                st.unpair()
+                handleAuthUnpaired("sdk_token_changed", s(R.string.status_token_changed, "The SDK token changed. Pair again."))
+            }
             refreshStateFromDisk()
             _state.update {
                 it.copy(
@@ -2550,13 +2561,13 @@ class AdminCommandReceiver : BroadcastReceiver() {
                 // Debug builds only: feeds cache/<file> (24 kHz mono 16-bit WAV) to a fresh detector.
                 if (!io.github.muserooms.BuildConfig.DEBUG) { resultCode = 1; resultData = "ERROR: debug builds only"; return }
                 val f = java.io.File(context.cacheDir, intent.getStringExtra("file") ?: "mic.wav")
-                val sens = runCatching { io.github.ttsuru.muse.wakeword.WakeSensitivity.valueOf(intent.getStringExtra("sensitivity") ?: "DEFAULT") }
-                    .getOrDefault(io.github.ttsuru.muse.wakeword.WakeSensitivity.DEFAULT)
+                val sens = runCatching { io.github.muserooms.muse.wakeword.WakeSensitivity.valueOf(intent.getStringExtra("sensitivity") ?: "DEFAULT") }
+                    .getOrDefault(io.github.muserooms.muse.wakeword.WakeSensitivity.DEFAULT)
                 resultData = runCatching {
                     val b = f.readBytes()
                     val pcm = java.nio.ByteBuffer.wrap(b, 44, b.size - 44).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer()
                     val all = ShortArray(pcm.remaining()).also { pcm.get(it) }
-                    val det = io.github.ttsuru.muse.wakeword.WakeWordDetector(sens)
+                    val det = io.github.muserooms.muse.wakeword.WakeWordDetector(sens)
                     var hits = 0; var peak = 0f
                     try {
                         var i = 0

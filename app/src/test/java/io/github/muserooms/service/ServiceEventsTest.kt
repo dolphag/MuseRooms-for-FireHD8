@@ -1,10 +1,10 @@
 package io.github.muserooms.service
 
-import io.github.ttsuru.muse.protocol.GadgetStateStore
-import io.github.ttsuru.muse.protocol.LinkOutcome
-import io.github.ttsuru.muse.protocol.SavedPairing
-import io.github.ttsuru.muse.protocol.ServiceEvent
-import io.github.ttsuru.muse.protocol.WaitReason
+import io.github.muserooms.muse.protocol.GadgetStateStore
+import io.github.muserooms.muse.protocol.LinkOutcome
+import io.github.muserooms.muse.protocol.SavedPairing
+import io.github.muserooms.muse.protocol.ServiceEvent
+import io.github.muserooms.muse.protocol.WaitReason
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before

@@ -1,6 +1,6 @@
 package io.github.muserooms.service
 
-import io.github.ttsuru.muse.protocol.CommandFailure
+import io.github.muserooms.muse.protocol.CommandFailure
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals

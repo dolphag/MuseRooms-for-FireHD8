@@ -101,7 +101,7 @@ For details, see [sdk.md](sdk.md).
 
 | Change | Location |
 | --- | --- |
-| The SDK is the fork [ttsuru/muse-gadget-android](https://github.com/ttsuru/muse-gadget-android), taken from JitPack. The upstream repository uses nuitsjp/muse-gadget-android | `gradle/libs.versions.toml` |
+| The SDK is the fork [muserooms/muse-gadget-android](https://github.com/muserooms/muse-gadget-android), taken from JitPack. The upstream repository uses nuitsjp/muse-gadget-android | `gradle/libs.versions.toml` |
 | Dependency versions are collected in the Gradle version catalog | `gradle/libs.versions.toml` |
 | With `museGadgetSdkDir` set, the app builds with a local copy of the SDK | `settings.gradle.kts` |
 | The differences from the official SDK are listed ([muse-sdk-gaps.md](muse-sdk-gaps.md)) | `docs/`, `docs/ja/` |
@@ -117,4 +117,4 @@ For details, see [sdk.md](sdk.md).
 
 ## Not in the repository
 
-Meta's assets are kept only on your own machine and are not in the repository. They are the connect and disconnect sounds, the official icon, and `app/src/debug/`. The build succeeds without them.
+The Muse logo and the connect and disconnect sounds are in the repository, marked as copyrighted works of Meta Platforms, Inc. (see [third-party-notices.md](third-party-notices.md)). `app/src/debug/` stays on your own machine.

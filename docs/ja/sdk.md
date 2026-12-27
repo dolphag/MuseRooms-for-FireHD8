@@ -1,16 +1,16 @@
 # 使っているmuse-gadget-android
 
-MuseのガジェットSDKには、[ttsuru/muse-gadget-android](https://github.com/ttsuru/muse-gadget-android)（MITライセンス）を使っています。[nuitsjp/muse-gadget-android](https://github.com/nuitsjp/muse-gadget-android)のフォークで、単体で使えるSDKとして整備したものです。
+MuseのガジェットSDKには、[muserooms/muse-gadget-android](https://github.com/muserooms/muse-gadget-android)（MITライセンス）を使っています。[nuitsjp/muse-gadget-android](https://github.com/nuitsjp/muse-gadget-android)のフォークで、単体で使えるSDKとして整備したものです。
 
 SDK自体の説明は、SDKのリポジトリの文書を参照してください。
 
 | 文書 | 内容 |
 | --- | --- |
-| [README（日本語）](https://github.com/ttsuru/muse-gadget-android/blob/main/docs/ja/README.md) | 概要、導入 |
-| [guide.md](https://github.com/ttsuru/muse-gadget-android/blob/main/docs/ja/guide.md) | 使い方 |
-| [protocol-spec.md](https://github.com/ttsuru/muse-gadget-android/blob/main/docs/ja/protocol-spec.md) | Meta公式の仕様のまとめ |
-| [conformance.md](https://github.com/ttsuru/muse-gadget-android/blob/main/docs/ja/conformance.md) | SDKが公式とどこまで一致しているか |
-| [fork-changes.md](https://github.com/ttsuru/muse-gadget-android/blob/main/docs/ja/fork-changes.md) | フォーク元からの変更、名前の変更、フォーク元の新しいバージョンの取り込み方 |
+| [README（日本語）](https://github.com/muserooms/muse-gadget-android/blob/main/docs/ja/README.md) | 概要、導入 |
+| [guide.md](https://github.com/muserooms/muse-gadget-android/blob/main/docs/ja/guide.md) | 使い方 |
+| [protocol-spec.md](https://github.com/muserooms/muse-gadget-android/blob/main/docs/ja/protocol-spec.md) | Meta公式の仕様のまとめ |
+| [conformance.md](https://github.com/muserooms/muse-gadget-android/blob/main/docs/ja/conformance.md) | SDKが公式とどこまで一致しているか |
+| [fork-changes.md](https://github.com/muserooms/muse-gadget-android/blob/main/docs/ja/fork-changes.md) | フォーク元からの変更、名前の変更、フォーク元の新しいバージョンの取り込み方 |
 
 このアプリが公式と異なる点は、[muse-sdk-gaps.md](muse-sdk-gaps.md)にまとめています。
 
@@ -30,14 +30,14 @@ Wi-Fiが戻ったときと、ペアリングが完了したときは`retryNow()`
 
 ## SDKの取得
 
-SDKは[JitPack](https://jitpack.io/#ttsuru/muse-gadget-android)から取得します。通常のビルドだけで取得されるので、ほかに準備は要りません。
+SDKは[JitPack](https://jitpack.io/#muserooms/muse-gadget-android)から取得します。通常のビルドだけで取得されるので、ほかに準備は要りません。
 
-使うバージョンは、[gradle/libs.versions.toml](../../gradle/libs.versions.toml)の`museGadget`に書いてあります（例: `v0.6.5`）。JitPackから取得するのは`com.github.ttsuru.muse-gadget-android`だけになるよう、[settings.gradle.kts](../../settings.gradle.kts)で制限しています。端末の「状態」画面などに表示するSDKのバージョンも、この値から作っています。
+使うバージョンは、[gradle/libs.versions.toml](../../gradle/libs.versions.toml)の`museGadget`に書いてあります（例: `v0.6.5`）。JitPackから取得するのは`com.github.muserooms.muse-gadget-android`だけになるよう、[settings.gradle.kts](../../settings.gradle.kts)で制限しています。端末の「状態」画面などに表示するSDKのバージョンも、この値から作っています。
 
 ## SDKのバージョンを上げる手順
 
 1. SDKのリポジトリで`main`にコミットし、`vX.Y.Z`のタグを付けてpushします。
-2. `https://jitpack.io/api/builds/com.github.ttsuru/muse-gadget-android/vX.Y.Z`を開き、`"status" : "ok"`になるまで待ちます。ビルドは、このURLを初めて開いたときに始まります。
+2. `https://jitpack.io/api/builds/com.github.muserooms/muse-gadget-android/vX.Y.Z`を開き、`"status" : "ok"`になるまで待ちます。ビルドは、このURLを初めて開いたときに始まります。
 3. このアプリの`gradle/libs.versions.toml`で`museGadget`を新しいタグに変えます。
 4. SDKのファイルのSHA-256を[gradle/verification-metadata.xml](../../gradle/verification-metadata.xml)に書き込み、ビルドとテストを実行します。古いバージョンの`<component>`は消してください。
 

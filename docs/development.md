@@ -20,7 +20,7 @@ To build the SDK from a local clone instead of JitPack, write `museGadgetSdkDir=
 
 An APK you build yourself is signed with your own key. Its signature differs from the release APK, so neither can be installed over the other. To switch, see "Switch from an APK you built yourself" in [install.md](install.md).
 
-Meta's sounds (`res/raw/earcon_*.wav`) and the official icon (`app/src/debug/`) are not in the repository. Only when you have them on your machine does your build use them. You can build without them.
+Meta's sounds (`res/raw/earcon_*.wav`) and the Muse logo (`res/drawable/ic_wave.png`, the mark on the screen) are in the repository. The app icon (`res/drawable-nodpi/ic_launcher_foreground.webp`) is made from a picture of Jolly that Muse made, and is listed there too. They are copyrighted works of Meta Platforms, Inc., not under the MIT License ([third-party-notices.md](third-party-notices.md)). `app/src/debug/` holds only local settings and is not committed.
 
 ## Folders
 
@@ -39,7 +39,7 @@ Meta's sounds (`res/raw/earcon_*.wav`) and the official icon (`app/src/debug/`) 
 
 The app's display language follows the device's language. The default is English. The Japanese strings are in `res/values-ja/`.
 
-`GadgetService` in [ttsuru/muse-gadget-android](https://github.com/ttsuru/muse-gadget-android) handles the connection to Muse. It is a fork that can be used on its own, matching the official SDK's behaviour and names. Where it differs from the official SDK is in [muse-sdk-gaps.md](muse-sdk-gaps.md), and the changes from the upstream repository are in [fork-changes.md](fork-changes.md).
+`GadgetService` in [muserooms/muse-gadget-android](https://github.com/muserooms/muse-gadget-android) handles the connection to Muse. It is a fork that can be used on its own, matching the official SDK's behaviour and names. Where it differs from the official SDK is in [muse-sdk-gaps.md](muse-sdk-gaps.md), and the changes from the upstream repository are in [fork-changes.md](fork-changes.md).
 
 ## Commands from ADB
 

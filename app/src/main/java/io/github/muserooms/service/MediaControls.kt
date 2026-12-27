@@ -7,9 +7,9 @@ import android.media.MediaMetadata
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.service.notification.NotificationListenerService
-import io.github.ttsuru.muse.protocol.CommandFailure
-import io.github.ttsuru.muse.protocol.JsonType
-import io.github.ttsuru.muse.protocol.Parameter
+import io.github.muserooms.muse.protocol.CommandFailure
+import io.github.muserooms.muse.protocol.JsonType
+import io.github.muserooms.muse.protocol.Parameter
 import org.json.JSONObject
 
 // Android grants session access to enabled notification listeners. No notification callbacks are needed.

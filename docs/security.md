@@ -40,6 +40,7 @@ The SDK token is a personal token that you create at gadgets.muse.ai.
 
 - When you register it with the script, the script asks for it without showing what you type. It does not stay in your shell history.
 - The device screen shows only the last 4 characters of the token and its fingerprint.
+- When you change to a token other than the one used for pairing (for example one from another Muse account), the app unpairs at once. It also deletes the old owner's room videos, widgets, notices, note and quick actions, and goes to the pairing screen.
 
 ## Widgets
 

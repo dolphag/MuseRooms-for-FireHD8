@@ -1,7 +1,7 @@
 package io.github.muserooms.service
 
 import android.content.Intent
-import io.github.ttsuru.muse.wakeword.PreRollFrameBuffer
+import io.github.muserooms.muse.wakeword.PreRollFrameBuffer
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test

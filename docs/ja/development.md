@@ -18,7 +18,7 @@ SDKをJitPackではなく手元のcloneからビルドするときは、`local.p
 
 自分でビルドしたAPKは、ビルドした人の鍵で署名されます。リリースのAPKとは署名が違うので、互いに上書きインストールできません。乗り換えるときは、[install.md](install.md)の「自分でビルドしたAPKから乗り換える」を参照してください。
 
-Metaの音（`res/raw/earcon_*.wav`）と公式のアイコン（`app/src/debug/`）は、リポジトリに入れていません。手元に置いたときだけ、そのビルドで使います。置かなくてもビルドできます。
+Metaの音（`res/raw/earcon_*.wav`）とMuseのロゴ（`res/drawable/ic_wave.png`、画面のマーク）は、リポジトリに入れています。アプリのアイコン（`res/drawable-nodpi/ic_launcher_foreground.webp`）は、Museが作ったJollyの画像から作ったもので、同じく一覧に載せています。これらはMeta Platforms, Inc.の著作物で、MITライセンスの対象ではありません（[third-party-notices.md](../third-party-notices.md)）。`app/src/debug/`は手元の設定だけで、リポジトリには入れません。
 
 ## フォルダ構成
 
@@ -37,7 +37,7 @@ Metaの音（`res/raw/earcon_*.wav`）と公式のアイコン（`app/src/debug/
 
 アプリの表示言語は端末の言語に従います。標準は英語で、日本語の文字列は`res/values-ja/`にあります。
 
-Museとの接続は、[ttsuru/muse-gadget-android](https://github.com/ttsuru/muse-gadget-android)の`GadgetService`が担当します。公式のSDKの動作と名前に合わせた、単体で使えるフォークです。公式のSDKと違うところは[muse-sdk-gaps.md](muse-sdk-gaps.md)、フォーク元からの変更は[fork-changes.md](fork-changes.md)にあります。
+Museとの接続は、[muserooms/muse-gadget-android](https://github.com/muserooms/muse-gadget-android)の`GadgetService`が担当します。公式のSDKの動作と名前に合わせた、単体で使えるフォークです。公式のSDKと違うところは[muse-sdk-gaps.md](muse-sdk-gaps.md)、フォーク元からの変更は[fork-changes.md](fork-changes.md)にあります。
 
 ## ADBからの操作
 

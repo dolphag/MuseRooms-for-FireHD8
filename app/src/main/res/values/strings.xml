@@ -40,6 +40,7 @@
 
     <string name="token_not_set">Not set</string>
     <string name="status_unpaired">Unpaired</string>
+    <string name="status_token_changed">The SDK token changed. Pair again.</string>
     <string name="status_connected">%1$s connected</string>
     <string name="status_waiting_connection">%1$s waiting to connect</string>
     <string name="status_reconnecting">%1$s reconnecting…</string>

@@ -15,7 +15,7 @@ updates:
       interval: weekly
     # The SDK's hashes in gradle/verification-metadata.xml are updated by hand (docs/ja/sdk.md).
     ignore:
-      - dependency-name: "com.github.ttsuru.muse-gadget-android:*"
+      - dependency-name: "com.github.muserooms.muse-gadget-android:*"
     groups:
       gradle:
         patterns: ["*"]

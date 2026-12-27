@@ -1,8 +1,8 @@
 package io.github.muserooms.service
 
-import io.github.ttsuru.muse.protocol.CallSilenceTimer
-import io.github.ttsuru.muse.protocol.VoiceCallEvent
-import io.github.ttsuru.muse.rtc.VideoCallEvent
+import io.github.muserooms.muse.protocol.CallSilenceTimer
+import io.github.muserooms.muse.protocol.VoiceCallEvent
+import io.github.muserooms.muse.rtc.VideoCallEvent
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.*
 import org.junit.Test

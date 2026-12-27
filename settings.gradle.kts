@@ -12,7 +12,7 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
         maven("https://jitpack.io") {
-            content { includeGroup("com.github.ttsuru.muse-gadget-android") }
+            content { includeGroup("com.github.muserooms.muse-gadget-android") }
         }
     }
 }
@@ -36,7 +36,7 @@ if (museGadgetSdkDir != null) {
     includeBuild(museGadgetSdkDir) {
         dependencySubstitution {
             listOf("core", "media-rtc", "wakeword").forEach {
-                substitute(module("com.github.ttsuru.muse-gadget-android:$it")).using(project(":$it"))
+                substitute(module("com.github.muserooms.muse-gadget-android:$it")).using(project(":$it"))
             }
         }
     }

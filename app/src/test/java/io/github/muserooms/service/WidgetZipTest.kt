@@ -4,7 +4,7 @@ import java.io.File
 import java.nio.file.Files
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
-import io.github.ttsuru.muse.protocol.CommandFailure
+import io.github.muserooms.muse.protocol.CommandFailure
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

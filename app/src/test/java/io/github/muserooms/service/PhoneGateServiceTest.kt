@@ -1,7 +1,7 @@
 package io.github.muserooms.service
 
-import io.github.ttsuru.muse.protocol.GadgetStateStore
-import io.github.ttsuru.muse.protocol.SavedPairing
+import io.github.muserooms.muse.protocol.GadgetStateStore
+import io.github.muserooms.muse.protocol.SavedPairing
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

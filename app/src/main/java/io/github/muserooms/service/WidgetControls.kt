@@ -5,11 +5,11 @@ import android.graphics.BitmapFactory
 import io.github.muserooms.screen.ScreenGeometry
 import java.io.File
 import java.time.LocalTime
-import io.github.ttsuru.muse.protocol.Command
-import io.github.ttsuru.muse.protocol.CommandFailure
-import io.github.ttsuru.muse.protocol.JsonType
-import io.github.ttsuru.muse.protocol.LinkSession
-import io.github.ttsuru.muse.protocol.Parameter
+import io.github.muserooms.muse.protocol.Command
+import io.github.muserooms.muse.protocol.CommandFailure
+import io.github.muserooms.muse.protocol.JsonType
+import io.github.muserooms.muse.protocol.LinkSession
+import io.github.muserooms.muse.protocol.Parameter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

@@ -8,10 +8,10 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.util.UUID
-import io.github.ttsuru.muse.protocol.Command
-import io.github.ttsuru.muse.protocol.CommandFailure
-import io.github.ttsuru.muse.protocol.JsonType
-import io.github.ttsuru.muse.protocol.Parameter
+import io.github.muserooms.muse.protocol.Command
+import io.github.muserooms.muse.protocol.CommandFailure
+import io.github.muserooms.muse.protocol.JsonType
+import io.github.muserooms.muse.protocol.Parameter
 import org.json.JSONArray
 import org.json.JSONObject
 

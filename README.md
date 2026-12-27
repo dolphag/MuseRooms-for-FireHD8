@@ -58,12 +58,12 @@ For developers:
 | [docs/fork-changes.md](docs/fork-changes.md) | Every change from [nuitsjp/echo-muse](https://github.com/nuitsjp/echo-muse) |
 | [AGENTS.md](AGENTS.md) | Rules for working on this repository |
 
-This repository is a fork of [nuitsjp/echo-muse](https://github.com/nuitsjp/echo-muse), which targets the 2nd generation (`cronos`); see also [echo-muse.dev](https://echo-muse.dev/en/). The Muse connection uses [ttsuru/muse-gadget-android](https://github.com/ttsuru/muse-gadget-android), a fork of Meta's [Muse Gadget SDK](https://github.com/meta/muse-gadget-sdk).
+This repository is a fork of [nuitsjp/echo-muse](https://github.com/nuitsjp/echo-muse), which targets the 2nd generation (`cronos`); see also [echo-muse.dev](https://echo-muse.dev/en/). The Muse connection uses [muserooms/muse-gadget-android](https://github.com/muserooms/muse-gadget-android), a fork of Meta's [Muse Gadget SDK](https://github.com/meta/muse-gadget-sdk).
 
 ## Notes
 
-The app does not send crash reports. Do not use the device's Wi-Fi tethering (SoftAP); this keeps the device within the rules for the 5 GHz band.
+The app does not send crash reports.
 
 ## License
 
-[MIT](LICENSE). The repository also contains code from [nuitsjp/echo-muse](https://github.com/nuitsjp/echo-muse) (MIT) and the Gradle Wrapper (Apache-2.0). Muse and its name, icon, voice, avatar and sounds belong to Meta; this app is not made or endorsed by Meta, and Meta's sound and icon files are not included. See [docs/third-party-notices.md](docs/third-party-notices.md).
+[MIT](LICENSE). The repository also contains code from [nuitsjp/echo-muse](https://github.com/nuitsjp/echo-muse) (MIT) and the Gradle Wrapper (Apache-2.0). Muse and its name, icon, voice, avatar and sounds belong to Meta; this app is not made or endorsed by Meta. The Muse logo and the connect and disconnect sounds included in this repository are copyrighted works of Meta Platforms, Inc., and are not under the MIT License. See [docs/third-party-notices.md](docs/third-party-notices.md).

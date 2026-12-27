@@ -39,6 +39,7 @@
 
     <string name="token_not_set">未設定</string>
     <string name="status_unpaired">未ペアリング</string>
+    <string name="status_token_changed">SDKトークンが変わりました。ペアリングし直してください</string>
     <string name="status_connected">%1$s 接続済み</string>
     <string name="status_waiting_connection">%1$s 接続待機中</string>
     <string name="status_reconnecting">%1$s 再接続中...</string>

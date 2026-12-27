@@ -8,7 +8,7 @@ The Muse Rooms Android app, for an Echo Show 5 1st generation (`checkers`) on Li
 kiosk. A fork of nuitsjp/echo-muse.
 
 - `main` is the working branch. `upstream` mirrors nuitsjp's `main`; never commit to it.
-- The Muse Gadget SDK is ttsuru/muse-gadget-android, taken from JitPack at the version `museGadget` in
+- The Muse Gadget SDK is muserooms/muse-gadget-android, taken from JitPack at the version `museGadget` in
   `gradle/libs.versions.toml`. Change the SDK in its own repository, tag it, then bump that version
   here (see `docs/ja/sdk.md`). Do not vendor or submodule it. Bumping it also means writing its
   SHA-256 into `gradle/verification-metadata.xml` (`--write-verification-metadata sha256`).
@@ -19,9 +19,11 @@ This repository is public.
 
 - Never commit tokens (`mgst_…`, access or refresh tokens), Wi-Fi names or passwords, device serial
   numbers, local IP addresses, or e-mail addresses. Check the diff for these before every commit.
-- Meta's assets stay on your machine and are never committed: the earcon sounds
-  (`res/raw/earcon_*.wav`), the official icon, and `app/src/debug/`. They are listed in
-  `.git/info/exclude`.
+- The Muse logo (`res/drawable/ic_wave.png`), the app icon made from a picture of Jolly that Muse
+  made (`res/drawable-nodpi/ic_launcher_foreground.webp`), and the earcon sounds
+  (`res/raw/earcon_*.wav`) are Meta's copyrighted works. They are committed with that stated in
+  `README.md` and `docs/third-party-notices.md`; keep the notice whenever they change. Add no other
+  Meta files. `app/src/debug/` holds local settings only and is listed in `.git/info/exclude`.
 
 ## Behaviour rules
 

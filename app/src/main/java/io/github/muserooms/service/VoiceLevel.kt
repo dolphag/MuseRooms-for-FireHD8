@@ -1,7 +1,7 @@
 package io.github.muserooms.service
 
 import android.os.SystemClock
-import io.github.ttsuru.muse.protocol.VoicePcmSink
+import io.github.muserooms.muse.protocol.VoicePcmSink
 
 /**
  * How loud Muse's voice is right now. PCM is queued ahead of the speaker, so each

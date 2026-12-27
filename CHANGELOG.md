@@ -8,6 +8,14 @@ All notable changes to this fork are recorded here. The format follows
 
 ## [Unreleased]
 
+- Changing the SDK token to one other than the token used for pairing (such as another Muse account's)
+  unpairs at once and deletes the old owner's room, widgets, notices, note and quick actions. Before,
+  the old pairing and its data stayed until the app data was cleared.
+- The Muse mark on the screen and the connect and disconnect sounds are now included, stated as
+  copyrighted works of Meta Platforms, Inc.
+- The README no longer warns about Wi-Fi tethering.
+- A new app icon: Jolly, from a picture Muse made.
+
 - The app and the repository are now called Muse Rooms (was Echo Muse / echo-muse). The release APK is
   `muse-rooms-vX.Y.Z.apk`. The application ID stays `io.github.muserooms`, so an update keeps the data
   and the device owner.

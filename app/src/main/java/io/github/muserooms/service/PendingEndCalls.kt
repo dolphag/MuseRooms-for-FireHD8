@@ -1,7 +1,7 @@
 package io.github.muserooms.service
 
 import android.os.SystemClock
-import io.github.ttsuru.muse.protocol.EndCallResult
+import io.github.muserooms.muse.protocol.EndCallResult
 
 /** Retry only on the original pairing and VM. Nothing here holds a live connection. */
 internal class PendingEndCalls(

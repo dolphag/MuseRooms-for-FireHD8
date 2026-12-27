@@ -63,7 +63,7 @@ import io.github.muserooms.service.USER_LINE
 import io.github.muserooms.service.ChatAction
 import io.github.muserooms.service.QuickActions
 import io.github.muserooms.service.ChatTargets
-import io.github.ttsuru.muse.protocol.CommandFailure
+import io.github.muserooms.muse.protocol.CommandFailure
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -95,9 +95,9 @@ import io.github.muserooms.service.SceneKind
 import io.github.muserooms.service.ErrorSeverity
 import io.github.muserooms.service.MediaAccessService
 import io.github.muserooms.service.ScreenStage
-import io.github.ttsuru.muse.protocol.AvatarAssets
-import io.github.ttsuru.muse.protocol.GadgetStateStore
-import io.github.ttsuru.muse.wakeword.WakeSensitivity
+import io.github.muserooms.muse.protocol.AvatarAssets
+import io.github.muserooms.muse.protocol.GadgetStateStore
+import io.github.muserooms.muse.wakeword.WakeSensitivity
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale

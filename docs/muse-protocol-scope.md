@@ -1,7 +1,7 @@
 # Scope of the Gadget SDK used by Echo Muse
 
-Tracking specification changes in Meta's `muse-gadget-sdk`, verifying interoperability with the official test vectors and Python implementation, and building `libmuse_opus.so` / `libmuse_wakeword.so` are all handled in the [`ttsuru/muse-gadget-android`](https://github.com/ttsuru/muse-gadget-android) repository.
-In `settings.gradle.kts`, `echo-muse` declares a JitPack repository restricted to the `com.github.ttsuru.muse-gadget-android` group. It pulls in `media-rtc` (which transitively includes `core`) and `wakeword` at the version `museGadget` in `gradle/libs.versions.toml`.
+Tracking specification changes in Meta's `muse-gadget-sdk`, verifying interoperability with the official test vectors and Python implementation, and building `libmuse_opus.so` / `libmuse_wakeword.so` are all handled in the [`muserooms/muse-gadget-android`](https://github.com/muserooms/muse-gadget-android) repository.
+In `settings.gradle.kts`, `echo-muse` declares a JitPack repository restricted to the `com.github.muserooms.muse-gadget-android` group. It pulls in `media-rtc` (which transitively includes `core`) and `wakeword` at the version `museGadget` in `gradle/libs.versions.toml`.
 
 ## Scope
 

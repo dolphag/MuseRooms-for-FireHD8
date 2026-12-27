@@ -99,7 +99,7 @@
 
 | 内容 | 場所 |
 | --- | --- |
-| SDKは、フォークした[ttsuru/muse-gadget-android](https://github.com/ttsuru/muse-gadget-android)をJitPackから取得する。フォーク元はnuitsjp/muse-gadget-androidを使う | `gradle/libs.versions.toml` |
+| SDKは、フォークした[muserooms/muse-gadget-android](https://github.com/muserooms/muse-gadget-android)をJitPackから取得する。フォーク元はnuitsjp/muse-gadget-androidを使う | `gradle/libs.versions.toml` |
 | 依存関係のバージョンを、Gradleのバージョンカタログにまとめた | `gradle/libs.versions.toml` |
 | `museGadgetSdkDir`を指定すると、手元のSDKでビルドできる | `settings.gradle.kts` |
 | 公式のSDKと異なる点をまとめた（[muse-sdk-gaps.md](muse-sdk-gaps.md)） | `docs/`、`docs/ja/` |
@@ -115,4 +115,4 @@
 
 ## リポジトリに含めていないもの
 
-Metaの素材は手元にだけ置き、リポジトリには含めていません。対象は、接続時と切断時の音、公式のアイコン、`app/src/debug/`です。これらがなくてもビルドは通ります。
+Museのロゴと、接続時と切断時の音は、Meta Platforms, Inc.の著作物であることを明記して、リポジトリに入れています（[third-party-notices.md](../third-party-notices.md)）。`app/src/debug/`は手元にだけ置きます。

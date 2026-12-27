@@ -1,7 +1,7 @@
 package io.github.muserooms.service
 
-import io.github.ttsuru.muse.protocol.VoicePcmSource
-import io.github.ttsuru.muse.wakeword.PreRollFrameBuffer
+import io.github.muserooms.muse.protocol.VoicePcmSource
+import io.github.muserooms.muse.wakeword.PreRollFrameBuffer
 
 internal class CallInput(
     private val buffer: PreRollFrameBuffer,

@@ -2,7 +2,7 @@
 
 This lists what this repository itself contains from others. Libraries that Gradle
 resolves, including the Muse Gadget SDK from
-[ttsuru/muse-gadget-android](https://github.com/ttsuru/muse-gadget-android), are not
+[muserooms/muse-gadget-android](https://github.com/muserooms/muse-gadget-android), are not
 listed; each carries its own license and notices.
 
 ## nuitsjp/echo-muse
@@ -22,10 +22,12 @@ Muse, its name, its icon, its voice, its avatar, the sounds it plays and the sce
 pictures it makes belong to Meta Platforms, Inc. This app connects to Meta's Muse service;
 it is not made or endorsed by Meta.
 
-- The mark this repository draws is a plain five-bar wave made for this app
-  (`app/src/main/res/drawable/ic_wave.xml`), not Muse's icon.
 - Muse's voice, avatar, scenes and pictures reach the device from Muse while it runs.
   None of them is stored in this repository.
-- Meta's files are kept out of this repository: the connect and disconnect sounds
-  (`app/src/main/res/raw/earcon_*.wav`) and Muse's official icon (`app/src/debug/`).
-  A build that adds them uses them on the builder's own device. The app builds without them.
+- This repository includes these files from Meta. They are copyrighted works of
+  Meta Platforms, Inc., and are not covered by the MIT License of this repository:
+  - the Muse logo: `app/src/main/res/drawable/ic_wave.png` (the mark on the screen)
+  - the app icon: `app/src/main/res/drawable-nodpi/ic_launcher_foreground.webp`, made from a
+    picture of Jolly, Muse's character, that Muse made
+  - the connect and disconnect sounds: `app/src/main/res/raw/earcon_connect.wav` and
+    `app/src/main/res/raw/earcon_disconnect.wav`
