@@ -55,7 +55,7 @@
 
         <!-- Kiosk: device owner (set once with `dpm set-device-owner`) -->
         <receiver
-            android:name=".kiosk.KioskAdminReceiver"
+            android:name="jp.nuits.echomuse.kiosk.KioskAdminReceiver"
             android:exported="true"
             android:permission="android.permission.BIND_DEVICE_ADMIN">
             <meta-data

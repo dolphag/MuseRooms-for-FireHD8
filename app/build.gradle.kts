@@ -5,10 +5,11 @@ plugins {
 val museGadgetSdkVersion = libs.versions.museGadget.get()
 
 android {
-    namespace = "jp.nuits.echomuse"
+    namespace = "io.github.ttsuru.echomuse"
     compileSdk = 35
 
     defaultConfig {
+        // The installed app keeps its original ID so updates keep its data and device-owner status.
         applicationId = "jp.nuits.echomuse"
         minSdk = 30
         targetSdk = 34

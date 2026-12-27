@@ -1,0 +1,137 @@
+package io.github.ttsuru.echomuse.ui
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Message
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.webkit.CookieManager
+import android.webkit.PermissionRequest
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.TextView
+
+/**
+ * muse.ai full screen, opened when the owner asks Muse for it. A thin bar on top holds
+ * back and close, so nothing covers the web app. Sign-in stays in the WebView's cookies.
+ * Sign-in popups open as a layer over the page and close with it.
+ */
+@SuppressLint("SetJavaScriptEnabled")
+class MuseWebPanel(context: Context, private val onClose: () -> Unit) : FrameLayout(context) {
+    private val bar = 44
+    private val pages = FrameLayout(context)
+    private val stack = ArrayList<WebView>()
+    private val titleView = TextView(context)
+
+    init {
+        setBackgroundColor(0xFF0E1222.toInt())
+        isClickable = true
+        addView(pages, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT).apply { topMargin = bar })
+        fun button(text: String, action: () -> Unit) = TextView(context).apply {
+            this.text = text
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, 26f)
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x1FFFFFFF) }
+            setOnClickListener { action() }
+        }
+        addView(button("‹") { back() }, LayoutParams(36, 36).apply { leftMargin = 10; topMargin = 4 })
+        titleView.apply {
+            setTextColor(0xB3FFFFFF.toInt())
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, 17f)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+        addView(titleView, LayoutParams(600, bar).apply { leftMargin = 180 })
+        addView(button("×") { onClose() }, LayoutParams(36, 36).apply { leftMargin = 914; topMargin = 4 })
+        CookieManager.getInstance().setAcceptCookie(true)
+    }
+
+    val isOpen: Boolean get() = stack.isNotEmpty()
+
+    fun open(url: String) {
+        if (stack.isEmpty()) push(newWebView())
+        while (stack.size > 1) pop()
+        stack[0].loadUrl(url)
+    }
+
+    /** Closes a popup, steps back a page, or returns false when there is nothing to go back to. */
+    fun back(): Boolean {
+        val top = stack.lastOrNull() ?: return false
+        return when {
+            top.canGoBack() -> { top.goBack(); true }
+            stack.size > 1 -> { pop(); true }
+            else -> false
+        }
+    }
+
+    /** Frees every page; the sign-in cookies are kept. */
+    fun release() {
+        while (stack.isNotEmpty()) pop()
+        CookieManager.getInstance().flush()
+    }
+
+    private fun push(view: WebView) {
+        stack.add(view)
+        pages.addView(view, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+    }
+
+    private fun pop() {
+        val view = stack.removeAt(stack.size - 1)
+        pages.removeView(view)
+        view.stopLoading()
+        view.destroy()
+    }
+
+    private fun newWebView(): WebView = WebView(context).apply {
+        setBackgroundColor(Color.WHITE)
+        settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            @Suppress("DEPRECATION") databaseEnabled = true
+            setSupportMultipleWindows(true)
+            javaScriptCanOpenWindowsAutomatically = true
+            allowFileAccess = false
+            allowContentAccess = false
+            // A plain Chrome user agent: some sign-in pages refuse ones marked as an in-app WebView.
+            userAgentString = userAgentString.replace("; wv)", ")").replace(Regex("Version/\\S+ "), "")
+        }
+        CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+        webViewClient = object : WebViewClient() {
+            // Web pages only: app links (intent:, market:) would leave the kiosk.
+            override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
+                val scheme = req.url.scheme?.lowercase()
+                return scheme != "https" && scheme != "http"
+            }
+            override fun onPageFinished(view: WebView, url: String) {
+                if (view === stack.lastOrNull()) titleView.text = view.title?.takeIf { it.isNotBlank() } ?: android.net.Uri.parse(url).host
+            }
+        }
+        webChromeClient = object : WebChromeClient() {
+            override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
+                val child = newWebView()
+                push(child)
+                (resultMsg.obj as WebView.WebViewTransport).webView = child
+                resultMsg.sendToTarget()
+                return true
+            }
+            override fun onCloseWindow(window: WebView) {
+                if (stack.size > 1 && stack.last() === window) pop()
+            }
+            // No camera or microphone for the web page; the device's own call handles voice.
+            override fun onPermissionRequest(request: PermissionRequest) = request.deny()
+            override fun onReceivedTitle(view: WebView, t: String?) {
+                if (view === stack.lastOrNull() && !t.isNullOrBlank()) titleView.text = t
+            }
+        }
+    }
+}
