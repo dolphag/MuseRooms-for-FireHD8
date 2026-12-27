@@ -2,7 +2,7 @@
 
 [日本語](docs/ja/README.md)
 
-Muse Rooms turns an Amazon Echo Show 5 into a Muse smart display. Say "Hey Muse" or tap the screen to talk to [Muse](https://muse.ai/) hands-free. Muse lives in a room on the standby screen, and the conversation shows as captions.
+Muse Rooms turns a smart speaker with a screen into a Muse smart display. Say "Hey Muse" or tap the screen to talk to [Muse](https://muse.ai/) hands-free. Muse lives in a room on the standby screen, and the conversation shows as captions.
 
 | | |
 | --- | --- |
@@ -25,7 +25,7 @@ Install the signed APK from [GitHub Releases](https://github.com/muserooms/andro
 2. Install it: `adb install -r -g muse-rooms-vX.Y.Z.apk`
 3. Follow the setup on the screen: an SDK token from [gadgets.muse.ai](https://gadgets.muse.ai/settings/sdk-tokens), then pairing with the Muse phone app.
 
-The full steps, updates and the release signing certificate are in [docs/install.md](docs/install.md). To make the Echo Show a dedicated Muse device (kiosk), see [docs/kiosk.md](docs/kiosk.md).
+The full steps, updates and the release signing certificate are in [docs/install.md](docs/install.md). To make the device a dedicated Muse device (kiosk), see [docs/kiosk.md](docs/kiosk.md).
 
 ## What it does
 
@@ -46,7 +46,7 @@ For people who use it:
 | --- | --- |
 | [docs/install.md](docs/install.md) | Installing the APK, pairing, updating |
 | [docs/user-guide.md](docs/user-guide.md) | Talking, making the room videos, widgets, music, settings |
-| [docs/kiosk.md](docs/kiosk.md) | Making the Echo Show a dedicated device |
+| [docs/kiosk.md](docs/kiosk.md) | Making the device a dedicated Muse device |
 | [docs/security.md](docs/security.md) | What is sent, what is stored, known gaps |
 
 For developers:

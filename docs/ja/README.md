@@ -2,7 +2,7 @@
 
 [English](../../README.md)
 
-Muse Roomsは、Amazon Echo Show 5をMuseのスマートディスプレイにするアプリです。「Hey Muse」と言うか画面をタップすると、手を使わずに[Muse](https://muse.ai/)と話せます。待機画面ではMuseが部屋の中にいて、会話は字幕で表示されます。
+Muse Roomsは、画面付きのスマートスピーカーをMuseのスマートディスプレイにするアプリです。「Hey Muse」と言うか画面をタップすると、手を使わずに[Muse](https://muse.ai/)と話せます。待機画面ではMuseが部屋の中にいて、会話は字幕で表示されます。
 
 | | |
 | --- | --- |
@@ -25,7 +25,7 @@ Muse Roomsは、Amazon Echo Show 5をMuseのスマートディスプレイにす
 2. `adb install -r -g muse-rooms-vX.Y.Z.apk`でインストールします。
 3. 画面の案内に従って、SDKトークン（[gadgets.muse.ai](https://gadgets.muse.ai/settings/sdk-tokens)で作成）を登録し、スマホのMuseアプリとペアリングします。
 
-詳しい手順、アップデート、リリースの署名の証明書は[install.md](install.md)にあります。Echo ShowをMuse専用の機械にするときは[kiosk.md](kiosk.md)を参照してください。
+詳しい手順、アップデート、リリースの署名の証明書は[install.md](install.md)にあります。端末をMuse専用の機械にするときは[kiosk.md](kiosk.md)を参照してください。
 
 ## できること
 
@@ -46,7 +46,7 @@ Muse Roomsは、Amazon Echo Show 5をMuseのスマートディスプレイにす
 | --- | --- |
 | [install.md](install.md) | APKのインストール、ペアリング、アップデート |
 | [user-guide.md](user-guide.md) | 話しかけ方、部屋の動画の作り方、ウィジェット、音楽、設定 |
-| [kiosk.md](kiosk.md) | Echo Showを専用の機械にする |
+| [kiosk.md](kiosk.md) | 端末を専用の機械にする |
 | [security.md](security.md) | 送るもの、保存するもの、分かっている弱点 |
 | [top-button.md](top-button.md) | 上のボタン |
 | [phone-gate.md](phone-gate.md) | 設定した端末がつながっているときだけ話す |
