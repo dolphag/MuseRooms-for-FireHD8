@@ -33,6 +33,7 @@ Muse Gadget SDKには[ttsuru/muse-gadget-android](https://github.com/ttsuru/muse
 | `app/src/main/java/io/github/ttsuru/echomuse/screen/` | 端末の画面サイズから計算するサイズと位置。Museに作らせるもののサイズにも使います |
 | `app/src/main/java/io/github/ttsuru/echomuse/audio/` | 合図の音と、音声処理の部品 |
 | `gradle/libs.versions.toml` | 依存関係のバージョン。SDKは`museGadget` |
+| `scripts/install-webview.sh` | Google製のAndroid System WebViewを、端末が信頼する証明書と比べて検証し、入れて切り替える（`--revert`で戻す） |
 | `scripts/set-sdk-token.sh`、`scripts/set-sdk-token.ps1` | ADBでSDKトークンを登録し、BLEのペアリングを始める（macOS・Linux用、Windows用） |
 | `scripts/gpio-privacy-button.kl` | 上のボタンのキーレイアウト |
 | `device/nobars-overlay/` | システムバーを消すオーバーレイ |

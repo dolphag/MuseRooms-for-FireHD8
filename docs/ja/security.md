@@ -64,6 +64,8 @@ SDKトークンは、gadgets.muse.aiで作る個人用のものです。
 
 ウィジェット、muse.ai、HTMLの場面の表示には、端末のAndroid System WebViewを使います。この端末のWebViewは、LineageOS 18.1に入っているバージョン146です。2026年12月時点の最新（160前後）より古く、その間に直ったセキュリティの問題は残っています。ウィジェットの通信を許可した通信先に限っているのは、この影響を小さくするためでもあります。
 
+新しいWebViewにするには、Google製のAndroid System WebViewのAPK（armeabi-v7a、Android 10以降に対応したもの）を用意して、`scripts/install-webview.sh <APK>`を実行します。スクリプトは、APKの署名の証明書が、端末のOSがGoogle WebViewとして信頼している証明書と一致するときだけ入れます。信頼している証明書は、そのつど端末から読みます。一致しないAPKは、OSがWebViewとして使わないうえ、改ざんされているおそれもあります。この端末にはPlayストアがないので、更新は自動では届きません。新しいバージョンが出たら、同じ手順で入れ直してください。元に戻すときは`scripts/install-webview.sh --revert`を実行します。
+
 ## ADBからの操作
 
 ADBのブロードキャストで受け付ける操作（トークンの登録、ペアリングの開始、確認用の表示など）は、`android.permission.DUMP`で守っています。ADBのシェルとシステムからしか送れず、ほかのアプリからは送れません。

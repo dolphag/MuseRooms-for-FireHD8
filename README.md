@@ -33,6 +33,7 @@ The Muse Gadget SDK comes from [ttsuru/muse-gadget-android](https://github.com/t
 | `app/src/main/java/io/github/ttsuru/echomuse/screen/` | Sizes and positions from the device's screen size, also used in what Muse is told to make |
 | `app/src/main/java/io/github/ttsuru/echomuse/audio/` | Chimes and audio helpers |
 | `gradle/libs.versions.toml` | Versions of all dependencies, including the SDK (`museGadget`) |
+| `scripts/install-webview.sh` | Verifies Google's Android System WebView against the certificate the device trusts, installs it and switches to it (`--revert` goes back) |
 | `scripts/set-sdk-token.sh`, `scripts/set-sdk-token.ps1` | Register an SDK token and open BLE pairing over ADB (macOS/Linux, Windows) |
 | `scripts/gpio-privacy-button.kl` | Key layout for the top button |
 | `device/nobars-overlay/` | Overlay that removes the system bars |
