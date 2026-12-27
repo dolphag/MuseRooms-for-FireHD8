@@ -387,6 +387,8 @@ Each has its own guide; read it with `echomuse.guide` before you first use the f
                 WidgetControls.inCall = { _state.value.callPhase != CallPhase.IDLE }
                 NoticeControls.load(ctx)
                 QuickActions.load(ctx)
+                AppUpdater.load(ctx)
+                AppUpdater.start(scope) { isCallActive || _state.value.callPhase != CallPhase.IDLE }
                 CallVolume.recover(ctx)
                 CallVolume.syncVoice(ctx)
                 watchNetwork(ctx)
@@ -2582,6 +2584,19 @@ class AdminCommandReceiver : BroadcastReceiver() {
                 }
                 resultCode = 0
             }
+            "jp.nuits.echomuse.ACTION_CHECK_UPDATE" -> {
+                // Checks GitHub Releases now and installs a valid newer version (release builds).
+                val pending = goAsync()
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                    try {
+                        pending.resultData = "OK: " + AppUpdater.check { EchoMuseRuntime.state.value.callPhase != CallPhase.IDLE }
+                        pending.resultCode = 0
+                    } catch (e: Exception) {
+                        pending.resultCode = 1
+                        pending.resultData = "ERROR: ${e.message}"
+                    } finally { pending.finish() }
+                }
+            }
             "jp.nuits.echomuse.ACTION_RESET_PIN" -> {
                 // For an owner who forgot the settings PIN: needs ADB, like every action here.
                 OwnerPin.of(context).clear()
@@ -2610,7 +2625,8 @@ class AdminCommandReceiver : BroadcastReceiver() {
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
-        if (intent?.action == Intent.ACTION_BOOT_COMPLETED) {
+        // After a boot, and after an update replaced the app (the old process is gone).
+        if (intent?.action == Intent.ACTION_BOOT_COMPLETED || intent?.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
             EchoMuseService.start(context)
             try {
                 context.startActivity(

@@ -851,6 +851,7 @@ class MainActivity : Activity() {
     private lateinit var phoneRequiredSwitch: android.widget.Switch
     private lateinit var phoneAutoSwitch: android.widget.Switch
     private lateinit var quickSwitch: android.widget.Switch
+    private lateinit var updateSwitch: android.widget.Switch
     private lateinit var chatLabel: TextView
     private var chatDialog: AlertDialog? = null
     private lateinit var modeButtons: List<TextView>
@@ -3368,6 +3369,24 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             overlay.visibility = View.GONE
             showTokenInputDialog()
         }
+        // Two lines, like the quick actions row: the name, and the version it is on now.
+        updateSwitch = museSwitch(getString(R.string.settings_row_auto_update)) { io.github.ttsuru.echomuse.service.AppUpdater.setAuto(it) }
+        updateSwitch.isChecked = io.github.ttsuru.echomuse.service.AppUpdater.auto.value
+        row(getString(R.string.settings_row_auto_update)).apply {
+            (getChildAt(0) as TextView).apply {
+                text = android.text.SpannableStringBuilder(getString(R.string.settings_row_auto_update)).apply {
+                    append("\n")
+                    val start = length
+                    append(getString(R.string.settings_auto_update_hint, "v" + io.github.ttsuru.echomuse.BuildConfig.VERSION_NAME))
+                    setSpan(android.text.style.AbsoluteSizeSpan(16), start, length, 0)
+                    setSpan(android.text.style.ForegroundColorSpan(0x99FFFFFF.toInt()), start, length, 0)
+                }
+                setLineSpacing(4f, 1f)
+            }
+            layoutParams = (layoutParams as LinearLayout.LayoutParams).apply { height = 88 }
+            (getChildAt(0).layoutParams as LinearLayout.LayoutParams).height = 88
+            addView(updateSwitch, 90, 60)
+        }
         row(getString(R.string.settings_action_system_settings)).option(getString(R.string.settings_action_open)) {
             overlay.visibility = View.GONE
             io.github.ttsuru.echomuse.kiosk.Kiosk.openSystemSettings(this@MainActivity)
@@ -4502,6 +4521,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         phoneRequiredSwitch.isChecked = st.phoneRequired
         phoneAutoSwitch.isChecked = st.phoneAutoConnect
         quickSwitch.isChecked = QuickActions.enabled.value
+        updateSwitch.isChecked = io.github.ttsuru.echomuse.service.AppUpdater.auto.value
         phoneAutoSwitch.alpha = if (st.phoneCanReach) 1f else 0.45f
         sensitivityButtons.forEach { (level, button) -> button.selectOption(level == st.wakeSensitivity) }
         modeButtons.forEachIndexed { i, button -> button.selectOption((i == 1) == st.videoCallEnabled) }

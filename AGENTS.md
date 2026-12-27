@@ -44,9 +44,11 @@ end event (`user_hangup`, `idle_timeout`, `end_word`, `quick_action`, `remote_st
 
 ## Documents
 
-- `README.md` is English. Other documents are Japanese and live in `docs/ja/`, with
-  `docs/ja/README.md` as the Japanese README. (`docs/muse-protocol-scope.md` is an English document
-  from the original repository.)
+- Every document has an English and a Japanese version. `README.md` and the English documents in
+  `docs/` (`docs/README.md` and the rest) are English; the Japanese ones live in `docs/ja/` under the
+  same file names, with `docs/ja/README.md` as the Japanese README. Each English document links to
+  its Japanese version under the title. Change both languages in the same commit.
+  (`docs/muse-protocol-scope.md` is an English document from the original repository.)
 - The two READMEs stay short: what it is, screenshots, devices, installing the release APK, and links.
   Details go to documents for people who use it (`install.md`, `user-guide.md`, `kiosk.md`, the topic
   pages) and for developers (`development.md`, `sdk.md`, `fork-changes.md`). Recommend the release APK
@@ -59,7 +61,7 @@ end event (`user_hangup`, `idle_timeout`, `end_word`, `quick_action`, `remote_st
   script, a default or a version updates every document that describes it in the same commit:
   `README.md` and `docs/ja/README.md`, `docs/ja/user-guide.md`, `docs/ja/install.md`, `docs/ja/kiosk.md`,
   `docs/ja/development.md`, `docs/ja/security.md`, the topic page in `docs/ja/`, and `CHANGELOG.md`. Before committing, search the documents for the old wording
-  (`grep -rn`) and fix every hit, both languages. When you find a document that no longer matches
+  (`grep -rn`) and fix every hit, in `docs/` and `docs/ja/`. When you find a document that no longer matches
   the code, fix it even if your change did not cause it.
 
 ## Cards on the room

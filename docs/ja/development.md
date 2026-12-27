@@ -53,6 +53,7 @@ adb shell am broadcast -n jp.nuits.echomuse/io.github.ttsuru.echomuse.service.Ad
 | `ACTION_START_CALL`、`ACTION_HANGUP`、`ACTION_TOGGLE_WAKEWORD` | 会話を始める、終える。「Hey Muse」の待ち受けを切り替える |
 | `ACTION_KIOSK_ON`、`ACTION_KIOSK_OFF`、`ACTION_KIOSK_REMOVE_OWNER` | キオスク（[kiosk.md](kiosk.md)） |
 | `ACTION_RESET_PIN` | 設定のパスコードを消す |
+| `ACTION_CHECK_UPDATE` | 新しいバージョンを今すぐ確かめ、あれば入れる（リリースビルドのみ） |
 | `ACTION_PREVIEW_UI --es mode <名前>` | 画面の見た目を見本の状態にする。`standby`、`clock`（時刻を固定）、`conversation`、`now_playing`、`speaking`、`thinking`、`warning`、`setup1`〜`setup4`など。`reset`で戻す |
 | `ACTION_PREVIEW_LOCALE --es locale en-US` | デバッグビルドだけ。アプリの表示言語を端末と別にして、アプリを再起動する。空の値で端末の言語に戻す |
 | `ACTION_MIC_TAP`、`ACTION_WAKE_TEST` | デバッグビルドだけ。ウェイクワードの検出器が聞いた直前8秒の音を書き出す。WAVを検出器に読ませて点数を返す |
@@ -79,4 +80,6 @@ READMEのスクリーンショットは、`ACTION_PREVIEW_UI`の`clock`、`now_p
    git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push ttsuru main vX.Y.Z
    ```
 
-署名の鍵は、リポジトリのSecretsの`RELEASE_KEYSTORE_BASE64`（鍵ファイルをbase64にしたもの）と`RELEASE_KEY_PASSWORD`に入れています。鍵の名前は`echo-muse`です。鍵はリポジトリに入れません。鍵をなくすと、次のリリースを上書きインストールできなくなるので、管理する人が保管しておきます。
+署名の鍵は、リポジトリのSecretsの`RELEASE_KEYSTORE_BASE64`（鍵ファイルをbase64にしたもの）と`RELEASE_KEY_PASSWORD`に入れています。鍵の名前は`echo-muse`です。鍵はリポジトリに入れません。鍵をなくすと、次のリリースを上書きインストールできなくなるので、管理する人が保管しておきます。アプリの自動アップデートも、署名の証明書が同じAPKしか入れません。鍵を変えると、配布済みの端末には自動で届かなくなります。
+
+アプリが新しいバージョンを探すリポジトリは、`app/build.gradle.kts`の`UPDATE_REPOSITORY`（`ttsuru/echo-muse`）です。フォークして自分で配るときは、ここを変えます。

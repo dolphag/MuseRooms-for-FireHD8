@@ -102,7 +102,7 @@
 | SDKは、フォークした[ttsuru/muse-gadget-android](https://github.com/ttsuru/muse-gadget-android)をJitPackから取得する。フォーク元はnuitsjp/muse-gadget-androidを使う | `gradle/libs.versions.toml` |
 | 依存関係のバージョンを、Gradleのバージョンカタログにまとめた | `gradle/libs.versions.toml` |
 | `museGadgetSdkDir`を指定すると、手元のSDKでビルドできる | `settings.gradle.kts` |
-| 公式のSDKと異なる点をまとめた（[muse-sdk-gaps.md](muse-sdk-gaps.md)） | `docs/ja/` |
+| 公式のSDKと異なる点をまとめた（[muse-sdk-gaps.md](muse-sdk-gaps.md)） | `docs/`、`docs/ja/` |
 
 ## 開発
 
@@ -110,7 +110,7 @@
 | --- | --- |
 | GitHub Actionsでビルド、テスト、lintを実行する。アクションはメジャーバージョンで指定し、コミットはlockfileで固定する。依存関係はDependabotで更新する | `.github/` |
 | テストを追加した。対象は、端末のゲート、Bluetoothの音楽、終わりの言葉、再送、ウィジェットのzip、お知らせの予定など | `app/src/test/` |
-| READMEは英語、ほかの文書は日本語で`docs/ja/`に置く。作業の決まりはAGENTS.mdに書いた | `README.md`、`docs/ja/`、`AGENTS.md` |
+| 文書は英語と日本語の両方を用意する。英語は`README.md`と`docs/`、日本語は`docs/ja/`に置く。作業の決まりはAGENTS.mdに書いた | `README.md`、`docs/`、`docs/ja/`、`AGENTS.md` |
 | フォーク元にあったWebサイトとCloudflareへのデプロイは、フォーク元で別のリポジトリに移ったため、このリポジトリにはない | — |
 
 ## リポジトリに含めていないもの

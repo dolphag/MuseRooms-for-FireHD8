@@ -53,7 +53,7 @@ internal object QuickIntent {
             .forEach { put(it, Act.SHOW) }
         listOf("閉じて", "とじて", "閉じる", "消して", "けして", "隠して", "しまって", "非表示", "close", "hide", "dismiss")
             .forEach { put(it, Act.HIDE) }
-        listOf("うるさい", "静かに", "しずかに").forEach { put(it, Act.VOLUME_DOWN) }
+        listOf("うるさい", "静かに", "しずかに", "tooloud", "quiet").forEach { put(it, Act.VOLUME_DOWN) }
         listOf("明るく", "あかるく", "brighter").forEach { put(it, Act.BRIGHTER) }
         listOf("暗く", "くらく", "darker", "dim").forEach { put(it, Act.DARKER) }
     }.mapKeys { EndWords.normalise(it.key) }

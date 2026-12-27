@@ -135,6 +135,8 @@
     <string name="settings_row_pairing">Bluetooth pairing</string>
     <string name="settings_action_repair">Re-pair</string>
     <string name="settings_row_token">SDK token</string>
+    <string name="settings_row_auto_update">Automatic updates</string>
+    <string name="settings_auto_update_hint">Installs new versions from GitHub. Now %1$s</string>
     <string name="settings_row_pin">Passcode</string>
     <string name="settings_pin_set">Set</string>
     <string name="settings_pin_unset">Not set: anyone can open these settings</string>

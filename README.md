@@ -25,37 +25,37 @@ Install the signed APK from [GitHub Releases](https://github.com/ttsuru/echo-mus
 2. Install it: `adb install -r -g echo-muse-vX.Y.Z.apk`
 3. Follow the setup on the screen: an SDK token from [gadgets.muse.ai](https://gadgets.muse.ai/settings/sdk-tokens), then pairing with the Muse phone app.
 
-The full steps, updates and the release signing certificate are in [docs/ja/install.md](docs/ja/install.md) (Japanese). To make the Echo Show a dedicated Muse device (kiosk), see [docs/ja/kiosk.md](docs/ja/kiosk.md).
+The full steps, updates and the release signing certificate are in [docs/install.md](docs/install.md). To make the Echo Show a dedicated Muse device (kiosk), see [docs/kiosk.md](docs/kiosk.md).
 
 ## What it does
 
 | Feature | What it does |
 | --- | --- |
 | Muse's room | The standby screen shows a room scene that Muse makes and changes. |
-| [Widgets](docs/ja/widgets.md) and [notices](docs/ja/notices.md) | Small panels that Muse makes for the standby screen, such as a morning news summary. |
-| [Bluetooth music](docs/ja/bluetooth-music.md) | Music from your phone shows on a now-playing card; Muse can play, pause and skip. |
-| [Quick actions](docs/ja/quick-actions.md) | "Hey Muse" and a short request ("next song", "volume down") runs on the device without opening a conversation. |
-| [Talk only while your phone is connected](docs/ja/phone-gate.md) | An optional switch: calls start only while the device you set is connected over Bluetooth. |
-| [Kiosk](docs/ja/kiosk.md) | No system bars, all settings on one screen, sleep after idle time. |
+| [Widgets](docs/widgets.md) and [notices](docs/notices.md) | Small panels that Muse makes for the standby screen, such as a morning news summary. |
+| [Bluetooth music](docs/bluetooth-music.md) | Music from your phone shows on a now-playing card; Muse can play, pause and skip. |
+| [Quick actions](docs/quick-actions.md) | "Hey Muse" and a short request ("next song", "volume down") runs on the device without opening a conversation. |
+| [Talk only while your phone is connected](docs/phone-gate.md) | An optional switch: calls start only while the device you set is connected over Bluetooth. |
+| [Kiosk](docs/kiosk.md) | No system bars, all settings on one screen, sleep after idle time. |
 
 ## Documents
 
-For people who use it (Japanese):
+For people who use it:
 
 | Document | Contents |
 | --- | --- |
-| [docs/ja/install.md](docs/ja/install.md) | Installing the APK, pairing, updating |
-| [docs/ja/user-guide.md](docs/ja/user-guide.md) | Talking, making the room videos, widgets, music, settings |
-| [docs/ja/kiosk.md](docs/ja/kiosk.md) | Making the Echo Show a dedicated device |
-| [docs/ja/security.md](docs/ja/security.md) | What is sent, what is stored, known gaps |
+| [docs/install.md](docs/install.md) | Installing the APK, pairing, updating |
+| [docs/user-guide.md](docs/user-guide.md) | Talking, making the room videos, widgets, music, settings |
+| [docs/kiosk.md](docs/kiosk.md) | Making the Echo Show a dedicated device |
+| [docs/security.md](docs/security.md) | What is sent, what is stored, known gaps |
 
 For developers:
 
 | Document | Contents |
 | --- | --- |
-| [docs/ja/development.md](docs/ja/development.md) | Building, the repository layout, debug commands, releases (Japanese) |
+| [docs/development.md](docs/development.md) | Building, the repository layout, debug commands, releases |
 | [CHANGELOG.md](CHANGELOG.md) | Changes, by release |
-| [docs/ja/fork-changes.md](docs/ja/fork-changes.md) | Every change from [nuitsjp/echo-muse](https://github.com/nuitsjp/echo-muse) (Japanese) |
+| [docs/fork-changes.md](docs/fork-changes.md) | Every change from [nuitsjp/echo-muse](https://github.com/nuitsjp/echo-muse) |
 | [AGENTS.md](AGENTS.md) | Rules for working on this repository |
 
 This repository is a fork of [nuitsjp/echo-muse](https://github.com/nuitsjp/echo-muse), which targets the 2nd generation (`cronos`); see also [echo-muse.dev](https://echo-muse.dev/en/). The Muse connection uses [ttsuru/muse-gadget-android](https://github.com/ttsuru/muse-gadget-android), a fork of Meta's [Muse Gadget SDK](https://github.com/meta/muse-gadget-sdk).

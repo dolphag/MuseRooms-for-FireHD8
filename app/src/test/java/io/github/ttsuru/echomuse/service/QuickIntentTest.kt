@@ -44,7 +44,7 @@ class QuickIntentTest {
     @Test fun volumeAndScreen() {
         val cases = mapOf(
             "音量ちょっと下げて" to Act.VOLUME_DOWN, "音量上げて" to Act.VOLUME_UP, "ボリューム大きくして" to Act.VOLUME_UP,
-            "音を小さく" to Act.VOLUME_DOWN, "うるさい" to Act.VOLUME_DOWN, "音楽をもう少し小さくして" to Act.VOLUME_DOWN,
+            "音を小さく" to Act.VOLUME_DOWN, "うるさい" to Act.VOLUME_DOWN, "too loud" to Act.VOLUME_DOWN, "音楽をもう少し小さくして" to Act.VOLUME_DOWN,
             "Turn the volume down" to Act.VOLUME_DOWN, "volume up" to Act.VOLUME_UP, "louder" to null,
             "画面を明るくして" to Act.BRIGHTER, "画面ちょっと暗くして" to Act.DARKER, "明るさを下げて" to Act.DARKER,
             "Screen brighter" to Act.BRIGHTER,

@@ -16,6 +16,8 @@ android {
         versionCode = 3
         versionName = "0.1.2"
         buildConfigField("String", "MUSE_GADGET_SDK_VERSION", "\"$museGadgetSdkVersion\"")
+        // Where the app looks for new versions (GitHub Releases).
+        buildConfigField("String", "UPDATE_REPOSITORY", "\"ttsuru/echo-muse\"")
     }
 
     buildFeatures {

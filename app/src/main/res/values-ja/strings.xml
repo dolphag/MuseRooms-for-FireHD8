@@ -134,6 +134,8 @@
     <string name="settings_row_pairing">Bluetooth ペアリング</string>
     <string name="settings_action_repair">再ペアリング</string>
     <string name="settings_row_token">SDKトークン</string>
+    <string name="settings_row_auto_update">自動アップデート</string>
+    <string name="settings_auto_update_hint">GitHubから新しいバージョンを入れます。今は%1$s</string>
     <string name="settings_row_pin">パスコード</string>
     <string name="settings_pin_set">設定済み</string>
     <string name="settings_pin_unset">未設定（誰でも設定を開けます）</string>
