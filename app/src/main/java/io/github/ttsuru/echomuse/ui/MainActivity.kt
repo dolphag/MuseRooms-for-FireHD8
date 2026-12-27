@@ -866,7 +866,8 @@ class MainActivity : Activity() {
         /** The now-playing card's name in the stack; widget names Muse gives cannot hold "#". */
         private const val NOW_PLAYING_NAME = "#now_playing"
         /** One playlist row on the now-playing card, in design units. */
-        private const val NP_ROW_H = 36
+        private const val NP_ROW_H = 32
+        private const val NP_BAR_H = 6
         private const val NP_FADE_OUT_MS = 140L
         private const val NP_FADE_IN_MS = 220L
         private val MEMO_PAGE = """<!doctype html><meta charset="utf-8">
@@ -1811,12 +1812,13 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         val pad = 24
         val buttonH = 64
         val buttonsY = box.h - 18 - buttonH
-        // The bar keeps a clear gap above the buttons.
-        val barY = buttonsY - 24
-        // The art a little smaller than the room above the bar, centred in it, so the words weigh as much.
-        val artRoom = barY - 16 - pad
-        val art = (artRoom * 84 / 100).coerceAtMost(box.w * 2 / 5).coerceAtLeast(40)
-        val artY = pad + (artRoom - art) / 2
+        // The bar sits midway: the same gap above it (to the art or the list) as below it (to the buttons).
+        val barGap = 22
+        val barY = buttonsY - barGap - NP_BAR_H
+        val contentBottom = barY - barGap
+        // The art a little smaller than the room above, resting on that gap, so the words weigh as much.
+        val art = ((contentBottom - pad) * 84 / 100).coerceAtMost(box.w * 2 / 5).coerceAtLeast(40)
+        val artY = contentBottom - art
         npArtNote = label("\u266A", art * 2 / 5).apply {
             background = roundedBg(0x33FFFFFF, 14f)
             setTextColor(0xCCFFFFFF.toInt())
@@ -1847,20 +1849,22 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         at(npDetail, textX, blockTop + 78, textW, 24)
         npInfoViews = listOf(npArt, npArtNote, npTitle, npArtist, npDetail)
         // The playlist: as many rows as fit above the progress line; nothing scrolls.
-        val listH = barY - 10 - (pad - 6)
+        // As many rows as fit, ending where the art ends.
+        val listH = contentBottom - (pad - 8)
         npQueueRows = listH / NP_ROW_H
+        val listY = contentBottom - npQueueRows * NP_ROW_H
         npQueueList = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
         }
-        at(npQueueList, pad - 8, pad - 6, box.w - 2 * pad + 16, npQueueRows * NP_ROW_H)
+        at(npQueueList, pad - 8, listY, box.w - 2 * pad + 16, npQueueRows * NP_ROW_H)
         npQueueEmpty = label(getString(R.string.np_queue_empty), 18).apply {
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
             setTextColor(0xB3FFFFFF.toInt())
             maxLines = 3
             visibility = View.GONE
         }
-        at(npQueueEmpty, pad, pad, box.w - 2 * pad, listH - 6)
+        at(npQueueEmpty, pad, listY, box.w - 2 * pad, npQueueRows * NP_ROW_H)
         npQueueButton = ImageView(context).apply {
             setImageResource(R.drawable.ic_np_queue)
             contentDescription = getString(R.string.np_queue)
@@ -1885,9 +1889,9 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         val barX = pad + timeW + 2
         val barW = box.w - 2 * barX
         npTrack = View(context).apply { background = roundedBg(0x40FFFFFF, 3f) }
-        at(npTrack, barX, barY, barW, 6)
+        at(npTrack, barX, barY, barW, NP_BAR_H)
         npProgress = View(context).apply { background = roundedBg(Color.WHITE, 3f); pivotX = 0f }
-        at(npProgress, barX, barY, barW, 6)
+        at(npProgress, barX, barY, barW, NP_BAR_H)
         fun button(icon: Int, label: Int, size: Int, action: () -> Unit) = ImageView(context).apply {
             setImageResource(icon)
             contentDescription = getString(label)

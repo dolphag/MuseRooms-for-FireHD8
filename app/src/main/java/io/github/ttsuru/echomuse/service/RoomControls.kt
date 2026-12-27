@@ -462,7 +462,7 @@ object RoomControls {
 ## Your scene on the screen
 Standby shows a scene you make, full screen, with a clock and (in calls) captions over it. Until then your avatar shows in a circle in the middle, over a line asking the owner to say "Echoの部屋を作って" (make the Echo's room).
 - That request, or any ask for your room, home, standby video or a new look for it, means the room videos: call `scene.brief` first and follow it, then show the result with `display.set_scene`. Do not answer with a picture or a description instead.
-- Asked for a loop of you enjoying music, make it per `scene.brief` and save it as the `music` action: it loops on standby while the owner's phone plays music through the Echo Show.
+- Asked for a loop of you with music (listening, or a DJ set, as the owner prefers), make it per `scene.brief` and save it as the `music` action: it loops on standby while the owner's phone plays music through the Echo Show.
 - Play reactions with `scene.action` (e.g. come, jump, wave), naturally and not on every reply. `scene.list` shows the scene and saved actions; `display.clear_scene` restores the avatar."""
 
     /**
@@ -530,7 +530,7 @@ Form: video made with your video generation
 - With the same camera, room, framing and $scene size (no zooming in, no close-ups, no other places unless asked), make short clips and save each with scene.add_action:
   - connecting (or waking), listening, thinking (or working), speaking: seamless loops the device plays automatically during calls, in that state.
   - sleeping: a calm seamless loop of you asleep in the room, dimmer light. The device plays it while your VM is suspended, so make it now; you cannot run then.
-  - music (optional, when the owner asks): a seamless loop of you enjoying music in the room (swaying to the beat, nodding along). The device loops it on standby while the owner's phone plays music through the Echo Show; without it the main loop plays.
+  - music (optional, when the owner asks): a seamless loop of you with music in the room: listening to it (swaying to the beat, nodding along) or playing a DJ set, whichever the owner prefers (ask if they did not say). The device loops it on standby while the owner's phone plays music through the Echo Show; without it the main loop plays.
   - walk, jump, wave, shopping, or any name you like: one-shot clips, inserted into the main loop. scene.action plays one exactly once, then the main loop comes back by itself: it never loops, and there is no stop. To show it again, call scene.action again after it ends. They do not need to loop.
   - How the device plays them: the main loop (display.set_scene) loops all the time; a state loop replaces it while the call is in that state (music: while music plays on standby), looping, and the main loop returns after; a one-shot plays once on top, then whichever loop is due carries on.
 - When you walk or move about, the camera follows you: the room slides past behind you while you stay in the centre (x $centre) at the same size. Never walk off-centre, toward the camera or out of frame. For example, walk a few steps to the left (the room slides right), turn, and walk back, so by the last frame the room is back where the main loop shows it.
