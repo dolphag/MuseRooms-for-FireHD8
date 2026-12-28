@@ -27,6 +27,7 @@ All notable changes to this fork are recorded here. The format follows
   text-to-speech voice, played as `sound.play` does, while Muse talks in its room (the `speak` loop),
   for example when something it was making is ready.
 - In the settings, the phone row says 接続中 / 未接続 for whether the set device is connected.
+- Muse Gadget SDK v0.8.1.
 - The settings now list their groups down the left (Talk, Voice commands, Phone, Screen, Muse, This
   device) and show the chosen group's rows on the right.
 - The cards on the room (widget, conversation, call) no longer have a border. With a widget shown,
