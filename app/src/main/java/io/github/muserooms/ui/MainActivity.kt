@@ -2443,9 +2443,17 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         if (caller == null) {
             if (musicHeld && ringEndedAt == 0L) ringEndedAt = SystemClock.elapsedRealtime()
             ringDismissed = false
-        } else if (!musicHeld) {
-            musicHeld = true
-            ringEndedAt = 0L
+            ringWoke = false
+            restAfterPhone()
+        } else {
+            if (!musicHeld) {
+                musicHeld = true
+                ringEndedAt = 0L
+            }
+            if (!ringWoke) {
+                ringWoke = true
+                wakeForPhone()
+            }
         }
         // Muse calling the owner (muserooms.call), when the phone does not ring.
         val st = MuseRoomsRuntime.state.value
@@ -4714,34 +4722,45 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private var noticeUidsSeen = emptySet<Int>()
     /** When the phone's music last stopped, for Muse's music loop to ride out a short stop. */
     private var musicStoppedAt = -MUSIC_LOOP_GRACE_MS
-    /** A notice woke the screen from rest: whether that rest listened for "Hey Muse", and when. */
-    private var noticeWokeRest: Boolean? = null
-    private var noticeWokeAt = 0L
+    /** A notice or a ringing iPhone woke the screen from rest: whether that rest listened for "Hey Muse", and when. */
+    private var phoneWokeRest: Boolean? = null
+    private var phoneWokeAt = 0L
+    /** The iPhone's call that rings now already woke the screen; resting again during it is the owner's choice. */
+    private var ringWoke = false
+
+    /** The phone has something to show: the screen wakes from rest. */
+    private fun wakeForPhone() {
+        val st = MuseRoomsRuntime.state.value
+        if (!st.resting) return
+        phoneWokeRest = st.restListens
+        autoDimmed = false
+        lastInteractionMs = SystemClock.elapsedRealtime()
+        phoneWokeAt = lastInteractionMs
+        MuseRoomsRuntime.setResting(false)
+    }
 
     /**
-     * A new notice wakes the screen from rest, once: when the notices are gone and nobody has
-     * touched the screen since, it goes back to the rest it was in.
+     * Once the notices are gone and the iPhone no longer rings, the screen goes back to the rest it
+     * was in, unless somebody touched it since.
      */
+    private fun restAfterPhone() {
+        val listens = phoneWokeRest ?: return
+        val st = MuseRoomsRuntime.state.value
+        if (noticeUidsSeen.isNotEmpty() || st.incomingCall != null) return
+        phoneWokeRest = null
+        if (lastInteractionMs == phoneWokeAt && !st.resting &&
+            st.effectiveStage == ScreenStage.STANDBY && st.callPhase == CallPhase.IDLE) {
+            autoDimmed = listens
+            MuseRoomsRuntime.setResting(true, listens = listens)
+        }
+    }
+
+    /** A new notice wakes the screen from rest, once. */
     private fun wakeForNotices(list: List<io.github.muserooms.service.PhoneNotice>) {
         val ids = list.mapTo(HashSet()) { it.uid }
         val fresh = !noticeUidsSeen.containsAll(ids)
         noticeUidsSeen = ids
-        val st = MuseRoomsRuntime.state.value
-        if (fresh && st.resting) {
-            noticeWokeRest = st.restListens
-            autoDimmed = false
-            lastInteractionMs = SystemClock.elapsedRealtime()
-            noticeWokeAt = lastInteractionMs
-            MuseRoomsRuntime.setResting(false)
-        } else if (ids.isEmpty()) {
-            val listens = noticeWokeRest ?: return
-            noticeWokeRest = null
-            if (lastInteractionMs == noticeWokeAt && !st.resting &&
-                st.effectiveStage == ScreenStage.STANDBY && st.callPhase == CallPhase.IDLE) {
-                autoDimmed = listens
-                MuseRoomsRuntime.setResting(true, listens = listens)
-            }
-        }
+        if (fresh) wakeForPhone() else if (ids.isEmpty()) restAfterPhone()
     }
     private var swallowTouch = false
 
@@ -4764,7 +4783,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             if (autoDimmed) restoreFromAutoDim()
             return
         }
-        if (!autoDimEnabled() || st.resting || autoDimmed) return
+        if (!autoDimEnabled() || st.resting || autoDimmed || st.incomingCall != null) return
         if (now - lastInteractionMs >= autoDimMinutes() * 60_000L) {
             // After a while untouched Muse goes to sleep, as with the top button, but still hears its name.
             autoDimmed = true

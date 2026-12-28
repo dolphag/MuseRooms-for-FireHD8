@@ -8,6 +8,9 @@ All notable changes to this fork are recorded here. The format follows
 
 ## [Unreleased]
 
+- A ringing iPhone wakes the screen from rest. The card with the caller was there, but hidden on the dimmed
+  screen. When the ringing stops and nobody touched the screen, it goes back to rest.
+
 ## [0.3.3] - 2026-12-28
 
 - The "Latest" button fades away as soon as you scroll back down to the newest words; it stayed for
