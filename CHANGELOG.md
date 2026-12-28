@@ -8,6 +8,10 @@ All notable changes to this fork are recorded here. The format follows
 
 ## [Unreleased]
 
+- Scrolling back through a conversation stops at its first line. It ran on into the blank space above
+  the words. A conversation that already fits in the card no longer shows the "Latest" button when dragged.
+  That button is now a dark pill centered beside the hang-up button; it was bright blue and covered part of it.
+  Words fade to clear at the top and bottom of the card while there is more to scroll to; they were cut off there.
 - The device side moves to its own repository, [muserooms/echo](https://github.com/muserooms/echo):
   the scripts (`install-system-app.sh`, `install-webview.sh`, `set-sdk-token.*`), the system
   overlays and their steps. Its `setup-kiosk.sh` makes an Echo Show running LineageOS a MuseRooms

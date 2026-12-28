@@ -658,8 +658,11 @@ class MainActivity : Activity() {
         private const val SUSPENDED_TIP_MS = 5_000L
         /** How quickly the captions catch up with a new line (about 90% in 2.3 of these). */
         private const val CAPTION_FOLLOW_TAU_MS = 90f
-        /** Height of the soft fades at the top and bottom of the captions. */
-        private const val CAPTION_FADE_PX = 36
+        /** Height of the soft fades that show there are more captions above or below: about a line and a half. */
+        private const val CAPTION_FADE_PX = 72
+        /** Blank space under the newest line when it is at rest. */
+        private const val CAPTION_REST_PX = 42
+        private const val CAPTION_TOP_INSET_PX = 18
         private const val VOLUME_HUD_W = 300
         private const val VOLUME_HUD_MS = 1_600L
         private const val MUSE_IDLE_CLOSE_MS = 15 * 60_000L
@@ -3319,27 +3322,35 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             letterSpacing = 0.02f
         }
         place(callHeaderText, glassX + 26, glassY + glassH - 44, 330, 32)
-        // The fades are always on (not only when there is more to scroll), so a line coming in
-        // from below or leaving at the top is never cut by a hard edge.
+        // The words fade to clear toward an edge only while there are more of them past it, over a
+        // length that grows with how much is hidden, so a line is never cut by a hard edge.
         captionScrollView = object : ScrollView(context) {
-            override fun getBottomFadingEdgeStrength() = 1f
-            override fun getTopFadingEdgeStrength() = if (scrollY > 0) 1f else 0f
+            override fun getBottomFadingEdgeStrength() =
+                ((captionBottom() - scrollY).toFloat() / CAPTION_FADE_PX).coerceIn(0f, 1f)
+            override fun getTopFadingEdgeStrength() =
+                ((scrollY - captionWordsTop()).toFloat() / CAPTION_FADE_PX).coerceIn(0f, 1f)
+
+            // Drags and flings stop at the first line instead of running on into the blank space
+            // above it. The follower uses scrollTo, so it still glides up through that space.
+            override fun onOverScrolled(scrollX: Int, scrollY: Int, clampedX: Boolean, clampedY: Boolean) {
+                val top = minOf(captionWordsTop(), captionBottom(), this.scrollY)
+                super.onOverScrolled(scrollX, scrollY.coerceAtLeast(top), clampedX, clampedY)
+            }
         }.apply {
-            // No top padding: the top fade starts at the view's own edge. With padding (and
-            // clipToPadding off) words drew unfaded in it and were cut at the edge as they rose.
-            setPadding(0, 0, 0, 6)
-            clipToPadding = false
+            // No padding: the fades end at the view's own edges. In padding, words drew unfaded
+            // and were cut at the edge.
             isVerticalScrollBarEnabled = false
-            // Older lines fade out at the top instead of being cut off mid-sentence.
             // Only a real drag counts as reading back; a tap leaves the captions following along.
             val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
             var downY = 0f
             setOnTouchListener { _, ev ->
                 when (ev.actionMasked) {
                     MotionEvent.ACTION_DOWN -> downY = ev.y
-                    MotionEvent.ACTION_MOVE -> if (kotlin.math.abs(ev.y - downY) > slop) {
+                    MotionEvent.ACTION_MOVE -> if (kotlin.math.abs(ev.y - downY) > slop &&
+                        captionBottom() > captionWordsTop()  // all of it already shows: nothing to read back
+                    ) {
                         userScrolledUp = true
-                        jumpLatestBtn.visibility = View.VISIBLE
+                        showJumpLatest(true)
                         scheduleAutoScrollResume()
                     }
                 }
@@ -3355,8 +3366,6 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 gravity = Gravity.START
             }
             addView(captionTextView, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-            // Soft top and bottom edges: a new line fades in from below and old lines fade away
-            // at the top, never cut through the middle of the letters.
             isVerticalFadingEdgeEnabled = true
             setFadingEdgeLength(CAPTION_FADE_PX)
             // Like Siri: the newest words sit at the bottom and the conversation grows upward.
@@ -3365,31 +3374,34 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             addOnLayoutChangeListener { v, _, top, _, bottom, _, oldTop, _, oldBottom ->
                 val h = bottom - top
                 if (h != oldBottom - oldTop && captionTextView.paddingTop != h) {
-                    captionTextView.setPadding(0, h, 0, CAPTION_FADE_PX)  // the last line rests above the fade
+                    captionTextView.setPadding(0, h, 0, CAPTION_REST_PX)
                     v.post { (v as ScrollView).scrollTo(0, captionBottom()) }
                 }
             }
         }
         // The card's full height for words now that the hang-up button sits beside Muse.
         // From the card's top edge, so old lines fade out inside it; the bottom stays where it was.
-        place(captionScrollView, glassX + 24, glassY, glassW - 48, 40 - glassY + glassH - 106 + CAPTION_FADE_PX)  // 24 units in from both sides; ends above the hang-up button
+        place(captionScrollView, glassX + 24, glassY, glassW - 48, 40 - glassY + glassH - 70)  // 24 units in from both sides; ends above the hang-up button
         jumpLatestBtn = TextView(context).apply {
             text = getString(R.string.call_jump_latest)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(0xFF0B0E14.toInt())
+            setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
             maxLines = 1
-            setPadding(dp(14), dp(8), dp(14), dp(8))
-            background = roundedBg(0xFF38BDF8.toInt(), dp(20).toFloat())
+            setPadding(14, 0, 14, 0)
+            // The dark pill of the volume display, a step lighter than the card and nearly solid:
+            // the words pass behind it.
+            background = roundedBg(0xF2383C47.toInt(), 22f, 0x33FFFFFF, 1)
             visibility = View.GONE
             setOnClickListener {
                 userScrolledUp = false
-                visibility = View.GONE
+                showJumpLatest(false)
                 captionScrollView.post { glideToLatest() }
             }
         }
-        place(jumpLatestBtn, glassX + glassW - 184, glassY + glassH - 108, 176, 54)
+        // Centered in the card, on the hang-up button's row.
+        place(jumpLatestBtn, glassX + (glassW - 140) / 2, glassY + glassH - 46 - 22, 140, 44)
         // Hang up: a round red button with only the handset, as on a phone.
         hangupBtn = TextView(context).apply {
             // Clearly the way out without shouting: a clean coral red, slightly translucent.
@@ -4638,6 +4650,15 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             captionScrollView.height).coerceAtLeast(0)
     }
 
+    /** Where the captions are scrolled to when their first line sits at the top of the card. */
+    private fun captionWordsTop(): Int = (captionTextView.paddingTop - CAPTION_TOP_INSET_PX).coerceAtLeast(0)
+
+    /** The button shares its row with the countdown line, which steps aside while it shows. */
+    private fun showJumpLatest(show: Boolean) {
+        jumpLatestBtn.visibility = if (show) View.VISIBLE else View.GONE
+        callHeaderText.visibility = if (show) View.INVISIBLE else View.VISIBLE
+    }
+
     private fun glideToLatest() {
         captionScrollView.removeCallbacks(captionFollow)
         followLastMs = 0L
@@ -4649,7 +4670,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         lastAutoScrollResetJob = uiScope.launch {
             delay(4000L)
             userScrolledUp = false
-            jumpLatestBtn.visibility = View.GONE
+            showJumpLatest(false)
             captionScrollView.post { glideToLatest() }
         }
     }
@@ -4798,7 +4819,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             if (stage == ScreenStage.CALL) {
                 settingsOverlay.visibility = View.GONE  // inside renderState: no re-render
                 userScrolledUp = false
-                jumpLatestBtn.visibility = View.GONE
+                showJumpLatest(false)
                 lastLiveVideoW = 0
                 lastLiveVideoH = 0
             }
