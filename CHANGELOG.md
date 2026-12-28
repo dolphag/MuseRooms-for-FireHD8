@@ -75,7 +75,7 @@ All notable changes to this fork are recorded here. The format follows
 
 ## [0.2.1] - 2026-12-28
 
-- On entering Muse Rooms, Muse reads each feature guide to learn what the room can do.
+- On entering MuseRooms, Muse reads each feature guide to learn what the room can do.
 - The clock picks white or deep ink as soon as the room behind changes, and turns deep ink only on a
   really bright wall; each has a strong edge in the other colour so the time always reads.
 - The room brief shows Muse an example pair of base pictures (with Jolly, the default Muse character)
@@ -90,7 +90,7 @@ All notable changes to this fork are recorded here. The format follows
   when that is there).
 - Muse makes two base pictures for a room first (the room alone, then with Muse in it, both agreed
   with the owner) and makes the videos from them; the empty room is a rough guide on 960x480.
-- Muse knows the device as its room in Muse Rooms (ルーム, 部屋 or Muse Rooms).
+- Muse knows the device as its room in MuseRooms (ルーム, 部屋 or MuseRooms).
 - The app name no longer shows above Muse on the home screen; the clock is always the small one.
 - Changing the SDK token to one other than the token used for pairing (such as another Muse account's)
   unpairs at once and deletes the old owner's room, widgets, notices, note and quick actions. Before,
@@ -99,7 +99,7 @@ All notable changes to this fork are recorded here. The format follows
   copyrighted works of Meta Platforms, Inc.
 - The README no longer warns about Wi-Fi tethering.
 - A new app icon: Jolly, from a picture Muse made.
-- The app and the repository are now called Muse Rooms (was Echo Muse / echo-muse). The release APK is
+- The app and the repository are now called MuseRooms (was Echo Muse / echo-muse). The release APK is
   `muse-rooms-vX.Y.Z.apk`. The application ID is now `io.github.muserooms` (was `jp.nuits.echomuse`):
   v0.1.x cannot update itself to this version. Uninstall it (after the kiosk "stop it for good" steps
   if you use them), install this one and pair again; nothing carries over. See docs/install.md.
