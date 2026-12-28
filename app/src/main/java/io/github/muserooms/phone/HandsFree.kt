@@ -1,0 +1,110 @@
+package io.github.muserooms.phone
+
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothProfile
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.Handler
+import android.os.HandlerThread
+import android.util.Log
+import java.lang.reflect.InvocationTargetException
+
+/** The phone's call as its hands-free device sees it. */
+internal data class HandsFreeState(
+    val ringing: Boolean = false,
+    /** Answered, or made from the phone and picked up at the other end. */
+    val active: Boolean = false,
+    /** The call's sound is here and not on the phone. */
+    val soundHere: Boolean = false,
+)
+
+/**
+ * The Echo Show as the phone's Bluetooth hands-free: answers and ends calls. Android 11 has all of it
+ * (BluetoothHeadsetClient) but not in the public SDK; MuseRooms may call it as a system app.
+ * Works on its own thread, as the Bluetooth service can take its time. [onChange] comes from there too.
+ */
+@SuppressLint("MissingPermission")
+internal class HandsFree(private val context: Context, private val onChange: (HandsFreeState) -> Unit) {
+    private val worker by lazy { Handler(HandlerThread("hands-free").apply { start() }.looper) }
+    private var client: BluetoothProfile? = null
+    private var state = HandsFreeState()
+
+    fun start() {
+        val adapter = BluetoothAdapter.getDefaultAdapter() ?: return
+        context.registerReceiver(object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) = look()
+        }, IntentFilter().apply { CHANGES.forEach(::addAction) }, null, worker)
+        adapter.getProfileProxy(context, object : BluetoothProfile.ServiceListener {
+            override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) { worker.post { client = proxy; look() } }
+            override fun onServiceDisconnected(profile: Int) { worker.post { client = null; look() } }
+        }, HEADSET_CLIENT)
+    }
+
+    fun answer() = ask("answer") { hf, phone ->
+        hf.javaClass.getMethod("acceptCall", BluetoothDevice::class.java, Int::class.javaPrimitiveType).invoke(hf, phone, 0)
+    }
+
+    fun decline() = ask("decline") { hf, phone -> hf.tell("rejectCall", phone) }
+
+    fun hangUp() = ask("hang up") { hf, phone ->
+        calls(hf, phone).filter { stateOf(it) != ENDED }.forEach { call ->
+            hf.javaClass.getMethod("terminateCall", BluetoothDevice::class.java, call.javaClass).invoke(hf, phone, call)
+        }
+    }
+
+    /** Moves the call's sound to the phone, or back here. */
+    fun moveToPhone() = ask("move to the phone") { hf, phone -> hf.tell("disconnectAudio", phone) }
+    fun moveHere() = ask("move here") { hf, phone -> hf.tell("connectAudio", phone) }
+
+    private fun ask(what: String, step: (BluetoothProfile, BluetoothDevice) -> Any?) {
+        worker.post {
+            val hf = client
+            val phone = hf?.connectedDevices?.firstOrNull()
+            if (hf == null || phone == null) { Log.w(TAG, "cannot $what: no phone"); return@post }
+            runCatching { step(hf, phone) }
+                .onSuccess { Log.i(TAG, "$what: ${if (it == false) "refused" else "asked"}") }
+                .onFailure { Log.w(TAG, "cannot $what: ${reason(it)}") }
+        }
+    }
+
+    /** Reads everything anew: the broadcasts only say that something changed. */
+    private fun look() {
+        val next = runCatching {
+            val hf = client
+            val phone = hf?.connectedDevices?.firstOrNull()
+            if (hf == null || phone == null) HandsFreeState() else {
+                val states = calls(hf, phone).map(::stateOf)
+                HandsFreeState(INCOMING in states, ACTIVE in states, hf.tell("getAudioState", phone) == AUDIO_CONNECTED)
+            }
+        }.getOrElse { Log.w(TAG, "cannot read the call: ${reason(it)}"); HandsFreeState() }
+        if (next == state) return
+        state = next
+        onChange(next)
+    }
+
+    private fun BluetoothProfile.tell(method: String, phone: BluetoothDevice): Any? =
+        javaClass.getMethod(method, BluetoothDevice::class.java).invoke(this, phone)
+
+    private fun calls(hf: BluetoothProfile, phone: BluetoothDevice): List<Any> =
+        (hf.tell("getCurrentCalls", phone) as? List<*>).orEmpty().filterNotNull()
+
+    private fun stateOf(call: Any) = call.javaClass.getMethod("getState").invoke(call) as Int
+
+    private fun reason(e: Throwable) = ((e as? InvocationTargetException)?.targetException ?: e).javaClass.simpleName
+
+    private companion object {
+        const val TAG = "MuseRoomsCall"
+        /** Hidden in the public SDK: BluetoothProfile.HEADSET_CLIENT, and names and values of BluetoothHeadsetClient. */
+        const val HEADSET_CLIENT = 16
+        const val AUDIO_CONNECTED = 2
+        const val ACTIVE = 0
+        const val INCOMING = 4
+        const val ENDED = 7
+        val CHANGES = listOf("AG_CALL_CHANGED", "AUDIO_STATE_CHANGED", "CONNECTION_STATE_CHANGED")
+            .map { "android.bluetooth.headsetclient.profile.action.$it" }
+    }
+}

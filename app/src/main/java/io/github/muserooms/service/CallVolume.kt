@@ -79,8 +79,17 @@ object CallVolume {
         edit.apply()
     }
 
-    /** The music's own level: the one before the call while it is turned down. */
-    fun musicIndex(audio: AudioManager): Int = saved ?: audio.getStreamVolume(MUSIC)
+    /** The music is muted because the owner is on the phone ([PhoneQuiet]); its level then reads as 0. */
+    @Volatile internal var mutedForPhone = false
+
+    /** The music's own level: the one before the call while it is turned down, or muted for the phone. */
+    fun musicIndex(audio: AudioManager): Int =
+        saved ?: (if (mutedForPhone) lastAudible(audio) else null) ?: audio.getStreamVolume(MUSIC)
+
+    /** Android keeps the level from before the mute, but not in the public SDK. */
+    private fun lastAudible(audio: AudioManager): Int? = runCatching {
+        audio.javaClass.getMethod("getLastAudibleStreamVolume", Int::class.javaPrimitiveType).invoke(audio, MUSIC) as Int
+    }.getOrNull()
 
     /** Sets the music's own level; while the call has it down, the level it comes back to. */
     fun setMusicIndex(ctx: Context, index: Int) {
@@ -95,18 +104,30 @@ object CallVolume {
         (min..max).map { it to db(it) }.filter { !it.second.isNaN() && !it.second.isInfinite() }
             .minByOrNull { kotlin.math.abs(it.second - target) }?.first
 
+    /**
+     * The voice stream's index for each level of the music, made once, at the app's start. While
+     * something plays on the voice stream Android's answer for the music follows the voice's volume.
+     */
+    @Volatile private var voiceLevels: List<Int>? = null
+
+    private fun voiceLevels(audio: AudioManager): List<Int> = voiceLevels ?: run {
+        val vMin = audio.getStreamMinVolume(VOICE_STREAM)
+        val vMax = audio.getStreamMaxVolume(VOICE_STREAM)
+        val musicMax = audio.getStreamMaxVolume(MUSIC)
+        val speaker = android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+        (0..musicMax).map { music ->
+            runCatching {
+                val target = audio.getStreamVolumeDb(MUSIC, music, speaker)
+                nearestIndex(target, vMin, vMax) { audio.getStreamVolumeDb(VOICE_STREAM, it, speaker) }
+            }.getOrNull() ?: voiceIndexFor(music, musicMax, vMin, vMax)
+        }.also { voiceLevels = it }
+    }
+
     /** Muse's voice to the music's own level: as loud on the speaker, else at the same share of its range. */
     fun syncVoice(ctx: Context) {
         val audio = ctx.getSystemService(AudioManager::class.java) ?: return
-        val music = musicIndex(audio)
-        val vMin = audio.getStreamMinVolume(VOICE_STREAM)
-        val vMax = audio.getStreamMaxVolume(VOICE_STREAM)
-        val speaker = android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
-        val byDb = runCatching {
-            val target = audio.getStreamVolumeDb(MUSIC, music, speaker)
-            nearestIndex(target, vMin, vMax) { audio.getStreamVolumeDb(VOICE_STREAM, it, speaker) }
-        }.getOrNull()
-        val want = byDb ?: voiceIndexFor(music, audio.getStreamMaxVolume(MUSIC), vMin, vMax)
+        val levels = voiceLevels(audio)
+        val want = levels[musicIndex(audio).coerceIn(levels.indices)]
         if (audio.getStreamVolume(VOICE_STREAM) != want) runCatching { audio.setStreamVolume(VOICE_STREAM, want, 0) }
     }
 

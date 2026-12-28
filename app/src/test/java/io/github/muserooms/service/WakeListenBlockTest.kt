@@ -31,6 +31,7 @@ class WakeListenBlockTest {
         assertEquals("vm_asleep", block(ready.copy(suspendedVmId = "vm")))
         assertEquals("resting", block(ready.copy(resting = true)))
         assertEquals("mic_muted", block(muted = true))
+        assertEquals("phone_call", block(ready.copy(phoneCalls = PhoneCalls(talking = true))))
         assertEquals("mic_in_use", block(taken = true))
     }
 

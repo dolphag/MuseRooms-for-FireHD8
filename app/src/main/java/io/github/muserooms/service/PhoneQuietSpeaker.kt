@@ -14,6 +14,7 @@ internal class PhoneQuietSpeaker(context: Context, private val prefs: SharedPref
         get() = prefs.getBoolean(KEY, false)
         set(on) {
             prefs.edit().putBoolean(KEY, on).apply()
+            CallVolume.mutedForPhone = on
             Log.i(TAG, if (on) "phone busy; music off" else "phone free; music back")
             runCatching {
                 audio?.adjustStreamVolume(AudioManager.STREAM_MUSIC,

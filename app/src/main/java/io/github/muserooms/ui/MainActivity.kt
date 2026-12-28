@@ -1481,10 +1481,11 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
 
     private fun showVolumeHud() {
         val audio = getSystemService(AudioManager::class.java) ?: return
-        val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
-        val level = io.github.muserooms.service.CallVolume.musicIndex(audio)
+        val level = MuseRoomsRuntime.echoPhone?.takeIf { it.talking }?.loudness?.level
+            ?: (io.github.muserooms.service.CallVolume.musicIndex(audio).toFloat() /
+                audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1))
         val trackW = VOLUME_HUD_W - 62 - 22
-        val target = trackW * level / max
+        val target = (trackW * level).toInt()
         val lp = volumeFill.layoutParams as FrameLayout.LayoutParams
         if (volumeHud.alpha < 0.05f) {
             lp.width = target
@@ -1524,8 +1525,11 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         val up = event.keyCode == KeyEvent.KEYCODE_VOLUME_UP
         if (!up && event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN) return super.dispatchKeyEvent(event)
         if (event.action == KeyEvent.ACTION_DOWN) {
+            // On the phone the keys are the caller's volume.
+            val phone = MuseRoomsRuntime.echoPhone?.takeIf { it.talking }
+            phone?.loudness?.step(up)
             // While a call has the music down, the key moves the level it comes back to.
-            if (!io.github.muserooms.service.CallVolume.step(this, up)) {
+            if (phone == null && !io.github.muserooms.service.CallVolume.step(this, up)) {
                 getSystemService(AudioManager::class.java)?.adjustStreamVolume(AudioManager.STREAM_MUSIC,
                     if (up) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER, 0)
                 io.github.muserooms.service.CallVolume.syncVoice(this)

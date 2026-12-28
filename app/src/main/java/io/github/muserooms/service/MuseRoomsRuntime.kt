@@ -11,6 +11,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import android.view.Surface
+import io.github.muserooms.phone.EchoPhone
 import io.github.muserooms.screen.ScreenGeometry
 import io.github.muserooms.screen.readScreenGeometry
 import kotlin.math.roundToInt
@@ -454,6 +455,7 @@ object MuseRoomsRuntime {
             }
         },
         { micSharing?.taken() == true },
+        { echoPhone?.hear(it) },
         { generation ->
             if (!startVoiceCall(wakeGeneration = generation)) {
                 Log.i(TAG, "Wake word heard, no call started")
@@ -616,6 +618,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
         _state.update { it.copy(wakeSensitivity = sensitivity) }
         if (phoneWatcher == null) {
             micSharing = MicSharing(ctx)
+            echoPhone = EchoPhone.install(ctx)
             phoneWatcher = PhoneWatcher(ctx, ::onPhoneConnection).also { it.start() }
             PhoneNotices.initialize(ctx)
             val main = android.os.Handler(android.os.Looper.getMainLooper())
@@ -920,6 +923,9 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
     /** The music stays off while the owner is on the phone; set once the app has a context. */
     private var phoneQuiet: PhoneQuiet? = null
     @Volatile private var micSharing: MicSharing? = null
+    /** Phone calls on the Echo Show itself, or null where it cannot carry their sound. */
+    @Volatile internal var echoPhone: EchoPhone? = null
+        private set
 
     /** The iPhone's calls changed. */
     internal fun onPhoneCalls(calls: PhoneCalls) {
@@ -1331,7 +1337,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
             return false
         }
         // The owner is on the phone, or about to be: what is said there must not reach Muse.
-        if (_state.value.phoneCalls.busy) {
+        if (_state.value.phoneCalls.busy || echoPhone?.talking == true) {
             Log.i(TAG, "Call refused: the owner is on the phone")
             _talkRefused.tryEmit(Unit)
             return false

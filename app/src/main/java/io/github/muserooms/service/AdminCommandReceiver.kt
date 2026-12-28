@@ -197,6 +197,25 @@ class AdminCommandReceiver : BroadcastReceiver() {
                 resultCode = 0
                 resultData = "OK: preview=$mode"
             }
+            "io.github.muserooms.ACTION_PHONE" -> {
+                // The set phone's call from a computer: --es op answer|decline|hang_up|to_phone|here|mute|unmute.
+                // sound_on and sound_off run the call's sound without a call.
+                val phone = MuseRoomsRuntime.echoPhone
+                val known = phone != null && when (intent.getStringExtra("op")) {
+                    "answer" -> { phone.line.answer(); true }
+                    "decline" -> { phone.line.decline(); true }
+                    "hang_up" -> { phone.line.hangUp(); true }
+                    "to_phone" -> { phone.line.moveToPhone(); true }
+                    "here" -> { phone.line.moveHere(); true }
+                    "sound_on" -> { phone.testSound(true); true }
+                    "sound_off" -> { phone.testSound(false); true }
+                    "mute" -> { phone.muted = true; true }
+                    "unmute" -> { phone.muted = false; true }
+                    else -> false
+                }
+                resultCode = if (known) 0 else 1
+                resultData = when { phone == null -> "ERROR: no callaudio"; known -> "OK"; else -> "ERROR: op" }
+            }
             "io.github.muserooms.ACTION_TEST_INCOMING_CALL" -> {
                 // Screen check without a phone call: --es caller <name> [--es detail <area>] rings, --es op talk
                 // answers it, --es op stop ends it.

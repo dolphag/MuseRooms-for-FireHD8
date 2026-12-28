@@ -51,6 +51,8 @@ internal class AudioCaptureLoop(
     private val serviceBlock: () -> String?,
     /** Whether another app has the microphone, see [MicSharing]. */
     private val micTaken: () -> Boolean,
+    /** Every block the microphone hears, for a phone call on the Echo Show. */
+    private val onHeard: (ByteArray) -> Unit,
     private val onWake: (Long) -> Unit,
     /** Each frame handed to a call, so the call input can read it at once. */
     private val onFrame: () -> Unit,
@@ -75,6 +77,7 @@ internal class AudioCaptureLoop(
             !s.isPaired -> "unpaired"
             s.effectiveStage != ScreenStage.STANDBY -> "screen_${s.effectiveStage.name.lowercase()}"
             s.resting && !s.restListens -> "resting"
+            s.phoneCalls.talking -> "phone_call"
             hwMuted -> "mic_muted"
             micTaken -> "mic_in_use"
             else -> null
@@ -141,6 +144,7 @@ internal class AudioCaptureLoop(
                         val nowElapsed = SystemClock.elapsedRealtime()
                         val wasSilent = silence.muted
                         silence.hear(pcmBytes)
+                        onHeard(pcmBytes)
                         val silent = silence.muted
                         val gate = MicGate.muted(nowElapsed)
                         if (silent && !wasSilent) Log.i(TAG, "Mic went silent (gate=$gate)")

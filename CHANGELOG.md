@@ -14,6 +14,10 @@ All notable changes to this fork are recorded here. The format follows
   call made from the iPhone. During the call the music stays off and Muse does not listen, as while it rings.
 - The screen edge no longer flashes red, and the Muse mark no longer turns red, when another app takes the
   microphone. Android gives MuseRooms silence then, which was taken for a switched-off mic.
+- Groundwork for taking the iPhone's calls on the Echo Show itself (the `phone` package): answering, hanging up,
+  and both ways of the sound. It does nothing yet on an ordinary device: it needs a system service, `callaudio`,
+  that is not released.
+- Muse's voice keeps its loudness after a phone call. Android's Bluetooth could leave it at the lowest volume.
 
 ## [0.3.3] - 2026-12-28
 
