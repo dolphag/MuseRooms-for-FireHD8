@@ -15,19 +15,17 @@ MuseRoomsは、画面付きのスマートスピーカーをMuseのスマート�
 
 画面の時刻、曲、会話の内容、通知、着信の相手は見本です。
 
-## 対応する端末
+## Echo Showに入れる
 
-Echo Show 5は、第1世代（`checkers`）でも第2世代（`cronos`）でも使えます。条件は、その端末をアンロックして、LineageOSなどのAndroid 11以降を入れ、USBデバッグをオンにできることです。今いちばん調整しているのは、960×480の画面です。このフォークは、LineageOS 18.1を入れた第1世代で確かめています。フォーク元は第2世代向けです。端末のアンロックの方法は、このリポジトリでは扱いません。
+**Echo Show 5をお持ちなら、[muserooms/echo](https://github.com/muserooms/echo/blob/main/docs/ja/README.md)から始めてください。** 買ってきたままのEcho Showで、Museと話せるようになるまでを順番に説明しています。使える機種、LineageOSの入れ方、MuseRoomsの入れ方、ペアリング、Muse専用の機械（キオスク）にする方法があります。
 
-## インストール
+| したいこと | ページ |
+| --- | --- |
+| Echo Showをはじめて設定する | [はじめて設定する](https://github.com/muserooms/echo/blob/main/docs/ja/setup.md) |
+| Muse専用の機械にする | [キオスクにする](https://github.com/muserooms/echo/blob/main/docs/ja/kiosk.md) |
+| 新しいバージョンにする | [アップデートする](https://github.com/muserooms/echo/blob/main/docs/ja/update.md) |
 
-[GitHub Releases](https://github.com/muserooms/android/releases)にある、署名済みのAPKで入れることをおすすめします。
-
-1. `muse-rooms-vX.Y.Z.apk`と`SHA256SUMS`をダウンロードし、`shasum -a 256 -c SHA256SUMS`でファイルを確かめます。
-2. `adb install -r -g muse-rooms-vX.Y.Z.apk`でインストールします。
-3. 画面の案内に従って、SDKトークン（[gadgets.muse.ai](https://gadgets.muse.ai/settings/sdk-tokens)で作成）を登録し、スマホのMuseアプリとペアリングします。
-
-詳しい手順、アップデート、リリースの署名の証明書は[install.md](install.md)にあります。端末をMuse専用の機械にするときは[kiosk.md](kiosk.md)を参照してください。
+Android 11以降がもう動いていて、アプリだけを入れたいときは、[GitHub Releases](https://github.com/muserooms/android/releases)の署名済みのAPKを使い、[install.md](install.md)の手順で入れてください。今いちばん調整しているのは、960×480の画面です。LineageOS 18.1を入れた、Echo Show 5の第1世代で確かめています。
 
 ## できること
 
@@ -38,7 +36,7 @@ Echo Show 5は、第1世代（`checkers`）でも第2世代（`cronos`）でも�
 | [Bluetoothで流す音楽](bluetooth-music.md) | スマートフォンの音楽を、再生カードに表示します。Museから再生、一時停止、曲送りができます。 |
 | [クイックアクション](quick-actions.md) | 「Hey Muse」のあとに「次の曲」「音量下げて」のような短い言葉を言うと、会話を開かずに操作します。 |
 | [設定した端末がつながっているときだけ話す](phone-gate.md) | 設定した端末がBluetoothで接続している間だけ、会話を始められるようにできます。iPhoneの着信と通知も画面に表示します。 |
-| [キオスク](kiosk.md) | システムバーを消し、設定を1つの画面にまとめます。しばらく操作しないと休みます。 |
+| [キオスク](kiosk.md)（[設定する](https://github.com/muserooms/echo/blob/main/docs/ja/kiosk.md)） | システムバーを消し、設定を1つの画面にまとめます。しばらく操作しないと休みます。 |
 
 アプリをアップデートしたときや設定を変えたとき、Museが機能を知らないようなときや覚え違いをしているようなときは、まず「MuseRoomsの機能を確認して」と頼んでください。Museが端末の説明を読み直すので、今の端末に合った答えになります。
 
@@ -51,7 +49,7 @@ Echo Show 5は、第1世代（`checkers`）でも第2世代（`cronos`）でも�
 | [install.md](install.md) | APKのインストール、ペアリング、アップデート |
 | [user-guide.md](user-guide.md) | 話しかけ方、部屋、ウィジェット、音楽、設定 |
 | [rooms.md](rooms.md) | Museに部屋を作ってもらう流れ、例の画像、動画 |
-| [kiosk.md](kiosk.md) | 端末を専用の機械にする |
+| [kiosk.md](kiosk.md) | キオスクのときのアプリの動きと、止め方 |
 | [security.md](security.md) | 送るもの、保存するもの、分かっている弱点 |
 | [top-button.md](top-button.md) | 上のボタン |
 | [phone-gate.md](phone-gate.md) | 設定した端末がつながっているときだけ話す |
