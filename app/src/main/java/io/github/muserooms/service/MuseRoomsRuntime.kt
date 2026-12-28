@@ -183,10 +183,10 @@ object MuseRoomsRuntime {
     }
 
     /**
-     * `muserooms.call`: the ring card and Muse's recorded message, then the card rings on for
-     * [MUSE_ANSWER_WAIT_MS]. The microphone stays closed: only the owner opens it, with the answer
-     * button or "Hey Muse". After "Hey Muse" the ring card stays until a clear yes ("いいよ"); any
-     * other first words end the call ([CallCoordinator]).
+     * `muserooms.call`: the ring card and Muse's recorded message, then the microphone opens for
+     * the answer, under the ring card, for [MUSE_ANSWER_WAIT_MS]. Only a clear yes ("いいよ") opens
+     * the conversation; any other first words end the call ([CallCoordinator]). The answer button
+     * opens it at once.
      */
     private suspend fun callOwner(session: LinkSession, path: String, topic: String): JSONObject {
         fun busy(why: String): Nothing = throw CommandFailure("busy", "The Echo Show cannot call now: $why. Try later, or pin a note with display.card.")
@@ -206,10 +206,17 @@ object MuseRoomsRuntime {
         var answeredBy = 0L
         while (_state.value.museCalling) {
             val now = SystemClock.elapsedRealtime()
-            if (ringUntil == Long.MAX_VALUE && !MuseVoice.playing) ringUntil = now + MUSE_ANSWER_WAIT_MS
+            if (ringUntil == Long.MAX_VALUE && !MuseVoice.playing) {
+                ringUntil = now + MUSE_ANSWER_WAIT_MS
+                // The message is over: the microphone opens for the answer, the ring card still up.
+                if (!isCallActive && !startVoiceCall(answering = true)) {
+                    _state.update { it.copy(museCalling = false) }
+                    return ended("no_answer", "The Echo Show could not listen for the answer. Try later, or pin a note with display.card.")
+                }
+            }
             if (isCallActive) {
-                // "Hey Muse": the owner's own words decide; a call that ends without a clear yes is a no.
-                if (answeredBy == 0L) answeredBy = now + MUSE_VOICE_ANSWER_MS
+                // The owner's first words decide; a call that ends without a clear yes is a no.
+                if (answeredBy == 0L) answeredBy = now + MUSE_ANSWER_WAIT_MS
                 if (now > answeredBy) {
                     _state.update { it.copy(museCalling = false) }
                     hangupCall("no_answer")
@@ -248,11 +255,8 @@ object MuseRoomsRuntime {
         if (isCallActive) hangupCall("muse_call_declined") else stopVoice()
     }
 
-    /** How long Muse's call rings on after its message. */
-    private const val MUSE_ANSWER_WAIT_MS = 30_000L
-
-    /** After "Hey Muse" on Muse's call, how long the owner has to say yes. */
-    private const val MUSE_VOICE_ANSWER_MS = 20_000L
+    /** How long the microphone listens for the answer to Muse's call. */
+    private const val MUSE_ANSWER_WAIT_MS = 15_000L
 
     /** Muse's recorded voice ended or was stopped: Muse stops talking, and the music comes back up unless a call holds it down. */
     private fun voiceEnded() {
@@ -1275,9 +1279,10 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
 
     /**
      * Starts a conversation. With [greeting] Muse speaks first: the owner answered Muse's call
-     * with the button while its message played.
+     * with the button while its message played. With [answering] it is the call that listens for
+     * the answer to Muse's call, under the ring card.
      */
-    fun startVoiceCall(threadId: String? = null, wakeGeneration: Long? = null, greeting: Boolean = false): Boolean {
+    fun startVoiceCall(threadId: String? = null, wakeGeneration: Long? = null, greeting: Boolean = false, answering: Boolean = false): Boolean {
         if (threadId != null && threadId.isBlank()) return false
         if (_state.value.suspendedVmId != null) return false
         // Muse cannot be reached (grey mark): no conversation until the link is back. Try at once.
@@ -1353,8 +1358,9 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
             activeCallOwnerKey = pairing.pairingId
         }
         // "Hey Muse" while Muse's call rings answers it: the ring card stays until a clear yes.
-        // A tap opens the owner's own conversation, so the ring ends.
-        if (wakeGeneration == null && _state.value.museCalling) _state.update { it.copy(museCalling = false) }
+        // A tap opens the owner's own conversation, so the ring ends. The call listening for the
+        // answer keeps it too.
+        if (!answering && wakeGeneration == null && _state.value.museCalling) _state.update { it.copy(museCalling = false) }
         // Muse's recorded voice gives way to the conversation; the call keeps the music down.
         stopVoice()
 
@@ -2573,8 +2579,8 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
                 name = "muserooms.call",
                 description = "Call the owner on the Echo Show when you want to talk with them now, in a conversation (e.g. to go over what you made). To only tell them something, use sound.speak. " +
                     "First make an MP3 with your TTS that says concisely what it is about and asks if now is a good time " +
-                    "(動画できたよ。今見る？), and pass its path. The Echo Show rings and plays it, and rings on for about 30 seconds; the microphone stays closed. " +
-                    "The owner answers with the button, or by voice with Hey Muse and a clear yes (Hey Muse、いいよ); anything else ends the call. " +
+                    "(動画できたよ。今見る？), and pass its path. The Echo Show rings and plays it, then listens about 15 seconds for the answer. " +
+                    "Only a clear yes (いいよ, うん, はい, どうぞ) or the answer button starts the conversation; a no, anything else or silence ends the call. " +
                     "This returns when they answer: accepted, declined or no_answer. When accepted, either of you may speak first; " +
                     "a yes they say is the answer to your question, not a reply to something new: go on to your point without asking again. Fails with busy during a conversation, a ringing phone, or while the owner's phone is away.",
                 required = mapOf("path" to Parameter(JsonType.STRING, "MP3 path on the VM: what it is about and whether now is a good time.")),

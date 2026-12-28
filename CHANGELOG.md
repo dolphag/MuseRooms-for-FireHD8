@@ -32,9 +32,9 @@ All notable changes to this fork are recorded here. The format follows
   again, and the device guide names the version, so Muse answers from what the room can do now.
 - Muse can call the owner with `muserooms.call` when it wants to talk something over. The Echo
   Show rings with the avatar's name and the topic and plays Muse's recording (what it is about and
-  whether now is a good time). The microphone stays closed: the card rings on for about 30 seconds,
-  and the owner answers with the button or "Hey Muse". By voice, only a clear yes ("いいよ")
-  starts the conversation; "no", "later" or anything unclear ends the call.
+  whether now is a good time). Then the microphone opens for 15 seconds: only a clear yes ("いいよ")
+  starts the conversation; "no", anything else or silence ends the call. The answer button starts it
+  at once.
 - When the iPhone stops its music for a moment (a notification's sound), Muse's music loop in the
   room keeps playing instead of jumping back to the main loop.
 - `sound.speak` is now the app's own command and only tells the owner something. Muse's voice plays

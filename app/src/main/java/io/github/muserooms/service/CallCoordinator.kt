@@ -1,5 +1,6 @@
 package io.github.muserooms.service
 
+import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import io.github.muserooms.muse.protocol.CallSilenceTimer
@@ -80,7 +81,9 @@ internal class CallCoordinator(
                 // Muse called and asked "今いい？": only a clear yes ("いいよ") opens the conversation;
                 // anything else ("だめ", "あとで", words about something else) ends the call.
                 if (cleaned.isNotBlank() && _state.value.museCalling) {
-                    if (!OwnerAsk.clearYes(cleaned)) {
+                    val yes = OwnerAsk.clearYes(cleaned)
+                    Log.i("MuseRoomsCall", "Muse's call answered: ${if (yes) "yes" else "not a yes"} (${cleaned.length} chars)")
+                    if (!yes) {
                         CallDiagnostics.record("call", "muse_call_declined")
                         onEndWord()
                         return
