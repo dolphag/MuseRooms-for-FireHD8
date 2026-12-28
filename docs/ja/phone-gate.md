@@ -69,7 +69,7 @@ Androidは、ほかの機器へ接続を求める操作を、システムに組�
 
 ### システムアプリとして入れる
 
-MuseRoomsをシステムアプリとして入れるには、[muserooms/echo](https://github.com/muserooms/echo)の`install-system-app.sh`を使います。[手で行う手順](https://github.com/muserooms/echo/blob/main/docs/ja/manual.md)の「MuseRoomsをシステムアプリにする」を参照してください。`adb root`が使えるuserdebugのビルドが必要です。この端末向けのLineageOS 18.1は、これに当たります。設定とペアリングはそのまま残ります。アプリの更新の確認からのアップデートは、これまでどおり入ります。
+MuseRoomsをシステムアプリとして入れるには、[muserooms/echo](https://github.com/muserooms/echo)の`install-system-app.sh`を使います。[手動での設定手順](https://github.com/muserooms/echo/blob/main/docs/ja/manual.md)の「MuseRoomsをシステムアプリにする」を参照してください。`adb root`が使えるuserdebugのビルドが必要です。この端末向けのLineageOS 18.1は、これに当たります。設定とペアリングはそのまま残ります。アプリの更新の確認からのアップデートは、これまでどおり入ります。
 
 Bluetoothの電波が届く範囲（家の中程度）であれば、端末が別の部屋にあっても接続は切れません。
 

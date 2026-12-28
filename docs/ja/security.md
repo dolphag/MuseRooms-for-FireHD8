@@ -80,7 +80,7 @@ JitPackから取得するMuse Gadget SDKは、Gradleの依存の検証（[gradle
 
 ウィジェットとブラウザの表示には、端末のAndroid System WebViewを使います。この端末のWebViewは、LineageOS 18.1に入っているバージョン146です。2026年12月時点の最新（160前後）より古く、その間に直ったセキュリティの問題は残っています。ウィジェットの通信を許可した通信先に限っているのは、この影響を小さくするためでもあります。
 
-新しいWebViewにするには、[muserooms/echo](https://github.com/muserooms/echo)の`install-webview.sh`を使います（[手で行う手順](https://github.com/muserooms/echo/blob/main/docs/ja/manual.md)を参照してください）。APKの署名の証明書が、端末のOSがGoogle WebViewとして信頼している証明書と一致するときだけ入れます。この端末にはPlayストアがないので、更新は自動では届きません。
+新しいWebViewにするには、[muserooms/echo](https://github.com/muserooms/echo)の`install-webview.sh`を使います（[手動での設定手順](https://github.com/muserooms/echo/blob/main/docs/ja/manual.md)を参照してください）。APKの署名の証明書が、端末のOSがGoogle WebViewとして信頼している証明書と一致するときだけ入れます。この端末にはPlayストアがないので、更新は自動では届きません。
 
 ## ADBからの操作
 

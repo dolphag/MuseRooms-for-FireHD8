@@ -13,7 +13,7 @@ Androidの設定は、MuseRoomsの設定の「Androidの設定」から開けま
 
 ## 設定する
 
-[muserooms/echo](https://github.com/muserooms/echo)の`setup-kiosk.sh`で、1つのコマンドで設定できます。MuseRoomsを入れてデバイスオーナーにし、標準のランチャーを無効にします。システム側では、上のボタンの設定、ふちの帯と音量パネルを消す設定、ジャケット写真を受け取る設定をします。端末にGoogleなどのアカウントがないことが条件です。1つずつ手で行うときや元に戻すときは、[手で行う手順](https://github.com/muserooms/echo/blob/main/docs/ja/manual.md)を参照してください。MuseRoomsをシステムアプリとして入れる手順と、WebViewを新しくする手順も、そこにあります。
+[muserooms/echo](https://github.com/muserooms/echo)の`setup-kiosk.sh`で、1つのコマンドで設定できます。MuseRoomsを入れてデバイスオーナーにし、標準のランチャーを無効にします。システム側では、上のボタンの設定、ふちの帯と音量パネルを消す設定、ジャケット写真を受け取る設定をします。端末にGoogleなどのアカウントがないことが条件です。1つずつ手動で行うときや元に戻すときは、[手動での設定手順](https://github.com/muserooms/echo/blob/main/docs/ja/manual.md)を参照してください。MuseRoomsをシステムアプリとして入れる手順と、WebViewを新しくする手順も、そこにあります。
 
 ## キオスクを止める、やめる
 

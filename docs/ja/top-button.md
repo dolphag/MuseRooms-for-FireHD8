@@ -25,4 +25,4 @@ Echo Show 5の上部にあるマイクのボタンを、MuseRoomsでは画面を
 
 ## 端末の設定
 
-端末側の設定は、[muserooms/echo](https://github.com/muserooms/echo)で行います。その`setup-kiosk.sh`が、ボタンをF12に割り当て、標準のランチャーを無効にし（MuseRoomsが一瞬止まっても、すぐに戻ります）、上下のふちに出る空の帯を消します。手で行うとき、確かめるとき、元に戻すときは、[手で行う手順](https://github.com/muserooms/echo/blob/main/docs/ja/manual.md)を参照してください。
+端末側の設定は、[muserooms/echo](https://github.com/muserooms/echo)で行います。その`setup-kiosk.sh`が、ボタンをF12に割り当て、標準のランチャーを無効にし（MuseRoomsが一瞬止まっても、すぐに戻ります）、上下のふちに出る空の帯を消します。手動で行うとき、確かめるとき、元に戻すときは、[手動での設定手順](https://github.com/muserooms/echo/blob/main/docs/ja/manual.md)を参照してください。
