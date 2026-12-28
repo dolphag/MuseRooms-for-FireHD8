@@ -197,6 +197,26 @@ class AdminCommandReceiver : BroadcastReceiver() {
                 resultCode = 0
                 resultData = "OK: preview=$mode"
             }
+            "io.github.muserooms.ACTION_TEST_INCOMING_CALL" -> {
+                // Screen check without a phone call: --es caller <name> [--es detail <area>] rings, --es op stop ends it.
+                MuseRoomsRuntime.onIncomingCall(if (intent.getStringExtra("op") == "stop") null else intent.getStringExtra("caller").orEmpty(),
+                    intent.getStringExtra("detail").orEmpty())
+                resultCode = 0
+                resultData = "OK: incoming call"
+            }
+            "io.github.muserooms.ACTION_TEST_NOTICE" -> {
+                // Screen check without a phone: --es app <bundle id> --es name <app> --es title <t> --es message <m>.
+                val n = PhoneNotice(
+                    (System.nanoTime() and 0x7fffffff).toInt(),
+                    intent.getStringExtra("app").orEmpty().ifEmpty { "io.github.muserooms.test" },
+                    intent.getStringExtra("name").orEmpty(),
+                    intent.getStringExtra("title").orEmpty(),
+                    Ancs.firstLine(intent.getStringExtra("message").orEmpty()),
+                )
+                android.os.Handler(android.os.Looper.getMainLooper()).post { PhoneNotices.add(n) }
+                resultCode = 0
+                resultData = "OK: notice"
+            }
         }
     }
 }

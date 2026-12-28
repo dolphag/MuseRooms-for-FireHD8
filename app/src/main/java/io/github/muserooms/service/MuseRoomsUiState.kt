@@ -72,6 +72,10 @@ data class MuseRoomsUiState(
     val phoneRequired: Boolean = false,
     val phoneName: String = "",
     val phoneConnected: Boolean = false,
+    /** The set iPhone is ringing: the caller as the phone shows it (empty when it gives none), or null. */
+    val incomingCall: String? = null,
+    /** What the phone shows under the caller, such as the number's area or a label like "mobile"; may be empty. */
+    val incomingCallDetail: String = "",
     /** The owner's "connect automatically" switch, and whether this install may do it (privileged). */
     val phoneAutoConnect: Boolean = false,
     val phoneCanReach: Boolean = false,

@@ -14,7 +14,7 @@ The app uses Muse's transcript to hear what you said. So it takes a few seconds 
 
 When the app cannot read what you said, it leaves it to Muse. If the first words look like a short request (no question or talk words, and up to 30 characters), the app waits 3.5 seconds without opening the conversation screen and without playing the connect sound. If Muse runs one music, volume, brightness or widget action during that time, the app ends the conversation. If Muse starts to speak, or you keep talking, it becomes a normal conversation.
 
-"Quick actions" in the settings turns the whole feature on and off. It is on at first. Under it, "Show" on the "Phrases" row lists the phrases you can use, in the groups "Music (while the phone plays)", "Volume and screen", "Widgets" and "Registered with Muse". You can turn off the built-in phrases one by one. A phrase you turn off becomes a normal conversation. You can delete phrases registered with Muse there.
+"Quick actions" under "Voice commands" in the settings turns the whole feature on and off. It is on at first. Under it, "Show" on the "Phrases" row lists the phrases you can use, in the groups "Music (while the phone plays)", "Volume and screen", "Widgets" and "Registered with Muse". You can turn off the built-in phrases one by one. A phrase you turn off becomes a normal conversation. You can delete phrases registered with Muse there.
 
 ## Built-in phrases
 
@@ -80,6 +80,6 @@ A phrase can have up to 5 actions, run in order. These actions can be used.
 | `display.brightness_up`, `display.brightness_down` | Raise or lower the brightness from where it is. Set `small` to true for a smaller step |
 | `media.show_queue` | Show the coming tracks |
 
-You can register up to 100 phrases, each up to 24 characters. In the settings, "Registered with Muse" lists them, and you can delete them there. Muse reads the list with `quick.list` and deletes with `quick.remove`.
+You can register up to 100 phrases, each up to 24 characters. In the settings, the "Registered with Muse" group of "Phrases" lists them, and you can delete them there. Muse reads the list with `quick.list` and deletes with `quick.remove`.
 
 Registered phrases belong to the person who paired. They are deleted when you pair again.

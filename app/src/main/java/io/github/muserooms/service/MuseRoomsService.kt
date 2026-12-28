@@ -16,6 +16,7 @@ import io.github.muserooms.ui.MainActivity
 class MuseRoomsService : Service() {
     override fun dump(fd: java.io.FileDescriptor, writer: java.io.PrintWriter, args: Array<out String>) {
         CallDiagnostics.snapshot().forEach { writer.println(it) }
+        MuseRoomsRuntime.ancsDump().forEach { writer.println(it) }
     }
 
     companion object {

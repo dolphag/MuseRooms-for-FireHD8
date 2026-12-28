@@ -35,7 +35,7 @@ The full steps, updates and the release signing certificate are in [docs/install
 | [Widgets](docs/widgets.md) and [notices](docs/notices.md) | Small panels that Muse makes for the standby screen, such as a morning news summary. |
 | [Bluetooth music](docs/bluetooth-music.md) | Music from your phone shows on a now-playing card; Muse can play, pause and skip. |
 | [Quick actions](docs/quick-actions.md) | "Hey Muse" and a short request ("next song", "volume down") runs on the device without opening a conversation. |
-| [Talk only while your phone is connected](docs/phone-gate.md) | An optional switch: calls start only while the device you set is connected over Bluetooth. |
+| [Talk only while your phone is connected](docs/phone-gate.md) | An optional switch: calls start only while the device you set is connected over Bluetooth. An iPhone's incoming calls and notifications show on the screen. |
 | [Kiosk](docs/kiosk.md) | No system bars, all settings on one screen, sleep after idle time. |
 
 ## Documents

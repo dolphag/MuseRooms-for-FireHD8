@@ -17,6 +17,7 @@ This page explains what MuseRooms sends, what it stores, and what it protects. I
 - The device talks to Muse directly, with the Muse Gadget SDK protocol. It checks the TLS certificate and refuses connections that go through a compromised certificate authority.
 - The app does not send crash reports or usage data.
 - For updates, the app asks GitHub (`api.github.com` and `github.com`) for a new version every 6 hours. It sends only plain HTTPS requests. Before it installs anything, it checks the checksum and the signing certificate ([install.md](install.md#update)).
+- For the icons of the iPhone's apps, the app asks Apple's App Store lookup (`itunes.apple.com`) once for each app that sends a notification, and downloads the icon from Apple. It sends only the app's bundle ID, such as `jp.naver.line`. It keeps the icon on the device and asks again only after a failure, a day later ([iPhone notifications](#iphone-notifications)).
 
 ## What the app stores
 
@@ -25,6 +26,8 @@ This page explains what MuseRooms sends, what it stores, and what it protects. I
 | SDK token, pairing data | The app's private storage (`files/musegadget/`) |
 | Room videos, widgets, notices | The app's private storage. They are deleted when you unpair from Muse. |
 | Settings, the name and address of the device you set | The app's private storage. They stay after you unpair. |
+| The iPhone's notifications and calls (history) | The app's private storage, for 7 days and up to 500. They are deleted when you clear them or unpair from Muse. |
+| The names and icons of the iPhone's apps that sent a notification | The app's private storage |
 
 The app's private storage is Android's per-app storage. Other apps cannot read it.
 
@@ -97,13 +100,22 @@ The app's settings include Android's settings, the SDK token, pairing and the "T
 
 - If the device you set is connected, the settings open right away.
 - If it is not connected, the app asks for the passcode (4 to 8 digits). It does the same when you allow a host for a widget.
-- You set the passcode with "Passcode" under "Connection" in the settings. Until you set it, anyone can open the settings.
+- You set the passcode with "Passcode" under "This device" in the settings. Until you set it, anyone can open the settings.
 - The app does not store the passcode itself. It stores only a salted hash (PBKDF2). After 5 wrong tries in a row, you must wait 30 seconds. After that, each wrong try doubles the wait (up to 15 minutes).
 - If you forget the passcode, you can clear it from ADB.
 
 ```sh
 adb shell am broadcast -n io.github.muserooms/io.github.muserooms.service.AdminCommandReceiver -a io.github.muserooms.ACTION_RESET_PIN
 ```
+
+## iPhone notifications
+
+When the device you set is an iPhone with "Share System Notifications" on, the app receives the iPhone's notifications and calls over Bluetooth LE ([phone-gate.md](phone-gate.md#iphone-calls-and-notifications)).
+
+- The app keeps a history of them on the device: the app, the title, the subtitle, the message (up to 500 bytes) and the time, for 7 days and up to 500. "Clear" in the settings ("Phone" > "iPhone notifications") deletes it, and so does unpairing from Muse.
+- The history goes to Muse only when "Let Muse read them" is on (off by default) and Muse asks for it (`phone.notifications`). Muse then has what it read, as with anything else said in a conversation.
+- The notifications show on the screen to anyone in the room. Turn off the apps whose notifications should not show, or all of them.
+- For the app icons, only the bundle ID goes to Apple. The titles and messages do not leave the device, except to Muse as above.
 
 ## Talk only while the device you set is connected
 

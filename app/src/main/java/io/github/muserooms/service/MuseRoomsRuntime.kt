@@ -350,6 +350,7 @@ When you enter MuseRooms, read each guide with `muserooms.guide` to learn what t
         WidgetControls.hideShown()
         NoticeControls.load(ctx)
         QuickActions.forget()
+        PhoneNotices.forgetLog()
         _state.update { it.copy(pinnedNotice = "") }
         // The muse.ai panel's sign-in belongs to the owner too. CookieManager wants the main thread.
         android.os.Handler(android.os.Looper.getMainLooper()).post {
@@ -438,6 +439,11 @@ When you enter MuseRooms, read each guide with `muserooms.guide` to learn what t
         _state.update { it.copy(wakeSensitivity = sensitivity) }
         if (phoneWatcher == null) {
             phoneWatcher = PhoneWatcher(ctx, ::onPhoneConnection).also { it.start() }
+            PhoneNotices.initialize(ctx)
+            // A ring that was on when the app stopped no longer is.
+            quietForRing(false)
+            ancs = AncsClient(ctx, ::onIncomingCall, PhoneNotices::add, PhoneNotices::remove, PhoneNotices::recordCall,
+                wantsNews = { true })
             val prefs = callPrefs()
             val address = prefs?.getString("phone_address", null)
             // Before the switch existed, setting a device turned the gate on.
@@ -721,8 +727,53 @@ When you enter MuseRooms, read each guide with `muserooms.guide` to learn what t
     private val _talkRefused = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val talkRefused: kotlinx.coroutines.flow.SharedFlow<Unit> = _talkRefused
     private var phoneWatcher: PhoneWatcher? = null
+    /** Reads the set iPhone's ringing calls and notifications over BLE (Apple's notification service). */
+    private var ancs: AncsClient? = null
+
+    /** The set phone, as followed by [ancs]: its address while it is connected. */
+    private fun followPhone() {
+        val (address, connected) = synchronized(phoneGate) { phoneGate.address to phoneGate.connected }
+        ancs?.follow(address, connected)
+        if (!connected) PhoneNotices.clear()
+    }
+
+    /** The iPhone started ringing ([caller]) or stopped (null). */
+    internal fun onIncomingCall(caller: String?, detail: String = "") {
+        _state.update { it.copy(incomingCall = caller, incomingCallDetail = if (caller == null) "" else detail) }
+        PhoneNotices.setRinging(caller != null)
+        quietForRing(caller != null)
+        // The phone call is the owner's: Muse stops, and the room's microphone stops sending.
+        if (caller != null && isCallActive) {
+            Log.i(TAG, "phone ringing; ending the conversation")
+            hangupCall("phone_ringing")
+        }
+    }
+
+    /**
+     * While the iPhone rings the music stops: the phone's own music is paused, and the Echo Show plays
+     * nothing as music, not even the ringtone the iPhone sends over Bluetooth audio. Kept in the
+     * preferences, so a restart during a ring does not leave the music muted.
+     */
+    private fun quietForRing(on: Boolean) {
+        val ctx = appContext ?: return
+        val prefs = callPrefs() ?: return
+        if (prefs.getBoolean("ring_muted", false) == on) return
+        prefs.edit().putBoolean("ring_muted", on).apply()
+        val audio = ctx.getSystemService(android.media.AudioManager::class.java) ?: return
+        if (on) {
+            if (BluetoothMusic.state.value.playback == "playing") runCatching { BluetoothMusic.execute("media.pause", JSONObject()) }
+            Log.i(TAG, "phone ringing; music off")
+        }
+        runCatching {
+            audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC,
+                if (on) android.media.AudioManager.ADJUST_MUTE else android.media.AudioManager.ADJUST_UNMUTE, 0)
+        }
+    }
 
     fun phoneAddress(): String? = synchronized(phoneGate) { phoneGate.address }
+
+    /** The iPhone notice link's state and its last events, for dumpsys. */
+    fun ancsDump(): List<String> = ancs?.dump().orEmpty()
 
     /** Devices bonded to the Echo Show, for the "talk only while this phone is connected" choice. */
     fun bondedPhones(): List<BondedPhone> = phoneWatcher?.bonded().orEmpty()
@@ -766,6 +817,7 @@ When you enter MuseRooms, read each guide with `muserooms.guide` to learn what t
         val connected = address != null && phoneWatcher?.isConnected(address) == true
         synchronized(phoneGate) { phoneGate.choose(address, connected) }
         _state.update { it.copy(phoneName = if (address == null) "" else name ?: address, phoneConnected = connected) }
+        followPhone()
     }
 
     internal fun onPhoneConnection(address: String?, connected: Boolean) {
@@ -773,6 +825,7 @@ When you enter MuseRooms, read each guide with `muserooms.guide` to learn what t
             if (address == null) phoneGate.onBluetoothOff() else phoneGate.onConnection(address, connected)
         }
         _state.update { it.copy(phoneConnected = synchronized(phoneGate) { phoneGate.connected }) }
+        followPhone()
         if (away) {
             Log.i(TAG, "phone disconnected; talk is off until it connects again")
             hangupCall("phone_away")
@@ -1107,6 +1160,12 @@ When you enter MuseRooms, read each guide with `muserooms.guide` to learn what t
             Log.i(TAG, "Call refused: Muse is not connected")
             _talkRefused.tryEmit(Unit)
             if (_state.value.networkUp) gadgetService?.retryNow()
+            return false
+        }
+        // The phone is ringing: the owner is about to answer it, so no conversation now.
+        if (_state.value.incomingCall != null) {
+            Log.i(TAG, "Call refused: the phone is ringing")
+            _talkRefused.tryEmit(Unit)
             return false
         }
         // The owner's phone is away: nobody may start a conversation until it connects again.
@@ -2364,12 +2423,29 @@ When you enter MuseRooms, read each guide with `muserooms.guide` to learn what t
         ) + chatCommands(session, ownerKey) + RoomControls.commands(session, guard = stillPaired) +
             WidgetControls.commands(session, ran = ::museRanQuick, guard = stillPaired) +
             NoticeControls.commands(guard = stillPaired) + SpaceControls.commands(stillPaired) +
-            BrowserControls.commands(stillPaired) + QuickActions.commands(stillPaired) + MediaControls.descriptions.map { (name, description) ->
+            BrowserControls.commands(stillPaired) + QuickActions.commands(stillPaired) + phoneNoticeCommands(stillPaired) +
+            MediaControls.descriptions.map { (name, description) ->
             Command(name = name, description = description, required = MediaControls.required[name].orEmpty()) { params ->
                 invokeGuarded(name, params)
             }
         }
     }
+
+    /** Muse reads the iPhone's recent notifications and calls, if the owner allows it in Settings. */
+    private fun phoneNoticeCommands(guard: () -> Unit): List<Command> = listOf(
+        Command(
+            name = "phone.notifications",
+            description = "List the owner's iPhone notifications and incoming calls of the last week that the Echo Show " +
+                "kept, newest first: time, minutes_ago, kind (notification or call), app, category, title (sender or caller), " +
+                "subtitle and message. " +
+                "Use it for 通知きてた？, 誰から電話あった？ or LINE何て？. Read out only what was asked, briefly.",
+            optional = mapOf("limit" to Parameter(JsonType.INTEGER, "How many, newest first; default 20, at most 200.")),
+        ) { params ->
+            guard()
+            val limit = (params.opt("limit") as? Number)?.toInt()?.coerceIn(1, 200) ?: 20
+            PhoneNotices.listForMuse(limit)
+        },
+    )
 
     internal suspend fun dispatchDeviceCommand(name: String, params: JSONObject, ownerKey: String): JSONObject {
         MuseBusy.mark()

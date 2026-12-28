@@ -56,6 +56,19 @@ class PhoneGateServiceTest {
         assertEquals("", state.errorMessage)
     }
 
+    @Test fun aRingingPhoneRefusesTalkUntilItStops() {
+        runtime.setPhoneRequired(false)
+        runtime.onIncomingCall("090-1234-5678")
+        assertEquals("090-1234-5678", state.incomingCall)
+        assertFalse(runtime.startVoiceCall())
+        assertEquals("", state.errorMessage)
+        runtime.onIncomingCall(null)
+        assertEquals(null, state.incomingCall)
+        // Past the ringing check, the call stops at the next one (no microphone in a unit test).
+        assertFalse(runtime.startVoiceCall())
+        assertEquals("Microphone permission is not granted", state.errorMessage)
+    }
+
     @Test fun theSwitchOffLetsTalkAndKeepsTheDevice() {
         runtime.setPhone(phone)
         runtime.setPhoneRequired(false)

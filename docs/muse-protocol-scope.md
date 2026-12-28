@@ -25,6 +25,13 @@ When Echo Muse is allowed under "Notification access" in LineageOS, it can contr
 
 None of these commands take arguments. If there is no active session, they return an error without launching an app.
 
+## iPhone notifications (`phone.notifications`)
+
+When the device set for the phone switch is an iPhone, MuseRooms receives its notifications and calls over ANCS and keeps a history on the device (7 days, up to 500).
+
+- `phone.notifications` returns the newest entries first: the time, minutes ago, whether it is a call or a notification, the app's name and bundle ID, the ANCS category, the title, the subtitle and the message. `limit` (optional, 20 by default, at most 200) sets how many.
+- It returns the error `disabled` unless the owner turned on "Let Muse read them" in the settings. It is off by default.
+
 ## Volume and screen brightness
 
 Both commands take an integer from 0 to 100 in `percent`.

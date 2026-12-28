@@ -8,6 +8,18 @@ All notable changes to this fork are recorded here. The format follows
 
 ## [Unreleased]
 
+- When the device you set is an iPhone ("Share System Notifications" on the iPhone), the Echo Show
+  shows its calls and notifications. While it rings, a card in the conversation window shows who is
+  calling, with what the iPhone shows under the name; the iPhone's music pauses and its ringtone is
+  not played or shown as music; a conversation with Muse waits, and one in progress ends. Muse can
+  make a "ringing" animation for the room. Notifications show over the clock, two at a time with
+  the app's icon, for 8 seconds or until swiped up. In the settings, "iPhone notifications" turns
+  them off for each app. The history (7 days, up to 500) stays on the device; Muse reads it with
+  `phone.notifications` only when "Let Muse read them" is on.
+- The settings now list their groups down the left (Talk, Voice commands, Phone, Screen, Muse, This
+  device) and show the chosen group's rows on the right.
+- The cards on the room (widget, conversation, call) no longer have a border. With a widget shown,
+  the date sits beside the time.
 - While MuseRooms is connecting to Muse, the gray mark has light running across it; with no Wi-Fi it
   stays still. A conversation no longer starts while the mark is gray: the edge flashes red and it
   tries to connect again at once. A resting Muse VM shows the white mark, and a conversation still

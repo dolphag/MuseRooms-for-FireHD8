@@ -53,7 +53,7 @@ The standby screen has three positions. Swipe sideways or tap beside Muse to mov
 
 After one minute with no use, the screen goes back to its usual position. If there is no use for the time set in "Auto sleep" in the settings, the screen sleeps.
 
-Tap the Muse mark at the top left to open the settings. When "the device you set" is not connected, the app asks for the passcode. You set the passcode under "Passcode" in "Connection" in the settings. Until you set it, anyone can open the settings, so set it first ([security.md](security.md)).
+Tap the Muse mark at the top left to open the settings. When "the device you set" is not connected, the app asks for the passcode. You set the passcode under "Passcode" in "This device" in the settings. Until you set it, anyone can open the settings, so set it first ([security.md](security.md)).
 
 ## The avatar's room (videos)
 
@@ -98,6 +98,10 @@ For details, see [bluetooth-music.md](bluetooth-music.md).
 If you turn on this switch in the settings, you can start a conversation only while the phone or tablet you set is connected over Bluetooth. If you take the device with you when you go out, nobody can talk to the Echo Show left at home.
 
 If you try to start a conversation while the device is away, the edge of the screen flashes red once, and "The device you set is not connected" shows on the standby screen. For details, see [phone-gate.md](phone-gate.md).
+
+## iPhone calls and notifications
+
+When the device you set is an iPhone, the Echo Show shows who is calling in the conversation window while it rings, and its notifications over the clock. While it rings, a conversation with Muse waits and the music stops. Turn on "Share System Notifications" for the Echo Show in the iPhone's Bluetooth settings. In the settings, "iPhone notifications" under "Phone" turns notifications off for each app, and lets Muse read their history. For details, see [phone-gate.md](phone-gate.md#iphone-calls-and-notifications).
 
 ## Other things you can ask Muse
 

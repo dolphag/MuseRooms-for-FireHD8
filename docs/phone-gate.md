@@ -27,6 +27,36 @@ Here, "connected" means that the device's audio (A2DP), media control (AVRCP) or
 
 So while connected, the sound of music or video on your device may come out of the Echo Show. On Android, you can choose the audio output in the settings for that device. On iPhone and iPad, choose the output again in Control Center. You can also control music playing on the Echo Show through Muse ([bluetooth-music.md](bluetooth-music.md)).
 
+## iPhone calls and notifications
+
+When the device you set is an iPhone, the Echo Show shows the iPhone's incoming calls and notifications. This works whenever a device is set, with the switch on or off. With an Android device, nothing changes.
+
+To use it, turn on "Share System Notifications" for the Echo Show on the iPhone: Settings > Bluetooth > ⓘ next to the Echo Show. MuseRooms receives the iPhone's notifications over Bluetooth LE (Apple Notification Center Service). While it receives them, the iPhone's Bluetooth screen lists the Echo Show as connected twice.
+
+### Incoming calls
+
+While the iPhone rings, a card shows in the conversation window: the caller's name, and under it "Incoming call on iPhone" with what the iPhone shows under the name, such as the number's area or "mobile". The iPhone does not send the phone number, so the Echo Show cannot show it. The card goes away when the call is answered, declined or missed. The × button at its top right puts it away for that call. You answer the call on the iPhone; the Echo Show does not carry its sound.
+
+If Muse has made a "ringing" animation for the room, Muse plays it while the iPhone rings. You can ask Muse for one.
+
+While the iPhone rings:
+
+- A conversation with Muse cannot start, and a conversation in progress ends. This keeps the room's microphone from sending the phone call to Muse.
+- The iPhone's music pauses, and the Echo Show plays no music. The iPhone sends its ringtone as Bluetooth audio, so the Echo Show mutes it, and it does not show it as music.
+- Notifications do not show.
+
+### Notifications
+
+A notification shows as a card over the clock, with the app's icon, the title and the first line of the message. Up to two cards show at a time, the newest at the bottom. Each card goes away after 8 seconds, or when you swipe it up.
+
+In the settings, "iPhone notifications" under "Phone" turns off all notifications, or the ones from each app. The apps appear in the list once they have sent a notification.
+
+### History and Muse
+
+MuseRooms keeps a history of the notifications and calls it receives in the app's private storage: the app, the title, the subtitle, the message (up to 500 bytes) and the time. It keeps them for 7 days, up to 500. "Clear" in "iPhone notifications" deletes the history, and so does unpairing from Muse.
+
+If you turn on "Let Muse read them" (off by default), Muse can read the history when it asks, for example when you ask "who called?". Only then does the history go to Muse ([security.md](security.md#iphone-notifications)).
+
 ## Connect automatically
 
 If you turn on "Connect automatically" in the settings, the Echo Show tries to connect to the device you set every 30 seconds while it is not connected. This is because an iPhone sometimes does not connect to the Echo Show on its own when you turn Bluetooth back on or come back home. It is off by default.

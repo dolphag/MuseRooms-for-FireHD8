@@ -126,6 +126,9 @@ List the registered quick actions and whether quick actions are on (the owner sw
 ## quick.remove
 Remove a registered quick action by its phrase.
 - required phrase: The phrase as registered.
+## phone.notifications
+List the owner's iPhone notifications and incoming calls of the last week that the Echo Show kept, newest first: time, minutes_ago, kind (notification or call), app, category, title (sender or caller), subtitle and message. Use it for 通知きてた？, 誰から電話あった？ or LINE何て？. Read out only what was asked, briefly.
+- optional limit: How many, newest first; default 20, at most 200.
 ## media.play
 Play or resume music: the phone's over Bluetooth while one is connected, else the active Android media player.
 ## media.pause

@@ -50,7 +50,7 @@ When you finish, the standby screen appears. Say "Hey Muse" or tap the screen to
 
 The app checks GitHub Releases for a new version 3 minutes after it starts and then every 6 hours. When there is one, the standby screen shows "New version vX.Y.Z" at the bottom. Tap it to open the settings.
 
-In the settings, "Update" under "Connection" shows the current version and its date, or the new version and its date. "Check" checks now, and "Update" installs the new version. The app starts again when it is done. It never installs during a conversation; it waits for the conversation to end. You can also ask Muse "is there an update?" or "update the app" (`muserooms.update`).
+In the settings, "Update" under "This device" shows the current version and its date, or the new version and its date. "Check" checks now, and "Update" installs the new version. The app starts again when it is done. It never installs during a conversation; it waits for the conversation to end. You can also ask Muse "is there an update?" or "update the app" (`muserooms.update`).
 
 When "Automatic updates" is "Daily", the app installs a new version by itself at the set time (3:00 at first). It is "Daily" at first. Set it to "Off" to get only the notice.
 

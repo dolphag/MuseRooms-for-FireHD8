@@ -71,6 +71,7 @@ class DeviceControlsTest {
                 "display.card",
                 "audio.set_volume",
                 "display.set_brightness",
+                "phone.notifications",
                 "media.play",
                 "media.pause",
                 "media.next",
