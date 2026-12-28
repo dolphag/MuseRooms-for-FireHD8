@@ -102,7 +102,7 @@
     <string name="settings_phone_connected">%1$s (connected)</string>
     <string name="settings_phone_away">%1$s (not connected)</string>
     <string name="settings_row_phone_auto">Connect automatically</string>
-    <string name="settings_phone_auto_unavailable">Turning this on needs MuseRooms installed as a system app (scripts/install-system-app.sh).</string>
+    <string name="settings_phone_auto_unavailable">Turning this on needs MuseRooms installed as a system app (see github.com/muserooms/echo).</string>
     <string name="settings_row_phone_required">Talk only while the device you set is connected</string>
     <string name="dialog_phone_title">Talk only while this device is connected over Bluetooth</string>
     <string name="dialog_phone_empty">Pair a device in the Bluetooth settings and it shows here.</string>
@@ -249,7 +249,7 @@
     <string name="setup_token_enter">Enter on screen</string>
     <string name="setup_token_again">Enter again</string>
     <string name="setup_token_help_title">From a computer</string>
-    <string name="setup_token_help">Connect over USB and run this in the repository:\nscripts/set-sdk-token.sh (on Windows, scripts/set-sdk-token.ps1)</string>
+    <string name="setup_token_help">Connect over USB and run the one-line command in the setup guide at:\ngithub.com/muserooms/echo</string>
     <string name="setup_pair_title">Connect the Muse app</string>
     <string name="setup_pair_lead">Press Start, then add this device in the Muse app on your phone.</string>
     <string name="setup_pair_repair">The saved pairing could not be read. Connecting again replaces it.</string>

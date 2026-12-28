@@ -248,7 +248,7 @@
     <string name="setup_token_enter">画面で入力</string>
     <string name="setup_token_again">入れ直す</string>
     <string name="setup_token_help_title">パソコンから送るとき</string>
-    <string name="setup_token_help">USBでつないで、リポジトリで次を実行します。\nscripts/set-sdk-token.sh（Windowsはscripts/set-sdk-token.ps1）</string>
+    <string name="setup_token_help">USBでつなぎ、次のページのセットアップ手順にある1行のコマンドを実行します。\ngithub.com/muserooms/echo</string>
     <string name="setup_pair_title">Museアプリとつなぐ</string>
     <string name="setup_pair_lead">「受付を開始」を押してから、スマホのMuseアプリでこの端末を追加してください。</string>
     <string name="setup_pair_repair">保存したペアリングを読み込めませんでした。もう一度つなぐと、新しいペアリングに置き換わります。</string>
