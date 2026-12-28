@@ -10,8 +10,10 @@ MuseRooms turns a smart speaker with a screen into a Muse smart display. Say "He
 | Standby: the avatar's room and the clock | Music from your phone, with the avatar's music clip |
 | ![A conversation with captions](docs/images/call.jpg) | ![The last conversation beside Muse](docs/images/talk.jpg) |
 | A conversation with live captions | The last conversation; tap to talk |
+| ![iPhone notifications over the clock](docs/images/notices.jpg) | ![An incoming call on the iPhone](docs/images/incoming-call.jpg) |
+| The iPhone's notifications, with the app's icon | An incoming call on the iPhone, beside Muse |
 
-The time, track and conversation in these screenshots are samples.
+The time, track, conversation, notifications and caller in these screenshots are samples.
 
 ## Devices
 

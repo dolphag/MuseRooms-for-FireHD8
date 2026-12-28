@@ -1315,7 +1315,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             }
         }
         // iPhone notices sit over the clock and over the mark, under the settings.
-        noticeLayer = FrameLayout(this)
+        noticeLayer = FrameLayout(this).apply { translationX = standbyContainer.translationX }
         // A window over the clock that clips: a card rises into it at its lower edge and leaves at the top.
         noticeStack = FrameLayout(this)
         noticeLayer.place(noticeStack, geo.leftPaneX, 0, geo.paneW, NOTICE_TOP + 2 * NOTICE_H + NOTICE_GAP + 2)
@@ -3094,6 +3094,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         val (x, y) = shifts[chromeDrift]
         // Slowly, never a jump: a sideways step of a few pixels reads as the screen jerking.
         standbyContainer.animate().translationX(x).setDuration(2000).setStartDelay(0L).start()
+        // The notices sit outside the standby layout, over the widget column: they move with it.
+        if (::noticeLayer.isInitialized) noticeLayer.animate().translationX(x).setDuration(2000).setStartDelay(0L).start()
         dateTextView.animate().translationY(y).setDuration(2000).start()
         clockTextView.animate().translationY(y).setDuration(2000).start()
     }

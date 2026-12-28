@@ -35,6 +35,8 @@ To use it, turn on "Share System Notifications" for the Echo Show on the iPhone:
 
 ### Incoming calls
 
+![An incoming call on the iPhone, beside Muse](images/incoming-call.jpg)
+
 While the iPhone rings, a card shows in the conversation window: the caller's name, and under it "Incoming call on iPhone" with what the iPhone shows under the name, such as the number's area or "mobile". The iPhone does not send the phone number, so the Echo Show cannot show it. The card goes away when the call is answered, declined or missed. The × button at its top right puts it away for that call. You answer the call on the iPhone; the Echo Show does not carry its sound.
 
 If Muse has made a "ringing" animation for the room, Muse plays it while the iPhone rings. You can ask Muse for one.
@@ -46,6 +48,8 @@ While the iPhone rings:
 - Notifications do not show.
 
 ### Notifications
+
+![The iPhone's notifications over the clock](images/notices.jpg)
 
 A notification shows as a card over the clock, with the app's icon, the title and the first line of the message. Up to two cards show at a time, the newest at the bottom. Each card goes away after 8 seconds, or when you swipe it up.
 
