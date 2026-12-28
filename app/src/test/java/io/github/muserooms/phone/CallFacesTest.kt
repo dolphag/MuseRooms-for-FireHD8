@@ -1,0 +1,163 @@
+package io.github.muserooms.phone
+
+import io.github.muserooms.service.PhoneCaller
+import io.github.muserooms.service.PhoneCalls
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class CallFacesTest {
+    private var now = 1_000L
+    private val steps = mutableListOf<Pair<Long, () -> Unit>>()
+    private val shown = mutableListOf<CallFace?>()
+    private val faces = CallFaces({ now }, { ms, step -> steps += now + ms to step }, { shown += it })
+    private val hanako = PhoneCaller("Hanako", "Tokyo")
+    private val idle = HandsFreeState(connected = true)
+    private val talking = idle.copy(active = true, soundHere = true)
+
+    private fun pass(ms: Long) {
+        val end = now + ms
+        while (true) {
+            val next = steps.filter { it.first <= end }.minByOrNull { it.first } ?: break
+            steps -= next
+            now = next.first
+            next.second()
+        }
+        now = end
+    }
+
+    private fun line(state: HandsFreeState, muted: Boolean = false) = faces.line(state, muted)
+    private fun ring(who: PhoneCaller? = hanako) = faces.phone(PhoneCalls(who))
+
+    @Test
+    fun aCallFromRingToEnd() {
+        line(idle)
+        ring()
+        assertEquals(CallFace.Ringing(hanako, canAnswer = true), shown.last())
+        line(idle.copy(ringing = true, soundHere = true))
+        now = 5_000
+        line(talking)
+        faces.phone(PhoneCalls(talking = true))
+        assertEquals(CallFace.Talking(hanako, 5_000, false), shown.last())
+        line(talking, muted = true)
+        assertEquals(CallFace.Talking(hanako, 5_000, true), shown.last())
+        pass(60_000)
+        line(talking.copy(soundHere = false))  // first the sound goes, then the call
+        pass(100)
+        line(idle)
+        faces.phone(PhoneCalls())
+        assertEquals(CallFace.Ended(hanako, 60_100), shown.last())
+        pass(CallFaces.ENDED_MS)
+        assertNull(shown.last())
+        assertEquals(5, shown.size)
+    }
+
+    @Test
+    fun withoutHandsFreeTheCardOnlyTells() {
+        ring()
+        assertEquals(CallFace.Ringing(hanako, canAnswer = false), shown.last())
+        faces.phone(PhoneCalls(talking = true))
+        assertNull(shown.last())
+    }
+
+    @Test
+    fun answeredOnThePhoneTheCardGoes() {
+        line(idle)
+        ring()
+        line(idle.copy(active = true))
+        assertNull(shown.last())
+        line(idle)  // the notice of the ring is still there
+        assertNull(shown.last())
+        assertEquals(2, shown.size)
+        ring(null)
+        ring()
+        assertEquals(CallFace.Ringing(hanako, canAnswer = true), shown.last())
+    }
+
+    @Test
+    fun aLateNoticeDoesNotRingAgainAfterTheCall() {
+        line(idle)
+        ring()
+        line(talking)
+        line(idle)
+        pass(CallFaces.ENDED_MS)
+        assertNull(shown.last())
+    }
+
+    @Test
+    fun movedToThePhoneAndBack() {
+        line(idle)
+        ring()
+        line(talking)
+        pass(10_000)
+        line(talking.copy(soundHere = false))
+        pass(CallFaces.LEAVE_MS)
+        assertNull(shown.last())
+        pass(5_000)
+        line(talking)
+        assertEquals(CallFace.Talking(hanako, 1_000, false), shown.last())
+    }
+
+    @Test
+    fun aSecondCallLeavesTheFirstOnScreen() {
+        line(idle)
+        ring()
+        line(talking)
+        val first = shown.last()
+        ring(PhoneCaller("Taro"))
+        assertEquals(first, shown.last())
+    }
+
+    @Test
+    fun aNewCallWaitsForTheEndOfTheLast() {
+        line(idle)
+        ring()
+        line(talking)
+        line(idle)
+        ring(PhoneCaller("Taro"))
+        assertEquals(CallFace.Ended(hanako, 0), shown.last())
+        pass(CallFaces.ENDED_MS)
+        assertEquals("Taro", shown.last()?.caller?.name)
+    }
+
+    @Test
+    fun aCallWithoutANoticeStillRingsAndForgetsTheLastName() {
+        line(idle)
+        ring()
+        ring(null)
+        line(idle.copy(ringing = true))
+        assertNull(shown.last())
+        pass(CallFaces.WHO_MS)
+        assertEquals(CallFace.Ringing(PhoneCaller(""), canAnswer = true), shown.last())
+    }
+
+    @Test
+    fun theCardWaitsAMomentToSayWhoCalls() {
+        line(idle.copy(ringing = true))
+        pass(300)
+        line(idle.copy(ringing = true, number = "03-0000-0000"))
+        assertEquals(listOf(PhoneCaller("", number = "03-0000-0000")), shown.map { it?.caller })
+        pass(CallFaces.WHO_MS)
+        assertEquals(1, shown.size)
+    }
+
+    @Test
+    fun theNumberComesFromTheHandsFreeLine() {
+        line(idle)
+        ring()
+        line(idle.copy(ringing = true, number = "03-0000-0000"))
+        assertEquals("03-0000-0000", shown.last()?.caller?.number)
+        line(talking.copy(number = "03-0000-0000"))
+        line(idle)
+        assertEquals(hanako.copy(number = "03-0000-0000"), shown.last()?.caller)
+        // The next call has no notice: it must not get the last one's name.
+        line(idle.copy(ringing = true, number = "03-1111-1111"))
+        pass(CallFaces.ENDED_MS)
+        assertEquals(PhoneCaller("", number = "03-1111-1111"), shown.last()?.caller)
+    }
+
+    @Test
+    fun theLogHoldsNoNumber() {
+        assertEquals(false, "03" in idle.copy(number = "03-0000-0000").toString())
+    }
+}

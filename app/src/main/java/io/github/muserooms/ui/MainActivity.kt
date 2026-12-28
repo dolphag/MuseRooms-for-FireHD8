@@ -1,6 +1,7 @@
 package io.github.muserooms.ui
 
 import android.Manifest
+import io.github.muserooms.phone.CallFace
 import io.github.muserooms.R
 import io.github.muserooms.screen.ScreenGeometry
 import io.github.muserooms.screen.readScreenGeometry
@@ -414,15 +415,13 @@ class MainActivity : Activity() {
         val trail = if (right) Gravity.START else Gravity.END
         clockTextView.gravity = lead or Gravity.CENTER_VERTICAL
         dateTextView.gravity = lead or Gravity.CENTER_VERTICAL
-        chatLabel.gravity = trail or Gravity.CENTER_VERTICAL
         micState.gravity = trail or Gravity.CENTER_VERTICAL
         // The Muse mark always holds the top left, so on the left the clock starts after it.
         val inset = if (right) 0 else ScreenGeometry.MARK_ROOM + CLOCK_AFTER_MARK
         clockTextView.at(30 + inset, 16, 300, 70)
         dateInline = null
         placeDate(animate = false)
-        // At the trailing side, measured from the far edge (470 and 600 at 960).
-        chatLabel.at(geo.designW - 490, 28, 250, 54)
+        // At the trailing side, measured from the far edge (600 at 960).
         micState.at(geo.designW - 360, 82, 320, 40)
 
         // A full-column widget takes the clock's place.
@@ -509,7 +508,7 @@ class MainActivity : Activity() {
         if (chromeRight == right && chromeFull == full) return
         if (chromeMoving) return
         chromeMoving = true
-        val views = listOf(clockTextView, dateTextView, chatLabel, micState)
+        val views = listOf(clockTextView, dateTextView, micState)
         // Out where it was, then in where it goes: never a slide across the scene.
         views.forEach { it.animate().cancel(); it.animate().alpha(0f).setDuration(320L).start() }
         clockTextView.postDelayed({
@@ -565,7 +564,7 @@ class MainActivity : Activity() {
                 val text = eval.evaluate(t, Color.WHITE, ink) as Int
                 // A close, strong edge in the opposite colour, so the time reads on any part of a room.
                 val halo = eval.evaluate(t, CLOCK_SHADOW, CLOCK_HALO) as Int
-                for (v in listOf(clockTextView, dateTextView, chatLabel)) {
+                for (v in listOf(clockTextView, dateTextView)) {
                     v.setTextColor(text)
                     v.setShadowLayer(8f, 0f, 1f * (1f - t), halo)
                 }
@@ -623,7 +622,6 @@ class MainActivity : Activity() {
     private var settingsSelect: ((Int) -> Unit)? = null
     /** The "This device" group, where the update row is. */
     private var settingsDevicePage = 0
-    private lateinit var chatLabel: TextView
     private var chatDialog: AlertDialog? = null
     private lateinit var modeButtons: List<TextView>
     private lateinit var sensitivityButtons: Map<WakeSensitivity, TextView>
@@ -727,6 +725,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         private const val SIDE_CARD_SHIFT_PX = 60f
         private const val SIDE_CARD_IN_DELAY_MS = 120L
         private const val SIDE_CARD_IN_MS = 520L
+        private const val RING_GONE_MS = 800L
         private const val SIDE_CARD_OUT_MS = 320L
         /** The date under or beside the time: one size everywhere. */
         private const val DATE_SIZE = 22
@@ -739,21 +738,6 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         private const val NOTICE_TOP = 16
         private const val NOTICE_H = 72
         private const val NOTICE_GAP = 8
-        /** The ring screen: a dark frost, the call green, the icon's size and height, one pulse's length. */
-        private const val RING_GREEN = 0xFF34C759.toInt()
-        private const val RING_ICON = 96
-        private const val RING_BUTTON = 64
-        private const val RING_BUTTONS_GAP = 28
-        private const val RING_BUTTONS_APART = 72
-        private const val MUSE_RING_SHIFT = (RING_BUTTONS_GAP + RING_BUTTON) / 2
-        private const val RING_NAME_SIZE = 36
-        // Icon, name and the line under it as one block, in the middle of the screen.
-        private const val RING_NAME_GAP = 40
-        private const val RING_NAME_H = 44
-        private const val RING_SUB_GAP = 10
-        private const val RING_SUB_H = 26
-        private const val RING_BLOCK_H = RING_ICON + RING_NAME_GAP + RING_NAME_H + RING_SUB_GAP + RING_SUB_H
-        private const val RING_PULSE_MS = 2000L
         /** How long Muse's music loop rides out the phone's music stopping (a notification's sound). */
         private const val MUSIC_LOOP_GRACE_MS = 4000L
         /** One row's move: the stack scrolling, a card coming in or going out. */
@@ -1167,7 +1151,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     }
 
     override fun onDestroy() {
-        if (::ringCard.isInitialized) ringPulse(false)
+        if (::ringCard.isInitialized) { ringCard.removeCallbacks(callTick); ringCard.rest() }
         markPulse?.cancel()
         markPulse = null
         widgetWeb?.destroy()
@@ -1238,7 +1222,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         room.snapStops = {
             val st = MuseRoomsRuntime.state.value
             // Elsewhere (a call, muse.ai) the scene springs back to where it rests.
-            if (st.effectiveStage != ScreenStage.STANDBY || musePanel.isOpen) listOf(room.restShift)
+            if (st.effectiveStage != ScreenStage.STANDBY || musePanel.isOpen || callHoldsRoom()) listOf(room.restShift)
             else buildList {
                 // The left stop is always there: with no widget yet, a widget says how to get one.
                 add(widgetShiftPx)
@@ -1247,7 +1231,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             }
         }
         room.onSnap = snap@{ to ->
-            if (MuseRoomsRuntime.state.value.effectiveStage != ScreenStage.STANDBY || musePanel.isOpen) return@snap
+            if (MuseRoomsRuntime.state.value.effectiveStage != ScreenStage.STANDBY || musePanel.isOpen || callHoldsRoom()) return@snap
             lastInteractionMs = SystemClock.elapsedRealtime()
             sideLook = if (to > 0f) false else null
             centreLook = to == 0f
@@ -1717,17 +1701,10 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             setTextColor(0xD9FFFFFF.toInt())
         }, FrameLayout.LayoutParams(MATCH_PARENT, 52, Gravity.BOTTOM).apply { setMargins(24, 0, 24, 14) })
         place(talkCard, glassX, glassY, glassW, glassH)
-        // The ringing iPhone, in the same window; over the talk card.
-        ringCard = buildRingCard()
+        // A call, in the same window; over the talk card.
+        ringCard = buildCallCard()
         place(ringCard, glassX, glassY, glassW, glassH)
         geo.widgetBox(full = false).let { place(stackDots, it.right + 4, it.y, 12, it.h) }
-        chatLabel = label("", 20, true).apply {
-            gravity = Gravity.END or Gravity.CENTER_VERTICAL
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            soften()
-        }
-        place(chatLabel, geo.designW - 490, 28, 250, 54)
         micState = label("", 17, true).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
         place(micState, geo.designW - 360, 82, 320, 40)
         // Night mode turns on by itself after a while untouched, and settings open from the Muse
@@ -2279,7 +2256,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             talkCard.animate().translationX(60f).alpha(0f).setDuration(320L).setStartDelay(0L)
                 .withEndAction { talkCard.visibility = View.GONE }.start()
             // The clock faded out for the talk card; bring it back, or it stays invisible until the next move.
-            if (!chromeMoving) listOf(clockTextView, dateTextView, chatLabel, micState).forEach {
+            if (!chromeMoving) listOf(clockTextView, dateTextView, micState).forEach {
                 it.animate().alpha(1f).setDuration(420L).setStartDelay(0L).start()
             }
         }
@@ -2355,138 +2332,93 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         }
     }
 
-    // The iPhone ringing: Muse steps aside as for a call, and the call's window shows who is calling.
-    // Muse plays its ringing loop if it made one. Room is left at the bottom for answer and decline buttons.
-    private lateinit var ringCard: FrameLayout
-    private lateinit var ringName: TextView
-    private lateinit var ringSub: TextView
-    private lateinit var ringIcon: FrameLayout
-    private val ringPulses = mutableListOf<View>()
-    private lateinit var ringIconImage: ImageView
-    /** The ring card shows Muse calling (its mark, in its blue) rather than the iPhone. */
-    private var ringAsMuse = false
-    private lateinit var ringClose: View
-    private lateinit var ringAccept: View
-    private lateinit var ringDecline: View
-    /** The ring card is up (or on its way out): the clock, widgets and notices stay away meanwhile. */
+    // A call, the iPhone's or Muse's: Muse steps aside as for a conversation, and its window shows the call.
+    // While the iPhone rings Muse plays its ringing loop if it made one.
+    private lateinit var ringCard: CallCard
+    /** The call card is up (or on its way out): the clock, widgets and notices stay away meanwhile. */
     private var ringShown = false
+    private var ringGoneAt = 0L
 
-    /** Clear like the talk card: the window behind it is [cardGlass]. Taps stop on it. */
-    private fun buildRingCard(): FrameLayout = FrameLayout(this).apply {
-        visibility = View.GONE
-        isClickable = true
-        val w = glassW
-        val cx = w / 2
-        val iconY = (glassH - RING_BLOCK_H) / 2
-        val nameY = iconY + RING_ICON + RING_NAME_GAP
-        // Two soft rings spread out from the icon in turn, like a phone ringing.
-        repeat(2) {
-            val pulse = View(context).apply {
-                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(RING_GREEN) }
-                alpha = 0f
-            }
-            place(pulse, cx - RING_ICON / 2, iconY, RING_ICON, RING_ICON)
-            ringPulses += pulse
-        }
-        ringIcon = FrameLayout(context).apply {
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(RING_GREEN) }
-            ringIconImage = ImageView(context).apply {
-                setImageResource(R.drawable.ic_call_incoming)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-            }
-            addView(ringIconImage, FrameLayout.LayoutParams(RING_ICON / 2, RING_ICON / 2, Gravity.CENTER))
-        }
-        place(ringIcon, cx - RING_ICON / 2, iconY, RING_ICON, RING_ICON)
-        ringName = label("", RING_NAME_SIZE, true).apply {
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-        }
-        place(ringName, 28, nameY, w - 56, RING_NAME_H)
-        ringSub = label(getString(R.string.ring_on_iphone), 18).apply {
-            setTextColor(0xB3FFFFFF.toInt())
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-        }
-        place(ringSub, 28, nameY + RING_NAME_H + RING_SUB_GAP, w - 56, RING_SUB_H)
-        // Close: away for this call only, Muse back to where it was.
-        ringClose = roundButton(R.drawable.ic_close, getString(R.string.cd_close)) {
+    /**
+     * The call card has the side of the room: a touch there must not open the talk card behind it, to
+     * show when the call ends. A tap meant for the card can land just after it has left, too.
+     */
+    private fun callHoldsRoom() = ringShown || SystemClock.elapsedRealtime() - ringGoneAt < RING_GONE_MS
+    /** The owner closed the call card: it stays away until this call stops ringing. */
+    private var ringDismissed = false
+    /** Counts the length of the call on the card. */
+    private val callTick = Runnable { renderCallCard(MuseRoomsRuntime.state.value) }
+
+    private fun buildCallCard(): CallCard {
+        val close = roundButton(R.drawable.ic_close, getString(R.string.cd_close)) {
             ringDismissed = true
-            renderRinging(MuseRoomsRuntime.state.value.phoneCalls.ringing)
+            renderCallCard(MuseRoomsRuntime.state.value)
         }
-        place(ringClose, w - 16 - 48, 16, 48, 48)
-        // Muse calling: decline and answer under the name, as on a phone; the block moves up to make room.
-        val buttonsY = iconY + RING_BLOCK_H + RING_BUTTONS_GAP - MUSE_RING_SHIFT
-        fun callButton(color: Int, icon: Int, label: Int, inset: Int, action: () -> Unit) = View(context).apply {
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) }
-            foreground = android.graphics.drawable.InsetDrawable(getDrawable(icon)!!.mutate().apply { setTint(Color.WHITE) }, inset)
-            contentDescription = getString(label)
-            visibility = View.GONE
-            setOnClickListener { action() }
-        }
-        ringDecline = callButton(0xD9F2555A.toInt(), R.drawable.ic_hangup, R.string.cd_ring_decline, 14) {
-            MuseRoomsRuntime.declineMuseCall()
-        }
-        ringAccept = callButton(RING_GREEN, R.drawable.ic_answer, R.string.cd_ring_accept, 18) {
-            MuseRoomsRuntime.answerMuseCall()
-        }
-        place(ringDecline, cx - RING_BUTTONS_APART / 2 - RING_BUTTON, buttonsY, RING_BUTTON, RING_BUTTON)
-        place(ringAccept, cx + RING_BUTTONS_APART / 2, buttonsY, RING_BUTTON, RING_BUTTON)
+        return CallCard(this, glassW, glassH, markBitmap(Color.WHITE, false), close, ::onCallAction).apply { visibility = View.GONE }
     }
 
-    /** The owner closed the ring card: it stays away until this call stops ringing. */
-    private var ringDismissed = false
+    private fun onCallAction(action: CallAction) {
+        val st = MuseRoomsRuntime.state.value
+        lastInteractionMs = SystemClock.elapsedRealtime()
+        if (st.callFace == null) {
+            if (action == CallAction.ANSWER) MuseRoomsRuntime.answerMuseCall()
+            if (action == CallAction.DECLINE) MuseRoomsRuntime.declineMuseCall()
+            return
+        }
+        val phone = MuseRoomsRuntime.echoPhone ?: return
+        when (action) {
+            CallAction.ANSWER -> phone.line.answer()
+            CallAction.DECLINE -> phone.line.decline()
+            CallAction.HANG_UP -> phone.line.hangUp()
+            CallAction.TO_PHONE -> phone.line.moveToPhone()
+            CallAction.MUTE -> phone.muted = !phone.muted
+        }
+    }
 
-    /** Shows the ring card while [caller] is set (empty: the phone gave no name), and takes it away after. */
-    private fun renderRinging(caller: io.github.muserooms.service.PhoneCaller?) {
+    /** What the call card shows now, or null. The iPhone comes before Muse. */
+    private fun callLook(st: MuseRoomsUiState): CallLook? {
+        st.callFace?.let { face ->
+            if (st.effectiveStage != ScreenStage.STANDBY || face is CallFace.Ringing && ringDismissed) return null
+            return CallLook.of(face, SystemClock.elapsedRealtime(), st.hardwareMicMuted) { id, args -> getString(id, *args) }
+        }
+        val connecting = !st.museCalling && st.museConnecting
+        if (!st.museCalling && !connecting) return null
+        val topic = st.museCallTopic
+        // After the message the microphone is open for the answer: the card says so.
+        val sub = if (connecting) getString(R.string.ring_muse_connecting)
+            else if (st.callPhase == CallPhase.LISTENING) getString(R.string.ring_muse_listening)
+            else if (topic.isNullOrEmpty()) getString(R.string.ring_muse) else getString(R.string.ring_muse_about, topic)
+        // The avatar's own name, as the caller.
+        return CallLook.muse(st.museName.ifBlank { getString(R.string.ring_muse_name) }, sub, answered = connecting)
+    }
+
+    /** Shows the call card while there is a call, and takes it away after. */
+    private fun renderCallCard(st: MuseRoomsUiState) {
         if (!::ringCard.isInitialized) return
-        if (caller == null) {
-            ringDismissed = false
+        if (st.callFace !is CallFace.Ringing) ringDismissed = false
+        if (st.callFace == null) {
             ringWoke = false
             restAfterPhone()
         } else if (!ringWoke) {
             ringWoke = true
             wakeForPhone()
         }
-        // Muse calling the owner (muserooms.call), when the phone does not ring.
-        val st = MuseRoomsRuntime.state.value
-        val connecting = caller == null && !st.museCalling && st.museConnecting
-        val muse = caller == null && st.museCalling || connecting
-        val museTopic = if (muse) st.museCallTopic else null
-        val want = muse || caller != null && !ringDismissed && st.effectiveStage == ScreenStage.STANDBY
+        val look = callLook(st)
         // Muse calling wakes the screen from rest, as a ringing phone would.
-        if (muse && st.resting) { autoDimmed = false; lastInteractionMs = SystemClock.elapsedRealtime(); MuseRoomsRuntime.setResting(false) }
-        if (muse) {
-            // The avatar's own name, as the caller.
-            val name = st.museName.ifBlank { getString(R.string.ring_muse_name) }
-            if (ringName.text != name) ringName.text = name
-            // After the message the microphone is open for the answer: the card says so.
-            val sub = if (connecting) getString(R.string.ring_muse_connecting)
-                else if (st.callPhase == CallPhase.LISTENING) getString(R.string.ring_muse_listening)
-                else if (museTopic.isNullOrEmpty()) getString(R.string.ring_muse) else getString(R.string.ring_muse_about, museTopic)
-            if (ringSub.text != sub) ringSub.text = sub
+        if (look != null && st.callFace == null && st.resting) {
+            autoDimmed = false
+            lastInteractionMs = SystemClock.elapsedRealtime()
+            MuseRoomsRuntime.setResting(false)
         }
-        if (muse != ringAsMuse) {
-            ringAsMuse = muse
-            // Who is calling, at a glance: Muse's mark in its blue, or the phone's handset in green.
-            val color = if (muse) MUSE_BLUE else RING_GREEN
-            (listOf(ringIcon) + ringPulses).forEach { (it.background as? GradientDrawable)?.setColor(color) }
-            if (muse) ringIconImage.setImageBitmap(markBitmap(Color.WHITE, false)) else ringIconImage.setImageResource(R.drawable.ic_call_incoming)
+        look?.let(ringCard::show)
+        ringCard.removeCallbacks(callTick)
+        (st.callFace as? CallFace.Talking)?.let {
+            ringCard.postDelayed(callTick, 1_000L - (SystemClock.elapsedRealtime() - it.since) % 1_000L)
         }
-        val shift = if (muse) -MUSE_RING_SHIFT.toFloat() else 0f
-        (ringPulses + listOf(ringIcon, ringName, ringSub)).forEach { it.translationY = shift }
-        // Answered: the buttons go while the conversation connects.
-        ringAccept.visibility = if (muse && !connecting) View.VISIBLE else View.GONE
-        ringDecline.visibility = if (muse && !connecting) View.VISIBLE else View.GONE
-        ringClose.visibility = if (muse) View.GONE else View.VISIBLE
-        if (caller != null) {
-            val name = caller.name.ifEmpty { getString(R.string.ring_unknown) }
-            if (ringName.text != name) ringName.text = name
-            val detail = caller.detail
-            val sub = if (detail.isEmpty()) getString(R.string.ring_on_iphone) else getString(R.string.ring_on_iphone_from, detail)
-            if (ringSub.text != sub) ringSub.text = sub
-        }
+        val want = look != null
         if (want == ringShown) return
         ringShown = want
+        if (!want) ringGoneAt = SystemClock.elapsedRealtime()
         if (want) {
             if (talkLook) setTalkLook(false)
             // In from the right as the talk card comes, while Muse slides over to the left.
@@ -2495,39 +2427,16 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             ringCard.visibility = View.VISIBLE
             ringCard.animate().translationX(0f).alpha(1f).setDuration(SIDE_CARD_IN_MS).setStartDelay(SIDE_CARD_IN_DELAY_MS)
                 .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).withEndAction(null).start()
-            ringIcon.scaleX = 0.6f; ringIcon.scaleY = 0.6f
-            ringIcon.animate().scaleX(1f).scaleY(1f).setDuration(520L).setStartDelay(SIDE_CARD_IN_DELAY_MS + 80L)
-                .setInterpolator(android.view.animation.OvershootInterpolator(2f)).start()
-            ringPulse(true)
+            ringCard.arrive(SIDE_CARD_IN_DELAY_MS + 80L)
         } else {
             ringCard.animate().translationX(SIDE_CARD_SHIFT_PX).alpha(0f).setDuration(SIDE_CARD_OUT_MS).setStartDelay(0L)
                 .setInterpolator(android.view.animation.AccelerateDecelerateInterpolator())
-                .withEndAction { ringCard.visibility = View.GONE; ringPulse(false) }.start()
+                .withEndAction { ringCard.visibility = View.GONE; ringCard.rest() }.start()
         }
         applyClockVisibility()
         updateWidget()
         renderNotices()
         renderState(MuseRoomsRuntime.state.value)
-    }
-
-    private fun ringPulse(on: Boolean) {
-        ringPulses.forEachIndexed { i, v ->
-            (v.tag as? android.animation.Animator)?.cancel()
-            v.tag = null
-            v.alpha = 0f
-            if (!on) return@forEachIndexed
-            val grow = android.animation.ObjectAnimator.ofPropertyValuesHolder(v,
-                android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 2.1f),
-                android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 2.1f),
-                android.animation.PropertyValuesHolder.ofFloat(View.ALPHA, 0.45f, 0f)).apply {
-                duration = RING_PULSE_MS
-                startDelay = i * RING_PULSE_MS / 2
-                repeatCount = android.animation.ValueAnimator.INFINITE
-                interpolator = android.view.animation.DecelerateInterpolator(1.4f)
-            }
-            v.tag = grow
-            grow.start()
-        }
     }
 
     /** The one motion every notice card shares. */
@@ -2655,7 +2564,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private fun hideHomeForDrag(on: Boolean) {
         homeDragging = on
         renderNotices()
-        val chrome = listOf(clockTextView, dateTextView, chatLabel, micState)
+        val chrome = listOf(clockTextView, dateTextView, micState)
         if (on) {
             chrome.forEach { it.animate().cancel(); it.animate().alpha(0f).setDuration(160L).setStartDelay(0L).start() }
             // The widget goes away outright once a drag starts; where the scene comes to rest
@@ -2767,6 +2676,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             room.performClick()
             return
         }
+        if (callHoldsRoom()) return
         val right = x > r
         // The right is the talk card unless a right widget is up; a tap on the other side leaves it.
         if (talkLook || (right && WidgetControls.forSide(true, System.currentTimeMillis(), java.time.LocalTime.now()) == null)) {
@@ -4738,7 +4648,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private fun restAfterPhone() {
         val listens = phoneWokeRest ?: return
         val st = MuseRoomsRuntime.state.value
-        if (noticeUidsSeen.isNotEmpty() || st.phoneCalls.ringing != null) return
+        if (noticeUidsSeen.isNotEmpty() || st.callFace != null) return
         phoneWokeRest = null
         if (lastInteractionMs == phoneWokeAt && !st.resting &&
             st.effectiveStage == ScreenStage.STANDBY && st.callPhase == CallPhase.IDLE) {
@@ -4775,7 +4685,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             if (autoDimmed) restoreFromAutoDim()
             return
         }
-        if (!autoDimEnabled() || st.resting || autoDimmed || st.phoneCalls.ringing != null) return
+        if (!autoDimEnabled() || st.resting || autoDimmed || st.callFace != null) return
         if (now - lastInteractionMs >= autoDimMinutes() * 60_000L) {
             // After a while untouched Muse goes to sleep, as with the top button, but still hears its name.
             autoDimmed = true
@@ -4957,7 +4867,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         val loopPhase = (if (!callTurned && (phase == "connect" || phase == "listen")) "idle" else phase).let {
             when {
                 // While the owner's iPhone rings, Muse's own incoming-call loop if it made one.
-                it == "idle" && ringShown && !st.museCalling && RoomControls.actionFile("incoming") != null -> "incoming"
+                it == "idle" && ringShown && st.callFace is CallFace.Ringing && RoomControls.actionFile("incoming") != null -> "incoming"
                 // While the phone's music plays on standby, Muse's own music loop if it made one.
                 it == "idle" && musicPlaying && musicLoop() != null -> "music"
                 else -> it
@@ -4992,7 +4902,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         if (settingsOverlay.visibility == View.VISIBLE) renderSettings(st) else ownerUnlocked = false
         renderNotices()
         musicHold.follow(st.phoneCalls.busy)
-        renderRinging(st.phoneCalls.ringing)
+        renderCallCard(st)
         if (resumed) offerNewSetup(st)
     }
 
@@ -5017,12 +4927,6 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     }
 
     private fun renderStandby(st: MuseRoomsUiState) {
-        val label = when (val selected = st.chats?.selected) {
-            ChatTargets.MAIN -> ""
-            null -> getString(R.string.standby_chat_load_error)
-            else -> selected
-        }
-        if (chatLabel.text != label) chatLabel.text = label
         val muted = st.hardwareMicMuted
         val blocked = muted && st.errorSeverity == ErrorSeverity.NONE
         val hasAvatar = st.errorSeverity == ErrorSeverity.NONE && st.avatarAssets.hasAnyMedia
@@ -5030,8 +4934,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         val outage = offlineLong(st)
         val phoneAway = st.phoneRequired && st.phoneName.isNotEmpty() && !st.phoneConnected
         val notice = when {
-            // A ringing iPhone has the whole screen ([renderRinging]); the pill waits.
-            st.phoneCalls.ringing != null -> ""
+            // A call has the whole screen ([renderCallCard]); the pill waits.
+            st.callFace != null -> ""
             st.errorSeverity == ErrorSeverity.AUTH_REQUIRED -> st.errorMessage.ifEmpty { getString(R.string.standby_action_repair) }
             // The device sends a pending call end again on its own; no button for that.
             // It reconnects by itself (at once when Wi-Fi returns); the grey mark says it is offline.

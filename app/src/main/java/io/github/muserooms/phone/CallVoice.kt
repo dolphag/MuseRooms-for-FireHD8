@@ -9,6 +9,8 @@ import kotlin.concurrent.thread
 internal class CallVoice(
     private val openPipe: () -> CallPipe,
     private val openSpeaker: () -> CallSpeaker,
+    /** The sound could not start, or stopped by itself in the call. */
+    private val onLost: () -> Unit = {},
     private val log: (String) -> Unit = {},
 ) {
     private class Line(val pipe: CallPipe, val speaker: CallSpeaker) { val mic = MicToPhone() }
@@ -24,8 +26,8 @@ internal class CallVoice(
         if (line != null) return
         muted = false
         // The pipe first: callaudio must have its sound device before the speaker starts.
-        val pipe = try { openPipe() } catch (e: Exception) { log("no call sound: ${e.message}"); return }
-        val speaker = try { openSpeaker() } catch (e: Exception) { pipe.close(); log("no speaker: ${e.message}"); return }
+        val pipe = try { openPipe() } catch (e: Exception) { log("no call sound: ${e.message}"); onLost(); return }
+        val speaker = try { openSpeaker() } catch (e: Exception) { pipe.close(); log("no speaker: ${e.message}"); onLost(); return }
         val mine = Line(pipe, speaker)
         line = mine
         thread(name = "call-voice") { listen(mine) }
@@ -53,9 +55,10 @@ internal class CallVoice(
             while (line === mine) speaker.play(mine.pipe.read() ?: break)
         }
         synchronized(this) {
-            if (line !== mine) return
+            if (line !== mine) return  // stopped on purpose
             log("callaudio went away")
             stop()
         }
+        onLost()
     }
 }

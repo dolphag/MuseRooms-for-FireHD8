@@ -1,7 +1,6 @@
 package io.github.muserooms.service
 
 import android.content.Context
-import android.media.AudioAttributes
 import android.media.AudioManager
 import android.os.SystemClock
 import android.util.Log
@@ -12,13 +11,11 @@ import android.util.Log
  * Asking Android to duck the music does nothing on Android 11 for the phone's Bluetooth music
  * (it plays through AAudio, which ignores the system's ducking, and the Bluetooth app is then
  * not told to duck itself). So the music stream itself goes down for the call. Muse's voice and
- * the chimes play on the voice call stream instead ([VOICE_USAGE]), kept at the music's level, so
+ * the chimes play on the voice call stream instead ([VoiceOutput]), kept at the music's level, so
  * they stay as loud.
  */
 object CallVolume {
     private const val TAG = "MuseRoomsVolume"
-    /** What Muse's voice and the chimes play as: its own volume stream, apart from the music. */
-    const val VOICE_USAGE = AudioAttributes.USAGE_VOICE_COMMUNICATION
     private const val VOICE_STREAM = AudioManager.STREAM_VOICE_CALL
     private const val MUSIC = AudioManager.STREAM_MUSIC
     /** The music's share of its level while Muse talks. */
@@ -125,6 +122,7 @@ object CallVolume {
 
     /** Muse's voice to the music's own level: as loud on the speaker, else at the same share of its range. */
     fun syncVoice(ctx: Context) {
+        if (!VoiceOutput.apart) return
         val audio = ctx.getSystemService(AudioManager::class.java) ?: return
         val levels = voiceLevels(audio)
         val want = levels[musicIndex(audio).coerceIn(levels.indices)]
@@ -133,7 +131,8 @@ object CallVolume {
 
     /** The phone's music plays during a call (from its start, or started during it): the music goes down. */
     fun duck(ctx: Context) {
-        if (saved != null) return
+        // Together with the music, Muse would go down too.
+        if (saved != null || !VoiceOutput.apart) return
         val audio = ctx.getSystemService(AudioManager::class.java) ?: return
         syncVoice(ctx)
         val level = audio.getStreamVolume(MUSIC)

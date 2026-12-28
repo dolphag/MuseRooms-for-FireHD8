@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import io.github.muserooms.muse.protocol.CommandFailure
+import io.github.muserooms.phone.CallRecord
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -44,10 +45,13 @@ internal class NoticeShelf(private val max: Int = 2) {
 
 /** What the iPhone said lately, kept on the device: newest last, a week and [max] entries at most. Pure. */
 internal class NoticeLog(private val max: Int = 500, private val keepMs: Long = 7 * 24 * 60 * 60 * 1000L) {
-    /** One notification or ringing call, with everything the phone told; [at] in epoch milliseconds. */
+    /** One notification or phone call, with everything the phone told; [at] in epoch milliseconds. */
     data class Entry(
         val at: Long, val call: Boolean, val app: String, val appName: String, val title: String, val message: String,
         val subtitle: String = "", val phoneTime: String = "", val category: Int = 0,
+        val number: String = "",
+        /** What came of a call ([CallRecord.Outcome], in lower case); empty for one kept by an older version. */
+        val outcome: String = "", val here: Boolean = false, val talkSeconds: Long = 0,
     )
 
     var entries: List<Entry> = emptyList()
@@ -65,7 +69,8 @@ internal class NoticeLog(private val max: Int = 500, private val keepMs: Long = 
         entries.forEach { e ->
             put(JSONObject().put("at", e.at).put("call", e.call).put("app", e.app).put("app_name", e.appName)
                 .put("title", e.title).put("subtitle", e.subtitle).put("message", e.message)
-                .put("phone_time", e.phoneTime).put("category", e.category))
+                .put("phone_time", e.phoneTime).put("category", e.category)
+                .put("number", e.number).put("outcome", e.outcome).put("here", e.here).put("talk_seconds", e.talkSeconds))
         }
     }.toString()
 
@@ -77,7 +82,7 @@ internal class NoticeLog(private val max: Int = 500, private val keepMs: Long = 
                 val o = a!!.getJSONObject(i)
                 Entry(o.getLong("at"), o.optBoolean("call"), o.optString("app"), o.optString("app_name"),
                     o.optString("title"), o.optString("message"), o.optString("subtitle"), o.optString("phone_time"),
-                    o.optInt("category"))
+                    o.optInt("category"), o.optString("number"), o.optString("outcome"), o.optBoolean("here"), o.optLong("talk_seconds"))
             }.getOrNull()
         }.let { prune(it, now) }
     }
@@ -85,15 +90,21 @@ internal class NoticeLog(private val max: Int = 500, private val keepMs: Long = 
     /** Apple's notification categories, by number. */
     private fun categoryName(c: Int) = when (c) {
         1 -> "incoming_call"; 2 -> "missed_call"; 3 -> "voicemail"; 4 -> "social"; 5 -> "schedule"; 6 -> "email"
-        7 -> "news"; 8 -> "health_and_fitness"; 9 -> "business_and_finance"; 10 -> "location"; 11 -> "entertainment"
+        12 -> "active_call"; 7 -> "news"; 8 -> "health_and_fitness"; 9 -> "business_and_finance"; 10 -> "location"; 11 -> "entertainment"
         else -> "other"
     }
 
-    /** The answer to phone.notifications: newest first, at most [limit], local times. */
-    fun listJson(limit: Int, zone: java.time.ZoneId, now: Long): JSONObject {
+    private fun JSONObject.putCall(e: Entry) {
+        if (e.number.isNotEmpty()) put("number", e.number)
+        put("outcome", e.outcome.ifEmpty { "unknown" })
+        if (e.talkSeconds > 0) put("talk_seconds", e.talkSeconds).put("talked_on", if (e.here) "echo_show" else "iphone")
+    }
+
+    /** The answer to phone.notifications: newest first, at most [limit], local times; [calls] picks only calls or only the rest. */
+    fun listJson(limit: Int, zone: java.time.ZoneId, now: Long, calls: Boolean? = null): JSONObject {
         val fmt = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
         val items = org.json.JSONArray()
-        entries.asReversed().take(limit).forEach { e ->
+        entries.asReversed().filter { calls == null || it.call == calls }.take(limit).forEach { e ->
             items.put(JSONObject()
                 .put("time", java.time.Instant.ofEpochMilli(e.at).atZone(zone).format(fmt))
                 .put("minutes_ago", ((now - e.at) / 60_000L).coerceAtLeast(0))
@@ -103,7 +114,8 @@ internal class NoticeLog(private val max: Int = 500, private val keepMs: Long = 
                 .put("category", categoryName(e.category))
                 .put("title", e.title)
                 .put("subtitle", e.subtitle)
-                .put("message", e.message))
+                .put("message", e.message)
+                .apply { if (e.call) putCall(e) })
         }
         return JSONObject().put("count", items.length()).put("items", items)
     }
@@ -247,9 +259,12 @@ internal object PhoneNotices {
         setMuseReads(false)
     }
 
-    /** A ringing call, with all the phone said about it, for the log. */
-    fun recordCall(n: PhoneNotice) {
-        keep(NoticeLog.Entry(System.currentTimeMillis(), true, n.app, n.appName, n.title, n.body, n.subtitle, n.date, n.category))
+    /** A call that is over, with all the phone said about it, for the log. */
+    fun recordCall(call: CallRecord) {
+        val n = call.notice
+        keep(NoticeLog.Entry(call.at, true, n?.app.orEmpty(), n?.appName.orEmpty(), n?.title.orEmpty(), n?.body.orEmpty(),
+            n?.subtitle.orEmpty(), n?.date.orEmpty(), n?.category ?: 0, call.number, call.outcome.name.lowercase(), call.here,
+            call.talkMs / 1000))
     }
 
     private fun keep(e: NoticeLog.Entry) {
@@ -258,7 +273,7 @@ internal object PhoneNotices {
     }
 
     /** The answer to Muse's phone.notifications. */
-    suspend fun listForMuse(limit: Int): JSONObject {
+    suspend fun listForMuse(limit: Int, calls: Boolean? = null): JSONObject {
         if (!_museReads.value) when (askOwner()) {
             OwnerAsk.Answer.ALWAYS -> setMuseReads(true)
             OwnerAsk.Answer.ONCE -> Unit
@@ -268,7 +283,7 @@ internal object PhoneNotices {
                 "The owner did not answer the question on the Echo Show. Tell them it is waiting for their answer, then try again only if they want.")
         }
         val now = System.currentTimeMillis()
-        return synchronized(log) { log.prune(now); log.listJson(limit, java.time.ZoneId.systemDefault(), now) }
+        return synchronized(log) { log.prune(now); log.listJson(limit, java.time.ZoneId.systemDefault(), now, calls) }
     }
 
     /** The owner's switch for one app. */

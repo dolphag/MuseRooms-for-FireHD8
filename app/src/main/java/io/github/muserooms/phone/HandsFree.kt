@@ -15,12 +15,22 @@ import java.lang.reflect.InvocationTargetException
 
 /** The phone's call as its hands-free device sees it. */
 internal data class HandsFreeState(
+    /** The phone is connected for calls, so they can be answered here. */
+    val connected: Boolean = false,
     val ringing: Boolean = false,
     /** Answered, or made from the phone and picked up at the other end. */
     val active: Boolean = false,
     /** The call's sound is here and not on the phone. */
     val soundHere: Boolean = false,
-)
+    /** The call going on was made by the owner. */
+    val outgoing: Boolean = false,
+    /** The other end's number, as written for reading; empty when withheld or unavailable. */
+    val number: String = "",
+) {
+    /** For the log, which must not hold anyone's number. */
+    override fun toString() =
+        "connected=$connected ringing=$ringing active=$active soundHere=$soundHere number=${if (number.isEmpty()) "no" else "yes"}"
+}
 
 /**
  * The Echo Show as the phone's Bluetooth hands-free: answers and ends calls. Android 11 has all of it
@@ -77,8 +87,10 @@ internal class HandsFree(private val context: Context, private val onChange: (Ha
             val hf = client
             val phone = hf?.connectedDevices?.firstOrNull()
             if (hf == null || phone == null) HandsFreeState() else {
-                val states = calls(hf, phone).map(::stateOf)
-                HandsFreeState(INCOMING in states, ACTIVE in states, hf.tell("getAudioState", phone) == AUDIO_CONNECTED)
+                val calls = calls(hf, phone).associateBy(::stateOf)
+                HandsFreeState(true, INCOMING in calls, ACTIVE in calls, hf.tell("getAudioState", phone) == AUDIO_CONNECTED,
+                    calls[ACTIVE]?.let { it.javaClass.getMethod("isOutgoing").invoke(it) } == true,
+                    (calls[ACTIVE] ?: calls[INCOMING])?.let(::numberOf).orEmpty())
             }
         }.getOrElse { Log.w(TAG, "cannot read the call: ${reason(it)}"); HandsFreeState() }
         if (next == state) return
@@ -93,6 +105,8 @@ internal class HandsFree(private val context: Context, private val onChange: (Ha
         (hf.tell("getCurrentCalls", phone) as? List<*>).orEmpty().filterNotNull()
 
     private fun stateOf(call: Any) = call.javaClass.getMethod("getState").invoke(call) as Int
+
+    private fun numberOf(call: Any) = CallerNumber.of(call.javaClass.getMethod("getNumber").invoke(call) as? String)
 
     private fun reason(e: Throwable) = ((e as? InvocationTargetException)?.targetException ?: e).javaClass.simpleName
 

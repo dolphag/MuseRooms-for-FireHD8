@@ -72,6 +72,8 @@ data class MuseRoomsUiState(
     val phoneRequired: Boolean = false,
     val phoneName: String = "",
     val phoneConnected: Boolean = false,
+    /** The phone's call as the screen shows it, or null. */
+    val callFace: io.github.muserooms.phone.CallFace? = null,
     /** The set iPhone's calls. */
     val phoneCalls: PhoneCalls = PhoneCalls(),
     /** The owner's "connect automatically" switch, and whether this install may do it (privileged). */

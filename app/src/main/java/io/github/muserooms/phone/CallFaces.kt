@@ -1,0 +1,110 @@
+package io.github.muserooms.phone
+
+import io.github.muserooms.service.PhoneCaller
+import io.github.muserooms.service.PhoneCalls
+
+/** What the screen shows of the phone's call. */
+sealed interface CallFace {
+    val caller: PhoneCaller
+
+    /** [canAnswer]: the Echo Show can take the call; else it only says who is calling. */
+    data class Ringing(override val caller: PhoneCaller, val canAnswer: Boolean) : CallFace
+    /** The owner talks through the Echo Show, since [since] on the clock. */
+    data class Talking(override val caller: PhoneCaller, val since: Long, val muted: Boolean) : CallFace
+    data class Ended(override val caller: PhoneCaller, val lastedMs: Long) : CallFace
+}
+
+/**
+ * Makes one picture of the call from its two sources: the phone's notifications know who is calling
+ * ([phone]), and the hands-free connection knows where the call stands ([line]). A call on the
+ * phone itself has no face here. Pure; call it from one thread.
+ */
+internal class CallFaces(
+    private val clock: () -> Long,
+    /** Runs a step after a delay. */
+    private val later: (Long, () -> Unit) -> Unit,
+    private val onChange: (CallFace?) -> Unit,
+) {
+    private var calls = PhoneCalls()
+    private var line = HandsFreeState()
+    private var muted = false
+    private var caller = NOBODY
+    /** The ring that became the call: its notice can outlast the call, and must not ring again. */
+    private var answered: PhoneCaller? = null
+    private var since: Long? = null
+    /** When this ring began, or null. */
+    private var ringSince: Long? = null
+    private var face: CallFace? = null
+    /** Raised by each change, so a step scheduled before it does nothing. */
+    private var change = 0
+
+    fun phone(now: PhoneCalls) {
+        calls = now
+        update()
+    }
+
+    fun line(now: HandsFreeState, muted: Boolean) {
+        line = now
+        this.muted = muted
+        update()
+    }
+
+    private fun update() {
+        val before = face
+        if (line.active && since == null) {
+            since = clock()
+            answered = calls.ringing
+        }
+        if (calls.ringing != answered) answered = null
+        val ringing = calls.ringing.takeIf { answered == null }
+        // A second call while talking does not take over the name.
+        if (!line.active && before !is CallFace.Talking) ringing?.let { caller = it }
+        if (line.number.isNotEmpty() && (before !is CallFace.Talking || caller.number.isEmpty())) caller = caller.copy(number = line.number)
+        val start = since
+        when {
+            line.active && line.soundHere && start != null -> show(CallFace.Talking(caller, start, muted))
+            // The sound leaves a moment before a call ends, and for good when it moves to the phone.
+            line.active && before is CallFace.Talking -> after(LEAVE_MS) { show(null) }
+            before is CallFace.Talking -> {
+                show(CallFace.Ended(before.caller, clock() - before.since))
+                after(ENDED_MS) {
+                    face = null
+                    caller = NOBODY
+                    onChange(null)
+                    update()
+                }
+            }
+            before is CallFace.Ended -> Unit
+            line.active -> show(null)
+            ringing != null || line.ringing -> {
+                val rang = ringSince ?: clock().also { ringSince = it }
+                val wait = if (caller.name.isEmpty() && caller.number.isEmpty()) rang + WHO_MS - clock() else 0
+                // The ring can come before the name and the number; a withheld one never gets any.
+                if (wait > 0 && before == null) after(wait, ::update) else show(CallFace.Ringing(caller, line.connected))
+            }
+            else -> show(null)
+        }
+        if (!line.active) since = null
+        if (ringing == null && !line.ringing) ringSince = null
+        if (face == null && ringing == null && !line.active) caller = NOBODY
+    }
+
+    private fun show(next: CallFace?) {
+        change++
+        if (next == face) return
+        face = next
+        onChange(next)
+    }
+
+    private fun after(ms: Long, step: () -> Unit) {
+        val mine = ++change
+        later(ms) { if (mine == change) step() }
+    }
+
+    companion object {
+        private val NOBODY = PhoneCaller("")
+        const val WHO_MS = 1_000L
+        const val LEAVE_MS = 700L
+        const val ENDED_MS = 2_000L
+    }
+}

@@ -37,7 +37,14 @@ To use it, turn on "Share System Notifications" for the Echo Show on the iPhone:
 
 ![An incoming call on the iPhone, beside Muse](images/incoming-call.jpg)
 
-While the iPhone rings, a card shows in the conversation window: the caller's name, and under it "Incoming call on iPhone" with what the iPhone shows under the name, such as the number's area or "mobile". The iPhone does not send the phone number, so the Echo Show cannot show it. The card goes away when the call is answered, declined or missed. The × button at its top right puts it away for that call. You answer the call on the iPhone; the Echo Show does not carry its sound.
+While the iPhone rings, a card shows in the conversation window: the caller's name, and under it "Incoming call on iPhone" with what the iPhone shows under the name, such as the number's area or "mobile". The notification does not include the phone number, so the card does not show it. The card goes away when the call is answered, declined or missed. The × button at its top right puts it away for that call. You answer the call on the iPhone; the Echo Show does not carry its sound.
+
+Taking the call on the Echo Show itself is in the works. It needs a system service, `callaudio`, that is not released yet. Where it is installed, the iPhone also sends the caller's number over the hands-free connection, and the card shows all of it on its own line. For a withheld or unavailable number the card shows the iPhone's words for it, or "Unknown number" when the iPhone gives none. The card also has these buttons:
+
+- While it rings: "Decline" and "Answer".
+- During the call: "Mute", "End" and "Use iPhone", which moves the call to the iPhone. The card shows how long you have talked.
+
+While you talk through the Echo Show, the card stays up, so notifications do not show. After the call the card shows its length for 2 seconds.
 
 If Muse has made an "incoming" animation for the room (optional), Muse plays it while the iPhone rings. To have one made, ask Muse, for example "make an incoming-call scene for MuseRooms".
 
@@ -45,7 +52,7 @@ While the iPhone rings, and during the call whether you answered it or made it:
 
 - A conversation with Muse cannot start, and a conversation in progress ends. This keeps the room's microphone from sending the phone call to Muse.
 - The iPhone's music pauses, and the Echo Show plays no music. The iPhone sends its ringtone as Bluetooth audio, so the Echo Show mutes it, and it does not show it as music.
-- Notifications do not show while it rings. They show during the call.
+- Notifications do not show while it rings. They show during a call on the iPhone.
 
 ### Notifications
 
@@ -57,9 +64,9 @@ In the settings, "iPhone notifications" under "Phone" turns off all notification
 
 ### History and Muse
 
-MuseRooms keeps a history of the notifications and calls it receives in the app's private storage: the app, the title, the subtitle, the message (up to 500 bytes) and the time. It keeps them for 7 days, up to 500. "Clear" in "iPhone notifications" deletes the history, and so does unpairing from Muse.
+MuseRooms keeps a history of the notifications and calls it receives in the app's private storage: the app, the title, the subtitle, the message (up to 500 bytes) and the time. For a call it also keeps whether you answered it (or made it), for how long you talked, on the iPhone or the Echo Show, and the number where the card can show it. For a call in another app, such as LINE, whether you answered may not be known. It keeps them for 7 days, up to 500. "Clear" in "iPhone notifications" deletes the history, and so does unpairing from Muse.
 
-When Muse wants to read the history, for example when you ask "who called?", the screen asks you first: "Deny", "Allow once" or "Always allow". You can also answer by voice ("allow", "always allow", "deny", or in Japanese 「許可」「今後も許可」「拒否」). Allowing on the screen asks for the PIN unless the device you set is connected; allowing by voice works only when no PIN is needed then. The history goes to Muse only when you allow it ([security.md](security.md#iphone-notifications)). To go back to being asked after "Always allow", press "Undo" on "When Muse reads them" in "iPhone notifications" in the settings.
+When Muse wants to read the history, for example when you ask "who called?" or "did I miss a call?", the screen asks you first: "Deny", "Allow once" or "Always allow". You can also answer by voice ("allow", "always allow", "deny", or in Japanese 「許可」「今後も許可」「拒否」). Allowing on the screen asks for the PIN unless the device you set is connected; allowing by voice works only when no PIN is needed then. The history goes to Muse only when you allow it ([security.md](security.md#iphone-notifications)). To go back to being asked after "Always allow", press "Undo" on "When Muse reads them" in "iPhone notifications" in the settings.
 
 ## Connect automatically
 

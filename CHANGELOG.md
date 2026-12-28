@@ -15,8 +15,16 @@ All notable changes to this fork are recorded here. The format follows
 - The screen edge no longer flashes red, and the Muse mark no longer turns red, when another app takes the
   microphone. Android gives MuseRooms silence then, which was taken for a switched-off mic.
 - Groundwork for taking the iPhone's calls on the Echo Show itself (the `phone` package): answering, hanging up,
-  and both ways of the sound. It does nothing yet on an ordinary device: it needs a system service, `callaudio`,
-  that is not released.
+  both ways of the sound, and a card for the call with the caller's number, and with buttons to answer or decline, then to mute, end the call
+  or move it to the iPhone. It does nothing yet on an ordinary device: it needs a system service, `callaudio`,
+  that is not released. There the card still only tells who is calling.
+- The call history that Muse can read, once you allow it, now has one entry for each call: whether you answered,
+  how long you talked, and the number where the hands-free connection gives it. It had one entry for the ring and
+  one for the talk, and did not say what came of the call. Muse can ask for only the calls.
+- Touching the room while the call card is up no longer opens the talk card behind it, to show when the call ends.
+- On a phone, or another device with an earpiece, Muse's voice comes from the loudspeaker. It came from the
+  earpiece. It follows the media volume there.
+- The standby screen no longer shows the chat's name at the top right.
 - Muse's voice keeps its loudness after a phone call. Android's Bluetooth could leave it at the lowest volume.
 
 ## [0.3.3] - 2026-12-28

@@ -83,7 +83,6 @@
     <string name="suspended_title">Muse is suspended</string>
     <string name="suspended_hint">Open Muse on another device to resume</string>
 
-    <string name="standby_chat_load_error">Chat load error</string>
     <string name="standby_action_repair">Start re-pairing</string>
     <string name="standby_avatar_loading">Getting Muse ready…</string>
     <string name="standby_room_hint">Ask Muse to \"make a room in MuseRooms\".</string>
@@ -110,7 +109,16 @@
     <string name="standby_phone_away">The device you set is not connected</string>
     <string name="ring_on_iphone">Incoming call on iPhone</string>
     <string name="ring_on_iphone_from">Incoming call on iPhone · %s</string>
-    <string name="ring_unknown">Incoming call</string>
+    <string name="ring_here">Incoming call</string>
+    <string name="ring_here_from">Incoming call · %s</string>
+    <string name="call_talking">On the phone · %s</string>
+    <string name="call_muted">Muted · %s</string>
+    <string name="call_mic_off">The mic is off · %s</string>
+    <string name="call_ended">Call ended · %s</string>
+    <string name="call_unknown">Unknown number</string>
+    <string name="call_mute">Mute</string>
+    <string name="call_end">End</string>
+    <string name="call_to_phone">Use iPhone</string>
     <string name="notice_now">now</string>
     <string name="settings_row_phone_notices">iPhone notifications</string>
     <string name="dialog_phone_notices_all">Show notifications</string>
@@ -124,7 +132,7 @@
     <string name="dialog_owner_ask_once">Allow once</string>
     <string name="dialog_owner_ask_always">Always allow</string>
     <string name="dialog_muse_reads_title">Muse wants to read your iPhone notifications</string>
-    <string name="dialog_muse_reads_lead">Muse gets the last 7 days of notifications and calls kept on this device.</string>
+    <string name="dialog_muse_reads_lead">Muse gets the last 7 days of notifications and calls kept on this device, with the callers\' numbers.</string>
     <string name="dialog_phone_notices_forget">Clear</string>
     <string name="dialog_phone_notices_history">History</string>
     <string name="dialog_phone_notices_none_yet">No notification has come yet. Apps appear here once they send one.</string>

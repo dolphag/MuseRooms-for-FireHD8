@@ -82,7 +82,6 @@
     <string name="suspended_title">Museは休止中です</string>
     <string name="suspended_hint">ほかの端末でMuseを開くと再開します</string>
 
-    <string name="standby_chat_load_error">会話先を読み込めません</string>
     <string name="standby_action_repair">ペアリングし直す</string>
     <string name="standby_avatar_loading">Museを読み込んでいます</string>
     <string name="standby_room_hint">Museに「MuseRoomsに部屋を作って」と頼んでみてください</string>
@@ -109,7 +108,16 @@
     <string name="standby_phone_away">設定した端末がつながっていません</string>
     <string name="ring_on_iphone">iPhoneに着信</string>
     <string name="ring_on_iphone_from">iPhoneに着信・%s</string>
-    <string name="ring_unknown">着信</string>
+    <string name="ring_here">着信</string>
+    <string name="ring_here_from">着信・%s</string>
+    <string name="call_talking">通話中・%s</string>
+    <string name="call_muted">消音中・%s</string>
+    <string name="call_mic_off">マイクがオフです・%s</string>
+    <string name="call_ended">通話終了・%s</string>
+    <string name="call_unknown">番号不明</string>
+    <string name="call_mute">消音</string>
+    <string name="call_end">終了</string>
+    <string name="call_to_phone">iPhoneで話す</string>
     <string name="notice_now">今</string>
     <string name="settings_row_phone_notices">iPhoneの通知</string>
     <string name="dialog_phone_notices_all">通知を表示する</string>
@@ -123,7 +131,7 @@
     <string name="dialog_owner_ask_once">今回だけ許可</string>
     <string name="dialog_owner_ask_always">今後も許可</string>
     <string name="dialog_muse_reads_title">MuseがiPhoneの通知を読もうとしています</string>
-    <string name="dialog_muse_reads_lead">この端末に残っている7日間の通知と着信の記録を、Museに渡します。</string>
+    <string name="dialog_muse_reads_lead">この端末に残っている7日間の通知と電話の記録を、電話番号も含めてMuseに渡します。</string>
     <string name="dialog_phone_notices_forget">消す</string>
     <string name="dialog_phone_notices_history">記録</string>
     <string name="dialog_phone_notices_none_yet">まだ通知は届いていません。届いたアプリがここに並びます。</string>

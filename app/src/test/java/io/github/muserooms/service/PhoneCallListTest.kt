@@ -1,5 +1,6 @@
 package io.github.muserooms.service
 
+import io.github.muserooms.phone.HandsFreeState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -41,5 +42,13 @@ class PhoneCallListTest {
         assertFalse(PhoneCalls().busy)
         assertTrue(PhoneCalls(sato).busy)
         assertTrue(PhoneCalls(talking = true).busy)
+    }
+
+    @Test fun theHandsFreeLineCountsWithoutNotices() {
+        assertEquals(PhoneCalls(), PhoneCalls().with(HandsFreeState(connected = true)))
+        assertEquals(PhoneCalls(PhoneCaller("")), PhoneCalls().with(HandsFreeState(ringing = true)))
+        assertEquals(PhoneCalls(sato), PhoneCalls(sato).with(HandsFreeState(ringing = true)))
+        assertEquals(PhoneCalls(talking = true), PhoneCalls().with(HandsFreeState(active = true)))
+        assertEquals(PhoneCalls(talking = true), PhoneCalls(talking = true).with(HandsFreeState()))
     }
 }

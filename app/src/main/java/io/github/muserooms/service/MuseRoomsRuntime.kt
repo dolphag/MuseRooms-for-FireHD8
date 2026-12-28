@@ -11,7 +11,10 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import android.view.Surface
+import io.github.muserooms.phone.CallFaces
+import io.github.muserooms.phone.CallJournal
 import io.github.muserooms.phone.EchoPhone
+import io.github.muserooms.phone.HandsFreeState
 import io.github.muserooms.screen.ScreenGeometry
 import io.github.muserooms.screen.readScreenGeometry
 import kotlin.math.roundToInt
@@ -567,6 +570,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
                 QuickActions.load(ctx)
                 AppUpdater.load(ctx)
                 AppUpdater.start(scope) { updateBusy() }
+                VoiceOutput.choose(ctx)
                 CallVolume.recover(ctx)
                 CallVolume.syncVoice(ctx)
                 watchNetwork(ctx)
@@ -618,14 +622,35 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
         _state.update { it.copy(wakeSensitivity = sensitivity) }
         if (phoneWatcher == null) {
             micSharing = MicSharing(ctx)
-            echoPhone = EchoPhone.install(ctx)
             phoneWatcher = PhoneWatcher(ctx, ::onPhoneConnection).also { it.start() }
             PhoneNotices.initialize(ctx)
             val main = android.os.Handler(android.os.Looper.getMainLooper())
+            val faces = CallFaces(SystemClock::elapsedRealtime, { ms, step -> main.postDelayed(step, ms) }) { face ->
+                _state.update { it.copy(callFace = face) }
+            }
+            val journal = CallJournal(System::currentTimeMillis, { ms, step -> main.postDelayed(step, ms) }, PhoneNotices::recordCall)
+            var noticed = PhoneCalls()
+            var line = HandsFreeState()
+            onNoticedCalls = { calls ->
+                main.post {
+                    noticed = calls
+                    faces.phone(calls)
+                    journal.follow(noticed, line)
+                    followCalls(noticed.with(line))
+                }
+            }
+            echoPhone = EchoPhone.install(ctx) { now, muted ->
+                main.post {
+                    line = now
+                    faces.line(now, muted)
+                    journal.follow(noticed, line)
+                    followCalls(noticed.with(line))
+                }
+            }
             phoneQuiet = callPrefs()?.let { prefs ->
                 PhoneQuiet(PhoneQuietSpeaker(ctx, prefs)) { ms, step -> main.postDelayed(step, ms) }.also { it.recover() }
             }
-            ancs = AncsClient(ctx, ::onPhoneCalls, PhoneNotices::add, PhoneNotices::remove, PhoneNotices::recordCall,
+            ancs = AncsClient(ctx, ::onPhoneCalls, PhoneNotices::add, PhoneNotices::remove, { n -> main.post { journal.seen(n) } },
                 wantsNews = PhoneNotices::wanted)
             val prefs = callPrefs()
             val address = prefs?.getString("phone_address", null)
@@ -922,13 +947,19 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
 
     /** The music stays off while the owner is on the phone; set once the app has a context. */
     private var phoneQuiet: PhoneQuiet? = null
+    /** Puts the calls on the screen; set once the app has a context. */
+    private var onNoticedCalls: (PhoneCalls) -> Unit = ::followCalls
     @Volatile private var micSharing: MicSharing? = null
     /** Phone calls on the Echo Show itself, or null where it cannot carry their sound. */
     @Volatile internal var echoPhone: EchoPhone? = null
         private set
 
-    /** The iPhone's calls changed. */
-    internal fun onPhoneCalls(calls: PhoneCalls) {
+    /** The iPhone's notifications tell of its calls. */
+    internal fun onPhoneCalls(calls: PhoneCalls) = onNoticedCalls(calls)
+
+    /** The phone's calls changed, whichever way they were noticed. */
+    private fun followCalls(calls: PhoneCalls) {
+        if (calls == _state.value.phoneCalls) return
         _state.update { it.copy(phoneCalls = calls) }
         PhoneNotices.setRinging(calls.ringing != null)
         phoneQuiet?.follow(calls.busy)
@@ -1579,7 +1610,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
 
                 if (!isCallGenActive(callGen)) return@launch
                 // Muse's voice on its own stream, so the music can go down while it talks.
-                val createdTrack = AndroidPcm24kTrack(usage = CallVolume.VOICE_USAGE)
+                val createdTrack = AndroidPcm24kTrack(usage = VoiceOutput.usage)
                 synchronized(callLock) {
                     if (!isCallGenActive(callGen)) {
                         createdTrack.close()
@@ -2671,18 +2702,29 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
     private fun phoneNoticeCommands(guard: () -> Unit): List<Command> = listOf(
         Command(
             name = "phone.notifications",
-            description = "List the owner's iPhone notifications and incoming calls of the last week that the Echo Show " +
+            description = "List the owner's iPhone notifications and phone calls of the last week that the Echo Show " +
                 "kept, newest first: time, minutes_ago, kind (notification or call), app, category, title (sender or caller), " +
-                "subtitle and message. " +
-                "Use it for 通知きてた？, 誰から電話あった？ or LINE何て？. Read out only what was asked, briefly. " +
+                "subtitle and message. A call also has number (not when it was withheld or unavailable), outcome (answered; not_answered: missed or declined; " +
+                "outgoing: the owner called; unknown), and after talking talk_seconds and talked_on (echo_show or iphone). " +
+                "Use it for 通知きてた？, 誰から電話あった？, 出られなかった電話ある？ or LINE何て？. Read out only what was asked, " +
+                "briefly, and a number only when asked for it. " +
                 "Unless the owner allowed it for good, the Echo Show first asks them on screen, and they answer there or " +
                 "by voice (許可, 今後も許可 or 拒否); the call waits up to 40 s for it. Do not call it again while it waits.",
-            optional = mapOf("limit" to Parameter(JsonType.INTEGER, "How many, newest first; default 20, at most 200.")),
+            optional = mapOf(
+                "limit" to Parameter(JsonType.INTEGER, "How many, newest first; default 20, at most 200."),
+                "kind" to Parameter(JsonType.STRING, "call or notification for only those; default both."),
+            ),
             timeoutMs = 50_000L,
         ) { params ->
             guard()
             val limit = (params.opt("limit") as? Number)?.toInt()?.coerceIn(1, 200) ?: 20
-            PhoneNotices.listForMuse(limit)
+            val calls = when (params.optString("kind", "").trim().lowercase()) {
+                "" -> null
+                "call" -> true
+                "notification" -> false
+                else -> throw CommandFailure("invalid_params", "kind is call or notification")
+            }
+            PhoneNotices.listForMuse(limit, calls)
         },
     )
 

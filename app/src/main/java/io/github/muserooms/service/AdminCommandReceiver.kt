@@ -217,12 +217,13 @@ class AdminCommandReceiver : BroadcastReceiver() {
                 resultData = when { phone == null -> "ERROR: no callaudio"; known -> "OK"; else -> "ERROR: op" }
             }
             "io.github.muserooms.ACTION_TEST_INCOMING_CALL" -> {
-                // Screen check without a phone call: --es caller <name> [--es detail <area>] rings, --es op talk
+                // Screen check without a phone call: --es caller <name> [--es detail <area>] [--es number <n>] rings, --es op talk
                 // answers it, --es op stop ends it.
                 MuseRoomsRuntime.onPhoneCalls(when (intent.getStringExtra("op")) {
                     "stop" -> PhoneCalls()
                     "talk" -> PhoneCalls(talking = true)
-                    else -> PhoneCalls(PhoneCaller(intent.getStringExtra("caller").orEmpty(), intent.getStringExtra("detail").orEmpty()))
+                    else -> PhoneCalls(PhoneCaller(intent.getStringExtra("caller").orEmpty(), intent.getStringExtra("detail").orEmpty(),
+                        intent.getStringExtra("number").orEmpty()))
                 })
                 resultCode = 0
                 resultData = "OK: incoming call"

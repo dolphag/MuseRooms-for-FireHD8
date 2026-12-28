@@ -3,7 +3,6 @@ package io.github.muserooms.phone
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
-import io.github.muserooms.service.CallVolume
 import java.io.Closeable
 
 /** Where the caller is heard. */
@@ -23,7 +22,7 @@ internal class EchoSpeaker : CallSpeaker {
     init {
         val least = AudioTrack.getMinBufferSize(CallSound.SPEAKER_RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
         track = AudioTrack.Builder()
-            .setAudioAttributes(AudioAttributes.Builder().setUsage(CallVolume.VOICE_USAGE)
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
             .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                 .setSampleRate(CallSound.SPEAKER_RATE).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
