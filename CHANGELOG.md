@@ -8,6 +8,8 @@ All notable changes to this fork are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-28
+
 - When the device you set is an iPhone ("Share System Notifications" on the iPhone), the Echo Show
   shows its calls and notifications. While it rings, a card in the conversation window shows who is
   calling, with what the iPhone shows under the name; the iPhone's music pauses and its ringtone is
@@ -31,11 +33,11 @@ All notable changes to this fork are recorded here. The format follows
 - After an update, MuseRooms tells Muse once in the device's own chat to read the room's guides
   again, and the device guide names the version, so Muse answers from what the room can do now.
 - Muse can call the owner with `muserooms.call` when it wants to talk something over. The Echo
-  Show rings with the avatar's name and the topic and plays Muse's recording (what it is about and
-  whether now is a good time). Then the microphone opens for 15 seconds and the device takes the answer, as a
-  quick action: only a clear yes ("いいよ") starts the conversation, in a new call where Muse speaks
-  first, so the yes is not part of it; "no", anything else or silence ends the call. The answer button starts it
-  at once.
+  Show rings with the avatar's name and the topic and plays Muse's recorded call-out, with what it
+  is about in a few words; Muse writes the same words in the chat first, so its log starts there.
+  Then the microphone opens for 15 seconds: only a yes ("いいよ", also "いいよ、どうした？") goes on as the
+  conversation, in the same call; "no", anything else or silence ends the call. The answer button
+  starts it at once. The conversation stays open on the right from the ring to its end.
 - When the iPhone stops its music for a moment (a notification's sound), Muse's music loop in the
   room keeps playing instead of jumping back to the main loop.
 - `sound.speak` is now the app's own command and only tells the owner something. Muse's voice plays

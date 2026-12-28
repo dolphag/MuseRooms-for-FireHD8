@@ -30,23 +30,21 @@ object OwnerAsk {
     }
 
     /**
-     * A clear yes to Muse's "今いい？", and nothing else: once the yes words and fillers are taken
-     * out, nothing may be left ("うん、ちょっと待って" and "はい、今忙しい" are not a yes).
+     * A yes to Muse's call: a yes word, and nothing that puts it off. "いいよ、どうした？" is a yes;
+     * "うん、ちょっと待って", "はい、今忙しい" and "いいよって言いたいけど" are not.
      */
     internal fun clearYes(said: String): Boolean {
-        var t = said.filterNot { it.isWhitespace() || it in "、。,.!！?？「」~〜" }.lowercase()
-        if (t.isEmpty() || t.length > 16) return false
-        if (DENY_WORDS.any { it in t }) return false
-        var found = false
-        for (w in YES_WORDS) if (w in t) { found = true; t = t.replace(w, "") }
-        for (w in YES_FILLERS) t = t.replace(w, "")
-        return found && t.isEmpty()
+        val t = said.filterNot { it.isWhitespace() || it in "、。,.!！?？「」~〜" }.lowercase()
+        if (t.isEmpty() || t.length > 20) return false
+        if (t == "no" || DENY_WORDS.any { it in t } || NOT_NOW_WORDS.any { it in t }) return false
+        return YES_WORDS.any { it in t }
     }
 
-    /** Longest first, so "いいですよ" goes before "いい". */
-    private val YES_WORDS = listOf("いいですよ", "大丈夫だよ", "大丈夫です", "オッケー", "どうぞ", "お願い", "いいよ", "いいね",
-        "大丈夫", "うん", "はい", "okay", "yeah", "sure", "yes", "ok").sortedByDescending { it.length }
-    private val YES_FILLERS = listOf("ヘイミューズ", "heymuse", "もちろん", "全然", "じゃあ", "します", "です", "ええ", "あ", "よ", "ね", "ー")
+    private val YES_WORDS = listOf("いいよ", "いいですよ", "いいね", "オッケー", "どうぞ", "お願い", "大丈夫", "うん", "はい",
+        "okay", "yeah", "sure", "yes", "ok")
+    /** Words that put the yes off: wait, busy, later, but. */
+    private val NOT_NOW_WORDS = listOf("待って", "まって", "忙し", "いそがし", "ちょっと", "無理", "むり", "あとで", "後で",
+        "今度", "また", "けど", "でも", "ない", "later", "wait", "busy", "but", "not")
 
     private val DENY_WORDS = listOf("拒否", "だめ", "ダメ", "駄目", "いいえ", "ううん", "いや", "嫌", "やめ", "しない",
         "読まないで", "見ないで", "断", "deny", "don't", "ノー", "結構")

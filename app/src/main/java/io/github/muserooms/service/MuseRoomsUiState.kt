@@ -99,6 +99,10 @@ data class MuseRoomsUiState(
      * first while Muse's recorded message plays, then over a call that waits for "いいよ" or "だめ".
      */
     val museCalling: Boolean = false,
+    /** The owner said yes to Muse's call: its card stays on while the conversation connects. */
+    val museConnecting: Boolean = false,
+    /** This conversation answers Muse's call: it opens straight away, on the right. */
+    val museCallTalk: Boolean = false,
     /** What Muse is calling about, for the ring card. */
     val museCallTopic: String = "",
     val videoCallEnabled: Boolean = false,

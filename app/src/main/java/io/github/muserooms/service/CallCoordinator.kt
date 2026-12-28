@@ -75,26 +75,29 @@ internal class CallCoordinator(
             }
             is VoiceCallEvent.UserTranscript -> {
                 val cleaned = sanitizeDisplayText(ev.text)
+                // Muse called the owner: a clear yes ("いいよ") goes on as the conversation, in this same
+                // call (one session); anything else ends the call. The words are the answer only: not a
+                // quick action, an end word ("大丈夫"), or an answer to a question on screen.
+                val museAnswer = cleaned.isNotBlank() && _state.value.museCalling
                 // "Hey Muse, next song": the device runs it and the call closes without the card.
-                if (!transcript.hasUserLine && cleaned.isNotBlank() && onQuickAction(cleaned)) {
+                if (!museAnswer && !transcript.hasUserLine && cleaned.isNotBlank() && onQuickAction(cleaned)) {
                     CallDiagnostics.record("call", "quick_action")
                     return
                 }
-                // Muse called and asked "今いい？": the device takes the answer, as a quick action. A clear
-                // yes ("いいよ") opens a new conversation; anything else ends the call. The words answer
-                // nothing else on screen.
-                if (cleaned.isNotBlank() && _state.value.museCalling) {
+                if (museAnswer) {
                     val yes = OwnerAsk.clearYes(cleaned)
                     Log.i("MuseRoomsCall", "Muse's call answered: ${if (yes) "yes" else "not a yes"} (${cleaned.length} chars)")
-                    if (!yes) CallDiagnostics.record("call", "muse_call_declined")
                     onMuseAnswer(yes)
-                    return
+                    if (!yes) {
+                        CallDiagnostics.record("call", "muse_call_declined")
+                        return
+                    }
                 }
                 // A question on screen (Muse reading the notices, a widget's hosts): "いいよ", "今後も許可" or "だめ" answers it.
-                if (cleaned.isNotBlank()) OwnerAsk.answerByVoice(cleaned)
+                if (cleaned.isNotBlank() && !museAnswer) OwnerAsk.answerByVoice(cleaned)
                 // "Hey Muse ... never mind": the first words being only an end word close
                 // the call before the conversation card opens for nothing.
-                val endWord = EndWords.matches(cleaned, first = !transcript.hasUserLine)
+                val endWord = !museAnswer && EndWords.matches(cleaned, first = !transcript.hasUserLine)
                 if (endWord) {
                     CallDiagnostics.record("call", "end_word")
                     onEndWord()

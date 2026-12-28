@@ -324,6 +324,7 @@
     <string name="ring_muse">Muse is calling</string>
     <string name="ring_muse_about">Muse is calling · %1$s</string>
     <string name="ring_muse_listening">Listening for your answer</string>
+    <string name="ring_muse_connecting">Connecting</string>
     <string name="cd_ring_accept">Answer</string>
     <string name="cd_ring_decline">Decline</string>
 </resources>

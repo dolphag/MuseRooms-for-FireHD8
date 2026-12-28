@@ -187,11 +187,10 @@ object MuseRoomsRuntime {
 
     /**
      * `muserooms.call`: the ring card and Muse's recorded message, then the microphone opens for
-     * the answer, under the ring card, for [MUSE_ANSWER_WAIT_MS] once it listens. The answer is
-     * the device's, as a quick action is: on a clear yes ("いいよ") that call closes at once and a
-     * new one opens where Muse speaks first, so the yes is not part of the conversation. Any other
-     * first words, or silence, end it ([CallCoordinator], [museCallAnswered]). The answer button
-     * opens the conversation at once.
+     * the answer, under the ring card, for [MUSE_ANSWER_WAIT_MS] once it listens. On a clear yes
+     * ("いいよ") that same call goes on as the conversation: one session, so Muse answers once. Any
+     * other first words, or silence, end it ([CallCoordinator], [museCallAnswered]). The answer
+     * button opens the conversation at once.
      */
     private suspend fun callOwner(session: LinkSession, path: String, topic: String): JSONObject {
         fun busy(why: String): Nothing = throw CommandFailure("busy", "The Echo Show cannot call now: $why. Try later, or pin a note with display.card.")
@@ -221,6 +220,8 @@ object MuseRoomsRuntime {
                     answeringGen = activeCallGen
                 }
                 if (!isCallGenActive(answeringGen)) { museAnswer = "no_answer"; break }
+                // The answer time below rules while it waits, not the call's silence timer.
+                activeSilenceTimer?.speech()
                 val now = SystemClock.elapsedRealtime()
                 // The time to answer runs from when the microphone listens, not while it connects.
                 if (until == 0L && _state.value.callPhase == CallPhase.LISTENING) until = now + MUSE_ANSWER_WAIT_MS
@@ -241,35 +242,49 @@ object MuseRoomsRuntime {
         }
         fun ended(answer: String, note: String) = JSONObject().put("answer", answer).put("note", note)
         return when (museAnswer) {
-            "accepted" -> ended("accepted", "They said yes. A conversation opens where you speak first: go on to your point. " +
-                "They have heard your message, so do not ask again.")
+            "accepted" -> ended("accepted", "They said yes and the conversation is on: go on to your point. " +
+                "They have heard your call, so do not ask again.")
             "declined" -> ended("declined", "The owner cannot talk now.")
             else -> ended("no_answer", "No answer. Try later, or pin a note with display.card.")
         }
     }
 
+    /** The silence timer of the call on now, so Muse's call can hold it while it waits for the answer. */
+    @Volatile private var activeSilenceTimer: CallSilenceTimer? = null
+
     /** How Muse's call was answered: accepted, declined or no_answer; null while it rings. */
     @Volatile private var museAnswer: String? = null
 
-    /** The owner's first words to Muse's call: a clear yes or not. The call that heard them closes either way. */
+    /** The owner's first words to Muse's call: a yes goes on as the conversation in this call; anything else ends it. */
     private fun museCallAnswered(yes: Boolean) {
         if (!_state.value.museCalling || museAnswer != null) return
         Log.i(TAG, "Muse's call: ${if (yes) "accepted" else "declined"} by voice")
         museAnswer = if (yes) "accepted" else "declined"
-        _state.update { it.copy(museCalling = false) }
-        if (yes) openMuseConversation() else hangupCall("muse_call_declined")
+        // The conversation opens on the right at once, as one answered by the button.
+        _state.update { it.copy(museCalling = false, museCallTalk = yes) }
+        if (!yes) hangupCall("muse_call_declined")
     }
 
-    /** A conversation where Muse speaks first, after any call that heard the answer has closed. */
+    /**
+     * The answer button: a conversation where Muse speaks first. A call already listening for the
+     * answer has heard nothing yet, so it closes first; Muse answers in one session only.
+     */
     private fun openMuseConversation() {
+        // The card stays while the conversation connects. A call listening for the answer has heard
+        // nothing yet: it gives way to one where Muse speaks first.
+        _state.update { it.copy(museConnecting = true) }
         if (isCallActive) hangupCall("muse_call_answered")
         stopVoice()
         scope.launch {
-            repeat(20) {
-                if (startVoiceCall(greeting = true)) return@launch
-                delay(150L)
+            try {
+                repeat(20) {
+                    if (startVoiceCall(greeting = true)) return@launch
+                    delay(150L)
+                }
+                Log.i(TAG, "Muse's call: the conversation could not open")
+            } finally {
+                _state.update { it.copy(museConnecting = false) }
             }
-            Log.i(TAG, "Muse's call: the conversation could not open")
         }
     }
 
@@ -291,6 +306,7 @@ object MuseRoomsRuntime {
 
     /** How long the microphone listens for the answer to Muse's call. */
     private const val MUSE_ANSWER_WAIT_MS = 15_000L
+
 
     /** Muse's recorded voice ended or was stopped: Muse stops talking, and the music comes back up unless a call holds it down. */
     private fun voiceEnded() {
@@ -1411,6 +1427,8 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
             if (isCallGenActive(callGen)) {
                 s.copy(
                     callPhase = CallPhase.CONNECTING,
+                    museCallTalk = greeting,
+                    museConnecting = false,
                     activeChatName = if (threadId != null) s(R.string.chat_temporary, "Temporary") else requireNotNull(chats).selected,
                     hangupSeconds = 0,
                     transcriptText = "",
@@ -1581,10 +1599,13 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
                 val (firstMs, talkMs, questionMs) = SILENCE_WAITS[_state.value.silenceLength.coerceIn(0, 2)]
                 val silenceTimer = CallSilenceTimer(firstMs, talkMs, questionMs) { seconds ->
                     if (isCallGenActive(callGen)) {
-                        _state.update { if (isCallGenActive(callGen)) it.copy(hangupSeconds = seconds) else it }
+                        // While Muse's call waits for the answer, its own answer time rules: no countdown.
+                        val shown = if (_state.value.museCalling) 0 else seconds
+                        _state.update { if (isCallGenActive(callGen)) it.copy(hangupSeconds = shown) else it }
                         Log.i(TAG, "Silence countdown: $seconds")
                     }
                 }
+                activeSilenceTimer = silenceTimer
                 val events = CallCoordinator(
                     _state, { isCallGenActive(callGen) }, silenceTimer,
                     onEndWord = { scope.launch { hangupCall("end_word") } },
@@ -1605,7 +1626,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
 
                 // Muse's first words come on the voice call, which can ask for them.
                 // The call that hears the answer to Muse's call is voice only: it reads the owner's words.
-                val useVideoCall = _state.value.videoCallEnabled && !greeting && !answering
+                val useVideoCall = _state.value.videoCallEnabled && !greeting && !answering && !_state.value.museCalling
                 h264Decoder.resetSession()
 
                 suspend fun runOnSession(session: LinkSession) {
@@ -2614,14 +2635,18 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
             Command(
                 name = "muserooms.call",
                 description = "Call the owner on the Echo Show when you want to talk with them now, in a conversation (e.g. to go over what you made). To only tell them something, use sound.speak. " +
-                    "First make an MP3 with your TTS that says concisely what it is about and asks if now is a good time " +
-                    "(動画できたよ。今見る？), and pass its path. The Echo Show rings and plays it, then listens about 15 seconds for the answer. " +
+                    "When you call, call out to them with what it is about, concisely, as a question they answer with yes or no: " +
+                    "first make an MP3 with your TTS of that (動画できたよ。一緒に見る？). " +
+                    "The conversation opens in the Echo Show's current chat (chat.current names it): write the same words there before calling, " +
+                    "so its log starts from your call. Pass the MP3's path and the topic. The Echo Show rings and plays it, then listens about 15 seconds for the answer. " +
                     "Only a clear yes (いいよ, うん, はい, どうぞ) or the answer button starts the conversation; a no, anything else or silence ends the call. " +
-                    "The Echo Show takes the answer itself, so you do not hear it. This returns when they answer: accepted, declined or no_answer. " +
-                    "When accepted, a conversation opens where you speak first: go on to your point, without asking again. " +
+                    "This returns when they answer: accepted, declined or no_answer. " +
+                    "When accepted, the conversation is on (if they answered by voice, their yes is its first words): go on to your point, without asking again. " +
                     "Fails with busy during a conversation, a ringing phone, while the owner's phone is away, or when the owner has set the Echo Show to rest or turned listening off.",
-                required = mapOf("path" to Parameter(JsonType.STRING, "MP3 path on the VM: what it is about and whether now is a good time.")),
-                optional = mapOf("topic" to Parameter(JsonType.STRING, "What it is about, a few words for the ring card.")),
+                required = mapOf(
+                    "path" to Parameter(JsonType.STRING, "MP3 path on the VM: your call to them, with what it is about, concisely, as a yes-or-no question."),
+                    "topic" to Parameter(JsonType.STRING, "What it is about, a few words for the ring card (動画できた)."),
+                ),
                 timeoutMs = 120_000L,
             ) { params ->
                 stillPaired()

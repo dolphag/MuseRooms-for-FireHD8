@@ -50,7 +50,7 @@
 | 終話ボタンを右下に表示する。通話が終わる数秒前から、色で知らせる | `ui/MainActivity.kt` |
 | 「さようなら」などの終わりの言葉だけを言うと、通話を終える | `service/EndWords.kt` |
 | `sound.speak`で、通話の外でもMuseの読み上げの声のMP3を流し、その間は部屋を話している動画（`speak`）にする。声は会話のときと同じ通話の音量で鳴らし、その間はスマホの音楽を小さくする。作っていたものができたときなど、伝えるだけのときに使う（会話は`muserooms.call`）。SDKではなくアプリのコマンド | `service/MuseRoomsRuntime.kt`、`ui/MainActivity.kt` |
-| `muserooms.call`で、Museからオーナーに電話をかけられる（続けて話したいとき用）。着信カードにアバターの名前と用件を出し、Museが作った録音（用件と「今いい？」のMP3）を流す。録音が終わると、着信カードを出したままマイクを15秒開いて返事を聞く。返事はクイックアクションと同じく端末が受け取る。最初の言葉がはっきりした「いいよ」（うん、はい、どうぞ）だけなら、その通話をすぐ切ってMuseから話す通話を開き直し、「いいよ」は会話に入れない。断る言葉、ほかの言葉、無言なら切る。応答のボタンでは、返事なしですぐ会話にする。録音の間は部屋の音はMuseに届かない | `service/MuseRoomsRuntime.kt`、`service/CallCoordinator.kt`、`service/OwnerAsk.kt`、`ui/MainActivity.kt` |
+| `muserooms.call`で、Museからオーナーに電話をかけられる（続けて話したいとき用）。着信カードにアバターの名前と用件を出し、Museが作った録音（用件を簡潔に入れ、はいかいいえで答えられる声がけのMP3）を流す。Museは同じ言葉を先にチャットにも書き、チャットのログが声がけから始まるようにする。録音が終わると、着信カードを出したままマイクを15秒開いて返事を聞く。最初の言葉が「いいよ」（うん、はい、どうぞ）で、待って・忙しい・あとでのような先延ばしの言葉がなければ（「いいよ、どうした？」も可）、その通話のまま会話にする（セッションは1つ）。断る言葉、ほかの言葉、無言なら切る。応答のボタンでは、返事なしですぐ会話にする。録音の間は部屋の音はMuseに届かない | `service/MuseRoomsRuntime.kt`、`service/CallCoordinator.kt`、`service/OwnerAsk.kt`、`ui/MainActivity.kt` |
 | 「Hey Muse、次の曲」「天気予報を表示して」のように決まった言葉だけを言うと、会話の画面を開かずに操作して通話を終える。言葉はMuseに頼んで登録もできる（[quick-actions.md](quick-actions.md)） | `service/QuickActions.kt`、`service/QuickMusic.kt` |
 | 送信できなかった通話終了の通知を、あとで再送する（フォーク元のPR #39から） | `service/PendingEndCalls.kt` |
 | 接続の前にペアリング情報を読み込んでおき、通話を早く始める | `service/MuseRoomsRuntime.kt` |

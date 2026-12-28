@@ -323,6 +323,7 @@
     <string name="ring_muse">Museから電話</string>
     <string name="ring_muse_about">Museから電話・%1$s</string>
     <string name="ring_muse_listening">返事を聞いています</string>
+    <string name="ring_muse_connecting">つないでいます</string>
     <string name="cd_ring_accept">応答</string>
     <string name="cd_ring_decline">拒否</string>
 </resources>

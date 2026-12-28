@@ -2443,7 +2443,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         }
         // Muse calling the owner (muserooms.call), when the phone does not ring.
         val st = MuseRoomsRuntime.state.value
-        val muse = caller == null && st.museCalling
+        val connecting = caller == null && !st.museCalling && st.museConnecting
+        val muse = caller == null && st.museCalling || connecting
         val museTopic = if (muse) st.museCallTopic else null
         val want = muse || caller != null && !ringDismissed && st.effectiveStage == ScreenStage.STANDBY
         // Muse calling wakes the screen from rest, as a ringing phone would.
@@ -2453,7 +2454,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             val name = st.museName.ifBlank { getString(R.string.ring_muse_name) }
             if (ringName.text != name) ringName.text = name
             // After the message the microphone is open for the answer: the card says so.
-            val sub = if (st.callPhase == CallPhase.LISTENING) getString(R.string.ring_muse_listening)
+            val sub = if (connecting) getString(R.string.ring_muse_connecting)
+                else if (st.callPhase == CallPhase.LISTENING) getString(R.string.ring_muse_listening)
                 else if (museTopic.isNullOrEmpty()) getString(R.string.ring_muse) else getString(R.string.ring_muse_about, museTopic)
             if (ringSub.text != sub) ringSub.text = sub
         }
@@ -2466,8 +2468,9 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         }
         val shift = if (muse) -MUSE_RING_SHIFT.toFloat() else 0f
         (ringPulses + listOf(ringIcon, ringName, ringSub)).forEach { it.translationY = shift }
-        ringAccept.visibility = if (muse) View.VISIBLE else View.GONE
-        ringDecline.visibility = if (muse) View.VISIBLE else View.GONE
+        // Answered: the buttons go while the conversation connects.
+        ringAccept.visibility = if (muse && !connecting) View.VISIBLE else View.GONE
+        ringDecline.visibility = if (muse && !connecting) View.VISIBLE else View.GONE
         ringClose.visibility = if (muse) View.GONE else View.VISIBLE
         if (caller != null) {
             val name = caller.ifEmpty { getString(R.string.ring_unknown) }
@@ -4771,6 +4774,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         if (st.callPhase == CallPhase.IDLE || stage != ScreenStage.CALL) { callEngaged = false; engageAt = 0L }
         // Muse calling and nobody has answered: the ring card, not the conversation.
         else if (st.museCalling) { callEngaged = false; engageAt = 0L }
+        // The answer to Muse's call: the conversation opens on the right at once, and closes when it ends.
+        else if (st.museCallTalk) callEngaged = true
         else if (st.videoCallEnabled) callEngaged = true
         // A short request Muse may run as a quick action: the card waits; the call may just close.
         else if (st.quickPending) engageAt = 0L
