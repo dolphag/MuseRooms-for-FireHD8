@@ -82,8 +82,8 @@ class ScreenTextGoldenTest {
         assertFalse(brief.contains("960x480"))
         // The design canvas is 960x600 at 4/3: a 448-unit pane is 597 px wide on screen.
         val widgets = t["widgets-guide"]!!
-        assertTrue(widgets.contains("card: 448x280 px"))
-        assertTrue(widgets.contains("a PNG/JPEG picture at 597x373 or 597x480"))
+        assertTrue(widgets.contains("card: 448x400 px"))
+        assertTrue(widgets.contains("a PNG/JPEG picture at 597x533 or 597x640"))
         assertTrue(widgets.contains("devicePixelRatio reads about 1.50"))
         assertTrue(t["commands"]!!.contains("(panel 1280x800; scenes are 1920x800 panoramas that pan)"))
         assertEquals("This is 1440x480. Scenes and clips must be 1920x800 (2.4:1): remake it as a wide panorama, see scene.brief",

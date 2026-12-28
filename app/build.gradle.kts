@@ -23,7 +23,7 @@ android {
         versionName = "0.3.3"
         buildConfigField("String", "MUSE_GADGET_SDK_VERSION", "\"$museGadgetSdkVersion\"")
         // Where the app looks for new versions (GitHub Releases).
-        buildConfigField("String", "UPDATE_REPOSITORY", "\"muserooms/android\"")
+        buildConfigField("String", "UPDATE_REPOSITORY", "\"dolphag/muserooms-hd8\"")
         buildConfigField("String", "BUILD_DATE", "\"$commitDate\"")
     }
 

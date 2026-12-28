@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.os.UserManager
 import android.provider.Settings
 import android.util.Log
@@ -25,6 +26,7 @@ object Kiosk {
     private const val TAG = "MuseRoomsKiosk"
     private const val PREFS = "kiosk"
     private const val KEY_ENABLED = "enabled"
+    private const val HOME_ALIAS = "io.github.muserooms.ui.HomeAlias"
     const val SETTINGS_PACKAGE = "com.android.settings"
 
     /**
@@ -68,7 +70,11 @@ object Kiosk {
                     addCategory(Intent.CATEGORY_HOME)
                     addCategory(Intent.CATEGORY_DEFAULT)
                 }
-                d.addPersistentPreferredActivity(a, home, ComponentName(ctx, MainActivity::class.java))
+                // ホームの入口は、ここで初めて有効にする。標準のランチャーが無効の端末もあるので、キオスクを止めても戻さない。
+                val homeAlias = ComponentName(ctx, HOME_ALIAS)
+                ctx.packageManager.setComponentEnabledSetting(
+                    homeAlias, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
+                d.addPersistentPreferredActivity(a, home, homeAlias)
                 RESTRICTIONS.forEach { d.addUserRestriction(a, it) }
             } else {
                 RESTRICTIONS.forEach { d.clearUserRestriction(a, it) }

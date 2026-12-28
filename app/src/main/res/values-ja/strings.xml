@@ -208,6 +208,7 @@
     <string name="talk_card_empty">Museと話しましょう。</string>
     <string name="talk_card_hint">タップして話す</string>
     <string name="mic_hint_press">長押しでマイクをオン</string>
+    <string name="mic_hint_silent">マイクの音が届いていません</string>
     <string name="standby_no_wifi">Wi-Fiに接続できません</string>
     <string name="standby_no_link">Museに接続できません（タップで再接続）</string>
     <string name="settings_section_talk">会話</string>

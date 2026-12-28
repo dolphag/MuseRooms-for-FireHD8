@@ -2,6 +2,8 @@
 
 [日本語](docs/ja/README.md)
 
+> このリポジトリは、[muserooms/android](https://github.com/muserooms/android)をFire HD 8（LineageOS 18.1）で動かすためのフォークです。変更点と入れ方は[docs/ja/fire-hd-8.md](docs/ja/fire-hd-8.md)にあります。以下はフォーク元の説明です。
+
 MuseRooms turns a smart speaker with a screen into a Muse smart display. Say "Hey Muse" or tap the screen to talk to [Muse](https://muse.ai/) hands-free. Muse lives in a room on the standby screen, and the conversation shows as captions.
 
 | | |

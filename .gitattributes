@@ -1,0 +1,3 @@
+# 照合用テキストは LF 固定（Windows の自動変換でテストが失敗するのを防ぐ）
+app/src/test/resources/golden/** text eol=lf
+gradlew text eol=lf

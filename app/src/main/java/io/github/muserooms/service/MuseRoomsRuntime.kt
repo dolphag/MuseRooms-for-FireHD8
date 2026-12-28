@@ -482,11 +482,11 @@ object MuseRoomsRuntime {
     private fun isCallGenActive(gen: Long): Boolean =
         gen != 0L && activeCallGen == gen
 
-    private fun deviceGuide(firstMsg: String): String = """# Amazon Echo Show 5 (1st Gen)
+    private fun deviceGuide(firstMsg: String): String = """# ${DeviceProfile.current.title}
 
-A smart display running MuseRooms v${io.github.muserooms.BuildConfig.VERSION_NAME} on LineageOS 18.1 with a ${ScreenGeometry.current.widthPx}x${ScreenGeometry.current.heightPx} touchscreen, two mics, a speaker and local Hey Muse wake-word detection.
+A smart display running MuseRooms v${io.github.muserooms.BuildConfig.VERSION_NAME} on ${DeviceProfile.current.os} with a ${ScreenGeometry.current.widthPx}x${ScreenGeometry.current.heightPx} touchscreen, ${DeviceProfile.current.hardware} and local Hey Muse wake-word detection.
 
-- This device is your room in MuseRooms (called ルーム, 部屋 or MuseRooms).
+- This device${DeviceProfile.current.guideNote} is your room in MuseRooms (called ルーム, 部屋 or MuseRooms).
 - Supports hands-free realtime voice conversations and live captions on screen.
 - MuseRooms can start realtime voice and video calls in side chats. The first text message creates the chat. MuseRooms then targets it by thread ID when starting a call. Users do not need to supply IDs. Never speak IDs.
 - When asked to use a side chat for calls, check `chat.list` for local names. For an existing name use `chat.switch`. To return to main, switch to Main. Use `chat.current` to distinguish the active call from the next one.
@@ -555,6 +555,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
                 appContext = ctx
                 // Before anything tells Muse about the screen: the briefs and guides use its size.
                 readScreenGeometry(ctx)
+                DeviceProfile.load(ctx)
                 EarconPlayer.loadClips(ctx)
                 RoomControls.load(ctx)
                 WidgetControls.load(ctx)
@@ -2500,10 +2501,10 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
     internal fun buildDeviceDescription(nodeId: String): DeviceDescription =
         DeviceDescription(
             nodeId = nodeId,
-            displayName = "Echo Show 5",
+            displayName = DeviceProfile.current.displayName,
             version = MuseApi.APP_VERSION,
-            modelId = "echo-show-5-cronos",
-            modelName = "Amazon Echo Show 5 1st Gen",
+            modelId = DeviceProfile.current.modelId,
+            modelName = DeviceProfile.current.modelName,
             guide = deviceGuide(s(R.string.chat_first_message, ChatTargets.FIRST_MESSAGE)),
         )
 

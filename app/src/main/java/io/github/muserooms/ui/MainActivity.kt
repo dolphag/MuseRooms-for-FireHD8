@@ -56,6 +56,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import io.github.muserooms.service.DeviceProfile
 import io.github.muserooms.service.USER_LINE
 import io.github.muserooms.service.ChatAction
 import io.github.muserooms.service.QuickActions
@@ -836,6 +837,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
          */
         private const val MIC_BUTTON_X = 305
         private const val MIC_HINT_W = 260
+        private const val MIC_HINT_WIDE_W = 420
         private val MIC_HINT_BG = 0xE61C1F26.toInt()
         private val TIME_FMT = DateTimeFormatter.ofPattern("HH:mm")
         private const val REQ_PERMISSIONS = 2001
@@ -1322,7 +1324,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         geo.mark.let { rootFrame.placeScaled(museMark, it.x, it.y, it.w, it.h) }
         micHint = buildMicHint()
         // Centred under the button: the pill is up to MIC_HINT_W wide.
-        rootFrame.placeScaled(micHint, MIC_BUTTON_X - MIC_HINT_W / 2, 2, MIC_HINT_W, 46)
+        if (DeviceProfile.current.isEchoShow) rootFrame.placeScaled(micHint, MIC_BUTTON_X - MIC_HINT_W / 2, 2, MIC_HINT_W, 46)
+        else rootFrame.placeScaled(micHint, (geo.designW - MIC_HINT_WIDE_W) / 2, 20, MIC_HINT_WIDE_W, 46)
         volumeHud = buildVolumeHud()
         rootFrame.placeScaled(volumeHud, (geo.designW - VOLUME_HUD_W) / 2, 20, VOLUME_HUD_W, 48)
         museMark.contentDescription = getString(R.string.cd_settings)
@@ -1438,13 +1441,15 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         gravity = Gravity.CENTER_HORIZONTAL
         alpha = 0f
         visibility = View.GONE
-        addView(ImageView(context).apply {
+        // 上部にマイクボタンがない機種では、ボタンを指す矢印を出さない。
+        val hasButton = DeviceProfile.current.isEchoShow
+        if (hasButton) addView(ImageView(context).apply {
             setImageBitmap(Bitmap.createBitmap(18, 9, Bitmap.Config.ARGB_8888).also { b ->
                 val path = Path().apply { moveTo(0f, 9f); lineTo(9f, 0f); lineTo(18f, 9f); close() }
                 Canvas(b).drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = MIC_HINT_BG })
             })
         }, LinearLayout.LayoutParams(18, 9))
-        addView(label(getString(R.string.mic_hint_press), 17, true).apply {
+        addView(label(getString(if (hasButton) R.string.mic_hint_press else R.string.mic_hint_silent), 17, true).apply {
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
             background = roundedBg(MIC_HINT_BG, 17f, 0, 0)
@@ -1939,7 +1944,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         // The art fills the room above: its top margin matches the left one, and it ends the same gap
         // above the bar as the buttons are below it.
         val art = (contentBottom - pad).coerceAtMost(box.w * 2 / 5).coerceAtLeast(40)
-        val artY = pad
+        // 縦に長いカードでは、余った高さの中央に置く（960x480 では pad のまま）。
+        val artY = pad + (contentBottom - pad - art).coerceAtLeast(0) / 2
         npArtNote = label("\u266A", art * 2 / 5).apply {
             background = roundedBg(0x33FFFFFF, 14f)
             setTextColor(0xCCFFFFFF.toInt())

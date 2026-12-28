@@ -67,7 +67,7 @@ class ScreenGeometry(
 
     /** A left widget in design units (= CSS px of its page): a card under the clock, or the full column. */
     fun widgetBox(full: Boolean): Box {
-        val h = if (full) WIDGET_FULL_H else WIDGET_CARD_H
+        val h = if (full) designH - WIDGET_FULL_TOP else designH - WIDGET_CARD_TOP
         return Box(leftPaneX, widgetBottom - h, paneW, h)
     }
     /** A widget's page size in CSS px, as Muse designs it. */
@@ -114,8 +114,9 @@ class ScreenGeometry(
         const val DESIGN_H = 480
         const val PANE_MARGIN = 22
         const val PANE_GAP = 20
-        const val WIDGET_CARD_H = 280
-        const val WIDGET_FULL_H = 360
+        /** ウィジェットの上端は時計の下で固定し、縦に長い画面ではその分だけ高くする（480 のとき 280 と 360）。 */
+        const val WIDGET_CARD_TOP = 200
+        const val WIDGET_FULL_TOP = 120
         /** Room the Muse mark takes at the top left of the home screen. */
         const val MARK_ROOM = 62
         /** Android's density on the Echo Show 5 (195 dpi). */
