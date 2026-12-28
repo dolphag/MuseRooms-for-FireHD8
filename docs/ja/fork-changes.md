@@ -24,7 +24,7 @@
 | 待機画面に、Museが作った部屋の映像を表示する。昼と夜の映像、横にゆっくり動く1440×480のパノラマ、通話の状態ごとの短い映像を使う | `ui/RoomView.kt`、`service/RoomControls.kt` |
 | 生成した映像はそのまま使い、キャラクターを切り抜いて背景に合成することはしない。この方針はMuseに渡す説明にも書いてある | `service/RoomControls.kt` |
 | 動画を生成する前に、Museが作る内容をユーザーと話して決め、「こんな感じでいい？」と確かめて了承をもらってから作り始めるよう、説明に書いた。作り直しも同じ | `service/RoomControls.kt` |
-| 説明の最初に、何より優先する条件を3つ書いた。キャラクターの大きさ、背景の全景のフレーミングの一致、キャラクターのデザインの一致。1つでも外れた動画は作り直す | `service/RoomControls.kt` |
+| 説明の最初に、何より優先する条件を3つ書いた。キャラクターの大きさ、背景の全景のフレーミングの一致、キャラクターのデザインの一致。1つでも外れた動画は作り直す。ただし体の大きさは、参照から身長の6%ほど（この画面で24px）までのずれは同じとみなす。作り直しは1本につき2回までにして、トークンを使いすぎないようにする | `service/RoomControls.kt` |
 | フォーク元の待機中の動き（`StandbyMotion.kt`）を削除した | — |
 | 左上のMuseのマークで、接続中、切断、休止中を表す。Museが端末のコマンドを使っている間と、聞き取っている間は、マークの中の色が動く | `ui/MainActivity.kt`、`service/MuseBusy.kt` |
 | MuseのVMが休止中のときは、Museが寝ている映像と控えめな案内を表示する。再接続のループではVMを起こさない | `ui/MainActivity.kt`、`service/MuseRoomsRuntime.kt` |
@@ -49,7 +49,8 @@
 | 通話中は画面を左右に分け、Museが表示したウィジェットを片側に出す | `ui/MainActivity.kt` |
 | 終話ボタンを右下に表示する。通話が終わる数秒前から、色で知らせる | `ui/MainActivity.kt` |
 | 「さようなら」などの終わりの言葉だけを言うと、通話を終える | `service/EndWords.kt` |
-| `sound.speak`で、通話の外でもMuseの読み上げの声のMP3を`sound.play`と同じように流し、その間は部屋を話している動画（`speak`）にする。作っていたものができたときなどに、Museがオーナーに話しかけるのに使う | `service/MuseRoomsRuntime.kt`、`ui/MainActivity.kt` |
+| `sound.speak`で、通話の外でもMuseの読み上げの声のMP3を流し、その間は部屋を話している動画（`speak`）にする。声は会話のときと同じ通話の音量で鳴らし、その間はスマホの音楽を小さくする。作っていたものができたときなど、伝えるだけのときに使う（会話は`muserooms.call`）。SDKではなくアプリのコマンド | `service/MuseRoomsRuntime.kt`、`ui/MainActivity.kt` |
+| `muserooms.call`で、Museからオーナーに電話をかけられる（続けて話したいとき用）。着信カードにアバターの名前と用件を出し、Museが作った録音（用件と「今いい？」のMP3）を流す。録音のあともマイクは開かず、30秒ほど鳴らし続ける。応答のボタンか「Hey Muse」で出たときだけ通話を開き、声で出たときは最初の言葉がはっきりした「いいよ」のときだけ会話にして、ほかは切る。応答するまで部屋の音はMuseに届かない | `service/MuseRoomsRuntime.kt`、`service/CallCoordinator.kt`、`service/OwnerAsk.kt`、`ui/MainActivity.kt` |
 | 「Hey Muse、次の曲」「天気予報を表示して」のように決まった言葉だけを言うと、会話の画面を開かずに操作して通話を終える。言葉はMuseに頼んで登録もできる（[quick-actions.md](quick-actions.md)） | `service/QuickActions.kt`、`service/QuickMusic.kt` |
 | 送信できなかった通話終了の通知を、あとで再送する（フォーク元のPR #39から） | `service/PendingEndCalls.kt` |
 | 接続の前にペアリング情報を読み込んでおき、通話を早く始める | `service/MuseRoomsRuntime.kt` |

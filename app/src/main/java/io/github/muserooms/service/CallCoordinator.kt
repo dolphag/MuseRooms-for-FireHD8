@@ -77,6 +77,16 @@ internal class CallCoordinator(
                     CallDiagnostics.record("call", "quick_action")
                     return
                 }
+                // Muse called and asked "今いい？": only a clear yes ("いいよ") opens the conversation;
+                // anything else ("だめ", "あとで", words about something else) ends the call.
+                if (cleaned.isNotBlank() && _state.value.museCalling) {
+                    if (!OwnerAsk.clearYes(cleaned)) {
+                        CallDiagnostics.record("call", "muse_call_declined")
+                        onEndWord()
+                        return
+                    }
+                    updateCall { it.copy(museCalling = false) }
+                }
                 // A question on screen (Muse reading the notices, a widget's hosts): "いいよ", "今後も許可" or "だめ" answers it.
                 if (cleaned.isNotBlank()) OwnerAsk.answerByVoice(cleaned)
                 // "Hey Muse ... never mind": the first words being only an end word close

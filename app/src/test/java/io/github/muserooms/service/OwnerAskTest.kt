@@ -2,6 +2,8 @@ package io.github.muserooms.service
 
 import io.github.muserooms.service.OwnerAsk.Answer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -31,5 +33,15 @@ class OwnerAskTest {
         assertNull(answer("いいです"))
         assertNull(answer(""))
         assertNull(answer("Allow it now please and then tell me what came in"))
+    }
+
+    @Test fun onlyAClearYesTakesMusesCall() {
+        for (yes in listOf("いいよ", "いいよ！", "うん、いいよ", "はい", "どうぞ", "大丈夫", "ヘイミューズ、いいよ", "OK", "Sure")) {
+            assertTrue(yes, OwnerAsk.clearYes(yes))
+        }
+        for (no in listOf("だめ", "今はだめ", "あとで", "いいよ、でもあとで", "大丈夫じゃない", "見ない", "いや",
+            "音量下げて", "今日の天気は", "", "うーん", "いいよ、それより明日の予定を教えてくれる")) {
+            assertFalse(no, OwnerAsk.clearYes(no))
+        }
     }
 }

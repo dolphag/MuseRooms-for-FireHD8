@@ -736,6 +736,10 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         /** The ring screen: a dark frost, the call green, the icon's size and height, one pulse's length. */
         private const val RING_GREEN = 0xFF34C759.toInt()
         private const val RING_ICON = 96
+        private const val RING_BUTTON = 64
+        private const val RING_BUTTONS_GAP = 28
+        private const val RING_BUTTONS_APART = 72
+        private const val MUSE_RING_SHIFT = (RING_BUTTONS_GAP + RING_BUTTON) / 2
         private const val RING_NAME_SIZE = 36
         // Icon, name and the line under it as one block, in the middle of the screen.
         private const val RING_NAME_GAP = 40
@@ -746,6 +750,8 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         private const val RING_PULSE_MS = 2000L
         /** The ringtone's stream can stop and start again just after the ring; music after this is the owner's. */
         private const val RING_MUSIC_GRACE_MS = 3000L
+        /** How long Muse's music loop rides out the phone's music stopping (a notification's sound). */
+        private const val MUSIC_LOOP_GRACE_MS = 4000L
         /** One row's move: the stack scrolling, a card coming in or going out. */
         private const val NOTICE_MOVE_MS = 460L
         /** The scene's pan takes 1.1 s, most of it at the start: the first card comes in as it settles. */
@@ -920,6 +926,12 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                     if (!callEngaged && BluetoothMusic.voicePaused.value.not()) bringNowPlaying()
                 }
                 if (track != null) lastTrack = track
+                // The iPhone stops its music for a moment to play a notification's sound: Muse's
+                // music loop keeps on for a while, so the room does not jump back and forth.
+                if (wasPlaying && !playing) {
+                    musicStoppedAt = SystemClock.elapsedRealtime()
+                    uiScope.launch { delay(MUSIC_LOOP_GRACE_MS + 50L); renderState(MuseRoomsRuntime.state.value) }
+                }
                 // Muse's music loop, when it has one, starts and stops with the music; the notice
                 // line names the track.
                 if (playing != wasPlaying || newTrack) renderState(MuseRoomsRuntime.state.value)
@@ -2345,6 +2357,12 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private lateinit var ringSub: TextView
     private lateinit var ringIcon: FrameLayout
     private val ringPulses = mutableListOf<View>()
+    private lateinit var ringIconImage: ImageView
+    /** The ring card shows Muse calling (its mark, in its blue) rather than the iPhone. */
+    private var ringAsMuse = false
+    private lateinit var ringClose: View
+    private lateinit var ringAccept: View
+    private lateinit var ringDecline: View
     /** The ring card is up (or on its way out): the clock, widgets and notices stay away meanwhile. */
     private var ringShown = false
 
@@ -2367,10 +2385,11 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         }
         ringIcon = FrameLayout(context).apply {
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(RING_GREEN) }
-            addView(ImageView(context).apply {
+            ringIconImage = ImageView(context).apply {
                 setImageResource(R.drawable.ic_call_incoming)
                 scaleType = ImageView.ScaleType.FIT_CENTER
-            }, FrameLayout.LayoutParams(RING_ICON / 2, RING_ICON / 2, Gravity.CENTER))
+            }
+            addView(ringIconImage, FrameLayout.LayoutParams(RING_ICON / 2, RING_ICON / 2, Gravity.CENTER))
         }
         place(ringIcon, cx - RING_ICON / 2, iconY, RING_ICON, RING_ICON)
         ringName = label("", RING_NAME_SIZE, true).apply {
@@ -2385,10 +2404,28 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         }
         place(ringSub, 28, nameY + RING_NAME_H + RING_SUB_GAP, w - 56, RING_SUB_H)
         // Close: away for this call only, Muse back to where it was.
-        place(roundButton(R.drawable.ic_close, getString(R.string.cd_close)) {
+        ringClose = roundButton(R.drawable.ic_close, getString(R.string.cd_close)) {
             ringDismissed = true
             renderRinging(MuseRoomsRuntime.state.value.incomingCall)
-        }, w - 16 - 48, 16, 48, 48)
+        }
+        place(ringClose, w - 16 - 48, 16, 48, 48)
+        // Muse calling: decline and answer under the name, as on a phone; the block moves up to make room.
+        val buttonsY = iconY + RING_BLOCK_H + RING_BUTTONS_GAP - MUSE_RING_SHIFT
+        fun callButton(color: Int, icon: Int, label: Int, inset: Int, action: () -> Unit) = View(context).apply {
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) }
+            foreground = android.graphics.drawable.InsetDrawable(getDrawable(icon)!!.mutate().apply { setTint(Color.WHITE) }, inset)
+            contentDescription = getString(label)
+            visibility = View.GONE
+            setOnClickListener { action() }
+        }
+        ringDecline = callButton(0xD9F2555A.toInt(), R.drawable.ic_hangup, R.string.cd_ring_decline, 14) {
+            MuseRoomsRuntime.declineMuseCall()
+        }
+        ringAccept = callButton(RING_GREEN, R.drawable.ic_answer, R.string.cd_ring_accept, 18) {
+            MuseRoomsRuntime.answerMuseCall()
+        }
+        place(ringDecline, cx - RING_BUTTONS_APART / 2 - RING_BUTTON, buttonsY, RING_BUTTON, RING_BUTTON)
+        place(ringAccept, cx + RING_BUTTONS_APART / 2, buttonsY, RING_BUTTON, RING_BUTTON)
     }
 
     /** The owner closed the ring card: it stays away until this call stops ringing. */
@@ -2404,8 +2441,32 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             musicHeld = true
             ringEndedAt = 0L
         }
-        val want = caller != null && !ringDismissed &&
-            MuseRoomsRuntime.state.value.effectiveStage == ScreenStage.STANDBY
+        // Muse calling the owner (muserooms.call), when the phone does not ring.
+        val st = MuseRoomsRuntime.state.value
+        val muse = caller == null && st.museCalling
+        val museTopic = if (muse) st.museCallTopic else null
+        val want = muse || caller != null && !ringDismissed && st.effectiveStage == ScreenStage.STANDBY
+        // Muse calling wakes the screen from rest, as a ringing phone would.
+        if (muse && st.resting) { autoDimmed = false; lastInteractionMs = SystemClock.elapsedRealtime(); MuseRoomsRuntime.setResting(false) }
+        if (muse) {
+            // The avatar's own name, as the caller.
+            val name = st.museName.ifBlank { getString(R.string.ring_muse_name) }
+            if (ringName.text != name) ringName.text = name
+            val sub = if (museTopic.isNullOrEmpty()) getString(R.string.ring_muse) else getString(R.string.ring_muse_about, museTopic)
+            if (ringSub.text != sub) ringSub.text = sub
+        }
+        if (muse != ringAsMuse) {
+            ringAsMuse = muse
+            // Who is calling, at a glance: Muse's mark in its blue, or the phone's handset in green.
+            val color = if (muse) MUSE_BLUE else RING_GREEN
+            (listOf(ringIcon) + ringPulses).forEach { (it.background as? GradientDrawable)?.setColor(color) }
+            if (muse) ringIconImage.setImageBitmap(markBitmap(Color.WHITE, false)) else ringIconImage.setImageResource(R.drawable.ic_call_incoming)
+        }
+        val shift = if (muse) -MUSE_RING_SHIFT.toFloat() else 0f
+        (ringPulses + listOf(ringIcon, ringName, ringSub)).forEach { it.translationY = shift }
+        ringAccept.visibility = if (muse) View.VISIBLE else View.GONE
+        ringDecline.visibility = if (muse) View.VISIBLE else View.GONE
+        ringClose.visibility = if (muse) View.GONE else View.VISIBLE
         if (caller != null) {
             val name = caller.ifEmpty { getString(R.string.ring_unknown) }
             if (ringName.text != name) ringName.text = name
@@ -4603,6 +4664,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private var autoDimmed = false
     /** The notices on screen, so only a new one wakes the screen. */
     private var noticeUidsSeen = emptySet<Int>()
+    /** When the phone's music last stopped, for Muse's music loop to ride out a short stop. */
+    private var musicStoppedAt = -MUSIC_LOOP_GRACE_MS
     /** A notice woke the screen from rest: whether that rest listened for "Hey Muse", and when. */
     private var noticeWokeRest: Boolean? = null
     private var noticeWokeAt = 0L
@@ -4704,6 +4767,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             talk.removeCallbacks(offlineTick)
         }
         if (st.callPhase == CallPhase.IDLE || stage != ScreenStage.CALL) { callEngaged = false; engageAt = 0L }
+        // Muse calling and nobody has answered: the ring card, not the conversation.
+        else if (st.museCalling) { callEngaged = false; engageAt = 0L }
         else if (st.videoCallEnabled) callEngaged = true
         // A short request Muse may run as a quick action: the card waits; the call may just close.
         else if (st.quickPending) engageAt = 0L
@@ -4778,7 +4843,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         }
         if (!callShown && callFromTalkMs != 0L && !talkFlipDue(callFromTalkMs, SystemClock.elapsedRealtime())) callFromTalkMs = 0L
         slideCallCard(callShown)
-        hangupBtn.fadeTo(stage == ScreenStage.CALL && st.callPhase != CallPhase.IDLE, ms = CARD_SLIDE_MS)
+        hangupBtn.fadeTo(stage == ScreenStage.CALL && st.callPhase != CallPhase.IDLE && !st.museCalling, ms = CARD_SLIDE_MS)
         callContainer.fadeTo(callShown, ms = CARD_SLIDE_MS)
         updateCallWidget(callShown && !st.videoCallEnabled)
         setupContainer.fadeTo(stage == ScreenStage.SETUP)
@@ -4810,7 +4875,9 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             else -> 0f
         })
         // Muse's voice from sound.speak, outside a call: Muse talks in its room, even from sleep.
-        val phase = if (!callShown && st.museSpeaking) "speak"
+        // Muse asking "今いい？" while its call rings talks in its room too.
+        val museAsking = st.museCalling && st.callPhase == CallPhase.SPEAKING
+        val phase = if (!callShown && (st.museSpeaking || museAsking)) "speak"
             else if (sleepClip != null) "sleep"
             else if (!callShown) "idle" else when (st.callPhase) {
             CallPhase.IDLE -> "idle"
@@ -4824,11 +4891,12 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         // Muse first thinks or speaks.
         if (!callShown) callTurned = false
         else if (phase == "think" || phase == "speak") callTurned = true
-        val musicPlaying = BluetoothMusic.state.value.let { it.active && it.playback == "playing" } && !musicHidden()
+        val musicPlaying = (BluetoothMusic.state.value.let { it.active && it.playback == "playing" } ||
+            SystemClock.elapsedRealtime() - musicStoppedAt < MUSIC_LOOP_GRACE_MS) && !musicHidden()
         val loopPhase = (if (!callTurned && (phase == "connect" || phase == "listen")) "idle" else phase).let {
             when {
                 // While the owner's iPhone rings, Muse's own incoming-call loop if it made one.
-                it == "idle" && ringShown && RoomControls.actionFile("incoming") != null -> "incoming"
+                it == "idle" && ringShown && !st.museCalling && RoomControls.actionFile("incoming") != null -> "incoming"
                 // While the phone's music plays on standby, Muse's own music loop if it made one.
                 it == "idle" && musicPlaying && musicLoop() != null -> "music"
                 else -> it

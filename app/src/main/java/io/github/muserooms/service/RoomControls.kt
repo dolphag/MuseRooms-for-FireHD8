@@ -434,6 +434,11 @@ object RoomControls {
             }
         }
 
+    /** A small file from the VM, whole, such as an MP3 for `sound.speak`. [d] is where the space is checked. */
+    internal suspend fun fetch(session: LinkSession, path: String, max: Int, d: File): ByteArray = withContext(Dispatchers.IO) {
+        java.io.ByteArrayOutputStream().also { download(session, path, max, d, it) }.toByteArray()
+    }
+
     private suspend fun download(session: LinkSession, path: String, max: Int, d: File, out: java.io.OutputStream): Long {
         var written = 0L
         var total = -1L
@@ -526,6 +531,8 @@ Standby shows a scene you make, full screen, with a clock and (in calls) caption
         val headTop = s(geo.scenePx(43))
         val feet = s(geo.scenePx(449))
         val tall = s(geo.scenePx(406))
+        // How far your body may differ from the reference and still pass: about 6% of your height.
+        val bodySlack = s(geo.scenePx(24))
         // Scene x of a screen box in design units, with the scene's left edge [o] px off the screen's.
         fun xs(b: io.github.muserooms.screen.Box, o: Int) = "x ${s(geo.px(b.x) + o)}-${s(geo.px(b.right) + o)}"
         fun ys(b: io.github.muserooms.screen.Box) = "y ${s(geo.px(b.y))}-${s(geo.px(b.bottom))}"
@@ -607,7 +614,8 @@ Keeping every clip aligned (reference, generate, measure, correct)
 4. Correct by the kind of offset:
    - The whole room moved evenly (for example speak 6 px down): translate the whole video by that amount back to (0, 0), filling the edge by stretching the edge pixels.
    - Only one side is off (for example the right by 4 px): a translate cannot fix it; accept it and note it.
-   - You are a different size, or the saturation is off: do not scale or recolour, generate the clip again. Scaling the whole frame breaks the room. The only scaling allowed is the even conversion of the generator's output (for example 21:9) to $scene: the same factor both ways, then crop; never stretch.
+   - You: within about $bodySlack px of the reference (height, head top, feet, width) counts as the same; keep it, and do not measure or remake it further.
+   - You are clearly a different size (more than about $bodySlack px), or the saturation is clearly off: do not scale or recolour, generate the clip again. Remake a clip at most twice; then keep the closest one and note it. Scaling the whole frame breaks the room. The only scaling allowed is the even conversion of the generator's output (for example 21:9) to $scene: the same factor both ways, then crop; never stretch.
 5. Never: cut yourself out and paste onto the room (hands turn see-through, edges look wrong); make a loop by playing it backwards (snow rises); fake motion by moving a still.
 6. Loops: never crossfade or fade the join (two of you show at once). Generate each loop with the reference frame as both its first and last frame, so the end runs straight into the start; if the generator cannot, cut it where the motion comes back closest to the first frame. Check the join: the change from the last frame to the first is no bigger than an ordinary step between two frames.
 
@@ -619,7 +627,7 @@ Other forms
 - Make the room as video. Do not use HTML or three.js pages: the device does not show them.
 
 Finish
-- Check a full $scene frame and its middle $middle before showing: head top about y $headTop, feet about y $feet, about $tall px tall, the same size as in the main loop, and the room offset from the reference measured as above. Remake anything that is not, rather than reusing an old file.
+- Check a full $scene frame and its middle $middle before showing: head top about y $headTop, feet about y $feet, about $tall px tall, within about $bodySlack px of the main loop, and the room offset from the reference measured as above. Remake anything that is not, rather than reusing an old file.
 - Remake the scene and clips when your look changes."""
     }
 }

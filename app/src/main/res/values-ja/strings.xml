@@ -319,4 +319,9 @@
     <string name="dialog_quick_widgets">ウィジェット</string>
     <string name="quick_widget_detail">%1$sを1分表示します</string>
     <string name="quick_widget_hide_detail">表示しているウィジェットを閉じます</string>
+    <string name="ring_muse_name">Muse</string>
+    <string name="ring_muse">Museから電話</string>
+    <string name="ring_muse_about">Museから電話・%1$s</string>
+    <string name="cd_ring_accept">応答</string>
+    <string name="cd_ring_decline">拒否</string>
 </resources>

@@ -20,6 +20,9 @@ All notable changes to this fork are recorded here. The format follows
   for hosts gets the same question, during a call too; "Allow once" lasts until Muse saves it again.
   A yes on the screen asks for the PIN as before; a yes by voice counts only when no PIN is needed. A new
   notification wakes the screen from rest once; it rests again when the notifications are gone.
+- The room brief lets Muse's body differ from the reference by about 6% of its height (24 px on
+  this screen) before remaking a clip, and remakes a clip at most twice, so making a room takes fewer
+  rounds.
 - The room's state loops are now named connect, listen, think, speak and sleep. Clips saved under the
   older names (connecting, waking, listening, thinking, working, speaking, sleeping) are renamed on
   the device, with no new upload.
@@ -27,11 +30,16 @@ All notable changes to this fork are recorded here. The format follows
   short tick and the later connect sound.
 - After an update, MuseRooms tells Muse once in the device's own chat to read the room's guides
   again, and the device guide names the version, so Muse answers from what the room can do now.
-- Muse can speak to the owner outside a conversation with `sound.speak`: an MP3 of its own
-  text-to-speech voice, played as `sound.play` does, while Muse talks in its room (the `speak` loop),
-  for example when something it was making is ready.
-- In the settings, the phone row says 接続中 / 未接続 for whether the set device is connected.
-- Muse Gadget SDK v0.8.1.
+- Muse can call the owner with `muserooms.call` when it wants to talk something over. The Echo
+  Show rings with the avatar's name and the topic and plays Muse's recording (what it is about and
+  whether now is a good time). The microphone stays closed: the card rings on for about 30 seconds,
+  and the owner answers with the button or "Hey Muse". By voice, only a clear yes ("いいよ")
+  starts the conversation; "no", "later" or anything unclear ends the call.
+- When the iPhone stops its music for a moment (a notification's sound), Muse's music loop in the
+  room keeps playing instead of jumping back to the main loop.
+- `sound.speak` is now the app's own command and only tells the owner something. Muse's voice plays
+  at the call volume, and music from the phone goes down while it plays.
+- Muse Gadget SDK v0.8.2.
 - The settings now list their groups down the left (Talk, Voice commands, Phone, Screen, Muse, This
   device) and show the chosen group's rows on the right.
 - The cards on the room (widget, conversation, call) no longer have a border. With a widget shown,

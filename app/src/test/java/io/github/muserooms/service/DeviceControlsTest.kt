@@ -68,6 +68,7 @@ class DeviceControlsTest {
                 "sound.speak",
                 "muserooms.guide",
                 "muserooms.health",
+                "muserooms.call",
                 "muserooms.update",
                 "display.card",
                 "audio.set_volume",

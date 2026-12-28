@@ -320,4 +320,9 @@
     <string name="dialog_quick_widgets">Widgets</string>
     <string name="quick_widget_detail">Shows %1$s for a minute</string>
     <string name="quick_widget_hide_detail">Closes the widget on screen</string>
+    <string name="ring_muse_name">Muse</string>
+    <string name="ring_muse">Muse is calling</string>
+    <string name="ring_muse_about">Muse is calling · %1$s</string>
+    <string name="cd_ring_accept">Answer</string>
+    <string name="cd_ring_decline">Decline</string>
 </resources>

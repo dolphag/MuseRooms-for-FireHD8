@@ -94,6 +94,13 @@ data class MuseRoomsUiState(
     val pinnedNotice: String = "",
     /** Muse's voice from `sound.speak` is playing: the room shows Muse talking. */
     val museSpeaking: Boolean = false,
+    /**
+     * Muse is calling the owner (`muserooms.call`) and nobody has answered yet: the ring card shows,
+     * first while Muse's recorded message plays, then over a call that waits for "いいよ" or "だめ".
+     */
+    val museCalling: Boolean = false,
+    /** What Muse is calling about, for the ring card. */
+    val museCallTopic: String = "",
     val videoCallEnabled: Boolean = false,
     val avatarAssets: AvatarAssets = AvatarAssets(),
     /** Muse's avatar is being fetched and none is on the device yet (right after pairing). */

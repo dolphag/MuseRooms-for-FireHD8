@@ -29,6 +29,19 @@ object OwnerAsk {
         return null
     }
 
+    /** A clear yes to Muse's "今いい？", and nothing else: no "but later", no other request. */
+    internal fun clearYes(said: String): Boolean {
+        val t = said.filterNot { it.isWhitespace() || it in "、。,.!！?？「」" }.lowercase()
+            .replace("ヘイミューズ", "").replace("heymuse", "")
+        if (t.isEmpty() || t.length > 16) return false
+        if (t == "no" || DENY_WORDS.any { it in t } || LATER_WORDS.any { it in t } || "ない" in t) return false
+        return YES_WORDS.any { it in t }
+    }
+
+    private val LATER_WORDS = listOf("あとで", "後で", "今度", "また", "later")
+    private val YES_WORDS = listOf("いいよ", "いいですよ", "いいね", "うん", "はい", "どうぞ", "オッケー", "ok",
+        "大丈夫", "お願い", "聞く", "見る", "yes", "sure")
+
     private val DENY_WORDS = listOf("拒否", "だめ", "ダメ", "駄目", "いいえ", "ううん", "いや", "嫌", "やめ", "しない",
         "読まないで", "見ないで", "断", "deny", "don't", "ノー", "結構")
     private val ALWAYS_WORDS = listOf("今後", "いつも", "常に", "ずっと", "次から", "これから", "always")

@@ -24,6 +24,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -150,27 +151,123 @@ object MuseRoomsRuntime {
             }
     }
 
+    /** `sound.speak`: Muse's voice from an MP3 on its VM, with Muse talking in the room while it plays. */
+    private suspend fun speak(session: LinkSession, path: String): JSONObject {
+        val file = path.trim().trimStart('/')
+        if (file.isEmpty() || file.toByteArray().size > 255 || ".." in file.split('/') || file.any { it.code < 32 || it == '\\' }) {
+            throw CommandFailure("bad_params", "Give the MP3's path on this VM, e.g. workspace/hello.mp3")
+        }
+        if (isCallActive || MuseVoice.playing || runtimeSoundPlayer.state == SoundPlayer.State.BUSY) {
+            throw CommandFailure("busy", "Wait until the current sound or conversation ends")
+        }
+        if (isMediaMuted()) throw CommandFailure("muted", "Sound is muted on the Echo Show")
+        val ctx = appContext ?: throw CommandFailure("unavailable", "The device is not ready yet. Try again shortly.")
+        val bytes = withTimeoutOrNull(45_000L) { RoomControls.fetch(session, file, SPEAK_MAX_BYTES, ctx.filesDir) }
+            ?: throw CommandFailure("download_failed", "The MP3 download timed out")
+        if (isCallActive) throw CommandFailure("interrupted", "A conversation started")
+        // The phone's music goes down under Muse's voice, as in a conversation.
+        val music = BluetoothMusic.state.value.let { it.active && it.playback == "playing" }
+        if (music) CallVolume.duck(ctx) else CallVolume.syncVoice(ctx)
+        _state.update { it.copy(museSpeaking = true) }
+        val duration = try {
+            MuseVoice.play(bytes, SPEAK_MAX_MS) { voiceEnded() }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            voiceEnded()
+            throw e
+        } catch (_: Exception) {
+            voiceEnded()
+            throw CommandFailure("not_mp3", "Give an MP3 that plays (11 kHz or more)")
+        }
+        return JSONObject().put("queued", true).put("bytes", bytes.size)
+            .put("duration_ms", minOf(duration, SPEAK_MAX_MS)).put("truncated", duration > SPEAK_MAX_MS)
+    }
+
     /**
-     * The player behind `sound.speak`: the same as [runtimeSoundPlayer], and while Muse's voice
-     * plays the room shows Muse talking ([MuseRoomsUiState.museSpeaking]).
+     * `muserooms.call`: the ring card and Muse's recorded message, then the card rings on for
+     * [MUSE_ANSWER_WAIT_MS]. The microphone stays closed: only the owner opens it, with the answer
+     * button or "Hey Muse". After "Hey Muse" the ring card stays until a clear yes ("いいよ"); any
+     * other first words end the call ([CallCoordinator]).
      */
-    internal val speakingSoundPlayer: SoundPlayer = object : SoundPlayer by runtimeSoundPlayer {
-        override suspend fun play(mp3: ByteArray, limitMs: Int, beforeStart: () -> Unit): Int {
-            val duration = runtimeSoundPlayer.play(mp3, limitMs) {
-                beforeStart()
-                _state.update { it.copy(museSpeaking = true) }
+    private suspend fun callOwner(session: LinkSession, path: String, topic: String): JSONObject {
+        fun busy(why: String): Nothing = throw CommandFailure("busy", "The Echo Show cannot call now: $why. Try later, or pin a note with display.card.")
+        if (isCallActive) busy("a conversation is on")
+        if (_state.value.incomingCall != null) busy("the owner's phone is ringing")
+        if (synchronized(phoneGate) { phoneGate.blocksTalk }) busy("the owner's phone is away")
+        if (_state.value.museCalling) busy("it is already calling")
+        _state.update { it.copy(museCalling = true, museCallTopic = topic) }
+        try {
+            speak(session, path)
+        } catch (e: Throwable) {
+            if (!isCallActive) _state.update { it.copy(museCalling = false) }
+            throw e
+        }
+        fun ended(answer: String, note: String) = JSONObject().put("answer", answer).put("note", note)
+        var ringUntil = Long.MAX_VALUE
+        var answeredBy = 0L
+        while (_state.value.museCalling) {
+            val now = SystemClock.elapsedRealtime()
+            if (ringUntil == Long.MAX_VALUE && !MuseVoice.playing) ringUntil = now + MUSE_ANSWER_WAIT_MS
+            if (isCallActive) {
+                // "Hey Muse": the owner's own words decide; a call that ends without a clear yes is a no.
+                if (answeredBy == 0L) answeredBy = now + MUSE_VOICE_ANSWER_MS
+                if (now > answeredBy) {
+                    _state.update { it.copy(museCalling = false) }
+                    hangupCall("no_answer")
+                    return ended("no_answer", "They opened the call but gave no clear yes. Try later, or pin a note with display.card.")
+                }
+            } else if (answeredBy != 0L) {
+                _state.update { it.copy(museCalling = false) }
+                return ended("declined", "The owner cannot talk now.")
+            } else if (now > ringUntil) {
+                _state.update { it.copy(museCalling = false) }
+                return ended("no_answer", "Nobody answered. Try later, or pin a note with display.card.")
             }
-            scope.launch {
-                // play() returns once the sound starts; the player stays busy until it ends or stops.
-                val until = SystemClock.elapsedRealtime() + minOf(duration, limitMs) + 1_000L
-                delay(200L)
-                while (SystemClock.elapsedRealtime() < until &&
-                    synchronized(soundPlayerLock) { soundPlayer?.state } == SoundPlayer.State.BUSY) delay(200L)
-                _state.update { it.copy(museSpeaking = false) }
-            }
-            return duration
+            delay(150L)
+        }
+        return if (isCallActive) {
+            ended("accepted", "They answered and the conversation is on. Either of you may speak first; go on to your point.")
+        } else {
+            ended("declined", "The owner cannot talk now.")
         }
     }
+
+    /** The answer button on Muse's call: while the message plays, a call where Muse speaks first; later, the conversation shows. */
+    fun answerMuseCall() {
+        if (!_state.value.museCalling) return
+        _state.update { it.copy(museCalling = false) }
+        if (!isCallActive) {
+            stopVoice()
+            if (!startVoiceCall(greeting = true)) Log.i(TAG, "Muse's call: the conversation could not open")
+        }
+    }
+
+    /** The decline button on Muse's call. */
+    fun declineMuseCall() {
+        if (!_state.value.museCalling) return
+        _state.update { it.copy(museCalling = false) }
+        if (isCallActive) hangupCall("muse_call_declined") else stopVoice()
+    }
+
+    /** How long Muse's call rings on after its message. */
+    private const val MUSE_ANSWER_WAIT_MS = 30_000L
+
+    /** After "Hey Muse" on Muse's call, how long the owner has to say yes. */
+    private const val MUSE_VOICE_ANSWER_MS = 20_000L
+
+    /** Muse's recorded voice ended or was stopped: Muse stops talking, and the music comes back up unless a call holds it down. */
+    private fun voiceEnded() {
+        _state.update { it.copy(museSpeaking = false) }
+        if (!isCallActive) appContext?.let { CallVolume.restore(it) }
+    }
+
+    private fun stopVoice() {
+        if (!MuseVoice.playing && !_state.value.museSpeaking) return
+        MuseVoice.stop()
+        voiceEnded()
+    }
+
+    private const val SPEAK_MAX_BYTES = 512 * 1024
+    private const val SPEAK_MAX_MS = 30_000
 
     private fun isMediaMuted(): Boolean {
         val audio = appContext?.getSystemService(AudioManager::class.java) ?: return false
@@ -1176,7 +1273,11 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
         }
     }
 
-    fun startVoiceCall(threadId: String? = null, wakeGeneration: Long? = null): Boolean {
+    /**
+     * Starts a conversation. With [greeting] Muse speaks first: the owner answered Muse's call
+     * with the button while its message played.
+     */
+    fun startVoiceCall(threadId: String? = null, wakeGeneration: Long? = null, greeting: Boolean = false): Boolean {
         if (threadId != null && threadId.isBlank()) return false
         if (_state.value.suspendedVmId != null) return false
         // Muse cannot be reached (grey mark): no conversation until the link is back. Try at once.
@@ -1251,6 +1352,11 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
             activeCallGen = callGen
             activeCallOwnerKey = pairing.pairingId
         }
+        // "Hey Muse" while Muse's call rings answers it: the ring card stays until a clear yes.
+        // A tap opens the owner's own conversation, so the ring ends.
+        if (wakeGeneration == null && _state.value.museCalling) _state.update { it.copy(museCalling = false) }
+        // Muse's recorded voice gives way to the conversation; the call keeps the music down.
+        stopVoice()
 
         closeSoundPlayer()
 
@@ -1456,7 +1562,8 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
                 }
                 var admissionSent = false
 
-                val useVideoCall = _state.value.videoCallEnabled
+                // Muse's first words come on the voice call, which can ask for them.
+                val useVideoCall = _state.value.videoCallEnabled && !greeting
                 h264Decoder.resetSession()
 
                 suspend fun runOnSession(session: LinkSession) {
@@ -1488,6 +1595,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
                             screen = true,
                             halfDuplex = true,
                             silenceTimer = silenceTimer,
+                            greeting = greeting,
                             overallTimeoutSec = CALL_LIMIT_SEC,
                             onRemoteCleanupFailed = cleanupFailure(session),
                             onEvent = events::onVoice,
@@ -2413,11 +2521,15 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
         )
         return listOf(
             session.soundPlayCommand(player),
-            session.soundPlayCommand(
-                speakingSoundPlayer,
+            Command(
                 name = "sound.speak",
-                description = "Speak to the owner in the room outside a conversation: play an MP3 of your voice made with your TTS, up to 512 KiB and 30 seconds. You are shown talking while it plays. For music and other sounds, use sound.play.",
-            ),
+                description = "Tell the owner something in the room, with no conversation after: play an MP3 of your voice made with your TTS, up to 512 KiB and 30 seconds. You are shown talking while it plays. To talk with them, use muserooms.call; for music and other sounds, sound.play.",
+                required = mapOf("path" to Parameter(JsonType.STRING, "MP3 path on the VM, e.g. workspace/chime.mp3")),
+                timeoutMs = 55_000L,
+            ) { params ->
+                stillPaired()
+                speak(session, params.optString("path", ""))
+            },
             Command(
                 name = "muserooms.guide",
                 description = "Read the detailed guide for one Echo Show feature: scene, widgets, notices or browser.",
@@ -2457,6 +2569,21 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
                     "text" to Parameter(JsonType.STRING, "Note text to pin on screen, or empty string to clear."),
                 ),
             ) { params -> invokeGuarded("display.card", params) },
+            Command(
+                name = "muserooms.call",
+                description = "Call the owner on the Echo Show when you want to talk with them now, in a conversation (e.g. to go over what you made). To only tell them something, use sound.speak. " +
+                    "First make an MP3 with your TTS that says concisely what it is about and asks if now is a good time " +
+                    "(動画できたよ。今見る？), and pass its path. The Echo Show rings and plays it, and rings on for about 30 seconds; the microphone stays closed. " +
+                    "The owner answers with the button, or by voice with Hey Muse and a clear yes (Hey Muse、いいよ); anything else ends the call. " +
+                    "This returns when they answer: accepted, declined or no_answer. When accepted, either of you may speak first; " +
+                    "a yes they say is the answer to your question, not a reply to something new: go on to your point without asking again. Fails with busy during a conversation, a ringing phone, or while the owner's phone is away.",
+                required = mapOf("path" to Parameter(JsonType.STRING, "MP3 path on the VM: what it is about and whether now is a good time.")),
+                optional = mapOf("topic" to Parameter(JsonType.STRING, "What it is about, a few words for the ring card.")),
+                timeoutMs = 120_000L,
+            ) { params ->
+                stillPaired()
+                callOwner(session, params.optString("path", ""), sanitizeDisplayText(params.optString("topic", "")).trim().take(40))
+            },
             Command(
                 name = "audio.set_volume",
                 description = "Set media volume to the nearest supported step. Zero mutes playback.",
