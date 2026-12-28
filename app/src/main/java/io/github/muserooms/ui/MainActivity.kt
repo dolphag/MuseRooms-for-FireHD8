@@ -2453,7 +2453,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             val name = st.museName.ifBlank { getString(R.string.ring_muse_name) }
             if (ringName.text != name) ringName.text = name
             // After the message the microphone is open for the answer: the card says so.
-            val sub = if (st.callPhase != CallPhase.IDLE) getString(R.string.ring_muse_listening)
+            val sub = if (st.callPhase == CallPhase.LISTENING) getString(R.string.ring_muse_listening)
                 else if (museTopic.isNullOrEmpty()) getString(R.string.ring_muse) else getString(R.string.ring_muse_about, museTopic)
             if (ringSub.text != sub) ringSub.text = sub
         }

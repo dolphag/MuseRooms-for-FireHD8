@@ -19,6 +19,8 @@ import kotlin.coroutines.resumeWithException
 internal object MuseVoice {
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var player: MediaPlayer? = null
+    /** Moves on at every play and stop, so a stop while a clip prepares keeps it from starting. */
+    private val turn = java.util.concurrent.atomic.AtomicInteger()
 
     val playing: Boolean get() = player != null
 
@@ -34,9 +36,13 @@ internal object MuseVoice {
         override fun close() = Unit
     }
 
-    /** Starts [mp3], up to [limitMs]; returns its length once it plays. [onEnd] runs when it ends by itself. */
+    /**
+     * Starts [mp3], up to [limitMs]; returns its length once it plays, or 0 when [stop] came while
+     * it prepared. [onEnd] runs when it ends by itself.
+     */
     suspend fun play(mp3: ByteArray, limitMs: Int, onEnd: () -> Unit): Int = withContext(Dispatchers.Main.immediate) {
         stop()
+        val mine = turn.get()
         val p = MediaPlayer()
         try {
             p.setAudioAttributes(AudioAttributes.Builder().setUsage(CallVolume.VOICE_USAGE)
@@ -50,6 +56,10 @@ internal object MuseVoice {
         } catch (e: Throwable) {
             runCatching { p.release() }
             throw e
+        }
+        if (turn.get() != mine) {
+            runCatching { p.release() }
+            return@withContext 0
         }
         player = p
         p.setOnCompletionListener { finish(p, onEnd) }
@@ -69,6 +79,7 @@ internal object MuseVoice {
 
     /** Stops it at once; [play]'s onEnd does not run. */
     fun stop() {
+        turn.incrementAndGet()
         val p = player ?: return
         player = null
         main.post {

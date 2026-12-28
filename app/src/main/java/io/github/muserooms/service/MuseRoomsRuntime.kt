@@ -136,7 +136,7 @@ object MuseRoomsRuntime {
         override val interruptions get() = soundInterruptions.get()
         override val state: SoundPlayer.State
             get() {
-                if (isCallActive) return SoundPlayer.State.BUSY
+                if (isCallActive || MuseVoice.playing) return SoundPlayer.State.BUSY
                 if (isMediaMuted()) return SoundPlayer.State.MUTED
                 return synchronized(soundPlayerLock) {
                     soundPlayer?.state?.takeIf { it != SoundPlayer.State.CLOSED } ?: SoundPlayer.State.IDLE
@@ -146,13 +146,14 @@ object MuseRoomsRuntime {
         override suspend fun play(mp3: ByteArray, limitMs: Int, beforeStart: () -> Unit): Int =
             obtainSoundPlayer().play(mp3, limitMs) {
                 if (isCallActive) throw CommandFailure("interrupted", "Call started")
+                if (MuseVoice.playing) throw CommandFailure("busy", "Muse's voice is playing")
                 if (isMediaMuted()) throw CommandFailure("muted", "Sound is muted")
                 beforeStart()
             }
     }
 
     /** `sound.speak`: Muse's voice from an MP3 on its VM, with Muse talking in the room while it plays. */
-    private suspend fun speak(session: LinkSession, path: String): JSONObject {
+    private suspend fun speak(session: LinkSession, path: String, onlyIf: (() -> Boolean)? = null): JSONObject {
         val file = path.trim().trimStart('/')
         if (file.isEmpty() || file.toByteArray().size > 255 || ".." in file.split('/') || file.any { it.code < 32 || it == '\\' }) {
             throw CommandFailure("bad_params", "Give the MP3's path on this VM, e.g. workspace/hello.mp3")
@@ -164,6 +165,8 @@ object MuseRoomsRuntime {
         val ctx = appContext ?: throw CommandFailure("unavailable", "The device is not ready yet. Try again shortly.")
         val bytes = withTimeoutOrNull(45_000L) { RoomControls.fetch(session, file, SPEAK_MAX_BYTES, ctx.filesDir) }
             ?: throw CommandFailure("download_failed", "The MP3 download timed out")
+        // Muse's call answered or declined, or a conversation opened, while it downloaded: no message.
+        if (onlyIf != null && (!onlyIf() || isCallActive)) return JSONObject().put("queued", false)
         if (isCallActive) throw CommandFailure("interrupted", "A conversation started")
         // The phone's music goes down under Muse's voice, as in a conversation.
         val music = BluetoothMusic.state.value.let { it.active && it.playback == "playing" }
@@ -184,73 +187,104 @@ object MuseRoomsRuntime {
 
     /**
      * `muserooms.call`: the ring card and Muse's recorded message, then the microphone opens for
-     * the answer, under the ring card, for [MUSE_ANSWER_WAIT_MS]. Only a clear yes ("いいよ") opens
-     * the conversation; any other first words end the call ([CallCoordinator]). The answer button
-     * opens it at once.
+     * the answer, under the ring card, for [MUSE_ANSWER_WAIT_MS] once it listens. The answer is
+     * the device's, as a quick action is: on a clear yes ("いいよ") that call closes at once and a
+     * new one opens where Muse speaks first, so the yes is not part of the conversation. Any other
+     * first words, or silence, end it ([CallCoordinator], [museCallAnswered]). The answer button
+     * opens the conversation at once.
      */
     private suspend fun callOwner(session: LinkSession, path: String, topic: String): JSONObject {
         fun busy(why: String): Nothing = throw CommandFailure("busy", "The Echo Show cannot call now: $why. Try later, or pin a note with display.card.")
+        val st = _state.value
         if (isCallActive) busy("a conversation is on")
-        if (_state.value.incomingCall != null) busy("the owner's phone is ringing")
+        if (st.incomingCall != null) busy("the owner's phone is ringing")
         if (synchronized(phoneGate) { phoneGate.blocksTalk }) busy("the owner's phone is away")
-        if (_state.value.museCalling) busy("it is already calling")
+        if (st.museCalling) busy("it is already calling")
+        // The owner chose not to be heard: no ring that opens the microphone.
+        if (!st.wakeWordEnabled) busy("the owner has turned listening off")
+        if (st.resting && !st.restListens) busy("the owner has set the Echo Show to rest")
+        museAnswer = null
         _state.update { it.copy(museCalling = true, museCallTopic = topic) }
+        var answeringGen = 0L
         try {
-            speak(session, path)
-        } catch (e: Throwable) {
-            if (!isCallActive) _state.update { it.copy(museCalling = false) }
-            throw e
+            speak(session, path) { _state.value.museCalling && museAnswer == null }
+            var until = 0L
+            while (museAnswer == null && _state.value.museCalling) {
+                if (MuseVoice.playing || _state.value.museSpeaking) { delay(150L); continue }
+                if (answeringGen == 0L) {
+                    // The message is over: the microphone opens for the answer, the ring card still up.
+                    // "Hey Muse" during the message opened it already.
+                    if (!isCallActive && !startVoiceCall(answering = true)) {
+                        museAnswer = "no_answer"
+                        break
+                    }
+                    answeringGen = activeCallGen
+                }
+                if (!isCallGenActive(answeringGen)) { museAnswer = "no_answer"; break }
+                val now = SystemClock.elapsedRealtime()
+                // The time to answer runs from when the microphone listens, not while it connects.
+                if (until == 0L && _state.value.callPhase == CallPhase.LISTENING) until = now + MUSE_ANSWER_WAIT_MS
+                if (until != 0L && now > until) {
+                    museAnswer = "no_answer"
+                    hangupCall("no_answer", expectedCall = answeringGen)
+                    break
+                }
+                delay(150L)
+            }
+        } finally {
+            if (museAnswer == null) {
+                // Cancelled or failed: nothing may keep ringing or listening.
+                if (answeringGen != 0L && isCallGenActive(answeringGen)) hangupCall("muse_call_cancelled", expectedCall = answeringGen)
+                stopVoice()
+            }
+            _state.update { it.copy(museCalling = false) }
         }
         fun ended(answer: String, note: String) = JSONObject().put("answer", answer).put("note", note)
-        var ringUntil = Long.MAX_VALUE
-        var answeredBy = 0L
-        while (_state.value.museCalling) {
-            val now = SystemClock.elapsedRealtime()
-            if (ringUntil == Long.MAX_VALUE && !MuseVoice.playing) {
-                ringUntil = now + MUSE_ANSWER_WAIT_MS
-                // The message is over: the microphone opens for the answer, the ring card still up.
-                if (!isCallActive && !startVoiceCall(answering = true)) {
-                    _state.update { it.copy(museCalling = false) }
-                    return ended("no_answer", "The Echo Show could not listen for the answer. Try later, or pin a note with display.card.")
-                }
-            }
-            if (isCallActive) {
-                // The owner's first words decide; a call that ends without a clear yes is a no.
-                if (answeredBy == 0L) answeredBy = now + MUSE_ANSWER_WAIT_MS
-                if (now > answeredBy) {
-                    _state.update { it.copy(museCalling = false) }
-                    hangupCall("no_answer")
-                    return ended("no_answer", "They opened the call but gave no clear yes. Try later, or pin a note with display.card.")
-                }
-            } else if (answeredBy != 0L) {
-                _state.update { it.copy(museCalling = false) }
-                return ended("declined", "The owner cannot talk now.")
-            } else if (now > ringUntil) {
-                _state.update { it.copy(museCalling = false) }
-                return ended("no_answer", "Nobody answered. Try later, or pin a note with display.card.")
-            }
-            delay(150L)
-        }
-        return if (isCallActive) {
-            ended("accepted", "They answered and the conversation is on. Either of you may speak first; go on to your point.")
-        } else {
-            ended("declined", "The owner cannot talk now.")
+        return when (museAnswer) {
+            "accepted" -> ended("accepted", "They said yes. A conversation opens where you speak first: go on to your point. " +
+                "They have heard your message, so do not ask again.")
+            "declined" -> ended("declined", "The owner cannot talk now.")
+            else -> ended("no_answer", "No answer. Try later, or pin a note with display.card.")
         }
     }
 
-    /** The answer button on Muse's call: while the message plays, a call where Muse speaks first; later, the conversation shows. */
-    fun answerMuseCall() {
-        if (!_state.value.museCalling) return
+    /** How Muse's call was answered: accepted, declined or no_answer; null while it rings. */
+    @Volatile private var museAnswer: String? = null
+
+    /** The owner's first words to Muse's call: a clear yes or not. The call that heard them closes either way. */
+    private fun museCallAnswered(yes: Boolean) {
+        if (!_state.value.museCalling || museAnswer != null) return
+        Log.i(TAG, "Muse's call: ${if (yes) "accepted" else "declined"} by voice")
+        museAnswer = if (yes) "accepted" else "declined"
         _state.update { it.copy(museCalling = false) }
-        if (!isCallActive) {
-            stopVoice()
-            if (!startVoiceCall(greeting = true)) Log.i(TAG, "Muse's call: the conversation could not open")
+        if (yes) openMuseConversation() else hangupCall("muse_call_declined")
+    }
+
+    /** A conversation where Muse speaks first, after any call that heard the answer has closed. */
+    private fun openMuseConversation() {
+        if (isCallActive) hangupCall("muse_call_answered")
+        stopVoice()
+        scope.launch {
+            repeat(20) {
+                if (startVoiceCall(greeting = true)) return@launch
+                delay(150L)
+            }
+            Log.i(TAG, "Muse's call: the conversation could not open")
         }
+    }
+
+    /** The answer button on Muse's call: a conversation where Muse speaks first. */
+    fun answerMuseCall() {
+        if (!_state.value.museCalling || museAnswer != null) return
+        museAnswer = "accepted"
+        _state.update { it.copy(museCalling = false) }
+        openMuseConversation()
     }
 
     /** The decline button on Muse's call. */
     fun declineMuseCall() {
-        if (!_state.value.museCalling) return
+        if (!_state.value.museCalling || museAnswer != null) return
+        museAnswer = "declined"
         _state.update { it.copy(museCalling = false) }
         if (isCallActive) hangupCall("muse_call_declined") else stopVoice()
     }
@@ -1556,6 +1590,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
                     onEndWord = { scope.launch { hangupCall("end_word") } },
                     onQuickAction = { said -> byWake && quickAction(said, callStartedAt, callGen, ownerKey) },
                     onTalk = { endQuickCandidate(callGen) },
+                    onMuseAnswer = { yes -> scope.launch { if (isCallGenActive(callGen)) museCallAnswered(yes) } },
                 ) {
                     // After the wake word the user may still be speaking: no sound, nothing cut.
                     if (!byWake) {
@@ -1569,7 +1604,8 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
                 var admissionSent = false
 
                 // Muse's first words come on the voice call, which can ask for them.
-                val useVideoCall = _state.value.videoCallEnabled && !greeting
+                // The call that hears the answer to Muse's call is voice only: it reads the owner's words.
+                val useVideoCall = _state.value.videoCallEnabled && !greeting && !answering
                 h264Decoder.resetSession()
 
                 suspend fun runOnSession(session: LinkSession) {
@@ -2581,8 +2617,9 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
                     "First make an MP3 with your TTS that says concisely what it is about and asks if now is a good time " +
                     "(動画できたよ。今見る？), and pass its path. The Echo Show rings and plays it, then listens about 15 seconds for the answer. " +
                     "Only a clear yes (いいよ, うん, はい, どうぞ) or the answer button starts the conversation; a no, anything else or silence ends the call. " +
-                    "This returns when they answer: accepted, declined or no_answer. When accepted, either of you may speak first; " +
-                    "a yes they say is the answer to your question, not a reply to something new: go on to your point without asking again. Fails with busy during a conversation, a ringing phone, or while the owner's phone is away.",
+                    "The Echo Show takes the answer itself, so you do not hear it. This returns when they answer: accepted, declined or no_answer. " +
+                    "When accepted, a conversation opens where you speak first: go on to your point, without asking again. " +
+                    "Fails with busy during a conversation, a ringing phone, while the owner's phone is away, or when the owner has set the Echo Show to rest or turned listening off.",
                 required = mapOf("path" to Parameter(JsonType.STRING, "MP3 path on the VM: what it is about and whether now is a good time.")),
                 optional = mapOf("topic" to Parameter(JsonType.STRING, "What it is about, a few words for the ring card.")),
                 timeoutMs = 120_000L,

@@ -19,6 +19,8 @@ internal class CallCoordinator(
     private val onThinking: () -> Unit = {},
     /** Muse started speaking, or the user said more: not a quick action any more. */
     private val onTalk: () -> Unit = {},
+    /** The owner's first words while Muse's call waits for an answer: a clear yes or not. */
+    private val onMuseAnswer: (Boolean) -> Unit = {},
     private val playReady: () -> Unit,
 ) {
     private val transcript = CallTranscript()
@@ -78,17 +80,15 @@ internal class CallCoordinator(
                     CallDiagnostics.record("call", "quick_action")
                     return
                 }
-                // Muse called and asked "今いい？": only a clear yes ("いいよ") opens the conversation;
-                // anything else ("だめ", "あとで", words about something else) ends the call.
+                // Muse called and asked "今いい？": the device takes the answer, as a quick action. A clear
+                // yes ("いいよ") opens a new conversation; anything else ends the call. The words answer
+                // nothing else on screen.
                 if (cleaned.isNotBlank() && _state.value.museCalling) {
                     val yes = OwnerAsk.clearYes(cleaned)
                     Log.i("MuseRoomsCall", "Muse's call answered: ${if (yes) "yes" else "not a yes"} (${cleaned.length} chars)")
-                    if (!yes) {
-                        CallDiagnostics.record("call", "muse_call_declined")
-                        onEndWord()
-                        return
-                    }
-                    updateCall { it.copy(museCalling = false) }
+                    if (!yes) CallDiagnostics.record("call", "muse_call_declined")
+                    onMuseAnswer(yes)
+                    return
                 }
                 // A question on screen (Muse reading the notices, a widget's hosts): "いいよ", "今後も許可" or "だめ" answers it.
                 if (cleaned.isNotBlank()) OwnerAsk.answerByVoice(cleaned)

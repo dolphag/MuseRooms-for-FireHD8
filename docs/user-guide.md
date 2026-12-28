@@ -35,13 +35,13 @@ With "Call mode" in the settings, you can choose to talk with voice only or to u
 When Muse has something it wants to talk over, for example a video it was making is ready, it can call you. The Echo Show rings: a card shows the avatar's name and what it is about, and Muse's recorded voice tells you what it is and asks whether now is a good time. If music from your phone is playing, it goes down meanwhile.
 
 - When the message ends, the microphone opens for 15 seconds, and the card says it is listening for your answer.
-- Say "sure", "yes" or "OK" (or いいよ, うん, はい, どうぞ) and the conversation starts. Then either of you may speak first.
-- "No", "later" or anything else, or 15 seconds of silence, ends the call.
+- Say "sure", "yes" or "OK" (or いいよ, うん, はい, どうぞ): the Echo Show closes that call, opens a new one, and Muse goes on to its point. The Echo Show takes your answer itself, so it is not part of the conversation.
+- "No", "later", a yes with more after it ("yes, wait a moment"), anything else, or 15 seconds of silence ends the call.
 - Press the green button to start talking at once, with no answer needed. Press the red button to decline.
 
 Nothing from the room reaches Muse while the message plays.
 
-Muse does not call during a conversation, while the phone is ringing, or while the device you set is away.
+Muse does not call during a conversation, while the phone is ringing, or while the device you set is away; nor while "Hey Muse" is off, or while the screen rests without listening.
 
 ## The button on top of the device
 
