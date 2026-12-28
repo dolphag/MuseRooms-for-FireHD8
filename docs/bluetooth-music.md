@@ -52,10 +52,10 @@ On standby, say "Hey Muse" and then only a phrase such as "next song" or "stop".
 
 When you change the volume on the device, the Echo Show's volume changes too, and MuseRooms shows its volume display on the screen. At this point, Bluetooth on LineageOS 18.1 also shows Android's volume panel, so the two overlap. To stop Android's volume panel from showing, install the overlay that sets the SystemUI setting `enable_volume_ui` to false. The headphone volume warning still shows.
 
-[muserooms/echo](https://github.com/muserooms/echo)'s `setup-kiosk.sh` installs it; see its [manual steps](https://github.com/muserooms/echo/blob/main/docs/manual.md) to do it by hand or undo it.
+[muserooms/echo](https://github.com/muserooms/echo)'s `setup-kiosk.sh` (on Windows, `setup-kiosk.ps1`) installs it; see its [manual steps](https://github.com/muserooms/echo/blob/main/docs/manual.md) to do it by hand or undo it.
 
 ## Cover art
 
 By default, Bluetooth on LineageOS 18.1 does not receive cover art (AVRCP cover art). To receive it, install the overlay that sets the Bluetooth app's setting `avrcp_controller_enable_cover_art` to true. Whether cover art actually arrives also depends on whether the device sends it.
 
-[muserooms/echo](https://github.com/muserooms/echo)'s `setup-kiosk.sh` installs it and turns on the part that hands the pictures to apps; see its [manual steps](https://github.com/muserooms/echo/blob/main/docs/manual.md) to do it by hand or undo it.
+[muserooms/echo](https://github.com/muserooms/echo)'s `setup-kiosk.sh` (on Windows, `setup-kiosk.ps1`) installs it and turns on the part that hands the pictures to apps; see its [manual steps](https://github.com/muserooms/echo/blob/main/docs/manual.md) to do it by hand or undo it.

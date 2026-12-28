@@ -50,10 +50,10 @@ iPhoneは、曲の始めから数秒たっていると、「前の曲」を「�
 
 端末の側で音量を変えると、Echo Showの音量も変わり、画面にMuseRoomsの音量の表示が出ます。LineageOS 18.1のBluetoothは、このときAndroidの音量パネルも出すので、そのままでは2つが重なります。Androidの音量パネルを出さないようにするには、SystemUIの設定`enable_volume_ui`をfalseにするオーバーレイを入れます。ヘッドホンの音量の警告は、そのまま出ます。
 
-[muserooms/echo](https://github.com/muserooms/echo)の`setup-kiosk.sh`が入れます。手動で入れるときや元に戻すときは、[手動での設定手順](https://github.com/muserooms/echo/blob/main/docs/ja/manual.md)を参照してください。
+[muserooms/echo](https://github.com/muserooms/echo)の`setup-kiosk.sh`（Windowsは`setup-kiosk.ps1`）が入れます。手動で入れるときや元に戻すときは、[手動での設定手順](https://github.com/muserooms/echo/blob/main/docs/ja/manual.md)を参照してください。
 
 ## ジャケット写真
 
 LineageOS 18.1のBluetoothは、初期設定ではジャケット写真（AVRCPのカバーアート）を受け取りません。受け取るには、Bluetoothのアプリの設定`avrcp_controller_enable_cover_art`をtrueにするオーバーレイを入れます。ジャケット写真が実際に届くかは、端末がカバーアートを送るかどうかにもよります。
 
-[muserooms/echo](https://github.com/muserooms/echo)の`setup-kiosk.sh`が、このオーバーレイを入れ、写真を渡す部品も有効にします。手動で入れるときや元に戻すときは、[手動での設定手順](https://github.com/muserooms/echo/blob/main/docs/ja/manual.md)を参照してください。
+[muserooms/echo](https://github.com/muserooms/echo)の`setup-kiosk.sh`（Windowsは`setup-kiosk.ps1`）が、このオーバーレイを入れ、写真を渡す部品も有効にします。手動で入れるときや元に戻すときは、[手動での設定手順](https://github.com/muserooms/echo/blob/main/docs/ja/manual.md)を参照してください。

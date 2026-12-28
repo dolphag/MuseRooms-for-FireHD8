@@ -27,4 +27,4 @@ So we put a key layout file in place that makes it send F12 instead of the power
 
 ## Device setup
 
-The device side is set up with [muserooms/echo](https://github.com/muserooms/echo): its `setup-kiosk.sh` maps the button to F12, turns off the standard launcher (so MuseRooms comes straight back if it stops for a moment), and removes the empty bars that show at the top and bottom edges. To do these by hand, check them or undo them, see its [manual steps](https://github.com/muserooms/echo/blob/main/docs/manual.md).
+The device side is set up with [muserooms/echo](https://github.com/muserooms/echo): its `setup-kiosk.sh` (on Windows, `setup-kiosk.ps1`) maps the button to F12, turns off the standard launcher (so MuseRooms comes straight back if it stops for a moment), and removes the empty bars that show at the top and bottom edges. To do these by hand, check them or undo them, see its [manual steps](https://github.com/muserooms/echo/blob/main/docs/manual.md).

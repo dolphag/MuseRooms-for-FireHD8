@@ -8,7 +8,7 @@ A guide for people who use the Echo Show. For installing and pairing, see [insta
 
 The first time the app starts, the screen guides you through the setup.
 
-1. Register the SDK token. Enter it on the screen, or send it from a computer with `set-sdk-token.sh` from [muserooms/echo](https://github.com/muserooms/echo).
+1. Register the SDK token. Enter it on the screen, or send it from a computer with `set-sdk-token.sh` (on Windows, `set-sdk-token.ps1`) from [muserooms/echo](https://github.com/muserooms/echo).
 2. Connect to the Muse app on your phone. Press "Start" on the screen, then add this device in the Muse app.
 3. Choose a passcode (4 to 8 digits) for opening the settings. If you choose "Later", you can set it under "Passcode" in the settings.
 
