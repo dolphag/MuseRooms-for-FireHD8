@@ -48,54 +48,12 @@ iPhoneは、曲の始めから数秒たっていると、「前の曲」を「�
 
 ## 音量の表示
 
-端末の側で音量を変えると、Echo Showの音量も変わり、画面にMuseRoomsの音量の表示が出ます。LineageOS 18.1のBluetoothは、このときAndroidの音量パネルも出すので、そのままでは2つが重なります。Androidの音量パネルを出さないようにするには、SystemUIの設定`enable_volume_ui`をfalseにするオーバーレイ（`device/volume-panel-overlay/`）を入れます。ヘッドホンの音量の警告は、そのまま出ます。
+端末の側で音量を変えると、Echo Showの音量も変わり、画面にMuseRoomsの音量の表示が出ます。LineageOS 18.1のBluetoothは、このときAndroidの音量パネルも出すので、そのままでは2つが重なります。Androidの音量パネルを出さないようにするには、SystemUIの設定`enable_volume_ui`をfalseにするオーバーレイを入れます。ヘッドホンの音量の警告は、そのまま出ます。
 
-```sh
-device/volume-panel-overlay/build.sh /tmp/volpanel    # MuseRoomsVolumePanel.apk を作る
-adb root
-adb push /tmp/volpanel/MuseRoomsVolumePanel.apk /data/local/tmp/
-adb shell 'mount -o rw,remount / &&
-  rm -rf /system/product/overlay/EchoMuseVolumePanel &&
-  mkdir -p /system/product/overlay/MuseRoomsVolumePanel &&
-  cp /data/local/tmp/MuseRoomsVolumePanel.apk /system/product/overlay/MuseRoomsVolumePanel/ &&
-  chmod 755 /system/product/overlay/MuseRoomsVolumePanel &&
-  chmod 644 /system/product/overlay/MuseRoomsVolumePanel/MuseRoomsVolumePanel.apk &&
-  chcon -R u:object_r:system_file:s0 /system/product/overlay/MuseRoomsVolumePanel &&
-  mount -o ro,remount /'
-adb reboot
-```
-
-`rm -rf`の行は、0.2.2より前のバージョンで使っていた古い名前（`EchoMuseVolumePanel`）の同じオーバーレイを消します。
-
-再起動のあと、`adb shell cmd overlay lookup com.android.systemui com.android.systemui:bool/enable_volume_ui`が`false`を返せば有効になっています。
+[muserooms/echo](https://github.com/muserooms/echo)の`setup-kiosk.sh`が入れます。手で入れるときや元に戻すときは、[手で行う手順](https://github.com/muserooms/echo/blob/main/docs/ja/manual.md)を参照してください。
 
 ## ジャケット写真
 
-LineageOS 18.1のBluetoothは、初期設定ではジャケット写真（AVRCPのカバーアート）を受け取りません。受け取るには、Bluetoothのアプリの設定`avrcp_controller_enable_cover_art`をtrueにするオーバーレイ（`device/bt-coverart-overlay/`）を入れます。ジャケット写真が実際に届くかは、端末がカバーアートを送るかどうかにもよります。
+LineageOS 18.1のBluetoothは、初期設定ではジャケット写真（AVRCPのカバーアート）を受け取りません。受け取るには、Bluetoothのアプリの設定`avrcp_controller_enable_cover_art`をtrueにするオーバーレイを入れます。ジャケット写真が実際に届くかは、端末がカバーアートを送るかどうかにもよります。
 
-```sh
-device/bt-coverart-overlay/build.sh /tmp/btcoverart    # MuseRoomsBtCoverArt.apk を作る
-adb root
-adb push /tmp/btcoverart/MuseRoomsBtCoverArt.apk /data/local/tmp/
-adb shell 'mount -o rw,remount / &&
-  rm -rf /system/product/overlay/EchoMuseBtCoverArt &&
-  mkdir -p /system/product/overlay/MuseRoomsBtCoverArt &&
-  cp /data/local/tmp/MuseRoomsBtCoverArt.apk /system/product/overlay/MuseRoomsBtCoverArt/ &&
-  chmod 755 /system/product/overlay/MuseRoomsBtCoverArt &&
-  chmod 644 /system/product/overlay/MuseRoomsBtCoverArt/MuseRoomsBtCoverArt.apk &&
-  chcon -R u:object_r:system_file:s0 /system/product/overlay/MuseRoomsBtCoverArt &&
-  mount -o ro,remount /'
-adb reboot
-```
-
-`rm -rf`の行は、0.2.2より前のバージョンで使っていた古い名前（`EchoMuseBtCoverArt`）の同じオーバーレイを消します。
-
-再起動のあと、`adb shell dumpsys bluetooth_manager | grep "Cover Artwork"`が`True`を返せば有効になっています。
-
-それでもジャケット写真が出ず、ログに`Failed to find provider info for com.android.bluetooth.avrcpcontroller.AvrcpCoverArtProvider`と出るときは、写真を渡す部品が無効のままです。次のコマンドで有効にします。この設定は再起動しても残ります。実行するとBluetoothのアプリが起動し直すので、接続している端末は一度切れます。
-
-```sh
-adb root
-adb shell pm enable com.android.bluetooth/.avrcpcontroller.AvrcpCoverArtProvider
-adb unroot
-```
+[muserooms/echo](https://github.com/muserooms/echo)の`setup-kiosk.sh`が、このオーバーレイを入れ、写真を渡す部品も有効にします。手で入れるときや元に戻すときは、[手で行う手順](https://github.com/muserooms/echo/blob/main/docs/ja/manual.md)を参照してください。

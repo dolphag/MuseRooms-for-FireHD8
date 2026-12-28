@@ -69,23 +69,7 @@ Androidは、ほかの機器へ接続を求める操作を、システムに組�
 
 ### システムアプリとして入れる
 
-MuseRoomsをシステムアプリとして入れるには、`scripts/install-system-app.sh`を使います。`adb root`が使えるuserdebugのビルドが必要です。この端末向けのLineageOS 18.1は、これに当たります。APKは、入っているMuseRoomsと同じ証明書で署名されている必要があります。スクリプトがこれを確かめるので、設定とペアリングはそのまま残ります。
-
-```sh
-scripts/install-system-app.sh muse-rooms-v0.3.1.apk
-```
-
-スクリプトは、`/system`に次の3つのファイルを置いて、Echo Showを再起動します。
-
-- `/system/priv-app/MuseRooms/MuseRooms.apk`：アプリ本体です。
-- `/system/etc/permissions/privapp-permissions-muserooms.xml`：ほかの機器へ接続を求めるための権限`BLUETOOTH_PRIVILEGED`を許可します。
-- `/system/etc/sysconfig/muserooms-hiddenapi.xml`：Android 11が公開していないBluetoothのメソッドを、MuseRoomsにだけ使えるようにします。
-
-このLineageOSは、システムアプリが一覧にない特権の権限を求めると起動しません。そのため、APKが`BLUETOOTH_PRIVILEGED`のほかに特権の権限を求めていたら、スクリプトは何も変えずに止まります。通話中のときも止まります。
-
-再起動のあと、`adb shell dumpsys package io.github.muserooms | grep "BLUETOOTH_PRIVILEGED: granted=true"`で1行が表示されれば、入っています。アプリの更新の確認からのアップデートは、これまでどおり入ります。
-
-普通のアプリに戻すには、`scripts/install-system-app.sh --revert`を実行します。先に同じAPKを普通のアプリとして入れてから、3つのファイルを消して再起動するので、設定は残ります。
+MuseRoomsをシステムアプリとして入れるには、[muserooms/echo](https://github.com/muserooms/echo)の`install-system-app.sh`を使います。[手で行う手順](https://github.com/muserooms/echo/blob/main/docs/ja/manual.md)の「MuseRoomsをシステムアプリにする」を参照してください。`adb root`が使えるuserdebugのビルドが必要です。この端末向けのLineageOS 18.1は、これに当たります。設定とペアリングはそのまま残ります。アプリの更新の確認からのアップデートは、これまでどおり入ります。
 
 Bluetoothの電波が届く範囲（家の中程度）であれば、端末が別の部屋にあっても接続は切れません。
 

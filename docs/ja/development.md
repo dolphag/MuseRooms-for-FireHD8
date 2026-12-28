@@ -30,10 +30,10 @@ Metaの音（`res/raw/earcon_*.wav`）とMuseのロゴ（`res/drawable/ic_wave.p
 | `app/src/main/java/io/github/muserooms/kiosk/` | キオスク（デバイスオーナーの方針） |
 | `app/src/main/java/io/github/muserooms/audio/` | 合図の音と、音声処理の部品 |
 | `gradle/libs.versions.toml` | 依存関係のバージョン。SDKは`museGadget` |
-| `scripts/` | SDKトークンの登録（`set-sdk-token.*`）、WebViewの入れ替え（`install-webview.sh`）、上のボタンのキーレイアウト |
-| `device/` | システムに置くオーバーレイ。システムバー、音量パネル、ジャケット写真。使い方は[kiosk.md](kiosk.md) |
 | `.github/workflows/` | CI（`ci.yml`）とリリース（`release.yml`） |
 | `docs/ja/` | 日本語の文書 |
+
+端末側のもの（キオスクの設定のスクリプト、システムのオーバーレイ、システムアプリ・WebView・SDKトークンのスクリプト）は、[muserooms/echo](https://github.com/muserooms/echo)にあります。
 
 アプリの表示言語は端末の言語に従います。標準は英語で、日本語の文字列は`res/values-ja/`にあります。
 
@@ -49,7 +49,7 @@ adb shell am broadcast -n io.github.muserooms/io.github.muserooms.service.AdminC
 
 | アクション（`io.github.muserooms.`のあと） | すること |
 | --- | --- |
-| `ACTION_SET_TOKEN`、`ACTION_START_PAIRING`、`ACTION_STOP_PAIRING` | SDKトークンの登録とペアリング（`scripts/set-sdk-token.*`が使います） |
+| `ACTION_SET_TOKEN`、`ACTION_START_PAIRING`、`ACTION_STOP_PAIRING` | SDKトークンの登録とペアリング（[muserooms/echo](https://github.com/muserooms/echo)の`set-sdk-token.*`が使います） |
 | `ACTION_START_CALL`、`ACTION_HANGUP`、`ACTION_TOGGLE_WAKEWORD` | 会話を始める、終える。「Hey Muse」の待ち受けを切り替える |
 | `ACTION_KIOSK_ON`、`ACTION_KIOSK_OFF`、`ACTION_KIOSK_REMOVE_OWNER` | キオスク（[kiosk.md](kiosk.md)） |
 | `ACTION_RESET_PIN` | 設定のパスコードを消す |

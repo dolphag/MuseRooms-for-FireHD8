@@ -71,23 +71,7 @@ Android lets only apps built into the system ask other machines to connect. So t
 
 ### Install as a system app
 
-`scripts/install-system-app.sh` installs MuseRooms as a system app. It needs a userdebug build that allows `adb root`, such as the LineageOS 18.1 build for this device. The APK must be signed with the same certificate as the MuseRooms already installed; the script checks this, so your settings and pairing stay.
-
-```sh
-scripts/install-system-app.sh muse-rooms-v0.3.1.apk
-```
-
-The script adds three files to `/system` and restarts the Echo Show:
-
-- `/system/priv-app/MuseRooms/MuseRooms.apk`: the app.
-- `/system/etc/permissions/privapp-permissions-muserooms.xml`: grants `BLUETOOTH_PRIVILEGED`, the permission for asking other machines to connect.
-- `/system/etc/sysconfig/muserooms-hiddenapi.xml`: lets MuseRooms, and only MuseRooms, use the Bluetooth methods that Android 11 keeps out of the public SDK.
-
-This build of LineageOS does not start if a system app asks for a privileged permission that is not listed. The script stops before changing anything if the APK asks for any privileged permission other than `BLUETOOTH_PRIVILEGED`. It also stops while a call is in progress.
-
-After the restart, if `adb shell dumpsys package io.github.muserooms | grep "BLUETOOTH_PRIVILEGED: granted=true"` prints a line, it worked. Updates from the app's own update check install as before.
-
-To make it an ordinary app again, run `scripts/install-system-app.sh --revert`. It installs the same APK as an ordinary app first, so your settings stay, then removes the three files and restarts.
+[muserooms/echo](https://github.com/muserooms/echo) installs MuseRooms as a system app with its `install-system-app.sh`; see "MuseRooms as a system app" in its [manual steps](https://github.com/muserooms/echo/blob/main/docs/manual.md). It needs a userdebug build that allows `adb root`, such as LineageOS 18.1 for this device, and keeps your settings and pairing. Updates from the app's own update check install as before.
 
 Within Bluetooth range (about the size of a house), the connection does not drop even if the device is in another room.
 

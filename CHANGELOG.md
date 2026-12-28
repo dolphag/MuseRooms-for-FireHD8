@@ -8,6 +8,11 @@ All notable changes to this fork are recorded here. The format follows
 
 ## [Unreleased]
 
+- The device side moves to its own repository, [muserooms/echo](https://github.com/muserooms/echo):
+  the scripts (`install-system-app.sh`, `install-webview.sh`, `set-sdk-token.*`), the system
+  overlays and their steps. Its `setup-kiosk.sh` makes an Echo Show running LineageOS a MuseRooms
+  kiosk in one command, with only `adb` and `curl`. This repository keeps the app.
+
 ## [0.3.1] - 2026-12-28
 
 - A yes to Muse's call written in kanji or katakana ("良いよ、どう？", "イイヨ", "オッケー") is

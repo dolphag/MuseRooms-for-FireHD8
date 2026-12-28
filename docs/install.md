@@ -40,7 +40,7 @@ e901ffb4561804868e9d433bbaf5b4e73bc75b933afba733fa42d6f426b0cd18
 When the app starts, the screen guides you through the setup.
 
 1. Make an SDK token (`mgst_…`) at [gadgets.muse.ai](https://gadgets.muse.ai/settings/sdk-tokens).
-2. Register the token. Enter it on the screen, or send it over ADB with the repository's `scripts/set-sdk-token.sh --open-pairing` (macOS, Linux) or `scripts/set-sdk-token.ps1 -OpenPairing` (Windows). The script hides the token while you type it, so it does not stay in your shell history.
+2. Register the token. Enter it on the screen, or send it over ADB with `set-sdk-token.sh --open-pairing` (macOS, Linux) or `set-sdk-token.ps1 -OpenPairing` from [muserooms/echo](https://github.com/muserooms/echo) (Windows). The script hides the token while you type it, so it does not stay in your shell history.
 3. In the Muse app on your phone, turn on Settings > Devices > Developer mode > Allow community devices. Add the `MuseGadget…` device shown on the screen.
 4. Choose a passcode (4 to 8 digits) for opening the settings. If you choose "Later", you can set it in the settings.
 

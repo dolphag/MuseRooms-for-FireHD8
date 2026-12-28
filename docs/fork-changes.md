@@ -14,8 +14,8 @@ The changes that the upstream repository does not have are listed below by categ
 | --- | --- |
 | Runs on an Echo Show 5 1st generation (`checkers`) with LineageOS 18.1. The upstream repository targets the 2nd generation (`cronos`) | README |
 | Kiosk. When the app is the device owner, it locks the screen to this app. The class that is registered as the device owner, `io.github.muserooms.kiosk.KioskAdminReceiver`, keeps its original name so that the registration does not break | `kiosk/Kiosk.kt`, `res/xml/kiosk_device_admin.xml` |
-| An overlay that hides the system bars by setting their height to 0 | `device/nobars-overlay/` |
-| A key layout for the microphone button on top of the device | `scripts/gpio-privacy-button.kl` |
+| An overlay that hides the system bars by setting their height to 0 | [muserooms/echo](https://github.com/muserooms/echo) `overlays/nobars/` |
+| A key layout for the microphone button on top of the device | [muserooms/echo](https://github.com/muserooms/echo) `scripts/gpio-privacy-button.kl` |
 | A build setting can hide the app name in the header | `res/values/bools.xml` |
 | The app calculates the screen layout, and the size of the room videos and widgets that Muse makes, from the device's screen size. At 960×480 the result is the same as before | `screen/ScreenGeometry.kt`, `screen/DisplayGeometry.kt` |
 
@@ -62,7 +62,7 @@ The changes that the upstream repository does not have are listed below by categ
 | A switch lets the user talk only while a chosen device is connected over Bluetooth ([phone-gate.md](phone-gate.md)) | `service/PhoneGate.kt` |
 | Music streamed from a device over Bluetooth is shown on a now-playing card. Muse can control it and check the play queue ([bluetooth-music.md](bluetooth-music.md)) | `service/BluetoothMusic.kt`, `service/BluetoothMusicModel.kt`, `service/MediaControls.kt` |
 | During a conversation the music volume is lowered, and Muse's voice and the sound effects play at the same volume on the call audio stream ([bluetooth-music.md](bluetooth-music.md)) | `service/CallVolume.kt` |
-| An overlay that enables Bluetooth album art (AVRCP cover art) | `device/bt-coverart-overlay/` |
+| An overlay that enables Bluetooth album art (AVRCP cover art) | [muserooms/echo](https://github.com/muserooms/echo) `overlays/bt-coverart/` |
 | The connect and disconnect sounds play from `res/raw`. The sound files are not in the repository | `audio/AndroidAudioEngine.kt` |
 
 ## Top button and resting screen

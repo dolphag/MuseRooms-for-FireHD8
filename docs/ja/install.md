@@ -38,7 +38,7 @@ e901ffb4561804868e9d433bbaf5b4e73bc75b933afba733fa42d6f426b0cd18
 起動すると、画面がセットアップを案内します。
 
 1. [gadgets.muse.ai](https://gadgets.muse.ai/settings/sdk-tokens)でSDKトークン（`mgst_…`）を作ります。
-2. トークンを登録します。画面で入力するか、リポジトリの`scripts/set-sdk-token.sh --open-pairing`（macOS、Linux）か`scripts/set-sdk-token.ps1 -OpenPairing`（Windows）でADBから送ります。スクリプトは、トークンを伏せて入力させるので、シェルの履歴に残りません。
+2. トークンを登録します。画面で入力するか、[muserooms/echo](https://github.com/muserooms/echo)の`set-sdk-token.sh --open-pairing`（macOS、Linux）か`set-sdk-token.ps1 -OpenPairing`（Windows）でADBから送ります。スクリプトは、トークンを伏せて入力させるので、シェルの履歴に残りません。
 3. スマホのMuseアプリで、設定 > デバイス > 開発者モード > コミュニティデバイスを許可をオンにします。画面に出ている`MuseGadget…`のデバイスを追加します。
 4. 設定を開くときのパスコード（4〜8桁の数字）を決めます。「あとで」を選んでも、設定から決められます。
 

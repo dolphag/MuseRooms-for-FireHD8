@@ -32,10 +32,10 @@ Meta's sounds (`res/raw/earcon_*.wav`) and the Muse logo (`res/drawable/ic_wave.
 | `app/src/main/java/io/github/muserooms/kiosk/` | The kiosk (device owner policies) |
 | `app/src/main/java/io/github/muserooms/audio/` | Signal sounds and audio processing parts |
 | `gradle/libs.versions.toml` | Dependency versions. The SDK is `museGadget` |
-| `scripts/` | Registering the SDK token (`set-sdk-token.*`), replacing WebView (`install-webview.sh`), the key layout for the top button |
-| `device/` | Overlays placed in the system. System bars, the volume panel, cover art. See [kiosk.md](kiosk.md) for how to use them |
 | `.github/workflows/` | CI (`ci.yml`) and releases (`release.yml`) |
 | `docs/ja/` | Japanese documents |
+
+The device side (the kiosk setup script, the system overlays, and the scripts for a system app, WebView and the SDK token) is in [muserooms/echo](https://github.com/muserooms/echo).
 
 The app's display language follows the device's language. The default is English. The Japanese strings are in `res/values-ja/`.
 
@@ -51,7 +51,7 @@ adb shell am broadcast -n io.github.muserooms/io.github.muserooms.service.AdminC
 
 | Action (after `io.github.muserooms.`) | What it does |
 | --- | --- |
-| `ACTION_SET_TOKEN`, `ACTION_START_PAIRING`, `ACTION_STOP_PAIRING` | Registering the SDK token and pairing (used by `scripts/set-sdk-token.*`) |
+| `ACTION_SET_TOKEN`, `ACTION_START_PAIRING`, `ACTION_STOP_PAIRING` | Registering the SDK token and pairing (used by `set-sdk-token.*` in [muserooms/echo](https://github.com/muserooms/echo)) |
 | `ACTION_START_CALL`, `ACTION_HANGUP`, `ACTION_TOGGLE_WAKEWORD` | Start or end a conversation. Turn listening for "Hey Muse" on or off |
 | `ACTION_KIOSK_ON`, `ACTION_KIOSK_OFF`, `ACTION_KIOSK_REMOVE_OWNER` | The kiosk ([kiosk.md](kiosk.md)) |
 | `ACTION_RESET_PIN` | Clears the settings passcode |

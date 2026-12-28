@@ -82,7 +82,7 @@ Gradle dependency verification ([gradle/verification-metadata.xml](../gradle/ver
 
 Widgets and the browser use the device's Android System WebView. The WebView on this device is version 146, which comes with LineageOS 18.1. This is older than the latest version as of December 2026 (around 160), so the security problems fixed between them are still there. Limiting widgets to the hosts you allowed also helps reduce this risk.
 
-To use a newer WebView, get Google's Android System WebView APK (armeabi-v7a, for Android 10 or later) and run `scripts/install-webview.sh <APK>`. The script installs it only when the APK's signing certificate matches a certificate that the device's OS trusts as Google WebView. The script reads the trusted certificates from the device each time. An APK that does not match is not used as WebView by the OS, and it may also have been tampered with. This device has no Play Store, so updates do not arrive by themselves. When a new version comes out, install it again with the same steps. To go back, run `scripts/install-webview.sh --revert`.
+To use a newer WebView, use `install-webview.sh` from [muserooms/echo](https://github.com/muserooms/echo) (see its [manual steps](https://github.com/muserooms/echo/blob/main/docs/manual.md)). It installs Google's Android System WebView only when the APK's signing certificate matches one that the device's OS trusts as Google WebView. This device has no Play Store, so updates do not arrive by themselves.
 
 ## Commands from ADB
 

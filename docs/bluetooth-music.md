@@ -50,54 +50,12 @@ On standby, say "Hey Muse" and then only a phrase such as "next song" or "stop".
 
 ## Volume display
 
-When you change the volume on the device, the Echo Show's volume changes too, and MuseRooms shows its volume display on the screen. At this point, Bluetooth on LineageOS 18.1 also shows Android's volume panel, so the two overlap. To stop Android's volume panel from showing, install the overlay (`device/volume-panel-overlay/`) that sets the SystemUI setting `enable_volume_ui` to false. The headphone volume warning still shows.
+When you change the volume on the device, the Echo Show's volume changes too, and MuseRooms shows its volume display on the screen. At this point, Bluetooth on LineageOS 18.1 also shows Android's volume panel, so the two overlap. To stop Android's volume panel from showing, install the overlay that sets the SystemUI setting `enable_volume_ui` to false. The headphone volume warning still shows.
 
-```sh
-device/volume-panel-overlay/build.sh /tmp/volpanel    # builds MuseRoomsVolumePanel.apk
-adb root
-adb push /tmp/volpanel/MuseRoomsVolumePanel.apk /data/local/tmp/
-adb shell 'mount -o rw,remount / &&
-  rm -rf /system/product/overlay/EchoMuseVolumePanel &&
-  mkdir -p /system/product/overlay/MuseRoomsVolumePanel &&
-  cp /data/local/tmp/MuseRoomsVolumePanel.apk /system/product/overlay/MuseRoomsVolumePanel/ &&
-  chmod 755 /system/product/overlay/MuseRoomsVolumePanel &&
-  chmod 644 /system/product/overlay/MuseRoomsVolumePanel/MuseRoomsVolumePanel.apk &&
-  chcon -R u:object_r:system_file:s0 /system/product/overlay/MuseRoomsVolumePanel &&
-  mount -o ro,remount /'
-adb reboot
-```
-
-The `rm -rf` line removes the same overlay under its old name (`EchoMuseVolumePanel`), which versions before 0.2.2 used.
-
-After the restart, if `adb shell cmd overlay lookup com.android.systemui com.android.systemui:bool/enable_volume_ui` returns `false`, the overlay is working.
+[muserooms/echo](https://github.com/muserooms/echo)'s `setup-kiosk.sh` installs it; see its [manual steps](https://github.com/muserooms/echo/blob/main/docs/manual.md) to do it by hand or undo it.
 
 ## Cover art
 
-By default, Bluetooth on LineageOS 18.1 does not receive cover art (AVRCP cover art). To receive it, install the overlay (`device/bt-coverart-overlay/`) that sets the Bluetooth app's setting `avrcp_controller_enable_cover_art` to true. Whether cover art actually arrives also depends on whether the device sends it.
+By default, Bluetooth on LineageOS 18.1 does not receive cover art (AVRCP cover art). To receive it, install the overlay that sets the Bluetooth app's setting `avrcp_controller_enable_cover_art` to true. Whether cover art actually arrives also depends on whether the device sends it.
 
-```sh
-device/bt-coverart-overlay/build.sh /tmp/btcoverart    # builds MuseRoomsBtCoverArt.apk
-adb root
-adb push /tmp/btcoverart/MuseRoomsBtCoverArt.apk /data/local/tmp/
-adb shell 'mount -o rw,remount / &&
-  rm -rf /system/product/overlay/EchoMuseBtCoverArt &&
-  mkdir -p /system/product/overlay/MuseRoomsBtCoverArt &&
-  cp /data/local/tmp/MuseRoomsBtCoverArt.apk /system/product/overlay/MuseRoomsBtCoverArt/ &&
-  chmod 755 /system/product/overlay/MuseRoomsBtCoverArt &&
-  chmod 644 /system/product/overlay/MuseRoomsBtCoverArt/MuseRoomsBtCoverArt.apk &&
-  chcon -R u:object_r:system_file:s0 /system/product/overlay/MuseRoomsBtCoverArt &&
-  mount -o ro,remount /'
-adb reboot
-```
-
-The `rm -rf` line removes the same overlay under its old name (`EchoMuseBtCoverArt`), which versions before 0.2.2 used.
-
-After the restart, if `adb shell dumpsys bluetooth_manager | grep "Cover Artwork"` returns `True`, the overlay is working.
-
-If cover art still does not show and the log says `Failed to find provider info for com.android.bluetooth.avrcpcontroller.AvrcpCoverArtProvider`, the component that passes the pictures is still disabled. Enable it with the commands below. This setting stays after a restart. Running it restarts the Bluetooth app, so connected devices disconnect once.
-
-```sh
-adb root
-adb shell pm enable com.android.bluetooth/.avrcpcontroller.AvrcpCoverArtProvider
-adb unroot
-```
+[muserooms/echo](https://github.com/muserooms/echo)'s `setup-kiosk.sh` installs it and turns on the part that hands the pictures to apps; see its [manual steps](https://github.com/muserooms/echo/blob/main/docs/manual.md) to do it by hand or undo it.

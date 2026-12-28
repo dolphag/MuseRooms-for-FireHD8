@@ -12,8 +12,8 @@
 | --- | --- |
 | LineageOS 18.1を入れたEcho Show 5の第1世代（`checkers`）で使う。フォーク元は第2世代（`cronos`）向け | README |
 | キオスク。アプリをデバイスオーナーにすると、画面をこのアプリに固定する。デバイスオーナーとして登録するクラス`io.github.muserooms.kiosk.KioskAdminReceiver`は、登録が外れないよう元の名前のまま | `kiosk/Kiosk.kt`、`res/xml/kiosk_device_admin.xml` |
-| システムバーの高さを0にして消すオーバーレイ | `device/nobars-overlay/` |
-| 本体上部のマイクのボタンのキーレイアウト | `scripts/gpio-privacy-button.kl` |
+| システムバーの高さを0にして消すオーバーレイ | [muserooms/echo](https://github.com/muserooms/echo) `overlays/nobars/` |
+| 本体上部のマイクのボタンのキーレイアウト | [muserooms/echo](https://github.com/muserooms/echo) `scripts/gpio-privacy-button.kl` |
 | 見出しのアプリ名を、ビルドの設定で隠せる | `res/values/bools.xml` |
 | 画面の配置と、Museに作らせる部屋の動画・ウィジェットのサイズを、端末の画面サイズから計算する。960×480では以前と同じ | `screen/ScreenGeometry.kt`、`screen/DisplayGeometry.kt` |
 
@@ -60,7 +60,7 @@
 | 設定した端末がBluetoothで接続している間だけ話せるように、スイッチで切り替えられる（[phone-gate.md](phone-gate.md)） | `service/PhoneGate.kt` |
 | 端末からBluetoothで流す音楽を再生中のカードに表示し、Museから操作と再生キューの確認ができる（[bluetooth-music.md](bluetooth-music.md)） | `service/BluetoothMusic.kt`、`service/BluetoothMusicModel.kt`、`service/MediaControls.kt` |
 | 会話の間は音楽の音量を下げ、Museの声と効果音は通話の音で同じ大きさに流す（[bluetooth-music.md](bluetooth-music.md)） | `service/CallVolume.kt` |
-| Bluetoothのジャケット写真（AVRCPのカバーアート）を有効にするオーバーレイ | `device/bt-coverart-overlay/` |
+| Bluetoothのジャケット写真（AVRCPのカバーアート）を有効にするオーバーレイ | [muserooms/echo](https://github.com/muserooms/echo) `overlays/bt-coverart/` |
 | 接続時と切断時の音を`res/raw`から鳴らす。音のファイルはリポジトリに含めていない | `audio/AndroidAudioEngine.kt` |
 
 ## 上のボタンと休む画面
