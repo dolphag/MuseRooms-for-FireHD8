@@ -70,6 +70,7 @@ internal object BluetoothMusic {
     private var context: Context? = null
     private var browser: MediaBrowser? = null
     @Volatile private var controller: MediaController? = null
+    private val clock = PlayClock()
     @Volatile private var sink: BluetoothProfile? = null
     private var retryMs = RETRY_MIN_MS
     private var loggedFailure = false
@@ -316,6 +317,7 @@ internal object BluetoothMusic {
         browser = null
         subscribed.clear()
         browseQueue = emptyList()
+        clock.reset()
         publish()
     }
 
@@ -425,6 +427,9 @@ internal object BluetoothMusic {
         }
         val playback = BluetoothMusicModel.playbackName(ps?.state)
         val phone = phoneDevice(playback)
+        val time = ps?.takeIf { it.position >= 0L && it.state != PlaybackState.STATE_NONE }?.let {
+            clock.report(it.position, it.lastPositionUpdateTime, it.playbackSpeed, it.state == PlaybackState.STATE_FAST_FORWARDING)
+        }
         fun text(vararg keys: String) = keys.firstNotNullOfOrNull { k -> md?.getString(k)?.takeIf { it.isNotBlank() } }
         val next = BluetoothMusicState(
             session = c != null,
@@ -436,9 +441,9 @@ internal object BluetoothMusic {
             artist = text(MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_ALBUM_ARTIST, MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE),
             album = text(MediaMetadata.METADATA_KEY_ALBUM),
             durationMs = md?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.takeIf { it > 0L },
-            positionMs = ps?.let { p -> p.position.takeIf { it >= 0L && p.state != PlaybackState.STATE_NONE } },
-            positionAt = ps?.lastPositionUpdateTime ?: 0L,
-            speed = ps?.playbackSpeed?.takeIf { it > 0f } ?: 1f,
+            positionMs = time?.positionMs,
+            positionAt = time?.at ?: 0L,
+            speed = time?.speed?.takeIf { it != 0f } ?: 1f,
             hasArt = _art.value != null,
             queue = sessionQueue.ifEmpty { if (c != null) browseQueue else emptyList() },
             queueTitle = c?.queueTitle?.toString(),

@@ -27,6 +27,9 @@ All notable changes to this fork are recorded here. The format follows
 - On a phone, or another device with an earpiece, Muse's voice comes from the loudspeaker. It came from the
   earpiece. It follows the media volume there.
 - The standby screen no longer shows the chat's name at the top right.
+- The music card shows the pause button, and pauses, while the phone plays at another speed such as 2x. It showed
+  the play button when the phone reported that as fast forward. The time and the bar follow
+  the real speed, which is measured, as the phone does not tell it.
 - Muse's voice keeps its loudness after a phone call. Android's Bluetooth could leave it at the lowest volume.
 
 ## [0.3.3] - 2026-12-28

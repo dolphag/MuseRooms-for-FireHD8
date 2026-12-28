@@ -26,6 +26,8 @@ class BluetoothMusicModelTest {
 
     @Test fun namesPlaybackStates() {
         assertEquals("playing", BluetoothMusicModel.playbackName(PlaybackState.STATE_PLAYING))
+        assertEquals("playing", BluetoothMusicModel.playbackName(PlaybackState.STATE_FAST_FORWARDING))
+        assertEquals("playing", BluetoothMusicModel.playbackName(PlaybackState.STATE_REWINDING))
         assertEquals("paused", BluetoothMusicModel.playbackName(PlaybackState.STATE_PAUSED))
         assertEquals("stopped", BluetoothMusicModel.playbackName(PlaybackState.STATE_STOPPED))
         assertEquals("buffering", BluetoothMusicModel.playbackName(PlaybackState.STATE_SKIPPING_TO_NEXT))

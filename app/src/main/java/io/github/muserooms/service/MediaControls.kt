@@ -53,7 +53,7 @@ internal object MediaControls {
         if (name == "media.now_playing") {
             val metadata = controller.metadata
             val status = when (state?.state) {
-                PlaybackState.STATE_PLAYING -> "playing"
+                PlaybackState.STATE_PLAYING, PlaybackState.STATE_FAST_FORWARDING, PlaybackState.STATE_REWINDING -> "playing"
                 PlaybackState.STATE_PAUSED -> "paused"
                 PlaybackState.STATE_STOPPED -> "stopped"
                 PlaybackState.STATE_BUFFERING -> "buffering"
