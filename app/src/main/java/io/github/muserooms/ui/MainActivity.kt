@@ -79,6 +79,7 @@ import io.github.muserooms.service.MuseBusy
 import io.github.muserooms.service.CommandPermissions
 import io.github.muserooms.service.MuseRoomsRuntime
 import io.github.muserooms.service.PhoneNotice
+import io.github.muserooms.service.OwnerAsk
 import io.github.muserooms.service.PhoneNotices
 import io.github.muserooms.service.MuseRoomsService
 import io.github.muserooms.service.MuseRoomsUiState
@@ -874,8 +875,9 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             }
         }
         uiScope.launch { WidgetControls.widgets.collect { updateWidget(); askWidgetHosts() } }
-        uiScope.launch { PhoneNotices.shown.collect { renderNotices() } }
+        uiScope.launch { PhoneNotices.shown.collect { wakeForNotices(it); renderNotices() } }
         uiScope.launch { PhoneNotices.icons.collect { renderNotices() } }
+        uiScope.launch { PhoneNotices.museAsk.collect { askMuseReads(it != null) } }
         // A newer version found: the standby pill says so, and the settings row follows.
         uiScope.launch {
             kotlinx.coroutines.flow.combine(AppUpdater.available, AppUpdater.working, AppUpdater.autoHour, AppUpdater.autoOn) { _, _, _, _ -> }
@@ -2843,12 +2845,12 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         image.tag = null
         val host = widgetHost(w.name)
         if (w.bundle) {
-            web.tag = WidgetPage(w.file.parentFile, host, w.hosts.allowed)
+            web.tag = WidgetPage(w.file.parentFile, host, w.hosts.reachable)
             web.loadUrl("https://$host/index.html")
         } else {
-            web.tag = WidgetPage(null, host, w.hosts.allowed)
+            web.tag = WidgetPage(null, host, w.hosts.reachable)
             val html = runCatching { w.file.readText() }.getOrDefault("")
-            web.loadDataWithBaseURL("https://$host/", withViewport(html, w.hosts.allowed), "text/html", "utf-8", null)
+            web.loadDataWithBaseURL("https://$host/", withViewport(html, w.hosts.reachable), "text/html", "utf-8", null)
         }
         web.visibility = View.VISIBLE
         image.setImageDrawable(null)
@@ -3877,36 +3879,95 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         }
     }
 
+    private var museReadsDialog: android.app.Dialog? = null
+
+    /**
+     * Muse wants to read the iPhone's notices: the owner says yes this time, yes for good, or no,
+     * here or by voice ([PhoneNotices.answerByVoice]). The card goes when the question does.
+     */
+    private fun askMuseReads(asking: Boolean) {
+        if (!asking) { museReadsDialog?.dismiss(); museReadsDialog = null; return }
+        if (museReadsDialog?.isShowing == true) return
+        lateinit var dialog: android.app.Dialog
+        dialog = ownerQuestion(getString(R.string.dialog_muse_reads_title), getString(R.string.dialog_muse_reads_lead),
+            onDismiss = { if (museReadsDialog === dialog) museReadsDialog = null; askWidgetHosts() }) { PhoneNotices.answerMuse(it) }
+        museReadsDialog = dialog
+    }
+
+    /** Whether "yes" needs no PIN now: as [withOwner] lets it through without the pad. */
+    private fun ownerTrusted(): Boolean {
+        val st = MuseRoomsRuntime.state.value
+        return ownerUnlocked || (st.phoneName.isNotEmpty() && st.phoneConnected) || !ownerPin.isSet
+    }
+
+    /**
+     * A question for the owner with three answers: no, yes this time, yes from now on. Words said
+     * in a conversation answer it too ([OwnerAsk]). A yes on the screen goes through [withOwner];
+     * a yes said aloud counts only when no PIN is needed then, as anyone in the room can speak.
+     */
+    private fun ownerQuestion(
+        title: String, lead: String, extra: ((MuseCard) -> View)? = null, onDismiss: () -> Unit = {},
+        onAnswer: (OwnerAsk.Answer) -> Unit,
+    ): android.app.Dialog {
+        if (MuseRoomsRuntime.state.value.resting) MuseRoomsRuntime.setResting(false)
+        lastInteractionMs = SystemClock.elapsedRealtime()
+        val card = MuseCard(680)
+        var answered = false
+        val voice: (OwnerAsk.Answer) -> Unit = { a ->
+            if (!answered && (a == OwnerAsk.Answer.DENY || ownerTrusted())) {
+                answered = true
+                card.dialog.dismiss()
+                onAnswer(a)
+            }
+        }
+        fun tap(a: OwnerAsk.Answer) {
+            if (answered) return
+            answered = true
+            // The PIN pad covers the screen, so this card closes first.
+            card.dialog.dismiss()
+            if (a == OwnerAsk.Answer.DENY) onAnswer(a) else withOwner { onAnswer(a) }
+        }
+        card.text(title, 26, bold = true)
+        card.text(lead, 19, 0xD9FFFFFF.toInt(), top = 14)
+        extra?.let { card.body.addView(it(card), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = card.s(8) }) }
+        card.text(getString(R.string.dialog_owner_ask_voice), 17, 0x99FFFFFF.toInt(), top = 18)
+        card.buttons(
+            card.button(getString(R.string.dialog_owner_ask_deny), false) { tap(OwnerAsk.Answer.DENY) },
+            card.button(getString(R.string.dialog_owner_ask_once), false) { tap(OwnerAsk.Answer.ONCE) },
+            card.button(getString(R.string.dialog_owner_ask_always), true) { tap(OwnerAsk.Answer.ALWAYS) },
+        )
+        OwnerAsk.voiceTarget = voice
+        card.dialog.setOnDismissListener { if (OwnerAsk.voiceTarget === voice) OwnerAsk.voiceTarget = null; onDismiss() }
+        return card.show(cancelable = false)
+    }
+
     /**
      * Asks the owner about hosts a widget wants to reach, one widget at a time, outside calls.
      * The answer holds for that widget only.
      */
     private fun askWidgetHosts() {
-        if (hostsDialog?.isShowing == true || chatDialog?.isShowing == true || pinOverlay != null) return
-        if (MuseRoomsRuntime.state.value.callPhase != CallPhase.IDLE) return
+        if (hostsDialog?.isShowing == true || museReadsDialog?.isShowing == true || chatDialog?.isShowing == true || pinOverlay != null) return
         val w = WidgetControls.widgets.value.firstOrNull { it.hosts.pending.isNotEmpty() } ?: return
         val hosts = w.hosts.pending
-        val card = MuseCard(600)
-        fun answer(allow: Boolean) {
-            card.dialog.dismiss()
-            uiScope.launch(Dispatchers.IO) { WidgetControls.decideHosts(w.name, hosts, allow) }
-        }
-        card.text(getString(R.string.dialog_widget_hosts_title), 26, bold = true)
-        card.text(getString(R.string.dialog_widget_hosts_lead, w.name), 19, 0xD9FFFFFF.toInt(), top = 14)
-        val chips = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        hosts.forEach { h -> chips.addView(card.chip(h), LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = card.s(10) }) }
-        card.body.addView(chips, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = card.s(8) })
-        card.text(getString(R.string.dialog_widget_hosts_note), 17, 0x99FFFFFF.toInt(), top = 18)
-        card.buttons(
-            card.button(getString(R.string.dialog_widget_hosts_deny), false) { answer(false) },
-            card.button(getString(R.string.dialog_widget_hosts_allow), true) {
-                // The PIN pad covers the screen, so this card closes first; a cancelled pad asks again later.
-                card.dialog.dismiss()
-                withOwner { uiScope.launch(Dispatchers.IO) { WidgetControls.decideHosts(w.name, hosts, true) } }
+        lateinit var dialog: android.app.Dialog
+        dialog = ownerQuestion(
+            getString(R.string.dialog_widget_hosts_title), getString(R.string.dialog_widget_hosts_lead, w.name),
+            extra = { card ->
+                LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    hosts.forEach { h -> addView(card.chip(h), LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = card.s(10) }) }
+                    addView(label(getString(R.string.dialog_widget_hosts_note), card.s(17)).apply {
+                        gravity = Gravity.START; setTextColor(0x99FFFFFF.toInt())
+                    }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = card.s(18) })
+                }
             },
-        )
-        card.dialog.setOnDismissListener { if (hostsDialog === it) hostsDialog = null }
-        hostsDialog = card.show(cancelable = false)
+            onDismiss = { if (hostsDialog === dialog) hostsDialog = null },
+        ) { a ->
+            uiScope.launch(Dispatchers.IO) {
+                WidgetControls.decideHosts(w.name, hosts, a != OwnerAsk.Answer.DENY, once = a == OwnerAsk.Answer.ONCE)
+            }
+        }
+        hostsDialog = dialog
     }
 
     /**
@@ -4102,7 +4163,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                         ellipsize = TextUtils.TruncateAt.MIDDLE
                     }, LinearLayout.LayoutParams(0, card.s(56), 1f))
                     val sw = museSwitch(h) { on -> uiScope.launch(Dispatchers.IO) { WidgetControls.decideHosts(w.name, listOf(h), on) } }
-                    sw.isChecked = h in w.hosts.allowed
+                    sw.isChecked = h in w.hosts.reachable
                     row.addView(sw, card.s(90), card.s(56))
                     list.addView(row)
                 }
@@ -4146,9 +4207,17 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
 
         // Muse may read what came: kept on the device for a week, sent to Muse only when it asks.
         heading(getString(R.string.dialog_phone_notices_heading_muse))
-        val readsSwitch = museSwitch(getString(R.string.dialog_phone_notices_muse)) { on -> PhoneNotices.setMuseReads(on) }
-        readsSwitch.isChecked = PhoneNotices.museReads.value
-        entry(getString(R.string.dialog_phone_notices_muse), "", readsSwitch, card.s(90))
+        // Muse asks each time, on screen or by voice; "for good" can be taken back here.
+        val always = PhoneNotices.museReads.value
+        val reset = if (always) cl.pill(getString(R.string.dialog_phone_notices_muse_reset)) else View(this)
+        val readsState = entry(getString(R.string.dialog_phone_notices_muse),
+            getString(if (always) R.string.dialog_phone_notices_muse_always else R.string.dialog_phone_notices_muse_ask),
+            reset, if (always) card.s(110) else 0)
+        reset.setOnClickListener {
+            PhoneNotices.setMuseReads(false)
+            readsState?.text = getString(R.string.dialog_phone_notices_muse_ask)
+            reset.visibility = View.INVISIBLE
+        }
         note(getString(R.string.dialog_phone_notices_muse_hint))
         // Clearing asks twice, in place: the button itself turns into the question.
         val kept = PhoneNotices.logSize()
@@ -4532,6 +4601,37 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private val displayPrefs by lazy { getSharedPreferences("display", MODE_PRIVATE) }
     private var lastInteractionMs = SystemClock.elapsedRealtime()
     private var autoDimmed = false
+    /** The notices on screen, so only a new one wakes the screen. */
+    private var noticeUidsSeen = emptySet<Int>()
+    /** A notice woke the screen from rest: whether that rest listened for "Hey Muse", and when. */
+    private var noticeWokeRest: Boolean? = null
+    private var noticeWokeAt = 0L
+
+    /**
+     * A new notice wakes the screen from rest, once: when the notices are gone and nobody has
+     * touched the screen since, it goes back to the rest it was in.
+     */
+    private fun wakeForNotices(list: List<io.github.muserooms.service.PhoneNotice>) {
+        val ids = list.mapTo(HashSet()) { it.uid }
+        val fresh = !noticeUidsSeen.containsAll(ids)
+        noticeUidsSeen = ids
+        val st = MuseRoomsRuntime.state.value
+        if (fresh && st.resting) {
+            noticeWokeRest = st.restListens
+            autoDimmed = false
+            lastInteractionMs = SystemClock.elapsedRealtime()
+            noticeWokeAt = lastInteractionMs
+            MuseRoomsRuntime.setResting(false)
+        } else if (ids.isEmpty()) {
+            val listens = noticeWokeRest ?: return
+            noticeWokeRest = null
+            if (lastInteractionMs == noticeWokeAt && !st.resting &&
+                st.effectiveStage == ScreenStage.STANDBY && st.callPhase == CallPhase.IDLE) {
+                autoDimmed = listens
+                MuseRoomsRuntime.setResting(true, listens = listens)
+            }
+        }
+    }
     private var swallowTouch = false
 
     private fun autoDimEnabled() = displayPrefs.getBoolean(PREF_AUTO_DIM_ENABLED, true)

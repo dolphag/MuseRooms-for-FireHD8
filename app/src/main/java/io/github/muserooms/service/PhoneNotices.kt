@@ -6,6 +6,8 @@ import android.graphics.BitmapFactory
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import io.github.muserooms.muse.protocol.CommandFailure
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -13,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -204,6 +207,26 @@ internal object PhoneNotices {
     }
 
     /** The owner's switch for Muse reading them; what is kept stays on the device either way. */
+    private val _museAsk = MutableStateFlow<CompletableDeferred<OwnerAsk.Answer>?>(null)
+    /** Muse is waiting to read the notices: the screen asks the owner, who answers with [answerMuse]. */
+    val museAsk: StateFlow<CompletableDeferred<OwnerAsk.Answer>?> = _museAsk
+    private const val ASK_WAIT_MS = 40_000L
+
+    fun answerMuse(answer: OwnerAsk.Answer) {
+        _museAsk.value?.complete(answer)
+    }
+
+    /** Waits for the owner's answer on the screen or by voice; null when nobody answers. */
+    private suspend fun askOwner(): OwnerAsk.Answer? {
+        val ask = CompletableDeferred<OwnerAsk.Answer>()
+        if (!_museAsk.compareAndSet(null, ask)) throw CommandFailure("busy", "The owner is already being asked. Wait for that answer.")
+        return try {
+            withTimeoutOrNull(ASK_WAIT_MS) { ask.await() }
+        } finally {
+            _museAsk.compareAndSet(ask, null)
+        }
+    }
+
     fun setMuseReads(on: Boolean) {
         prefs()?.edit()?.putBoolean("muse_reads", on)?.apply()
         _museReads.value = on
@@ -235,9 +258,15 @@ internal object PhoneNotices {
     }
 
     /** The answer to Muse's phone.notifications. */
-    fun listForMuse(limit: Int): JSONObject {
-        if (!_museReads.value) throw io.github.muserooms.muse.protocol.CommandFailure("disabled",
-            "The owner has not let Muse read the iPhone's notifications. They can turn it on in Settings, iPhone notifications.")
+    suspend fun listForMuse(limit: Int): JSONObject {
+        if (!_museReads.value) when (askOwner()) {
+            OwnerAsk.Answer.ALWAYS -> setMuseReads(true)
+            OwnerAsk.Answer.ONCE -> Unit
+            OwnerAsk.Answer.DENY -> throw CommandFailure("declined",
+                "The owner said no to reading the iPhone's notifications this time. Do not ask again unless they ask you to.")
+            null -> throw CommandFailure("no_answer",
+                "The owner did not answer the question on the Echo Show. Tell them it is waiting for their answer, then try again only if they want.")
+        }
         val now = System.currentTimeMillis()
         return synchronized(log) { log.prune(now); log.listJson(limit, java.time.ZoneId.systemDefault(), now) }
     }

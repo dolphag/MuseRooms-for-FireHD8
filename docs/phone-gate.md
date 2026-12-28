@@ -59,7 +59,7 @@ In the settings, "iPhone notifications" under "Phone" turns off all notification
 
 MuseRooms keeps a history of the notifications and calls it receives in the app's private storage: the app, the title, the subtitle, the message (up to 500 bytes) and the time. It keeps them for 7 days, up to 500. "Clear" in "iPhone notifications" deletes the history, and so does unpairing from Muse.
 
-If you turn on "Let Muse read them" (off by default), Muse can read the history when it asks, for example when you ask "who called?". Only then does the history go to Muse ([security.md](security.md#iphone-notifications)).
+When Muse wants to read the history, for example when you ask "who called?", the screen asks you first: "Deny", "Allow once" or "Always allow". You can also answer by voice ("allow", "always allow", "deny", or in Japanese 「許可」「今後も許可」「拒否」). Allowing on the screen asks for the PIN unless the device you set is connected; allowing by voice works only when no PIN is needed then. The history goes to Muse only when you allow it ([security.md](security.md#iphone-notifications)). To go back to being asked after "Always allow", press "Undo" on "When Muse reads them" in "iPhone notifications" in the settings.
 
 ## Connect automatically
 

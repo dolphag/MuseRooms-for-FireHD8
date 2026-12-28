@@ -30,7 +30,7 @@ None of these commands take arguments. If there is no active session, they retur
 When the device set for the phone switch is an iPhone, MuseRooms receives its notifications and calls over ANCS and keeps a history on the device (7 days, up to 500).
 
 - `phone.notifications` returns the newest entries first: the time, minutes ago, whether it is a call or a notification, the app's name and bundle ID, the ANCS category, the title, the subtitle and the message. `limit` (optional, 20 by default, at most 200) sets how many.
-- It returns the error `disabled` unless the owner turned on "Let Muse read them" in the settings. It is off by default.
+- Unless the owner allowed it from now on, the Echo Show first asks them on screen ("Deny", "Allow once" or "Always allow"; they can also answer by voice) and waits up to 40 seconds. It returns `declined` or `no_answer` when it gets no yes.
 
 ## Volume and screen brightness
 

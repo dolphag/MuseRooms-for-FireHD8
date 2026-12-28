@@ -2478,15 +2478,18 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
         }
     }
 
-    /** Muse reads the iPhone's recent notifications and calls, if the owner allows it in Settings. */
+    /** Muse reads the iPhone's recent notifications and calls, once the owner says yes (each time, or for good). */
     private fun phoneNoticeCommands(guard: () -> Unit): List<Command> = listOf(
         Command(
             name = "phone.notifications",
             description = "List the owner's iPhone notifications and incoming calls of the last week that the Echo Show " +
                 "kept, newest first: time, minutes_ago, kind (notification or call), app, category, title (sender or caller), " +
                 "subtitle and message. " +
-                "Use it for 通知きてた？, 誰から電話あった？ or LINE何て？. Read out only what was asked, briefly.",
+                "Use it for 通知きてた？, 誰から電話あった？ or LINE何て？. Read out only what was asked, briefly. " +
+                "Unless the owner allowed it for good, the Echo Show first asks them on screen, and they answer there or " +
+                "by voice (許可, 今後も許可 or 拒否); the call waits up to 40 s for it. Do not call it again while it waits.",
             optional = mapOf("limit" to Parameter(JsonType.INTEGER, "How many, newest first; default 20, at most 200.")),
+            timeoutMs = 50_000L,
         ) { params ->
             guard()
             val limit = (params.opt("limit") as? Number)?.toInt()?.coerceIn(1, 200) ?: 20

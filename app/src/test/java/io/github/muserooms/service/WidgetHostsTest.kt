@@ -77,4 +77,23 @@ class WidgetHostsTest {
         assertEquals(h, WidgetHosts.fromJson(JSONObject(h.toJson().toString())))
         assertEquals(WidgetHosts(), WidgetHosts.fromJson(null))
     }
+
+    @Test fun allowedOnceLastsUntilTheWidgetIsSavedAgain() {
+        val asked = WidgetHosts(listOf("a.example.com", "b.example.com"))
+        val once = asked.allowOnce(listOf("a.example.com"))
+        assertEquals(setOf("a.example.com"), once.reachable)
+        assertEquals(listOf("b.example.com"), once.pending)
+        val back = WidgetHosts.fromJson(once.toJson())
+        assertEquals(once, back)
+        val again = back.requestAgain(listOf("a.example.com", "b.example.com"))
+        assertEquals(emptySet<String>(), again.reachable)
+        assertEquals(listOf("a.example.com", "b.example.com"), again.pending)
+    }
+
+    @Test fun forGoodReplacesOnce() {
+        val h = WidgetHosts(listOf("a.example.com")).allowOnce(listOf("a.example.com")).decide(listOf("a.example.com"), true)
+        assertEquals(setOf("a.example.com"), h.allowed)
+        assertEquals(emptySet<String>(), h.once)
+        assertEquals(setOf("a.example.com"), h.requestAgain(listOf("a.example.com")).reachable)
+    }
 }

@@ -112,15 +112,16 @@ object WidgetControls {
     }
 
     /**
-     * The owner's answer about [hosts] for one widget, from the screen. The page reloads with the
-     * new list.
+     * The owner's answer about [hosts] for one widget, from the screen: for good, or with [once]
+     * until Muse saves the widget again. The page reloads with the new list.
      */
-    fun decideHosts(name: String, hosts: Collection<String>, allow: Boolean) {
+    fun decideHosts(name: String, hosts: Collection<String>, allow: Boolean, once: Boolean = false) {
         val d = dir ?: return
         val metaFile = File(d, "$name.json")
         synchronized(metaLock) {
             val meta = runCatching { JSONObject(metaFile.readText()) }.getOrNull() ?: return
-            val next = WidgetHosts.fromJson(meta.optJSONObject("hosts")).decide(hosts, allow)
+            val asked = WidgetHosts.fromJson(meta.optJSONObject("hosts"))
+            val next = if (allow && once) asked.allowOnce(hosts) else asked.decide(hosts, allow)
             // The screen asks again next time if this could not be kept.
             runCatching { writeMeta(metaFile, meta.put("hosts", next.toJson())) }
         }

@@ -113,7 +113,7 @@ adb shell am broadcast -n io.github.muserooms/io.github.muserooms.service.AdminC
 When the device you set is an iPhone with "Share System Notifications" on, the app receives the iPhone's notifications and calls over Bluetooth LE ([phone-gate.md](phone-gate.md#iphone-calls-and-notifications)).
 
 - The app keeps a history of them on the device: the app, the title, the subtitle, the message (up to 500 bytes) and the time, for 7 days and up to 500. "Clear" in the settings ("Phone" > "iPhone notifications") deletes it, and so does unpairing from Muse.
-- The history goes to Muse only when "Let Muse read them" is on (off by default) and Muse asks for it (`phone.notifications`). Muse then has what it read, as with anything else said in a conversation.
+- The history goes to Muse only when Muse asks for it (`phone.notifications`) and you allow it, on the screen or by voice, that time or from now on. Muse then has what it read, as with anything else said in a conversation.
 - The notifications show on the screen to anyone in the room. Turn off the apps whose notifications should not show, or all of them.
 - For the app icons, only the bundle ID goes to Apple. The titles and messages do not leave the device, except to Muse as above.
 

@@ -75,10 +75,10 @@ Ask Muse something like "Make a weather widget" or "Show my schedule every morni
 
 ### Allowing network access
 
-By default, a widget page cannot talk to anything outside. If a page needs to fetch data itself, Muse requests the hosts it needs. A dialog then shows on the screen. Choose to allow or deny.
+By default, a widget page cannot talk to anything outside. If a page needs to fetch data itself, Muse requests the hosts it needs. A dialog then shows on the screen. Choose "Deny", "Allow once" or "Always allow", or say it.
 
 - Permission is per widget.
-- The app does not ask during a call. It asks after the call ends.
+- It asks during a call too, and you can answer by voice. "Allow once" lasts until Muse makes the widget again.
 - You can change it later in "Widget network access" in the settings. You can also turn on a host there that you denied by mistake.
 
 For details, see [widgets.md](widgets.md).

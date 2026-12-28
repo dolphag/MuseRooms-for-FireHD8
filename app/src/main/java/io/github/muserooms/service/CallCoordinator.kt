@@ -77,6 +77,8 @@ internal class CallCoordinator(
                     CallDiagnostics.record("call", "quick_action")
                     return
                 }
+                // A question on screen (Muse reading the notices, a widget's hosts): "いいよ", "今後も許可" or "だめ" answers it.
+                if (cleaned.isNotBlank()) OwnerAsk.answerByVoice(cleaned)
                 // "Hey Muse ... never mind": the first words being only an end word close
                 // the call before the conversation card opens for nothing.
                 val endWord = EndWords.matches(cleaned, first = !transcript.hasUserLine)

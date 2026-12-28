@@ -14,8 +14,12 @@ All notable changes to this fork are recorded here. The format follows
   not played or shown as music; a conversation with Muse waits, and one in progress ends. Muse can
   make an optional "incoming" animation for the room. Notifications show over the clock, two at a time with
   the app's icon, for 8 seconds or until swiped up. In the settings, "iPhone notifications" turns
-  them off for each app. The history (7 days, up to 500) stays on the device; Muse reads it with
-  `phone.notifications` only when "Let Muse read them" is on.
+  them off for each app; an app that is off is neither shown nor kept. The history (7 days, up to
+  500) stays on the device. When Muse asks for it with `phone.notifications`, the screen asks the
+  owner first ("Deny", "Allow once", "Always allow"), who can also answer by voice. A widget asking
+  for hosts gets the same question, during a call too; "Allow once" lasts until Muse saves it again.
+  A yes on the screen asks for the PIN as before; a yes by voice counts only when no PIN is needed. A new
+  notification wakes the screen from rest once; it rests again when the notifications are gone.
 - The room's state loops are now named connect, listen, think, speak and sleep. Clips saved under the
   older names (connecting, waking, listening, thinking, working, speaking, sleeping) are renamed on
   the device, with no new upload.

@@ -1,0 +1,35 @@
+package io.github.muserooms.service
+
+import io.github.muserooms.service.OwnerAsk.Answer
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class OwnerAskTest {
+    private fun answer(said: String) = OwnerAsk.voiceAnswer(said)
+
+    @Test fun yesForThisTime() {
+        for (said in listOf("許可", "いいよ", "うん、いいよ。", "はい", "どうぞ", "読んで", "OK", "Allow")) {
+            assertEquals(said, Answer.ONCE, answer(said))
+        }
+    }
+
+    @Test fun yesForGood() {
+        for (said in listOf("今後も許可", "いつもいいよ", "これからは読んでいいよ", "Always allow")) {
+            assertEquals(said, Answer.ALWAYS, answer(said))
+        }
+    }
+
+    @Test fun noWinsOverYesWords() {
+        for (said in listOf("拒否", "だめ", "いいえ", "ううん", "許可しない", "今後は読まないで", "やめて", "No", "Deny")) {
+            assertEquals(said, Answer.DENY, answer(said))
+        }
+    }
+
+    @Test fun otherTalkIsNotAnAnswer() {
+        assertNull(answer("昨日の天気はどうだった？"))
+        assertNull(answer("いいです"))
+        assertNull(answer(""))
+        assertNull(answer("Allow it now please and then tell me what came in"))
+    }
+}

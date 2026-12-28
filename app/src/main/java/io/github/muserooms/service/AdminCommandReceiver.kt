@@ -217,6 +217,25 @@ class AdminCommandReceiver : BroadcastReceiver() {
                 resultCode = 0
                 resultData = "OK: notice"
             }
+            "io.github.muserooms.ACTION_TEST_MUSE_READS" -> {
+                // Screen check of Muse asking to read the notices, as phone.notifications does;
+                // --es answer once|always|deny answers the question showing (this one or a widget's), as words said aloud do.
+                val answer = when (intent.getStringExtra("answer")) {
+                    "once" -> OwnerAsk.Answer.ONCE
+                    "always" -> OwnerAsk.Answer.ALWAYS
+                    "deny" -> OwnerAsk.Answer.DENY
+                    else -> null
+                }
+                when {
+                    answer != null -> OwnerAsk.voiceTarget?.let { t -> android.os.Handler(android.os.Looper.getMainLooper()).post { t(answer) } }
+                    else -> kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                        val r = runCatching { PhoneNotices.listForMuse(1) }
+                        android.util.Log.i("MuseRooms", "Test Muse reads: " + (r.exceptionOrNull()?.message ?: "allowed"))
+                    }
+                }
+                resultCode = 0
+                resultData = "OK: muse reads"
+            }
         }
     }
 }

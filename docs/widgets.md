@@ -76,9 +76,9 @@ When the page must fetch data from the network itself, as with a weather API, Mu
 
 - Permission is per widget. Even for the same host, the device asks again for another widget.
 - The device does not accept local names such as `localhost` and `.local`, or IP addresses. Widgets cannot reach devices on the home network.
-- The device does not ask during a call. It asks after the call ends.
+- The dialog offers "Deny", "Allow once" and "Always allow", and shows during a call too, so you can also answer by voice ("allow", "always allow", "deny", or 「許可」「今後も許可」「拒否」). "Allow once" lasts until Muse saves the widget again. Allowing on the screen asks for the PIN, unless the device you set is connected; allowing by voice works only when no PIN is needed then.
 - You can change what you allowed or refused at any time with "Widget network access" in the settings. You can turn on a host you refused, too.
-- When Muse saves a widget again with the same name, your answers carry over for the hosts it still asks for. When the widget is deleted, the answers are deleted too.
+- When Muse saves a widget again with the same name, your answers carry over for the hosts it still asks for, except "Allow once". When the widget is deleted, the answers are deleted too.
 
 The device stops network traffic in 2 ways. It checks WebView's requests and refuses loads from hosts that are not allowed. It also adds a Content-Security-Policy to the page. This also stops WebSocket, which the request check cannot catch. If the page adds its own CSP, it cannot make the device's CSP any wider. WebRTC passes both, so the device removes it before the page's code runs (also inside iframes that the page makes). It also stops DNS prefetching and Service Worker registration.
 

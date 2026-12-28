@@ -14,25 +14,38 @@ data class WidgetHosts(
     val requested: List<String> = emptyList(),
     val allowed: Set<String> = emptySet(),
     val denied: Set<String> = emptySet(),
+    /** Allowed this time only: until Muse saves the widget again. */
+    val once: Set<String> = emptySet(),
 ) {
     /** Asked for and not yet answered. */
-    val pending: List<String> get() = requested.filter { it !in allowed && it !in denied }
+    val pending: List<String> get() = requested.filter { it !in allowed && it !in denied && it !in once }
 
-    /** After a new widget.save asking for [next]: earlier answers stay for hosts still asked for. */
+    /** What the widget may reach now. */
+    val reachable: Set<String> get() = allowed + once
+
+    /** After a new widget.save asking for [next]: earlier answers stay for hosts still asked for, but not "this time". */
     fun requestAgain(next: List<String>) = WidgetHosts(next, allowed intersect next.toSet(), denied intersect next.toSet())
+
+    /** "This time only" for [hosts]. */
+    fun allowOnce(hosts: Collection<String>): WidgetHosts {
+        val h = hosts.toSet() intersect requested.toSet()
+        return copy(once = once + h, allowed = allowed - h, denied = denied - h)
+    }
 
     /** The owner's answer for [hosts]. */
     fun decide(hosts: Collection<String>, allow: Boolean): WidgetHosts {
         val h = hosts.toSet() intersect requested.toSet()
-        return if (allow) copy(allowed = allowed + h, denied = denied - h) else copy(allowed = allowed - h, denied = denied + h)
+        return if (allow) copy(allowed = allowed + h, denied = denied - h, once = once - h)
+            else copy(allowed = allowed - h, denied = denied + h, once = once - h)
     }
 
     fun toJson(): JSONObject = JSONObject()
         .put("requested", JSONArray(requested)).put("allowed", JSONArray(allowed.sorted())).put("denied", JSONArray(denied.sorted()))
+        .put("once", JSONArray(once.sorted()))
 
     /** What widget.save and widget.list tell Muse. */
     fun report(): JSONObject = JSONObject()
-        .put("allowed", JSONArray(allowed.sorted())).put("pending", JSONArray(pending)).put("denied", JSONArray(denied.sorted()))
+        .put("allowed", JSONArray(reachable.sorted())).put("pending", JSONArray(pending)).put("denied", JSONArray(denied.sorted()))
 
     companion object {
         const val MAX_HOSTS = 8
@@ -43,7 +56,7 @@ data class WidgetHosts(
         fun fromJson(o: JSONObject?): WidgetHosts {
             if (o == null) return WidgetHosts()
             fun list(key: String) = o.optJSONArray(key)?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()
-            return WidgetHosts(list("requested"), list("allowed").toSet(), list("denied").toSet())
+            return WidgetHosts(list("requested"), list("allowed").toSet(), list("denied").toSet(), list("once").toSet())
         }
 
         /**
