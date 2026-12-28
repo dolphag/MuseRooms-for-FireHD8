@@ -5,11 +5,10 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.tanh
 
-/** The sound of a phone call: 8 kHz, 1 channel. Each converter keeps its place between blocks. */
+/** The sound of a phone call: 16 kHz, 1 channel. Each converter keeps its place between blocks. */
 internal object CallSound {
-    const val RATE = 8_000
+    const val RATE = 16_000
     const val SPEAKER_RATE = 48_000
-    const val MIC_RATE = 24_000
 }
 
 /** The weights of a low-pass filter that lets through what is below [cutoff] Hz at [rate]. */
@@ -47,32 +46,18 @@ private class Recent(private val size: Int) {
     }
 }
 
-/** The app's microphone (24 kHz, 16-bit little-endian) as the caller hears it, [gain] times as loud. */
+/** The microphone as the caller hears it, [gain] times as loud. */
 internal class MicToPhone(private val gain: Double = 2.0) {
-    private val recent = Recent(WEIGHTS.size)
     private var steady = 0.0
-    private var phase = 0
 
-    fun convert(pcm: ByteArray): ShortArray {
-        val out = ShortArray((phase + pcm.size / 2) / STEP)
-        var n = 0
-        for (i in 0 until pcm.size / 2) {
-            val sample = ((pcm[2 * i + 1].toInt() shl 8) or (pcm[2 * i].toInt() and 0xFF)).toDouble()
-            steady += (sample - steady) * 0.0013  // what does not move is not sound
-            recent.push(sample - steady)
-            if (++phase < STEP) continue
-            phase = 0
-            // Rounds off loud sound instead of cutting it.
-            out[n++] = (LOUDEST * tanh(recent.weigh(WEIGHTS) * gain / LOUDEST)).toInt().toShort()
-        }
-        return out
+    fun convert(room: ShortArray) = ShortArray(room.size) { i ->
+        steady += (room[i] - steady) * 0.002  // what does not move is not sound
+        // Rounds off loud sound instead of cutting it.
+        (LOUDEST * tanh((room[i] - steady) * gain / LOUDEST)).toInt().toShort()
     }
 
     private companion object {
-        const val STEP = CallSound.MIC_RATE / CallSound.RATE
         const val LOUDEST = 30_000.0
-        /** Flat up to 3.4 kHz, the top of a phone call, and almost nothing from 4.3 kHz. */
-        val WEIGHTS = lowPass(3_700.0, CallSound.MIC_RATE, 192)
     }
 }
 
@@ -94,7 +79,7 @@ internal class PhoneToSpeaker {
 
     private companion object {
         const val STEP = CallSound.SPEAKER_RATE / CallSound.RATE
-        /** Flat up to 3.4 kHz too: without the top of the voice the caller sounds muffled. */
-        val WEIGHTS = lowPass(3_750.0, CallSound.SPEAKER_RATE, 288)
+        /** Flat up to 7 kHz, the top of a call in mSBC: without it the caller sounds muffled. */
+        val WEIGHTS = lowPass(7_600.0, CallSound.SPEAKER_RATE, 144)
     }
 }

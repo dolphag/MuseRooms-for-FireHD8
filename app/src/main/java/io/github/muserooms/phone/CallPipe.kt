@@ -13,7 +13,7 @@ import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/** The two ways of a call's sound, 8 kHz: the caller's comes in, ours goes out. */
+/** The two ways of a call's sound, 16 kHz: the caller's comes in, ours goes out. */
 internal interface CallPipe : Closeable {
     /** The caller's next block, or null when the pipe is closed or silent for too long. */
     fun read(): ShortArray?
@@ -71,7 +71,7 @@ internal class CallAudioSocket : CallPipe {
 
     companion object {
         private const val NAME = "callaudio"
-        private const val MAX_BLOCK_BYTES = 640
+        private const val MAX_BLOCK_BYTES = 1_280
         private const val READ_WAIT_MS = 1_000
 
         /** Whether this Echo Show has the service. */

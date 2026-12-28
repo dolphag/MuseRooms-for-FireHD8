@@ -14,6 +14,7 @@ import android.view.Surface
 import io.github.muserooms.phone.CallFaces
 import io.github.muserooms.phone.CallJournal
 import io.github.muserooms.phone.EchoPhone
+import io.github.muserooms.phone.MicLoan
 import io.github.muserooms.phone.HandsFreeState
 import io.github.muserooms.screen.ScreenGeometry
 import io.github.muserooms.screen.readScreenGeometry
@@ -448,7 +449,9 @@ object MuseRoomsRuntime {
     private val preRollBuffer = PreRollFrameBuffer()
     private val wakeCalls = WakeCallGuard()
 
+    private val micLoan = MicLoan()
     private val capture = AudioCaptureLoop(
+        micLoan,
         scope, _state, preRollBuffer, wakeCalls, { isCallActive },
         {
             when {
@@ -458,7 +461,6 @@ object MuseRoomsRuntime {
             }
         },
         { micSharing?.taken() == true },
-        { echoPhone?.hear(it) },
         { generation ->
             if (!startVoiceCall(wakeGeneration = generation)) {
                 Log.i(TAG, "Wake word heard, no call started")
@@ -639,7 +641,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
                     followCalls(noticed.with(line))
                 }
             }
-            echoPhone = EchoPhone.install(ctx) { now, muted ->
+            echoPhone = EchoPhone.install(ctx, micLoan) { now, muted ->
                 main.post {
                     line = now
                     faces.line(now, muted)

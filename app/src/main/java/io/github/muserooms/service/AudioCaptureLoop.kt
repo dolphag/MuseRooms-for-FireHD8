@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import io.github.muserooms.phone.MicLoan
 import io.github.muserooms.muse.audio.AndroidMic24kCapture
 import io.github.muserooms.muse.protocol.VoiceCall
 import io.github.muserooms.muse.wakeword.PreRollFrameBuffer
@@ -42,6 +43,8 @@ internal class WakeCallGuard {
 }
 
 internal class AudioCaptureLoop(
+    /** A phone call on this device borrows the microphone. */
+    private val loan: MicLoan,
     private val scope: CoroutineScope,
     private val _state: MutableStateFlow<MuseRoomsUiState>,
     private val preRollBuffer: PreRollFrameBuffer,
@@ -51,8 +54,6 @@ internal class AudioCaptureLoop(
     private val serviceBlock: () -> String?,
     /** Whether another app has the microphone, see [MicSharing]. */
     private val micTaken: () -> Boolean,
-    /** Every block the microphone hears, for a phone call on the Echo Show. */
-    private val onHeard: (ByteArray) -> Unit,
     private val onWake: (Long) -> Unit,
     /** Each frame handed to a call, so the call input can read it at once. */
     private val onFrame: () -> Unit,
@@ -117,6 +118,10 @@ internal class AudioCaptureLoop(
                     delay(2000L)
                     continue
                 }
+                if (!loan.hold()) {
+                    delay(100L)
+                    continue
+                }
                 var record: AndroidMic24kCapture? = null
                 var detector: WakeWordDetector? = null
                 try {
@@ -138,13 +143,12 @@ internal class AudioCaptureLoop(
                     var scoreAt = 0L
                     var nearMiss = 0f
 
-                    while (isActive && _state.value.hasMicPermission) {
+                    while (isActive && _state.value.hasMicPermission && !loan.wanted) {
                         val generation = wakeCalls.generation
                         val pcmBytes = record.nextFrame()
                         val nowElapsed = SystemClock.elapsedRealtime()
                         val wasSilent = silence.muted
                         silence.hear(pcmBytes)
-                        onHeard(pcmBytes)
                         val silent = silence.muted
                         val gate = MicGate.muted(nowElapsed)
                         if (silent && !wasSilent) Log.i(TAG, "Mic went silent (gate=$gate)")
@@ -222,6 +226,11 @@ internal class AudioCaptureLoop(
                             onWake(generation)
                         }
                     }
+                    if (loan.wanted) {
+                        Log.i(TAG, "Wake word off: phone_call, the call has the microphone")
+                        CallDiagnostics.note("wake phone_call")
+                        _state.update { it.copy(wakeListeningActive = false) }
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -233,6 +242,7 @@ internal class AudioCaptureLoop(
                         record?.close()
                     } catch (_: Exception) {
                     }
+                    loan.release()
                     try {
                         detector?.close()
                     } catch (_: Exception) {

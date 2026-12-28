@@ -17,7 +17,9 @@ All notable changes to this fork are recorded here. The format follows
 - Groundwork for taking the iPhone's calls on the Echo Show itself (the `phone` package): answering, hanging up,
   both ways of the sound, and a card for the call with the caller's number, and with buttons to answer or decline, then to mute, end the call
   or move it to the iPhone. It does nothing yet on an ordinary device: it needs a system service, `callaudio`,
-  that is not released. There the card still only tells who is calling.
+  that is not released. There the card still only tells who is calling. The sound of a call
+  is carried at 16 kHz, so voices are clearer, and waits less in the app. The call has the microphone to itself, in
+  the device's own setting for calls. A howl between two phones in one room is taken out.
 - The call history that Muse can read, once you allow it, now has one entry for each call: whether you answered,
   how long you talked, and the number where the hands-free connection gives it. It had one entry for the ring and
   one for the talk, and did not say what came of the call. Muse can ask for only the calls.

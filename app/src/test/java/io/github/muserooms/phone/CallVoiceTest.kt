@@ -26,10 +26,17 @@ class CallVoiceTest {
         override fun close() { events += "speaker closed" }
     }
 
+    private inner class Mic : CallMic {
+        val room = LinkedBlockingQueue<ShortArray>()
+        override fun read() = room.poll(5, TimeUnit.SECONDS)?.takeIf { it.isNotEmpty() }
+        override fun close() { events += "mic closed" }
+    }
+
     private val pipe = Pipe()
+    private val mic = Mic()
     private val speaker = Speaker()
-    private val voice = CallVoice({ events += "pipe"; pipe }, { events += "speaker"; speaker })
-    private val mic = ByteArray(960)
+    private val voice = CallVoice({ events += "pipe"; pipe }, { events += "speaker"; speaker }, { events += "mic"; mic })
+    private val block = ShortArray(320)
 
     private fun soon(what: String, check: () -> Boolean) {
         val end = System.nanoTime() + 5_000_000_000
@@ -37,22 +44,25 @@ class CallVoiceTest {
     }
 
     @Test
-    fun theRoomIsNotHeardOutsideACall() {
-        voice.hear(mic)
+    fun theMicIsOpenOnlyInACall() {
+        assertEquals(0, events.size)
         voice.start()
         voice.stop()
-        voice.hear(mic)
+        mic.room += block  // heard as the call ended: goes nowhere
+        soon("the microphone closes") { "mic closed" in events }
         assertEquals(0, pipe.sent.size)
     }
 
     @Test
     fun bothWaysCarryTheCall() {
         voice.start()
-        assertEquals(listOf("pipe", "speaker"), events.take(2))
-        voice.hear(mic)
-        assertEquals(160, pipe.sent.single().size)
-        pipe.caller += ShortArray(128)
-        assertEquals(128, speaker.played.poll(5, TimeUnit.SECONDS)?.size)
+        soon("the microphone opens") { "mic" in events }
+        assertEquals(listOf("pipe", "speaker", "mic"), events.take(3))
+        mic.room += block
+        soon("the room is sent") { pipe.sent.isNotEmpty() }
+        assertEquals(320, pipe.sent.single().size)
+        pipe.caller += ShortArray(256)
+        assertEquals(256, speaker.played.poll(5, TimeUnit.SECONDS)?.size)
         voice.stop()
         soon("the speaker closes") { "speaker closed" in events }
         assertFalse(voice.running)
@@ -62,9 +72,10 @@ class CallVoiceTest {
     fun mutedSendsNothingAndEndsWithTheCall() {
         voice.start()
         voice.muted = true
-        voice.hear(mic)
-        assertEquals(0, pipe.sent.size)
+        mic.room += block
+        soon("the block is read") { mic.room.isEmpty() }
         voice.stop()
+        assertEquals(0, pipe.sent.size)
         voice.start()
         assertFalse(voice.muted)
         voice.stop()
@@ -80,11 +91,23 @@ class CallVoiceTest {
 
     @Test
     fun withoutASpeakerThePipeIsLetGo() {
-        val broken = CallVoice({ pipe }, { throw IOException("busy") })
+        val broken = CallVoice({ pipe }, { throw IOException("busy") }, { mic })
         broken.start()
         assertFalse(broken.running)
         assertEquals(listOf("pipe closed"), events.toList())
-        CallVoice({ throw IOException("none") }, { speaker }).also { it.start(); assertFalse(it.running) }
+        CallVoice({ throw IOException("none") }, { speaker }, { mic }).also { it.start(); assertFalse(it.running) }
+    }
+
+    @Test
+    fun theCallSoundEndsWhenTheMicStops() {
+        val lost = CopyOnWriteArrayList<Boolean>()
+        val call = CallVoice({ pipe }, { speaker }, { mic }, { lost += true })
+        call.start()
+        mic.room += ShortArray(0)
+        soon("tells it") { lost.isNotEmpty() }
+        assertFalse(call.running)
+        soon("everything closes") { events.containsAll(listOf("mic closed", "pipe closed", "speaker closed")) }
+        assertEquals(1, lost.size)
     }
 }
 

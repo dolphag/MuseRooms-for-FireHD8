@@ -7,8 +7,10 @@ import java.io.Closeable
 
 /** Where the caller is heard. */
 internal interface CallSpeaker : Closeable {
-    /** Never waits: old sound is lost rather than played late. */
+    /** Never waits: sound that finds no room is lost rather than played late. */
     fun play(samples: ShortArray)
+    /** For the log. */
+    val report: String get() = ""
 }
 
 /**
@@ -18,6 +20,7 @@ internal interface CallSpeaker : Closeable {
 internal class EchoSpeaker : CallSpeaker {
     private val converter = PhoneToSpeaker()
     private val track: AudioTrack
+    private val room: PlayRoom
 
     init {
         val least = AudioTrack.getMinBufferSize(CallSound.SPEAKER_RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
@@ -30,16 +33,29 @@ internal class EchoSpeaker : CallSpeaker {
             .setBufferSizeInBytes(least)
             .setTransferMode(AudioTrack.MODE_STREAM)
             .build()
+        room = PlayRoom(STEP, track.bufferCapacityInFrames)
+        track.bufferSizeInFrames = room.frames
         try { track.play() } catch (e: Exception) { track.release(); throw e }
     }
 
     override fun play(samples: ShortArray) {
         val sound = converter.convert(samples)
+        if (room.follow(track.underrunCount)) {
+            track.bufferSizeInFrames = room.frames
+            track.write(ShortArray(STEP), 0, STEP, AudioTrack.WRITE_NON_BLOCKING)
+        }
         track.write(sound, 0, sound.size, AudioTrack.WRITE_NON_BLOCKING)
     }
+
+    override val report get() = "speaker: ${room.frames * 1_000 / CallSound.SPEAKER_RATE} ms may wait, ${track.underrunCount} breaks"
 
     override fun close() {
         runCatching { track.pause(); track.flush() }
         track.release()
+    }
+
+    private companion object {
+        /** The Echo Show's audio takes 16 ms at a time. */
+        const val STEP = CallSound.SPEAKER_RATE * 16 / 1_000
     }
 }
