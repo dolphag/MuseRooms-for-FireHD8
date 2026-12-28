@@ -17,7 +17,7 @@ The time, track, conversation, notifications and caller in these screenshots are
 
 ## Devices
 
-MuseRooms is tuned best for a 960x480 screen. The device must be unlocked and run Android 11 or later with USB debugging; this fork is tested on an Echo Show 5, 1st generation (`checkers`), running LineageOS 18.1. How to unlock the device is outside the scope of this repository.
+MuseRooms runs on the Echo Show 5, 1st (`checkers`) and 2nd (`cronos`) generation alike. What matters is whether your device can be unlocked to run Android 11 or later (for example LineageOS) with USB debugging. The app is tuned best for a 960x480 screen. This fork is tested on a 1st generation running LineageOS 18.1; the upstream repository targets the 2nd generation. How to unlock the device is outside the scope of this repository.
 
 ## Install
 

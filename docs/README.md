@@ -17,7 +17,7 @@ The time, track, conversation, notifications and caller on these screens are sam
 
 ## Devices
 
-The app is tuned most for a 960x480 screen. The device must be unlocked, run Android 11 or later, and have USB debugging turned on. This fork is tested on an Echo Show 5, 1st generation (`checkers`), running LineageOS 18.1. This repository does not cover how to unlock the device.
+The app runs on the Echo Show 5, 1st (`checkers`) and 2nd (`cronos`) generation alike. What matters is whether your device can be unlocked to run Android 11 or later (for example LineageOS) with USB debugging turned on. The app is tuned most for a 960x480 screen. This fork is tested on a 1st generation running LineageOS 18.1; the upstream repository targets the 2nd generation. This repository does not cover how to unlock the device.
 
 ## Install
 
