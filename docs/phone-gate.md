@@ -31,7 +31,7 @@ So while connected, the sound of music or video on your device may come out of t
 
 When the device you set is an iPhone, the Echo Show shows the iPhone's incoming calls and notifications. This works whenever a device is set, with the switch on or off. With an Android device, nothing changes.
 
-To use it, turn on "Share System Notifications" for the Echo Show on the iPhone: Settings > Bluetooth > ⓘ next to the Echo Show. MuseRooms receives the iPhone's notifications over Bluetooth LE (Apple Notification Center Service). While it receives them, the iPhone's Bluetooth screen lists the Echo Show as connected twice.
+To use it, turn on "Share System Notifications" for the Echo Show on the iPhone: Settings > Bluetooth > ⓘ next to the Echo Show. MuseRooms receives the iPhone's notifications over Bluetooth LE (Apple Notification Center Service). The iPhone's Bluetooth settings list the Echo Show once, but while it receives them, Notification Center (for example the Batteries widget) may list it twice: once for audio and once for notifications.
 
 ### Incoming calls
 

@@ -29,7 +29,7 @@
 
 設定した端末がiPhoneのとき、iPhoneの着信と通知をEcho Showに表示します。端末を設定してあれば、スイッチのオンとオフにかかわらず動きます。Androidの端末では、何も変わりません。
 
-使うには、iPhoneの「設定」→「Bluetooth」→Echo Showの横のⓘで、「システム通知を共有」をオンにしてください。MuseRoomsは、iPhoneの通知をBluetooth LE（Apple Notification Center Service）で受け取ります。受け取っている間、iPhoneのBluetoothの画面では、Echo Showが2つ接続されているように見えます。
+使うには、iPhoneの「設定」→「Bluetooth」→Echo Showの横のⓘで、「システム通知を共有」をオンにしてください。MuseRoomsは、iPhoneの通知をBluetooth LE（Apple Notification Center Service）で受け取ります。iPhoneのBluetoothの設定ではEcho Showは1つですが、受け取っている間、通知センター（バッテリーのウィジェットなど）では、音声用と通知用の2つが出ることがあります。
 
 ### 着信
 
