@@ -8,6 +8,11 @@ All notable changes to this fork are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-28
+
+- A yes to Muse's call written in kanji or katakana ("良いよ、どう？", "イイヨ", "オッケー") is
+  taken as a yes; it was taken as a no. "今はいいよ" is a no.
+
 ## [0.3.0] - 2026-12-28
 
 - When the device you set is an iPhone ("Share System Notifications" on the iPhone), the Echo Show

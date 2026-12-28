@@ -34,20 +34,31 @@ object OwnerAsk {
      * "うん、ちょっと待って", "はい、今忙しい" and "いいよって言いたいけど" are not.
      */
     internal fun clearYes(said: String): Boolean {
-        val t = said.filterNot { it.isWhitespace() || it in "、。,.!！?？「」~〜" }.lowercase()
+        val t = kana(said.filterNot { it.isWhitespace() || it in "、。,.!！?？「」~〜" }.lowercase())
         if (t.isEmpty() || t.length > 20) return false
         if (t == "no" || DENY_WORDS.any { it in t } || NOT_NOW_WORDS.any { it in t }) return false
         return YES_WORDS.any { it in t }
     }
 
-    private val YES_WORDS = listOf("いいよ", "いいですよ", "いいね", "オッケー", "どうぞ", "お願い", "大丈夫", "うん", "はい",
-        "okay", "yeah", "sure", "yes", "ok")
+    /**
+     * The same words however the transcript writes them: katakana as hiragana, and the kanji of a
+     * yes ("良いよ", "宜しく") as kana.
+     */
+    private fun kana(text: String): String {
+        val b = StringBuilder(text.length)
+        for (c in text) b.append(if (c in '\u30A1'..'\u30F6') c - 0x60 else c)
+        return b.toString().replace("良い", "いい").replace("善い", "いい").replace("好い", "いい")
+            .replace("宜しく", "よろしく").replace("願い", "ねがい")
+    }
+
+    private val YES_WORDS = listOf("いいよ", "いいですよ", "いいね", "いいっすよ", "ええよ", "おっけー", "どうぞ", "おねがい",
+        "よろしく", "大丈夫", "うん", "はい", "了解", "okay", "yeah", "sure", "yes", "ok")
     /** Words that put the yes off: wait, busy, later, but. */
-    private val NOT_NOW_WORDS = listOf("待って", "まって", "忙し", "いそがし", "ちょっと", "無理", "むり", "あとで", "後で",
+    private val NOT_NOW_WORDS = listOf("待って", "まって", "忙し", "いそがし", "ちょっと", "無理", "むり", "あとで", "後で", "今は",
         "今度", "また", "けど", "でも", "ない", "later", "wait", "busy", "but", "not")
 
     private val DENY_WORDS = listOf("拒否", "だめ", "ダメ", "駄目", "いいえ", "ううん", "いや", "嫌", "やめ", "しない",
-        "読まないで", "見ないで", "断", "deny", "don't", "ノー", "結構")
+        "読まないで", "見ないで", "断", "deny", "don't", "ノー", "のー", "結構")
     private val ALWAYS_WORDS = listOf("今後", "いつも", "常に", "ずっと", "次から", "これから", "always")
     private val ONCE_WORDS = listOf("許可", "いいよ", "いいですよ", "オッケー", "ok", "はい", "どうぞ",
         "読んで", "お願い", "うん", "yes", "allow")

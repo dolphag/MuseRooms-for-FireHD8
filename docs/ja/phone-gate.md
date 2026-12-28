@@ -72,7 +72,7 @@ Androidは、ほかの機器へ接続を求める操作を、システムに組�
 MuseRoomsをシステムアプリとして入れるには、`scripts/install-system-app.sh`を使います。`adb root`が使えるuserdebugのビルドが必要です。この端末向けのLineageOS 18.1は、これに当たります。APKは、入っているMuseRoomsと同じ証明書で署名されている必要があります。スクリプトがこれを確かめるので、設定とペアリングはそのまま残ります。
 
 ```sh
-scripts/install-system-app.sh muse-rooms-v0.3.0.apk
+scripts/install-system-app.sh muse-rooms-v0.3.1.apk
 ```
 
 スクリプトは、`/system`に次の3つのファイルを置いて、Echo Showを再起動します。

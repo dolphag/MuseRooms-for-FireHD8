@@ -74,7 +74,7 @@ Android lets only apps built into the system ask other machines to connect. So t
 `scripts/install-system-app.sh` installs MuseRooms as a system app. It needs a userdebug build that allows `adb root`, such as the LineageOS 18.1 build for this device. The APK must be signed with the same certificate as the MuseRooms already installed; the script checks this, so your settings and pairing stay.
 
 ```sh
-scripts/install-system-app.sh muse-rooms-v0.3.0.apk
+scripts/install-system-app.sh muse-rooms-v0.3.1.apk
 ```
 
 The script adds three files to `/system` and restarts the Echo Show:
