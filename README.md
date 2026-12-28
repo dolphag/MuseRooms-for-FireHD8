@@ -38,7 +38,7 @@ The full steps, updates and the release signing certificate are in [docs/install
 | [Talk only while your phone is connected](docs/phone-gate.md) | An optional switch: calls start only while the device you set is connected over Bluetooth. An iPhone's incoming calls and notifications show on the screen. |
 | [Kiosk](docs/kiosk.md) | No system bars, all settings on one screen, sleep after idle time. |
 
-If Muse does not seem to know a feature, or remembers it wrongly, ask it to "check what MuseRooms can do" first (「MuseRoomsの機能を確認して」). Muse then reads the device's guides again and answers from them.
+After you update the app or change the settings, or when Muse does not seem to know a feature or remembers it wrongly, ask it to "check what MuseRooms can do" first (「MuseRoomsの機能を確認して」). Muse then reads the device's guides again, and its answers match the device as it is now.
 
 ## Documents
 
