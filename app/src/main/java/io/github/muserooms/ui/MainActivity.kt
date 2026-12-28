@@ -663,6 +663,9 @@ class MainActivity : Activity() {
         /** Blank space under the newest line when it is at rest. */
         private const val CAPTION_REST_PX = 42
         private const val CAPTION_TOP_INSET_PX = 18
+        /** This close to the end counts as showing the newest line. */
+        private const val CAPTION_AT_LATEST_PX = 12
+        private const val CALL_HEADER_ALPHA = 0.62f
         private const val VOLUME_HUD_W = 300
         private const val VOLUME_HUD_MS = 1_600L
         private const val MUSE_IDLE_CLOSE_MS = 15 * 60_000L
@@ -3318,7 +3321,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         callHeaderText = label("", 17, true).apply {
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
             setTextColor(mint)
-            alpha = 0.62f
+            alpha = CALL_HEADER_ALPHA
             letterSpacing = 0.02f
         }
         place(callHeaderText, glassX + 26, glassY + glassH - 44, 330, 32)
@@ -3347,7 +3350,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 when (ev.actionMasked) {
                     MotionEvent.ACTION_DOWN -> downY = ev.y
                     MotionEvent.ACTION_MOVE -> if (kotlin.math.abs(ev.y - downY) > slop &&
-                        captionBottom() > captionWordsTop()  // all of it already shows: nothing to read back
+                        captionBottom() > captionWordsTop() &&  // all of it already shows: nothing to read back
+                        captionBottom() - scrollY > CAPTION_AT_LATEST_PX
                     ) {
                         userScrolledUp = true
                         showJumpLatest(true)
@@ -3355,6 +3359,15 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                     }
                 }
                 false
+            }
+            // Back at the newest words by hand: follow along again, as the button would.
+            setOnScrollChangeListener { _, _, y, _, _ ->
+                if (userScrolledUp && captionBottom() - y <= CAPTION_AT_LATEST_PX) {
+                    lastAutoScrollResetJob?.cancel()
+                    userScrolledUp = false
+                    showJumpLatest(false)
+                    glideToLatest()
+                }
             }
             setOnClickListener { interruptIfSpeaking() }
             captionTextView = TextView(context).apply {
@@ -4655,8 +4668,17 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
 
     /** The button shares its row with the countdown line, which steps aside while it shows. */
     private fun showJumpLatest(show: Boolean) {
-        jumpLatestBtn.visibility = if (show) View.VISIBLE else View.GONE
-        callHeaderText.visibility = if (show) View.INVISIBLE else View.VISIBLE
+        jumpLatestBtn.fadeTo(show, ms = 240L)
+        callHeaderText.animate().alpha(if (show) 0f else CALL_HEADER_ALPHA).setDuration(160L).start()
+    }
+
+    /** A new call starts without the button, with no fade left over from the last one. */
+    private fun resetJumpLatest() {
+        jumpLatestBtn.animate().cancel()
+        jumpLatestBtn.visibility = View.GONE
+        fadeTargets[jumpLatestBtn] = false
+        callHeaderText.animate().cancel()
+        callHeaderText.alpha = CALL_HEADER_ALPHA
     }
 
     private fun glideToLatest() {
@@ -4819,7 +4841,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             if (stage == ScreenStage.CALL) {
                 settingsOverlay.visibility = View.GONE  // inside renderState: no re-render
                 userScrolledUp = false
-                showJumpLatest(false)
+                resetJumpLatest()
                 lastLiveVideoW = 0
                 lastLiveVideoH = 0
             }

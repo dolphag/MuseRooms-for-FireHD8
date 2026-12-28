@@ -8,6 +8,11 @@ All notable changes to this fork are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-28
+
+- The "Latest" button fades away as soon as you scroll back down to the newest words; it stayed for
+  four seconds.
+
 ## [0.3.2] - 2026-12-28
 
 - Scrolling back through a conversation stops at its first line. It ran on into the blank space above
