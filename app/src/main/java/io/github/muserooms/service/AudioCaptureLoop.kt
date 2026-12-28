@@ -49,6 +49,8 @@ internal class AudioCaptureLoop(
     private val isCallActive: () -> Boolean,
     /** Why the service keeps the wake word off right now (a call still closing, an unconfirmed end), or null. */
     private val serviceBlock: () -> String?,
+    /** Whether another app has the microphone, see [MicSharing]. */
+    private val micTaken: () -> Boolean,
     private val onWake: (Long) -> Unit,
     /** Each frame handed to a call, so the call input can read it at once. */
     private val onFrame: () -> Unit,
@@ -64,7 +66,7 @@ internal class AudioCaptureLoop(
          * The first reason the wake word is not being listened for, or null while it is. The reason
          * goes to the log and the service dump, so a deaf device can be explained afterwards.
          */
-        fun listenBlock(s: MuseRoomsUiState, now: Long, callActive: Boolean, service: String?, hwMuted: Boolean): String? = when {
+        fun listenBlock(s: MuseRoomsUiState, now: Long, callActive: Boolean, service: String?, hwMuted: Boolean, micTaken: Boolean = false): String? = when {
             callActive -> "call"
             service != null -> service
             now < s.postHangupGuardUntilElapsedMs -> "after_hangup"
@@ -74,6 +76,7 @@ internal class AudioCaptureLoop(
             s.effectiveStage != ScreenStage.STANDBY -> "screen_${s.effectiveStage.name.lowercase()}"
             s.resting && !s.restListens -> "resting"
             hwMuted -> "mic_muted"
+            micTaken -> "mic_in_use"
             else -> null
         }
 
@@ -125,8 +128,7 @@ internal class AudioCaptureLoop(
                     record = AndroidMic24kCapture(deviceRate = rate)
 
                     val frameShorts = ShortArray(VoiceCall.FRAME_SAMPLES)
-                    var silentSamples = 0
-                    val muteSamples = VoiceCall.SAMPLE_RATE * 600 / 1000
+                    val silence = MicSilence(micTaken)
                     var micLogAt = 0L
                     var detectorGeneration = wakeCalls.generation
                     var lastBlock: String? = "starting"
@@ -137,11 +139,9 @@ internal class AudioCaptureLoop(
                         val generation = wakeCalls.generation
                         val pcmBytes = record.nextFrame()
                         val nowElapsed = SystemClock.elapsedRealtime()
-                        val wasSilent = silentSamples >= muteSamples
-                        silentSamples = if (pcmBytes.all { it == 0.toByte() }) {
-                            (silentSamples + pcmBytes.size / 2).coerceAtMost(muteSamples)
-                        } else 0
-                        val silent = silentSamples >= muteSamples
+                        val wasSilent = silence.muted
+                        silence.hear(pcmBytes)
+                        val silent = silence.muted
                         val gate = MicGate.muted(nowElapsed)
                         if (silent && !wasSilent) Log.i(TAG, "Mic went silent (gate=$gate)")
                         if (!silent && wasSilent) Log.i(TAG, "Mic has sound again (gate=$gate)")
@@ -153,7 +153,7 @@ internal class AudioCaptureLoop(
                         }
                         // Only a long press really switches the mic. A short press while muted turns the
                         // light (and the switch's state file) off but leaves the mic cut, so it counts as
-                        // muted when either the switch says so or the samples are pure zero (0.6 s).
+                        // muted when either the switch says so or [MicSilence] does.
                         val hwMuted = gate == true || silent
                         val muteQuiet = hwMuted && gate == false
 
@@ -174,7 +174,7 @@ internal class AudioCaptureLoop(
                         }
 
                         val curState = _state.value
-                        val block = listenBlock(curState, nowElapsed, callActive, serviceBlock(), hwMuted)
+                        val block = listenBlock(curState, nowElapsed, callActive, serviceBlock(), hwMuted, silence.taken)
                         val shouldDetect = block == null
                         if (block != lastBlock) {
                             Log.i(TAG, "Wake word ${if (block == null) "listening" else "off: $block"}")

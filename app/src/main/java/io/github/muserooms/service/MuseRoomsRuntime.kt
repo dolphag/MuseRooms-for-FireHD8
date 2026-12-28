@@ -196,7 +196,8 @@ object MuseRoomsRuntime {
         fun busy(why: String): Nothing = throw CommandFailure("busy", "The Echo Show cannot call now: $why. Try later, or pin a note with display.card.")
         val st = _state.value
         if (isCallActive) busy("a conversation is on")
-        if (st.incomingCall != null) busy("the owner's phone is ringing")
+        if (st.phoneCalls.ringing != null) busy("the owner's phone is ringing")
+        if (st.phoneCalls.talking) busy("the owner is on the phone")
         if (synchronized(phoneGate) { phoneGate.blocksTalk }) busy("the owner's phone is away")
         if (st.museCalling) busy("it is already calling")
         // The owner chose not to be heard: no ring that opens the microphone.
@@ -452,6 +453,7 @@ object MuseRoomsRuntime {
                 else -> null
             }
         },
+        { micSharing?.taken() == true },
         { generation ->
             if (!startVoiceCall(wakeGeneration = generation)) {
                 Log.i(TAG, "Wake word heard, no call started")
@@ -613,11 +615,14 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
         val sensitivity = savedSensitivity(callPrefs()?.getString("wake_sensitivity", null))
         _state.update { it.copy(wakeSensitivity = sensitivity) }
         if (phoneWatcher == null) {
+            micSharing = MicSharing(ctx)
             phoneWatcher = PhoneWatcher(ctx, ::onPhoneConnection).also { it.start() }
             PhoneNotices.initialize(ctx)
-            // A ring that was on when the app stopped no longer is.
-            quietForRing(false)
-            ancs = AncsClient(ctx, ::onIncomingCall, PhoneNotices::add, PhoneNotices::remove, PhoneNotices::recordCall,
+            val main = android.os.Handler(android.os.Looper.getMainLooper())
+            phoneQuiet = callPrefs()?.let { prefs ->
+                PhoneQuiet(PhoneQuietSpeaker(ctx, prefs)) { ms, step -> main.postDelayed(step, ms) }.also { it.recover() }
+            }
+            ancs = AncsClient(ctx, ::onPhoneCalls, PhoneNotices::add, PhoneNotices::remove, PhoneNotices::recordCall,
                 wantsNews = PhoneNotices::wanted)
             val prefs = callPrefs()
             val address = prefs?.getString("phone_address", null)
@@ -912,36 +917,19 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
         if (!connected) PhoneNotices.clear()
     }
 
-    /** The iPhone started ringing ([caller]) or stopped (null). */
-    internal fun onIncomingCall(caller: String?, detail: String = "") {
-        _state.update { it.copy(incomingCall = caller, incomingCallDetail = if (caller == null) "" else detail) }
-        PhoneNotices.setRinging(caller != null)
-        quietForRing(caller != null)
-        // The phone call is the owner's: Muse stops, and the room's microphone stops sending.
-        if (caller != null && isCallActive) {
-            Log.i(TAG, "phone ringing; ending the conversation")
-            hangupCall("phone_ringing")
-        }
-    }
+    /** The music stays off while the owner is on the phone; set once the app has a context. */
+    private var phoneQuiet: PhoneQuiet? = null
+    @Volatile private var micSharing: MicSharing? = null
 
-    /**
-     * While the iPhone rings the music stops: the phone's own music is paused, and the Echo Show plays
-     * nothing as music, not even the ringtone the iPhone sends over Bluetooth audio. Kept in the
-     * preferences, so a restart during a ring does not leave the music muted.
-     */
-    private fun quietForRing(on: Boolean) {
-        val ctx = appContext ?: return
-        val prefs = callPrefs() ?: return
-        if (prefs.getBoolean("ring_muted", false) == on) return
-        prefs.edit().putBoolean("ring_muted", on).apply()
-        val audio = ctx.getSystemService(android.media.AudioManager::class.java) ?: return
-        if (on) {
-            if (BluetoothMusic.state.value.playback == "playing") runCatching { BluetoothMusic.execute("media.pause", JSONObject()) }
-            Log.i(TAG, "phone ringing; music off")
-        }
-        runCatching {
-            audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC,
-                if (on) android.media.AudioManager.ADJUST_MUTE else android.media.AudioManager.ADJUST_UNMUTE, 0)
+    /** The iPhone's calls changed. */
+    internal fun onPhoneCalls(calls: PhoneCalls) {
+        _state.update { it.copy(phoneCalls = calls) }
+        PhoneNotices.setRinging(calls.ringing != null)
+        phoneQuiet?.follow(calls.busy)
+        // The phone call is the owner's: Muse stops, and the room's microphone stops sending.
+        if (calls.busy && isCallActive) {
+            Log.i(TAG, "phone call; ending the conversation")
+            hangupCall("phone_ringing")
         }
     }
 
@@ -1342,9 +1330,9 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
             if (_state.value.networkUp) gadgetService?.retryNow()
             return false
         }
-        // The phone is ringing: the owner is about to answer it, so no conversation now.
-        if (_state.value.incomingCall != null) {
-            Log.i(TAG, "Call refused: the phone is ringing")
+        // The owner is on the phone, or about to be: what is said there must not reach Muse.
+        if (_state.value.phoneCalls.busy) {
+            Log.i(TAG, "Call refused: the owner is on the phone")
             _talkRefused.tryEmit(Unit)
             return false
         }

@@ -41,11 +41,11 @@ While the iPhone rings, a card shows in the conversation window: the caller's na
 
 If Muse has made an "incoming" animation for the room (optional), Muse plays it while the iPhone rings. To have one made, ask Muse, for example "make an incoming-call scene for MuseRooms".
 
-While the iPhone rings:
+While the iPhone rings, and during the call whether you answered it or made it:
 
 - A conversation with Muse cannot start, and a conversation in progress ends. This keeps the room's microphone from sending the phone call to Muse.
 - The iPhone's music pauses, and the Echo Show plays no music. The iPhone sends its ringtone as Bluetooth audio, so the Echo Show mutes it, and it does not show it as music.
-- Notifications do not show.
+- Notifications do not show while it rings. They show during the call.
 
 ### Notifications
 

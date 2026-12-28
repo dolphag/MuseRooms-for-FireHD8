@@ -10,6 +10,10 @@ All notable changes to this fork are recorded here. The format follows
 
 - A ringing iPhone wakes the screen from rest. The card with the caller was there, but hidden on the dimmed
   screen. When the ringing stops and nobody touched the screen, it goes back to rest.
+- The incoming call card goes away when you answer. It stayed until the call ended, and also came up for a
+  call made from the iPhone. During the call the music stays off and Muse does not listen, as while it rings.
+- The screen edge no longer flashes red, and the Muse mark no longer turns red, when another app takes the
+  microphone. Android gives MuseRooms silence then, which was taken for a switched-off mic.
 
 ## [0.3.3] - 2026-12-28
 

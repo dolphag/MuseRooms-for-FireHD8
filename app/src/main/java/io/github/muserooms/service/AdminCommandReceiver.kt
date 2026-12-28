@@ -198,9 +198,13 @@ class AdminCommandReceiver : BroadcastReceiver() {
                 resultData = "OK: preview=$mode"
             }
             "io.github.muserooms.ACTION_TEST_INCOMING_CALL" -> {
-                // Screen check without a phone call: --es caller <name> [--es detail <area>] rings, --es op stop ends it.
-                MuseRoomsRuntime.onIncomingCall(if (intent.getStringExtra("op") == "stop") null else intent.getStringExtra("caller").orEmpty(),
-                    intent.getStringExtra("detail").orEmpty())
+                // Screen check without a phone call: --es caller <name> [--es detail <area>] rings, --es op talk
+                // answers it, --es op stop ends it.
+                MuseRoomsRuntime.onPhoneCalls(when (intent.getStringExtra("op")) {
+                    "stop" -> PhoneCalls()
+                    "talk" -> PhoneCalls(talking = true)
+                    else -> PhoneCalls(PhoneCaller(intent.getStringExtra("caller").orEmpty(), intent.getStringExtra("detail").orEmpty()))
+                })
                 resultCode = 0
                 resultData = "OK: incoming call"
             }

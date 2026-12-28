@@ -754,8 +754,6 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         private const val RING_SUB_H = 26
         private const val RING_BLOCK_H = RING_ICON + RING_NAME_GAP + RING_NAME_H + RING_SUB_GAP + RING_SUB_H
         private const val RING_PULSE_MS = 2000L
-        /** The ringtone's stream can stop and start again just after the ring; music after this is the owner's. */
-        private const val RING_MUSIC_GRACE_MS = 3000L
         /** How long Muse's music loop rides out the phone's music stopping (a notification's sound). */
         private const val MUSIC_LOOP_GRACE_MS = 4000L
         /** One row's move: the stack scrolling, a card coming in or going out. */
@@ -922,9 +920,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 val playing = s.active && s.playback == "playing"
                 val track = BluetoothMusicModel.trackKey(s)
                 val newTrack = playing && wasPlaying && track != null && lastTrack != null && track != lastTrack
-                // Music starting again a moment after a ring is the owner's music once more.
-                if (musicHeld && playing && !wasPlaying && MuseRoomsRuntime.state.value.incomingCall == null &&
-                    ringEndedAt != 0L && SystemClock.elapsedRealtime() - ringEndedAt > RING_MUSIC_GRACE_MS) musicHeld = false
+                if (playing && !wasPlaying) musicHold.onMusicStarted()
                 if ((playing && !wasPlaying || newTrack) && !musicHidden()) {
                     stackPick = null; npQueueShown = false
                     // Started from the phone too: the card comes forward over a centre look left by a voice pause,
@@ -1817,11 +1813,10 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
 
     /**
      * The iPhone sends its ringtone as Bluetooth music: from a ring until music starts again after
-     * it, the phone's playback is not shown as music (no card, no line, no music loop).
+     * the call, the phone's playback is not shown as music (no card, no line, no music loop).
      */
-    private var musicHeld = false
-    private var ringEndedAt = 0L
-    private fun musicHidden() = musicHeld || ringShown || MuseRoomsRuntime.state.value.incomingCall != null
+    private val musicHold = MusicHold(SystemClock::elapsedRealtime)
+    private fun musicHidden() = musicHold.held || ringShown || MuseRoomsRuntime.state.value.phoneCalls.busy
     private val npAway = Runnable { nowPlayingAway() }
 
     /**
@@ -2412,7 +2407,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         // Close: away for this call only, Muse back to where it was.
         ringClose = roundButton(R.drawable.ic_close, getString(R.string.cd_close)) {
             ringDismissed = true
-            renderRinging(MuseRoomsRuntime.state.value.incomingCall)
+            renderRinging(MuseRoomsRuntime.state.value.phoneCalls.ringing)
         }
         place(ringClose, w - 16 - 48, 16, 48, 48)
         // Muse calling: decline and answer under the name, as on a phone; the block moves up to make room.
@@ -2438,22 +2433,15 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private var ringDismissed = false
 
     /** Shows the ring card while [caller] is set (empty: the phone gave no name), and takes it away after. */
-    private fun renderRinging(caller: String?) {
+    private fun renderRinging(caller: io.github.muserooms.service.PhoneCaller?) {
         if (!::ringCard.isInitialized) return
         if (caller == null) {
-            if (musicHeld && ringEndedAt == 0L) ringEndedAt = SystemClock.elapsedRealtime()
             ringDismissed = false
             ringWoke = false
             restAfterPhone()
-        } else {
-            if (!musicHeld) {
-                musicHeld = true
-                ringEndedAt = 0L
-            }
-            if (!ringWoke) {
-                ringWoke = true
-                wakeForPhone()
-            }
+        } else if (!ringWoke) {
+            ringWoke = true
+            wakeForPhone()
         }
         // Muse calling the owner (muserooms.call), when the phone does not ring.
         val st = MuseRoomsRuntime.state.value
@@ -2487,9 +2475,9 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         ringDecline.visibility = if (muse && !connecting) View.VISIBLE else View.GONE
         ringClose.visibility = if (muse) View.GONE else View.VISIBLE
         if (caller != null) {
-            val name = caller.ifEmpty { getString(R.string.ring_unknown) }
+            val name = caller.name.ifEmpty { getString(R.string.ring_unknown) }
             if (ringName.text != name) ringName.text = name
-            val detail = MuseRoomsRuntime.state.value.incomingCallDetail
+            val detail = caller.detail
             val sub = if (detail.isEmpty()) getString(R.string.ring_on_iphone) else getString(R.string.ring_on_iphone_from, detail)
             if (ringSub.text != sub) ringSub.text = sub
         }
@@ -4746,7 +4734,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private fun restAfterPhone() {
         val listens = phoneWokeRest ?: return
         val st = MuseRoomsRuntime.state.value
-        if (noticeUidsSeen.isNotEmpty() || st.incomingCall != null) return
+        if (noticeUidsSeen.isNotEmpty() || st.phoneCalls.ringing != null) return
         phoneWokeRest = null
         if (lastInteractionMs == phoneWokeAt && !st.resting &&
             st.effectiveStage == ScreenStage.STANDBY && st.callPhase == CallPhase.IDLE) {
@@ -4783,7 +4771,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             if (autoDimmed) restoreFromAutoDim()
             return
         }
-        if (!autoDimEnabled() || st.resting || autoDimmed || st.incomingCall != null) return
+        if (!autoDimEnabled() || st.resting || autoDimmed || st.phoneCalls.ringing != null) return
         if (now - lastInteractionMs >= autoDimMinutes() * 60_000L) {
             // After a while untouched Muse goes to sleep, as with the top button, but still hears its name.
             autoDimmed = true
@@ -4999,7 +4987,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         }
         if (settingsOverlay.visibility == View.VISIBLE) renderSettings(st) else ownerUnlocked = false
         renderNotices()
-        renderRinging(st.incomingCall)
+        musicHold.follow(st.phoneCalls.busy)
+        renderRinging(st.phoneCalls.ringing)
         if (resumed) offerNewSetup(st)
     }
 
@@ -5038,7 +5027,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         val phoneAway = st.phoneRequired && st.phoneName.isNotEmpty() && !st.phoneConnected
         val notice = when {
             // A ringing iPhone has the whole screen ([renderRinging]); the pill waits.
-            st.incomingCall != null -> ""
+            st.phoneCalls.ringing != null -> ""
             st.errorSeverity == ErrorSeverity.AUTH_REQUIRED -> st.errorMessage.ifEmpty { getString(R.string.standby_action_repair) }
             // The device sends a pending call end again on its own; no button for that.
             // It reconnects by itself (at once when Wi-Fi returns); the grey mark says it is offline.
