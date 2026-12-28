@@ -65,6 +65,7 @@ class DeviceControlsTest {
             setOf(
                 "chat.create", "chat.list", "chat.switch", "chat.current",
                 "sound.play",
+                "sound.speak",
                 "muserooms.guide",
                 "muserooms.health",
                 "muserooms.update",

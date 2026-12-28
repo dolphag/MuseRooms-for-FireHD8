@@ -22,7 +22,7 @@ There are three ways to start a conversation:
 - Tap Muse on the screen
 - Tap the talk card on the right (the card that shows the last conversation)
 
-After "Hey Muse" you only hear a short sound, so you can keep talking without a pause. The connect sound plays when Muse starts thinking and the conversation screen opens. When you start with a tap, the connect sound plays right away.
+After "Hey Muse", and when you start with a tap, the connect sound of Muse's own apps plays right away (about half a second). Start talking after it: the microphone waits until it ends.
 
 If you say only a set phrase after "Hey Muse", such as "next track" or "show the weather forecast", the app does just that without opening a conversation. For details, see [quick-actions.md](quick-actions.md).
 
@@ -105,6 +105,7 @@ When the device you set is an iPhone, the Echo Show shows who is calling in the 
 
 ## Other things you can ask Muse
 
+- "Tell me when it's ready": Muse can speak in the room even when you are not talking with it. It makes the voice with its own speech and plays it on the Echo Show with `sound.speak` (up to 30 seconds), for example when a video or a widget you asked for is done. While it speaks, Muse talks in its room (the `speak` loop). To answer, say "Hey Muse".
 - "Turn the volume down", "Make the screen brighter": changes the volume and brightness.
 - "Show me Spaces", "Open YouTube", "Open the browser": opens the in-app browser (WebView) full screen. If no site is named, it opens muse.ai. Tap the address field in the top bar to enter an address or words to search (if it is not an address, it searches Google). Muse can also read the open page, press links and buttons, type in search fields, scroll and go back to the previous page (for example, "Hey Muse, summarize this page" or "Open the top article"). What Muse does shows on the screen as it happens. While Muse is in control, a blue frame shows around the page and you cannot touch the page. To use it yourself, press "Take over" in the bar or press the back key. During that time Muse cannot control the page (it can still read it). To hand it back, press "Let Muse do it". If Muse does nothing for 45 seconds, you get control again. The device's keyboard has only Latin letters, so to search in Japanese, ask Muse, for example "Hey Muse, search for the weather in Tokyo". The button on the left goes back to the previous page. The full-screen button on videos also works. To close it, ask Muse to "close it" or press the close button at the top right.
 

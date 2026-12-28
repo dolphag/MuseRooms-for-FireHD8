@@ -92,6 +92,8 @@ data class MuseRoomsUiState(
      */
     val quickPending: Boolean = false,
     val pinnedNotice: String = "",
+    /** Muse's voice from `sound.speak` is playing: the room shows Muse talking. */
+    val museSpeaking: Boolean = false,
     val videoCallEnabled: Boolean = false,
     val avatarAssets: AvatarAssets = AvatarAssets(),
     /** Muse's avatar is being fetched and none is on the device yet (right after pairing). */

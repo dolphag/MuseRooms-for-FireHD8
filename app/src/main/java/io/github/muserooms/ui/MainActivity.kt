@@ -620,6 +620,8 @@ class MainActivity : Activity() {
     private var settingsScroll: ScrollView? = null
     /** Shows one group of the settings, by its place down the left. */
     private var settingsSelect: ((Int) -> Unit)? = null
+    /** The "This device" group, where the update row is. */
+    private var settingsDevicePage = 0
     private lateinit var chatLabel: TextView
     private var chatDialog: AlertDialog? = null
     private lateinit var modeButtons: List<TextView>
@@ -685,11 +687,10 @@ p{font-size:19px;line-height:1.45;margin:0 0 14px;opacity:.85}
         private const val NOW_PLAYING_NAME = "#now_playing"
         /** One playlist row on the now-playing card, in design units. */
         private const val NP_ROW_H = 32
-        /** The settings: the column of groups, where the rows begin, and the "This device" group's place. */
+        /** The settings: the column of groups and where the rows begin. */
         private const val SETTINGS_RAIL_W = 216
         private const val SETTINGS_TAB_H = 56
         private const val SETTINGS_PANE_X = 264
-        private const val SETTINGS_PAGE_DEVICE = 5
         private const val CALL_MUSIC_CARD_MS = 8_000L
         /** How long the card keeps the last title while the phone sends none (between tracks). */
         private const val NP_TITLE_GAP_MS = 3_000L
@@ -2564,6 +2565,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                         PhoneNotices.remove(uid)
                     } else {
                         v.animate().translationY(baseY).alpha(1f).noticeMotion().start()
+                        // A notice that came while it was held moved the others: this one goes to its place now.
+                        renderNotices()
                     }
                 }
             }
@@ -3461,7 +3464,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         }
         settingsSelect = ::select
         var body = LinearLayout(context)
-        fun section(title: String, icon: Int) {
+        /** Starts a group of rows, with its tab down the left; returns its place for [settingsSelect]. */
+        fun section(title: String, icon: Int): Int {
             val index = pages.size
             body = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
@@ -3481,6 +3485,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             }
             tabs += tab
             rail.addView(tab, LinearLayout.LayoutParams(MATCH_PARENT, SETTINGS_TAB_H).apply { if (index > 0) topMargin = 4 })
+            return index
         }
         fun row(title: String): LinearLayout {
             val line = LinearLayout(context).apply {
@@ -3638,7 +3643,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             setSettingsShown(false)
             showTokenInputDialog()
         }
-        section(getString(R.string.settings_section_device), R.drawable.ic_gear)
+        settingsDevicePage = section(getString(R.string.settings_section_device), R.drawable.ic_gear)
         val pinRow = row(getString(R.string.settings_row_pin))
         pinStatus = pinRow.status()
         pinButton = pinRow.option(getString(R.string.settings_action_change)) { setNewPin() }
@@ -3904,7 +3909,6 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         hostsDialog = card.show(cancelable = false)
     }
 
-    /** Every host each widget asked for, with a switch; a change applies at once, to that widget only. */
     /**
      * The phrases that work after "Hey Muse": the ones Muse registered (with a button to remove
      * each), then the built-in ones (music, each widget by what the owner calls it), each with a switch.
@@ -3915,28 +3919,10 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         card.body.setPadding(card.s(36), card.s(22), card.s(36), card.s(20))
         card.text(getString(R.string.dialog_quick_title), 24, bold = true)
         card.text(getString(R.string.dialog_quick_lead), 16, 0x99FFFFFF.toInt(), top = 4)
-        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val rowH = card.s(62)
-        fun heading(text: String) = list.addView(label(text, card.s(15), true).apply {
-            gravity = Gravity.START or Gravity.BOTTOM
-            setTextColor(0xFF8FA3CC.toInt())
-            letterSpacing = 0.06f
-            setPadding(0, 0, 0, card.s(4))
-        }, LinearLayout.LayoutParams(MATCH_PARENT, card.s(if (list.childCount == 0) 30 else 46)))
-        fun entry(title: String, detail: String, trailing: View, trailingW: Int) {
-            val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-            val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
-            texts.addView(label(title, card.s(20), true).apply {
-                gravity = Gravity.START; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-            })
-            if (detail.isNotEmpty()) texts.addView(label(detail, card.s(15)).apply {
-                gravity = Gravity.START; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-                setTextColor(0x99FFFFFF.toInt())
-            })
-            row.addView(texts, LinearLayout.LayoutParams(0, rowH, 1f))
-            row.addView(trailing, LinearLayout.LayoutParams(trailingW, card.s(if (trailing is android.widget.Switch) 56 else 44)))
-            list.addView(row)
-        }
+        val cl = CardList(card)
+        val list = cl.list
+        fun heading(text: String) = cl.heading(text)
+        fun entry(title: String, detail: String, trailing: View, trailingW: Int) = cl.entry(title, detail, trailing, trailingW)
         fun builtIn(key: String, title: String, detail: String) {
             val sw = museSwitch(title) { on -> QuickActions.setBuiltIn(key, on) }
             sw.isChecked = key !in QuickActions.off.value
@@ -3966,16 +3952,9 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
 
         heading(getString(R.string.dialog_quick_registered))
         val actions = QuickActions.actions.value
-        if (actions.isEmpty()) {
-            list.addView(label(getString(R.string.dialog_quick_none), card.s(16)).apply {
-                gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                setTextColor(0xB3FFFFFF.toInt())
-                setPadding(0, 0, 0, card.s(8))
-            }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        }
+        if (actions.isEmpty()) cl.note(getString(R.string.dialog_quick_none))
         actions.forEach { a ->
-            val remove = label(getString(R.string.action_remove), card.s(17), true).apply {
-                background = roundedBg(0x12FFFFFF, card.s(22).toFloat(), 0x2BFFFFFF, 1)
+            val remove = cl.pill(getString(R.string.action_remove)).apply {
                 // Laid out again from the start, so the card fits what is left.
                 setOnClickListener { QuickActions.remove(a.phrase); card.dialog.dismiss(); showQuickActions() }
             }
@@ -3986,6 +3965,56 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         card.body.addView(scrollWithHints(list, card, chevron), LinearLayout.LayoutParams(MATCH_PARENT, card.s(282)).apply { topMargin = card.s(4) })
         card.buttons(card.button(getString(R.string.cd_close), true) { card.dialog.dismiss() }, centre = chevron, top = 10)
         card.show(cancelable = true)
+    }
+
+    /**
+     * A list for a [MuseCard] that scrolls ([scrollWithHints]): headed groups of rows with a title, an
+     * optional detail line under it, something at the end (a switch or a [pill]) and optionally
+     * something at the start (an app's icon).
+     */
+    private inner class CardList(private val card: MuseCard) {
+        val list = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
+        private val rowH = card.s(62)
+
+        fun heading(text: String) = list.addView(label(text, card.s(15), true).apply {
+            gravity = Gravity.START or Gravity.BOTTOM
+            setTextColor(0xFF8FA3CC.toInt())
+            letterSpacing = 0.06f
+            setPadding(0, 0, 0, card.s(4))
+        }, LinearLayout.LayoutParams(MATCH_PARENT, card.s(if (list.childCount == 0) 30 else 46)))
+
+        /** A line or two of explanation, in grey. */
+        fun note(text: String) = list.addView(label(text, card.s(15)).apply {
+            gravity = Gravity.START
+            setTextColor(0x99FFFFFF.toInt())
+            setLineSpacing(0f, 1.2f)
+            setPadding(0, 0, 0, card.s(8))
+        }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+
+        /** A small outlined button for the end of a row. */
+        fun pill(text: String): TextView = label(text, card.s(17), true).apply {
+            background = roundedBg(0x12FFFFFF, card.s(22).toFloat(), 0x2BFFFFFF, 1)
+        }
+
+        /** A row; returns its detail line, to change later, or null without one. */
+        fun entry(title: String, detail: String, trailing: View, trailingW: Int, leading: View? = null): TextView? {
+            val row = LinearLayout(this@MainActivity).apply { gravity = Gravity.CENTER_VERTICAL }
+            leading?.let {
+                row.addView(it, LinearLayout.LayoutParams(card.s(36), card.s(36)).apply { marginEnd = card.s(14) })
+            }
+            val texts = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
+            texts.addView(label(title, card.s(20), true).apply {
+                gravity = Gravity.START; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            })
+            val sub = if (detail.isEmpty()) null else label(detail, card.s(15)).apply {
+                gravity = Gravity.START; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+                setTextColor(0x99FFFFFF.toInt())
+            }.also { texts.addView(it) }
+            row.addView(texts, LinearLayout.LayoutParams(0, rowH, 1f))
+            row.addView(trailing, LinearLayout.LayoutParams(trailingW, card.s(if (trailing is android.widget.Switch) 56 else 44)))
+            list.addView(row)
+            return sub
+        }
     }
 
     /**
@@ -4098,38 +4127,12 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         val card = MuseCard(680)
         card.body.setPadding(card.s(36), card.s(22), card.s(36), card.s(20))
         card.text(getString(R.string.settings_row_phone_notices), 24, bold = true)
-        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val rowH = card.s(62)
-        fun heading(text: String) = list.addView(label(text, card.s(15), true).apply {
-            gravity = Gravity.START or Gravity.BOTTOM
-            setTextColor(0xFF8FA3CC.toInt())
-            letterSpacing = 0.06f
-            setPadding(0, 0, 0, card.s(4))
-        }, LinearLayout.LayoutParams(MATCH_PARENT, card.s(if (list.childCount == 0) 30 else 46)))
-        fun note(text: String) = list.addView(label(text, card.s(15)).apply {
-            gravity = Gravity.START
-            setTextColor(0x99FFFFFF.toInt())
-            setLineSpacing(0f, 1.2f)
-            setPadding(0, 0, 0, card.s(8))
-        }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        fun entry(title: String, detail: String, trailing: View, trailingW: Int, leading: View? = null): TextView? {
-            val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-            leading?.let {
-                row.addView(it, LinearLayout.LayoutParams(card.s(36), card.s(36)).apply { marginEnd = card.s(14) })
-            }
-            val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
-            texts.addView(label(title, card.s(20), true).apply {
-                gravity = Gravity.START; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-            })
-            val sub = if (detail.isEmpty()) null else label(detail, card.s(15)).apply {
-                gravity = Gravity.START; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-                setTextColor(0x99FFFFFF.toInt())
-            }.also { texts.addView(it) }
-            row.addView(texts, LinearLayout.LayoutParams(0, rowH, 1f))
-            row.addView(trailing, LinearLayout.LayoutParams(trailingW, card.s(if (trailing is android.widget.Switch) 56 else 44)))
-            list.addView(row)
-            return sub
-        }
+        val cl = CardList(card)
+        val list = cl.list
+        fun heading(text: String) = cl.heading(text)
+        fun note(text: String) = cl.note(text)
+        fun entry(title: String, detail: String, trailing: View, trailingW: Int, leading: View? = null) =
+            cl.entry(title, detail, trailing, trailingW, leading)
         val apps = PhoneNotices.apps.value
         val appRows = mutableListOf<View>()
 
@@ -4151,10 +4154,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         val kept = PhoneNotices.logSize()
         var asked = false
         lateinit var count: TextView
-        val forget = label(getString(R.string.dialog_phone_notices_forget), card.s(17), true).apply {
-            setPadding(card.s(18), 0, card.s(18), 0)
-            background = roundedBg(0x12FFFFFF, card.s(22).toFloat(), 0x2BFFFFFF, 1)
-        }
+        val forget = cl.pill(getString(R.string.dialog_phone_notices_forget)).apply { setPadding(card.s(18), 0, card.s(18), 0) }
         forget.setOnClickListener {
             lastInteractionMs = SystemClock.elapsedRealtime()
             if (!asked) {
@@ -4656,8 +4656,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
 
         val showSuspended = stage == ScreenStage.STANDBY && st.suspendedVmId != null
         val resting = stage == ScreenStage.STANDBY && st.resting && !showSuspended
-        // Muse may leave a "sleeping" loop for this; the VM cannot make one while it sleeps.
-        val sleepClip = if (showSuspended || resting) RoomControls.actionFile("sleeping") else null
+        // Muse may leave a "sleep" loop for this; the VM cannot make one while it sleeps.
+        val sleepClip = if (showSuspended || resting) RoomControls.actionFile("sleep") else null
         setSleepLook(sleepClip != null)
         suspendedPanel.fadeTo(showSuspended)
         // Resting without a sleeping clip: the room stays, dimmed right down.
@@ -4709,23 +4709,26 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             noticesUp -> if (chromeRight) -widgetShiftPx else widgetShiftPx
             else -> 0f
         })
-        val phase = if (sleepClip != null) "sleeping" else if (!callShown) "idle" else when (st.callPhase) {
+        // Muse's voice from sound.speak, outside a call: Muse talks in its room, even from sleep.
+        val phase = if (!callShown && st.museSpeaking) "speak"
+            else if (sleepClip != null) "sleep"
+            else if (!callShown) "idle" else when (st.callPhase) {
             CallPhase.IDLE -> "idle"
-            CallPhase.CONNECTING, CallPhase.WAKING_VM -> "connecting"
-            CallPhase.LISTENING -> "listening"
-            CallPhase.THINKING -> "thinking"
-            CallPhase.SPEAKING -> "speaking"
+            CallPhase.CONNECTING, CallPhase.WAKING_VM -> "connect"
+            CallPhase.LISTENING -> "listen"
+            CallPhase.THINKING -> "think"
+            CallPhase.SPEAKING -> "speak"
         }
         // Opening the call keeps the loop that is already playing: switching to a listening clip
         // that looks the same restarted Muse from its first frame. The state clips take over once
         // Muse first thinks or speaks.
         if (!callShown) callTurned = false
-        else if (phase == "thinking" || phase == "speaking") callTurned = true
+        else if (phase == "think" || phase == "speak") callTurned = true
         val musicPlaying = BluetoothMusic.state.value.let { it.active && it.playback == "playing" } && !musicHidden()
-        val loopPhase = (if (!callTurned && (phase == "connecting" || phase == "listening")) "idle" else phase).let {
+        val loopPhase = (if (!callTurned && (phase == "connect" || phase == "listen")) "idle" else phase).let {
             when {
-                // While the owner's iPhone rings, Muse's own ringing loop if it made one.
-                it == "idle" && ringShown && RoomControls.actionFile("ringing") != null -> "ringing"
+                // While the owner's iPhone rings, Muse's own incoming-call loop if it made one.
+                it == "idle" && ringShown && RoomControls.actionFile("incoming") != null -> "incoming"
                 // While the phone's music plays on standby, Muse's own music loop if it made one.
                 it == "idle" && musicPlaying && musicLoop() != null -> "music"
                 else -> it
@@ -4734,12 +4737,10 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         if (loopPhase != lastScenePhase) {
             val phase = loopPhase
             lastScenePhase = loopPhase
-            // Muse may name the clips after its avatar variants (waking, working) instead.
-            val alias = when (phase) { "connecting" -> "waking"; "thinking" -> "working"; else -> null }
             room.setStateLoop(if (phase == "idle") null
-                else if (phase == "sleeping") sleepClip
+                else if (phase == "sleep") sleepClip
                 else if (phase == "music") musicLoop()
-                else RoomControls.actionFile(phase) ?: alias?.let { RoomControls.actionFile(it) })
+                else RoomControls.actionFile(phase))
         }
         val assets = st.avatarAssets
         room.setLoading(st.errorSeverity == ErrorSeverity.NONE && st.avatarLoading)
@@ -4850,7 +4851,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                     ownerUnlocked = true
                     renderSettings(MuseRoomsRuntime.state.value)
                     setSettingsShown(true)
-                    settingsSelect?.invoke(SETTINGS_PAGE_DEVICE)
+                    settingsSelect?.invoke(settingsDevicePage)
                     settingsScroll?.post { updateRow?.let { settingsScroll?.smoothScrollTo(0, it.top - 120) } }
                 }
                 st.errorSeverity == ErrorSeverity.AUTH_REQUIRED -> MuseRoomsRuntime.openSetupStep(2)

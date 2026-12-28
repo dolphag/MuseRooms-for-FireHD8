@@ -69,6 +69,21 @@ class PhoneGateServiceTest {
         assertEquals("Microphone permission is not granted", state.errorMessage)
     }
 
+    @Test fun aRingShowsWhatThePhoneSaysUnderTheNameUntilItStops() {
+        runtime.onIncomingCall("Sato", "mobile")
+        assertEquals("mobile", state.incomingCallDetail)
+        runtime.onIncomingCall(null, "mobile")
+        assertEquals(null, state.incomingCall)
+        assertEquals("", state.incomingCallDetail)
+    }
+
+    @Test fun theUpdateMessageNamesBothVersions() {
+        val m = runtime.updateMessage("0.2.2", "0.3.0")
+        assertTrue(m.contains("v0.3.0 (was v0.2.2)"))
+        assertTrue(m.contains("muserooms.guide"))
+        assertFalse(runtime.updateMessage(null, "0.3.0").contains("was"))
+    }
+
     @Test fun theSwitchOffLetsTalkAndKeepsTheDevice() {
         runtime.setPhone(phone)
         runtime.setPhoneRequired(false)

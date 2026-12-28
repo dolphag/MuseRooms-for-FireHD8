@@ -27,7 +27,9 @@ class ScreenTextGoldenTest {
     private fun texts(geo: ScreenGeometry): Map<String, String> {
         ScreenGeometry.current = geo
         val texts = linkedMapOf<String, String>()
+        // The version changes with every release: the golden text keeps a placeholder.
         texts["device-guide"] = MuseRoomsRuntime.buildDeviceDescription("test").guide!!
+            .replace("MuseRooms v${io.github.muserooms.BuildConfig.VERSION_NAME} ", "MuseRooms vX.Y.Z ")
         texts["scene-brief"] = RoomControls.brief(geo)
         texts["scene-guide"] = RoomControls.GUIDE
         texts["widgets-guide"] = WidgetControls.guide(geo)

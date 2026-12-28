@@ -66,16 +66,17 @@ internal class NoticeLog(private val max: Int = 500, private val keepMs: Long = 
         }
     }.toString()
 
+    /** Reads what [toJson] wrote; an entry that does not read is skipped, the rest are kept. */
     fun load(json: String, now: Long) {
-        entries = runCatching {
-            val a = org.json.JSONArray(json)
-            (0 until a.length()).map { i ->
-                val o = a.getJSONObject(i)
+        val a = runCatching { org.json.JSONArray(json) }.getOrNull()
+        entries = (0 until (a?.length() ?: 0)).mapNotNull { i ->
+            runCatching {
+                val o = a!!.getJSONObject(i)
                 Entry(o.getLong("at"), o.optBoolean("call"), o.optString("app"), o.optString("app_name"),
                     o.optString("title"), o.optString("message"), o.optString("subtitle"), o.optString("phone_time"),
                     o.optInt("category"))
-            }
-        }.getOrDefault(emptyList()).let { prune(it, now) }
+            }.getOrNull()
+        }.let { prune(it, now) }
     }
 
     /** Apple's notification categories, by number. */
@@ -107,8 +108,10 @@ internal class NoticeLog(private val max: Int = 500, private val keepMs: Long = 
 
 /**
  * The set iPhone's notifications on the home screen: shown as they come, each gone after a few
- * seconds, when the phone clears it, or when the owner swipes it up. The owner can turn off any app
- * that has sent one. Titles and messages stay in memory; only app names and icons are kept on disk.
+ * seconds, when the phone clears it, or when the owner swipes it up. The owner can turn off all of
+ * them or any app that has sent one; what is off is neither shown nor kept. What shows, and each
+ * ringing call, is kept on the device ([NoticeLog]) for Muse to read if the owner allows it. App names
+ * and icons are kept too.
  */
 internal object PhoneNotices {
     private const val TAG = "MuseRoomsNotices"
@@ -121,6 +124,9 @@ internal object PhoneNotices {
 
     private val main = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    /** One writer for the log file, so writes and the owner's "clear" happen in order. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val writer = Dispatchers.IO.limitedParallelism(1)
     private var context: Context? = null
     private val shelf = NoticeShelf()
     private val timers = HashMap<Int, Runnable>()
@@ -160,11 +166,28 @@ internal object PhoneNotices {
         _enabled.value = p.getBoolean("enabled", true)
         _museReads.value = p.getBoolean("muse_reads", false)
         _apps.value = readApps()
-        val file = File(ctx.filesDir, LOG_FILE)
-        if (file.exists()) synchronized(log) { log.load(file.readText(), System.currentTimeMillis()) }
+        val text = runCatching { logFile(ctx).readFully().toString(Charsets.UTF_8) }.getOrNull()
+        if (text != null) synchronized(log) { log.load(text, System.currentTimeMillis()) }
     }
 
     private fun prefs() = context?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** Written whole each time, so a cut-off write leaves the last good copy. */
+    private fun logFile(ctx: Context) = android.util.AtomicFile(File(ctx.filesDir, LOG_FILE))
+
+    /** Writes the log as it is when the writer gets to it; the latest state always wins. */
+    private fun save() {
+        val ctx = context ?: return
+        scope.launch(writer) {
+            val json = synchronized(log) { if (log.entries.isEmpty()) null else log.toJson() }
+            val f = logFile(ctx)
+            if (json == null) { f.delete(); return@launch }
+            runCatching {
+                val out = f.startWrite()
+                try { out.write(json.toByteArray(Charsets.UTF_8)); f.finishWrite(out) } catch (e: Exception) { f.failWrite(out); throw e }
+            }.onFailure { Log.w(TAG, "log not saved: ${it.javaClass.simpleName}") }
+        }
+    }
 
     private fun readApps(): List<App> {
         val p = prefs() ?: return emptyList()
@@ -192,7 +215,13 @@ internal object PhoneNotices {
     /** Drops what was kept: the owner's button, or a new owner. */
     fun forgetLog() {
         synchronized(log) { log.clear() }
-        context?.let { File(it.filesDir, LOG_FILE).delete() }
+        save()
+    }
+
+    /** A new owner: nothing of the last one's is kept, and Muse may not read until they allow it. */
+    fun forgetOwner() {
+        forgetLog()
+        setMuseReads(false)
     }
 
     /** A ringing call, with all the phone said about it, for the log. */
@@ -201,9 +230,8 @@ internal object PhoneNotices {
     }
 
     private fun keep(e: NoticeLog.Entry) {
-        val ctx = context ?: return
-        val json = synchronized(log) { log.add(e, System.currentTimeMillis()); log.toJson() }
-        scope.launch { runCatching { File(ctx.filesDir, LOG_FILE).writeText(json) } }
+        synchronized(log) { log.add(e, System.currentTimeMillis()) }
+        save()
     }
 
     /** The answer to Muse's phone.notifications. */
@@ -227,13 +255,17 @@ internal object PhoneNotices {
     /** Whether the phone should be asked about new notices at all. */
     fun wanted(): Boolean = _enabled.value
 
-    /** A new notification on the phone; from the main thread. */
+    /**
+     * A new notification on the phone; from the main thread. Its app joins the list either way; one
+     * the owner turned off (all, or its app) is neither kept nor shown. While the phone rings it is
+     * kept but not shown.
+     */
     fun add(n: PhoneNotice) {
         remember(n.app, n.appName)
-        if (_apps.value.any { it.id == n.app && !it.on }) return
+        if (!_enabled.value || _apps.value.any { it.id == n.app && !it.on }) return
         keep(NoticeLog.Entry(System.currentTimeMillis(), false, n.app, n.appName, n.title, n.body.ifEmpty { n.message },
             n.subtitle, n.date, n.category))
-        if (ringing || !_enabled.value) return
+        if (ringing) return
         Log.i(TAG, "notice shown")
         shelf.add(n)
         arrived[n.uid] = android.os.SystemClock.elapsedRealtime()
@@ -287,10 +319,6 @@ internal object PhoneNotices {
         _apps.value = readApps()
     }
 
-    /**
-     * The app's icon, asked of Apple's App Store lookup by its bundle id once and kept on the device.
-     * Only the bundle id leaves the Echo Show; Apple's own apps are found there too.
-     */
     /** The icons of the apps in the list, for the settings: from the device, asked for once when missing. */
     fun loadIcons(ids: List<String>) = ids.forEach(::loadIcon)
 
@@ -302,6 +330,10 @@ internal object PhoneNotices {
 
     fun everShared(): Boolean = prefs()?.getBoolean("shared", false) ?: false
 
+    /**
+     * The app's icon, asked of Apple's App Store lookup by its bundle id once and kept on the device.
+     * Only the bundle id leaves the Echo Show; Apple's own apps are found there too.
+     */
     private fun loadIcon(id: String) {
         if (id.isEmpty() || id in _icons.value) return
         val ctx = context ?: return

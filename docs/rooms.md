@@ -54,8 +54,8 @@ The room continues past the middle 960 px on both sides, so when the view slides
 
 Muse makes the room over several rounds. One round makes up to 6 videos.
 
-1. **First round (daytime, 6 videos):** the usual loop, connecting, listening, thinking, speaking and sleeping.
-2. **Later rounds, when you ask:** night versions, short moves such as waving or jumping, and a video for while music plays.
+1. **First round (daytime, 6 videos):** the usual loop, connecting, listening, thinking, speaking and sleeping (saved as `connect`, `listen`, `think`, `speak` and `sleep`; clips saved under the older names `connecting`, `listening` and so on are renamed on the device).
+2. **Later rounds, when you ask:** night versions, short moves such as waving or jumping, a video for while music plays, and one for an incoming call. These are optional.
 
 | Video | When it plays |
 | --- | --- |
@@ -63,6 +63,7 @@ Muse makes the room over several rounds. One round makes up to 6 videos.
 | Connecting, listening, thinking, speaking | In a conversation, in that state |
 | Sleeping | While Muse's VM is suspended |
 | Music | While music from your phone plays on the Echo Show. Ask for the avatar listening to music or DJing |
+| Incoming call | While the iPhone you set rings, beside the caller's card ([phone-gate.md](phone-gate.md#incoming-calls)) |
 | Short moves (waving, jumping, any name) | Once, when Muse plays it; then the loop comes back |
 | Night versions | From 6 p.m. to 6 a.m., in place of the day ones |
 
@@ -81,6 +82,7 @@ Every video starts and ends on the same pose as the usual loop, so the screen do
 - "Make the night version of the room"
 - "Make a video of you waving"
 - "Make a video of you listening to music" or "Make a video of you DJing"
+- "Make an incoming-call scene for MuseRooms"
 - "Give me the two base pictures of the room"
 - "Delete the room" (the avatar in the circle shows again)
 

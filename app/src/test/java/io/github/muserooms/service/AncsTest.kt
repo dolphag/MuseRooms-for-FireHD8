@@ -97,4 +97,19 @@ class AncsTest {
         assertNull(a.add(byteArrayOf(5, 2, 3)))
         assertEquals("Alice", attrs(a.add(answer(1, "x", "Alice"))).title)
     }
+
+    @Test fun aPartLongAfterTheLastStartsANewAnswer() {
+        val whole = byteArrayOf(1) + "jp.naver.line".toByteArray() + byteArrayOf(0, 0, 4, 0) + "LINE".toByteArray()
+        val a = Ancs.Answer()
+        // The start of an answer whose rest was lost…
+        assertEquals(null, a.add(whole.copyOfRange(0, 6), now = 1_000L))
+        // …does not run into the next one, which comes much later.
+        assertEquals(Ancs.AppName("jp.naver.line", "LINE"), a.add(whole, now = 5_000L))
+    }
+
+    @Test fun aRepeatedAttributeCountsOnce() {
+        // id 0 twice, as a misbehaving phone might send: the count stops at the attributes asked for.
+        val body = byteArrayOf(1) + "x".toByteArray() + byteArrayOf(0) + byteArrayOf(0, 1, 0, 'A'.code.toByte())
+        assertEquals(Ancs.AppName("x", "A"), Ancs.Answer().add(body))
+    }
 }

@@ -98,8 +98,8 @@
     <string name="settings_row_chat">会話先</string>
     <string name="settings_row_phone">端末</string>
     <string name="settings_phone_none">未設定</string>
-    <string name="settings_phone_connected">%1$s（つながっています）</string>
-    <string name="settings_phone_away">%1$s（つながっていません）</string>
+    <string name="settings_phone_connected">%1$s（接続中）</string>
+    <string name="settings_phone_away">%1$s（未接続）</string>
     <string name="settings_row_phone_auto">自動でつなぐ</string>
     <string name="settings_phone_auto_unavailable">この機能は、MuseRoomsをシステムアプリとして入れたときに使えます</string>
     <string name="settings_row_phone_required">設定した端末がつながっているときだけ話す</string>

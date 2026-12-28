@@ -98,10 +98,17 @@ internal object Ancs {
      */
     class Answer {
         private var buf = ByteArray(0)
+        private var lastAt = 0L
 
         fun reset() { buf = ByteArray(0) }
 
-        fun add(part: ByteArray): Reply? {
+        /**
+         * [part] of an answer, arriving at [now] (ms). A part long after the last one starts a new
+         * answer: the rest of an earlier one was lost, and it must not run into this one.
+         */
+        fun add(part: ByteArray, now: Long = 0L): Reply? {
+            if (buf.isNotEmpty() && now - lastAt > PART_GAP_MS) reset()
+            lastAt = now
             buf += part
             val reply = when (buf.firstOrNull()?.toInt()) {
                 null -> return null
@@ -130,7 +137,7 @@ internal object Ancs {
         private fun attributes(from: Int, count: Int): Map<Int, String>? {
             val values = HashMap<Int, String>()
             var i = from
-            while (values.size < count) {
+            repeat(count) {
                 if (i + 3 > buf.size) return null
                 val id = buf[i].toInt() and 0xff
                 val len = (buf[i + 1].toInt() and 0xff) or ((buf[i + 2].toInt() and 0xff) shl 8)
@@ -140,10 +147,15 @@ internal object Ancs {
             }
             return values
         }
+
+        private companion object {
+            /** The parts of one answer come within milliseconds of each other. */
+            const val PART_GAP_MS = 1_000L
+        }
     }
 }
 
-/** A notification on the set iPhone, held in memory only. */
+/** A notification or call on the set iPhone, as the phone described it. */
 internal data class PhoneNotice(
     val uid: Int, val app: String, val appName: String, val title: String,
     /** The first line, for the screen. */
@@ -160,19 +172,26 @@ internal data class PhoneNotice(
 /**
  * Keeps a BLE link to the set phone while it is connected, and reports what an iPhone says: a ringing
  * call ([onCall] with the caller, or null when it stops), and, while [wantsNews], each new notification
- * ([onNews]) and its removal ([onGone]). A phone without ANCS (an Android phone) is left alone until it
- * connects again. Names and messages never go to the log.
+ * ([onNews]) and its removal ([onGone]); [AncsRouter] decides what they mean. A phone without ANCS
+ * (an Android phone) is asked again now and then. Names and messages never go to the log.
  */
 @SuppressLint("MissingPermission")
 internal class AncsClient(
     private val context: Context,
-    private val onCall: (caller: String?, detail: String) -> Unit,
-    private val onNews: (PhoneNotice) -> Unit = {},
-    private val onGone: (Int) -> Unit = {},
+    onCall: (caller: String?, detail: String) -> Unit,
+    onNews: (PhoneNotice) -> Unit = {},
+    onGone: (Int) -> Unit = {},
     /** Everything the phone said about a ringing call, to keep. */
-    private val onCallSeen: (PhoneNotice) -> Unit = {},
-    private val wantsNews: () -> Boolean = { false },
+    onCallSeen: (PhoneNotice) -> Unit = {},
+    wantsNews: () -> Boolean = { false },
 ) {
+    /** Where the link stands, for dumpsys and the watchdogs. */
+    enum class Phase(private val text: String) {
+        IDLE("idle"), CONNECTING("connecting"), CONNECTED("connected"), SUBSCRIBING("subscribing"),
+        READING("reading"), RETRY("waiting to retry"), NO_SERVICE("no notice service");
+        override fun toString() = text
+    }
+
     private val main = Handler(Looper.getMainLooper())
     private var address: String? = null
     private var gatt: BluetoothGatt? = null
@@ -182,20 +201,22 @@ internal class AncsClient(
     /** Commands for the control point, one written at a time. */
     private val asks = ArrayDeque<ByteArray>()
     private var asking = false
+    /** Tries left for the command at the head of [asks] when the stack will not take it. */
+    private var askTries = 0
     private val answer = Ancs.Answer()
-    /** Notifications asked about, by uid, with their category; a removal before the answer drops it. */
-    private val pending = HashMap<Int, Int>()
-    /** The category of each notice waiting for its app's name. */
-    private val categories = HashMap<Int, Int>()
-    /** App names the phone gave, by bundle id. */
-    private val appNames = HashMap<String, String>()
-    /** Notifications waiting for their app's name, by bundle id. */
-    private val waiting = HashMap<String, MutableList<Ancs.Attributes>>()
-    private var ringing: Int? = null
+    private val router = AncsRouter(
+        ask = { asks.addLast(it); gatt?.let(::askNext) },
+        later = { ms, step -> main.postDelayed(step, ms) },
+        onCall = { caller, detail ->
+            if (caller != null) note("call ringing") else note("call stopped")
+            onCall(caller, detail)
+        },
+        onNews = onNews, onGone = onGone, onCallSeen = onCallSeen, wantsNews = wantsNews,
+    )
 
     /** The last few things that happened, for dumpsys: the log drops lines when the app logs a lot. */
     private val events = ArrayDeque<String>()
-    @Volatile var status = "idle"
+    @Volatile var status = Phase.IDLE
         private set
 
     private fun note(what: String) {
@@ -217,18 +238,16 @@ internal class AncsClient(
         close()
         address = target
         retryMs = FIRST_RETRY_MS
-        if (target == null) status = "idle"
+        if (target == null) status = Phase.IDLE
         else if (!unsupported) open()
         // Still no notice service on this phone: keep asking now and then.
         else main.postDelayed(retryUnsupported, UNSUPPORTED_RETRY_MS)
     }
 
-    fun stop() = follow(null, false)
-
     private fun open() {
         val addr = address ?: return
         val device = try { BluetoothAdapter.getDefaultAdapter()?.getRemoteDevice(addr) } catch (_: Exception) { null } ?: return
-        note("connecting"); status = "connecting"
+        note("connecting"); status = Phase.CONNECTING
         // A direct call first, which is quick. It can hang with no answer at all on this Bluetooth
         // stack when the iPhone is not listening on LE; then wait for the phone to show itself instead.
         gatt = device.connectGatt(context.applicationContext, waitForPhone, callback, BluetoothDevice.TRANSPORT_LE)
@@ -243,17 +262,18 @@ internal class AncsClient(
         main.removeCallbacks(reopen)
         main.removeCallbacks(stuck)
         main.removeCallbacks(retryUnsupported)
+        main.removeCallbacks(writeStuck)
         refreshed = false
         gatt?.let { it.disconnect(); it.close() }
         gatt = null
-        cccds.clear(); asks.clear(); asking = false; answer.reset(); pending.clear(); waiting.clear(); categories.clear()
-        endRinging()
+        cccds.clear(); asks.clear(); asking = false; askTries = 0; answer.reset()
+        router.reset()
     }
 
     private val reopen = Runnable { if (address != null && gatt == null && !unsupported) open() }
     /** Still not connected after a long while: start over. */
     private val stuck = Runnable {
-        if (gatt != null && status == "connecting") {
+        if (gatt != null && status == Phase.CONNECTING) {
             note(if (waitForPhone) "no answer; trying again" else "no answer; waiting for the phone")
             close()
             waitForPhone = true
@@ -270,7 +290,7 @@ internal class AncsClient(
 
     /** Connected, but the notices never started: start over. */
     private val setupStuck = Runnable {
-        if (gatt != null && status != "reading") { note("setup stalled at $status; starting over"); dropped() }
+        if (gatt != null && status != Phase.READING) { note("setup stalled at $status; starting over"); dropped() }
     }
 
     /** Connect by waiting for the phone to appear, after a direct call went unanswered. */
@@ -287,18 +307,14 @@ internal class AncsClient(
 
     private fun dropped() {
         close()
-        status = "waiting to retry"
+        status = Phase.RETRY
         if (address == null || unsupported) return
         main.postDelayed(reopen, retryMs)
         retryMs = (retryMs * 2).coerceAtMost(MAX_RETRY_MS)
     }
 
-    private fun endRinging() {
-        if (ringing != null) { ringing = null; onCall(null, "") }
-    }
-
     private fun subscribeNext(g: BluetoothGatt) {
-        val d = cccds.removeFirstOrNull() ?: run { note("reading notices"); status = "reading"; retryMs = FIRST_RETRY_MS; PhoneNotices.markShared(); return }
+        val d = cccds.removeFirstOrNull() ?: run { note("reading notices"); status = Phase.READING; retryMs = FIRST_RETRY_MS; PhoneNotices.markShared(); return }
         subscribe(g, d)
     }
 
@@ -310,12 +326,36 @@ internal class AncsClient(
         if (!g.writeDescriptor(d)) dropped()
     }
 
+    /**
+     * Writes the next command to the control point, one at a time. A command the stack will not take
+     * now is tried again shortly, a few times; a write that never completes is given up on, so the
+     * commands after it still go.
+     */
     private fun askNext(g: BluetoothGatt) {
-        if (asking) return
-        val ask = asks.removeFirstOrNull() ?: return
-        val cp = g.getService(SERVICE)?.getCharacteristic(CONTROL_POINT) ?: return
+        if (asking || g != gatt) return
+        val ask = asks.firstOrNull() ?: return
+        val cp = g.getService(SERVICE)?.getCharacteristic(CONTROL_POINT) ?: run { asks.clear(); return }
         cp.value = ask
-        asking = g.writeCharacteristic(cp)
+        if (g.writeCharacteristic(cp)) {
+            asks.removeFirst(); askTries = 0; asking = true
+            main.removeCallbacks(writeStuck)
+            main.postDelayed(writeStuck, WRITE_WAIT_MS)
+        } else if (++askTries < ASK_TRIES) {
+            main.postDelayed({ askNext(g) }, ASK_RETRY_MS)
+        } else {
+            note("a command was not taken; skipped")
+            asks.removeFirst(); askTries = 0
+            askNext(g)
+        }
+    }
+
+    /** The phone never confirmed a write: go on with the next command, and drop a half answer. */
+    private val writeStuck = Runnable {
+        val g = gatt ?: return@Runnable
+        if (!asking) return@Runnable
+        note("a command went unanswered")
+        asking = false; answer.reset()
+        askNext(g)
     }
 
     private val callback = object : BluetoothGattCallback() {
@@ -324,7 +364,7 @@ internal class AncsClient(
                 if (g != gatt) return@post
                 if (newState == BluetoothProfile.STATE_CONNECTED) {
                     main.removeCallbacks(stuck)
-                    note("connected"); this@AncsClient.status = "connected"; waitForPhone = false
+                    note("connected"); this@AncsClient.status = Phase.CONNECTED; waitForPhone = false
                     // Bigger packets first; the answer does not always come, so read the services anyway soon.
                     if (!g.requestMtu(MTU)) discover(g, "no mtu")
                     else main.postDelayed({ if (g == gatt && !discovering) discover(g, "mtu unanswered") }, MTU_WAIT_MS)
@@ -357,7 +397,7 @@ internal class AncsClient(
                     // Not an iPhone, or it shares no notifications yet: try again now and then.
                     note("the phone offers no notices")
                     unsupported = true
-                    this@AncsClient.status = "no notice service"
+                    this@AncsClient.status = Phase.NO_SERVICE
                     close()
                     main.postDelayed(retryUnsupported, UNSUPPORTED_RETRY_MS)
                     return@post
@@ -365,7 +405,7 @@ internal class AncsClient(
                 listOf(DATA_SOURCE, NOTIFICATION_SOURCE).forEach { uuid ->
                     service.getCharacteristic(uuid)?.getDescriptor(CCCD)?.let { cccds.addLast(it) }
                 }
-                note("subscribing"); this@AncsClient.status = "subscribing"
+                note("subscribing"); this@AncsClient.status = Phase.SUBSCRIBING
                 subscribeNext(g)
             }
         }
@@ -399,6 +439,7 @@ internal class AncsClient(
         override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
             main.post {
                 if (g != gatt) return@post
+                main.removeCallbacks(writeStuck)
                 asking = false
                 askNext(g)
             }
@@ -409,67 +450,11 @@ internal class AncsClient(
             main.post {
                     if (g != gatt) return@post
                     when (c.uuid) {
-                        NOTIFICATION_SOURCE -> onNotice(g, v)
-                        DATA_SOURCE -> when (val r = answer.add(v)) {
-                            is Ancs.Attributes -> onAttributes(g, r)
-                            is Ancs.AppName -> onAppName(r)
-                            null -> {}
-                        }
+                        NOTIFICATION_SOURCE -> Ancs.event(v)?.let(router::onEvent)
+                        DATA_SOURCE -> answer.add(v, android.os.SystemClock.elapsedRealtime())?.let(router::onReply)
                     }
             }
         }
-    }
-
-    private fun onNotice(g: BluetoothGatt, v: ByteArray) {
-        val e = Ancs.event(v) ?: return
-        when (e.id) {
-            Ancs.EVENT_ADDED -> if (Ancs.mayBeCall(e.category) || (Ancs.isNews(e) && wantsNews())) {
-                pending[e.uid] = e.category
-                asks.addLast(Ancs.askAttributes(e.uid))
-                askNext(g)
-            }
-            Ancs.EVENT_REMOVED -> {
-                pending.remove(e.uid)
-                waiting.values.forEach { list -> list.removeAll { it.uid == e.uid } }
-                if (ringing == e.uid) endRinging()
-                onGone(e.uid)
-            }
-        }
-    }
-
-    private fun onAttributes(g: BluetoothGatt, a: Ancs.Attributes) {
-        val category = pending.remove(a.uid) ?: return
-        if (Ancs.isCall(category, a.app)) {
-            note("incoming call (category $category)")
-            ringing = a.uid
-            onCall(a.title.trim(), a.subtitle.trim())
-            onCallSeen(PhoneNotice(a.uid, a.app, "", a.title.trim(), Ancs.firstLine(a.message), a.message.trim(),
-                a.subtitle.trim(), a.date, category))
-            return
-        }
-        // A category 12 notice from another app is ordinary news.
-        if (Ancs.mayBeCall(category) && !wantsNews()) return
-        if (a.app.isEmpty() || (a.title.isBlank() && a.message.isBlank())) return
-        categories[a.uid] = category
-        val name = appNames[a.app]
-        if (name != null) { news(a, name); return }
-        val list = waiting.getOrPut(a.app) { mutableListOf() }
-        list += a
-        if (list.size == 1) {
-            asks.addLast(Ancs.askAppName(a.app)); askNext(g)
-            // No name in time: show it without one rather than not at all.
-            main.postDelayed({ if (g == gatt) waiting.remove(a.app)?.forEach { news(it, "") } }, NAME_WAIT_MS)
-        }
-    }
-
-    private fun onAppName(r: Ancs.AppName) {
-        appNames[r.app] = r.name
-        waiting.remove(r.app)?.forEach { news(it, r.name) }
-    }
-
-    private fun news(a: Ancs.Attributes, appName: String) {
-        onNews(PhoneNotice(a.uid, a.app, appName.trim(), a.title.trim(), Ancs.firstLine(a.message), a.message.trim(),
-            a.subtitle.trim(), a.date, categories.remove(a.uid) ?: 0))
     }
 
     companion object {
@@ -480,7 +465,9 @@ internal class AncsClient(
         private val DATA_SOURCE = UUID.fromString("22EAC6E9-24D6-4BB5-BE44-B36ACE7C7BFB")
         private val CCCD = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
         private const val MTU = 185
-        private const val NAME_WAIT_MS = 3_000L
+        private const val WRITE_WAIT_MS = 5_000L
+        private const val ASK_TRIES = 3
+        private const val ASK_RETRY_MS = 500L
         /** A phone that showed no notice service is asked again this often. */
         private const val UNSUPPORTED_RETRY_MS = 600_000L
         private const val CONNECT_WAIT_MS = 300_000L

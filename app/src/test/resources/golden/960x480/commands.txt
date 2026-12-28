@@ -1,6 +1,9 @@
 ## sound.play
 Play an MP3 from this VM, up to 512 KiB and 30 seconds.
 - required path: MP3 path on the VM, e.g. workspace/chime.mp3
+## sound.speak
+Speak to the owner in the room outside a conversation: play an MP3 of your voice made with your TTS, up to 512 KiB and 30 seconds. You are shown talking while it plays. For music and other sounds, use sound.play.
+- required path: MP3 path on the VM, e.g. workspace/chime.mp3
 ## muserooms.guide
 Read the detailed guide for one Echo Show feature: scene, widgets, notices or browser.
 - required topic: scene, widgets, notices or browser.
@@ -42,7 +45,7 @@ Save a short one-shot video you made on this VM (for example you jumping or wavi
 - required name: Action name: lowercase letters, digits, - or _, up to 32 characters.
 - required path: H.264 MP4 on this VM, up to 24 MiB.
 ## scene.action
-Play a saved one-shot action clip once; the main loop then comes back by itself. It never loops and needs no stop; the result says how long it runs. Not for the state loops (listening, thinking, speaking...), which follow the call. 
+Play a saved one-shot action clip once; the main loop then comes back by itself. It never loops and needs no stop; the result says how long it runs. Not for the state loops (listen, think, speak...), which follow the call. 
 - required name: Action name.
 ## scene.brief
 Get the full brief for making your home scene for the Echo Show screen. Read it before building or changing a scene.

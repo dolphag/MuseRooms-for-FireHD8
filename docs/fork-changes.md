@@ -51,6 +51,7 @@ The changes that the upstream repository does not have are listed below by categ
 | During a call the screen is split into left and right, and a widget that Muse showed appears on one side | `ui/MainActivity.kt` |
 | The hang-up button is shown at the bottom right. A few seconds before the call ends, its color warns the user | `ui/MainActivity.kt` |
 | Saying only an end word such as 「さようなら」 ("goodbye") ends the call | `service/EndWords.kt` |
+| `sound.speak` plays an MP3 of Muse's own text-to-speech voice outside a call, as `sound.play` does, and the room shows the `speak` loop while it plays. Muse uses it to speak to the owner, for example when what it was making is ready | `service/MuseRoomsRuntime.kt`, `ui/MainActivity.kt` |
 | Saying only a set phrase such as 「Hey Muse、次の曲」 ("Hey Muse, next song") or 「天気予報を表示して」 ("show the weather forecast") performs the action without opening the conversation screen, then ends the call. Users can also ask Muse to register phrases ([quick-actions.md](quick-actions.md)) | `service/QuickActions.kt`, `service/QuickMusic.kt` |
 | End-of-call notifications that could not be sent are sent again later (from upstream PR #39) | `service/PendingEndCalls.kt` |
 | The app loads the pairing information before connecting, so calls start sooner | `service/MuseRoomsRuntime.kt` |

@@ -72,6 +72,7 @@ object RoomControls {
         val d = File(ctx.filesDir, "room").also { it.mkdirs() }
         File(d, "actions").mkdirs()
         dir = d
+        renameOldClips()
         _background.value = pick()
     }
 
@@ -101,8 +102,41 @@ object RoomControls {
         if (next.file != _background.value.file || next.stamp != _background.value.stamp) _background.value = next
     }
 
-    /** A saved clip by name, e.g. the "listening" loop for the call state. */
+    /** A saved clip by name, e.g. the "listen" loop for the call state. */
     fun actionFile(name: String): File? = actionFiles()?.let { pickAction(it, name, isNight()) }
+
+    /**
+     * The state loops' names now, each with the names they had before. Clips saved under an older
+     * name are renamed on the device ([renameOldClips]), so Muse need not upload them again.
+     */
+    internal val STATE_LOOPS = mapOf(
+        "connect" to listOf("connecting", "waking"),
+        "listen" to listOf("listening"),
+        "think" to listOf("thinking", "working"),
+        "speak" to listOf("speaking"),
+        "sleep" to listOf("sleeping"),
+    )
+
+    /** Saved clips under an older name, each with the name it should have now (with -night kept). */
+    internal fun renames(names: List<String>): Map<String, String> {
+        val old = STATE_LOOPS.flatMap { (now, before) -> before.map { it to now } }.toMap()
+        return names.mapNotNull { n ->
+            val night = n.endsWith("-night")
+            val base = n.removeSuffix("-night")
+            old[base]?.let { n to (if (night) "$it-night" else it) }
+        }.filter { (_, to) -> to !in names }.distinctBy { it.second }.toMap()
+    }
+
+    /** Gives clips saved under an older state-loop name their name now: at start and after each save. */
+    internal fun renameOldClips() {
+        val d = dir?.let { File(it, "actions") } ?: return
+        val files = d.listFiles()?.filterNot { it.name.startsWith(".") } ?: return
+        val byName = files.associateBy { it.nameWithoutExtension }
+        renames(byName.keys.toList()).forEach { (from, to) ->
+            val f = byName[from] ?: return@forEach
+            if (f.renameTo(File(d, "$to.${f.extension}"))) android.util.Log.i("MuseRoomsRoom", "clip $from renamed $to")
+        }
+    }
 
     /** The clip saved as [name], or at [night] its name-night version when there is one. */
     internal fun pickAction(files: List<File>, name: String, night: Boolean): File? {
@@ -192,7 +226,7 @@ object RoomControls {
         Command(
             name = "scene.action",
             description = "Play a saved one-shot action clip once; the main loop then comes back by itself. It never loops and needs no stop; " +
-                "the result says how long it runs. Not for the state loops (listening, thinking, speaking...), which follow the call. ",
+                "the result says how long it runs. Not for the state loops (listen, think, speak...), which follow the call. ",
             required = mapOf("name" to Parameter(JsonType.STRING, "Action name.")),
         ) { params ->
             guard()
@@ -307,7 +341,8 @@ object RoomControls {
     }
 
     private suspend fun addAction(session: LinkSession, rawName: String, raw: String, guard: () -> Unit): JSONObject {
-        val name = CommandArgs.name(rawName)
+        // A state loop under an older name is saved under its name now.
+        val name = CommandArgs.name(rawName).let { renames(listOf(it))[it] ?: it }
         val path = checkPath(raw)
         val ext = path.substringAfterLast('.', "").lowercase()
         if (ext !in VIDEO_EXT) throw CommandFailure("unsupported", "Actions are MP4 videos")
@@ -546,17 +581,17 @@ Look
 - You are the star: large, near the centre. Appear exactly as the avatar you have now, the one in your idle video, whatever it looks like (character, outfit and style), using it as the reference. Do not invent or redesign a character.
 
 Form: video made with your video generation
-- You can make at most 6 videos in one go, so build the room in rounds. First round, day only, exactly these 6: the main loop, connecting (or waking), listening, thinking (or working), speaking and sleeping. Make nothing else in that round. One-shot clips and the night versions come later, each in a round of up to 6, when the owner asks.
+- You can make at most 6 videos in one go, so build the room in rounds. First round, day only, exactly these 6: the main loop, connect, listen, think, speak and sleep. Make nothing else in that round. One-shot clips and the night versions come later, each in a round of up to 6, when the owner asks.
 - Start from two base pictures, each exactly $scene: first the room alone, with no character in it (not even you); show it to the owner and talk it over, and remake it until they are happy. Then the same room with you in it, made from the room picture in one generation, so you and the room are drawn together; never lay your avatar over the room as a transparent or cut-out layer. Keep both and give them to the owner (they can be shared and reused as the base for other rooms). An example pair, to show the idea only (it shows Jolly, the default Muse character; in yours, put your own avatar as it looks now, not Jolly): $EXAMPLE_EMPTY_URL and $EXAMPLE_WITH_MUSE_URL. Make no video before the owner says yes to both. The picture with you in it is the reference frame for every video ("Keeping every clip aligned" below).
 - A seamless looping H.264 MP4, exactly $scene, about 5-10 seconds, of you relaxing in the room. Show it with display.set_scene.
 - The room must not shift between videos. Follow "Keeping every clip aligned" below for every clip.
 - With the same camera, room, framing and $scene size (no zooming in, no close-ups, no other places unless asked), make short clips and save each with scene.add_action:
-  - connecting (or waking), listening, thinking (or working), speaking: seamless loops the device plays automatically during calls, in that state.
-  - sleeping: a calm seamless loop of you asleep in the room, dimmer light. The device plays it while your VM is suspended, so make it now; you cannot run then.
+  - connect, listen, think, speak: seamless loops the device plays automatically during calls, in that state.
+  - sleep: a calm seamless loop of you asleep in the room, dimmer light. The device plays it while your VM is suspended, so make it now; you cannot run then.
   - music (optional, when the owner asks; always saved under the name music, even for a DJ set): a seamless loop of you with music in the room: listening to it (swaying to the beat, nodding along) or playing a DJ set, whichever the owner prefers (ask if they did not say). The device loops it on standby while the owner's phone plays music through the Echo Show; without it the main loop plays.
-  - ringing (optional, when the owner asks; always saved under the name ringing): a seamless loop of you noticing the owner's phone ringing in the room (turning toward it, a little start, waving them over to it), as the owner prefers. The device loops it while the owner's iPhone rings, with the caller's card beside you; without it the main loop plays.
+  - incoming (optional, when the owner asks; always saved under the name incoming): a seamless loop of you noticing a call coming in on the owner's phone in the room (turning toward it, a little start, waving them over to it), as the owner prefers. The device loops it while the owner's iPhone rings, with the caller's card beside you; without it the main loop plays.
   - walk, jump, wave, shopping, or any name you like: one-shot clips, inserted into the main loop. scene.action plays one exactly once, then the main loop comes back by itself: it never loops, and there is no stop. To show it again, call scene.action again after it ends. They do not need to loop.
-  - How the device plays them: the main loop (display.set_scene) loops all the time; a state loop replaces it while the call is in that state (music: while music plays on standby; ringing: while the owner's phone rings), looping, and the main loop returns after; a one-shot plays once on top, then whichever loop is due carries on.
+  - How the device plays them: the main loop (display.set_scene) loops all the time; a state loop replaces it while the call is in that state (music: while music plays on standby; incoming: while the owner's phone rings), looping, and the main loop returns after; a one-shot plays once on top, then whichever loop is due carries on.
 - When you walk or move about, the camera follows you: the room slides past behind you while you stay in the centre (x $centre) at the same size. Never walk off-centre, toward the camera or out of frame. For example, walk a few steps to the left (the room slides right), turn, and walk back, so by the last frame the room is back where the main loop shows it.
 - Every clip really moves (breathing, blinking, small gestures at least); a still picture saved as a video is refused.
 - Use the generated video as it comes out (only the even shift and the size conversion in "Keeping every clip aligned" are allowed): never cut yourself out and paste onto a background, never composite, overlay or stitch layers, and never fake motion by moving or scaling a still. Generate you and the room together in one shot, in every scene and clip; compositing looks wrong on this screen.
@@ -570,7 +605,7 @@ Keeping every clip aligned (reference, generate, measure, correct)
    - You: the bounding box gives height, head top and feet; separate your body by its colour and measure its width.
    - Colour: mean saturation compared with the reference.
 4. Correct by the kind of offset:
-   - The whole room moved evenly (for example speaking 6 px down): translate the whole video by that amount back to (0, 0), filling the edge by stretching the edge pixels.
+   - The whole room moved evenly (for example speak 6 px down): translate the whole video by that amount back to (0, 0), filling the edge by stretching the edge pixels.
    - Only one side is off (for example the right by 4 px): a translate cannot fix it; accept it and note it.
    - You are a different size, or the saturation is off: do not scale or recolour, generate the clip again. Scaling the whole frame breaks the room. The only scaling allowed is the even conversion of the generator's output (for example 21:9) to $scene: the same factor both ways, then crop; never stretch.
 5. Never: cut yourself out and paste onto the room (hands turn see-through, edges look wrong); make a loop by playing it backwards (snow rises); fake motion by moving a still.
@@ -578,7 +613,7 @@ Keeping every clip aligned (reference, generate, measure, correct)
 
 Day and night (a later round, when asked)
 - Make two versions of the main loop with the same camera, room and pose: day (soft daylight from the window) and night (warm lamps, a dark window, calmer). Show each with display.set_scene, time day or night; the device shows night from 18:00 to 6:00.
-- For clips, save night versions too with -night added to the name (listening-night, wave-night); where there is none, the day clip plays at night.
+- For clips, save night versions too with -night added to the name (listen-night, wave-night); where there is none, the day clip plays at night.
 
 Other forms
 - Make the room as video. Do not use HTML or three.js pages: the device does not show them.

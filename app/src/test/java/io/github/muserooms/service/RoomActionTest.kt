@@ -28,6 +28,18 @@ class RoomActionTest {
         assertNull(RoomControls.pickAction(emptyList(), "wave", night = true))
     }
 
+    @Test fun stateLoopsUnderOlderNamesGetTheirNamesNow() {
+        val names = listOf("speaking", "listening-night", "waking", "wave", "think", "thinking")
+        assertEquals(
+            mapOf("speaking" to "speak", "listening-night" to "listen-night", "waking" to "connect"),
+            RoomControls.renames(names),
+        )
+    }
+
+    @Test fun twoOlderNamesForOneLoopRenameOnlyTheFirst() {
+        assertEquals(mapOf("connecting" to "connect"), RoomControls.renames(listOf("connecting", "waking")))
+    }
+
     @Test fun nightIsSixInTheEveningToSixInTheMorning() {
         assertTrue(RoomControls.isNight(LocalTime.of(18, 0)))
         assertTrue(RoomControls.isNight(LocalTime.of(5, 59)))

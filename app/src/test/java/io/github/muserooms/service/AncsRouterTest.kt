@@ -1,0 +1,116 @@
+package io.github.muserooms.service
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AncsRouterTest {
+    private val asked = mutableListOf<ByteArray>()
+    private val steps = mutableListOf<Pair<Long, () -> Unit>>()
+    private val calls = mutableListOf<Pair<String?, String>>()
+    private val news = mutableListOf<PhoneNotice>()
+    private val seen = mutableListOf<PhoneNotice>()
+    private val gone = mutableListOf<Int>()
+    private var wantsNews = true
+
+    private val router = AncsRouter(
+        ask = { asked += it },
+        later = { ms, step -> steps += ms to step },
+        onCall = { c, d -> calls += c to d },
+        onNews = { news += it },
+        onGone = { gone += it },
+        onCallSeen = { seen += it },
+        wantsNews = { wantsNews },
+    )
+
+    private fun added(uid: Int, category: Int, flags: Int = 0) = router.onEvent(Ancs.Event(Ancs.EVENT_ADDED, flags, category, uid))
+    private fun removed(uid: Int) = router.onEvent(Ancs.Event(Ancs.EVENT_REMOVED, 0, 0, uid))
+    private fun answer(uid: Int, app: String, title: String, message: String = "", subtitle: String = "") =
+        router.onReply(Ancs.Attributes(uid, app, title, message, subtitle, "20261228T090000"))
+    private fun runSteps(ms: Long) = steps.filter { it.first == ms }.forEach { it.second() }
+
+    @Test fun aCallRingsUntilThePhoneRemovesIt() {
+        added(1, Ancs.CATEGORY_INCOMING_CALL)
+        assertEquals(1, asked.size)
+        answer(1, Ancs.PHONE_APP, "Sato", "Incoming call", "mobile")
+        assertEquals(listOf<Pair<String?, String>>("Sato" to "mobile"), calls)
+        assertEquals("Sato", seen.single().title)
+        assertTrue(router.isRinging)
+        removed(1)
+        assertEquals(null to "", calls.last())
+        assertFalse(router.isRinging)
+    }
+
+    @Test fun aSecondCallWaitingAndThenGoneShowsTheFirstAgain() {
+        added(1, Ancs.CATEGORY_INCOMING_CALL); answer(1, Ancs.PHONE_APP, "Sato")
+        added(2, Ancs.CATEGORY_INCOMING_CALL); answer(2, Ancs.PHONE_APP, "Kato")
+        removed(2)
+        assertEquals("Sato" to "", calls.last())
+        assertTrue(router.isRinging)
+        removed(1)
+        assertEquals(null to "", calls.last())
+    }
+
+    @Test fun aRingThatIsNeverRemovedStopsOnItsOwn() {
+        added(1, Ancs.CATEGORY_INCOMING_CALL); answer(1, Ancs.PHONE_APP, "Sato")
+        runSteps(AncsRouter.RING_MAX_MS)
+        assertEquals(null to "", calls.last())
+        assertFalse(router.isRinging)
+    }
+
+    @Test fun aRemovalBeforeTheAnswerDropsIt() {
+        added(1, Ancs.CATEGORY_INCOMING_CALL)
+        removed(1)
+        answer(1, Ancs.PHONE_APP, "Sato")
+        assertTrue(calls.isEmpty())
+        assertEquals(listOf(1), gone)
+    }
+
+    @Test fun category12FromAnotherAppIsNews() {
+        added(3, Ancs.CATEGORY_CALL_OTHER)
+        answer(3, "jp.co.example.news", "Headline", "Body")
+        assertTrue(calls.isEmpty())
+        router.onReply(Ancs.AppName("jp.co.example.news", "News"))
+        assertEquals("News", news.single().appName)
+        assertEquals(Ancs.CATEGORY_CALL_OTHER, news.single().category)
+    }
+
+    @Test fun newsWaitsForItsAppsNameAndShowsWithoutOneInTheEnd() {
+        added(4, 4)
+        answer(4, "jp.naver.line", "Misaki", "Dinner at 7?\nsee you")
+        assertEquals(2, asked.size)
+        assertTrue(news.isEmpty())
+        runSteps(AncsRouter.NAME_WAIT_MS)
+        assertEquals("", news.single().appName)
+        assertEquals("Dinner at 7?", news.single().message)
+        assertEquals("Dinner at 7?\nsee you", news.single().body)
+    }
+
+    @Test fun aKnownAppNameIsUsedAtOnce() {
+        added(4, 4); answer(4, "jp.naver.line", "A"); router.onReply(Ancs.AppName("jp.naver.line", "LINE"))
+        added(5, 4); answer(5, "jp.naver.line", "B")
+        assertEquals(listOf("LINE", "LINE"), news.map { it.appName })
+    }
+
+    @Test fun noNewsIsAskedForWhenNotWanted() {
+        wantsNews = false
+        added(6, 4)
+        assertTrue(asked.isEmpty())
+    }
+
+    @Test fun silentOrEarlierNotificationsAreNotNews() {
+        added(7, 4, Ancs.FLAG_PRE_EXISTING)
+        added(8, 4, Ancs.FLAG_SILENT)
+        assertTrue(asked.isEmpty())
+    }
+
+    @Test fun aResetEndsTheRingAndForgetsWhatWasWaiting() {
+        added(1, Ancs.CATEGORY_INCOMING_CALL); answer(1, Ancs.PHONE_APP, "Sato")
+        added(4, 4); answer(4, "jp.naver.line", "A")
+        router.reset()
+        assertEquals(null to "", calls.last())
+        runSteps(AncsRouter.NAME_WAIT_MS)
+        assertTrue(news.isEmpty())
+    }
+}

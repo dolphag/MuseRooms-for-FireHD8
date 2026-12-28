@@ -12,7 +12,7 @@ Quick actions work in English and in Japanese. They also work when the transcrip
 
 The app uses Muse's transcript to hear what you said. So it takes a few seconds to connect to Muse and get the words.
 
-When the app cannot read what you said, it leaves it to Muse. If the first words look like a short request (no question or talk words, and up to 30 characters), the app waits 3.5 seconds without opening the conversation screen and without playing the connect sound. If Muse runs one music, volume, brightness or widget action during that time, the app ends the conversation. If Muse starts to speak, or you keep talking, it becomes a normal conversation.
+When the app cannot read what you said, it leaves it to Muse. If the first words look like a short request (no question or talk words, and up to 30 characters), the app waits 3.5 seconds without opening the conversation screen. If Muse runs one music, volume, brightness or widget action during that time, the app ends the conversation. If Muse starts to speak, or you keep talking, it becomes a normal conversation.
 
 "Quick actions" under "Voice commands" in the settings turns the whole feature on and off. It is on at first. Under it, "Show" on the "Phrases" row lists the phrases you can use, in the groups "Music (while the phone plays)", "Volume and screen", "Widgets" and "Registered with Muse". You can turn off the built-in phrases one by one. A phrase you turn off becomes a normal conversation. You can delete phrases registered with Muse there.
 

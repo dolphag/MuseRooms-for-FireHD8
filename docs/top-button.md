@@ -11,7 +11,7 @@ MuseRooms uses the mic button on top of the Echo Show 5 as a button that puts th
 | Short press | The sleep screen shows, whether the mic is on or muted. Short press again or tap the screen to wake it. |
 | Long press | The hardware cuts the mic, and the light on top turns red. This is what the device itself does. The app does not change it. |
 
-On the sleep screen, the app plays the video of Muse sleeping (`sleeping`), hides the clock and widgets, and dims the screen. While it sleeps, it does not listen for "Hey Muse".
+On the sleep screen, the app plays the video of Muse sleeping (`sleep`), hides the clock and widgets, and dims the screen. While it sleeps, it does not listen for "Hey Muse".
 
 Only a long press actually turns the mic on or off. If you short press while the mic is off, the light goes out but the mic stays off. The device works this way so that you can keep the mic off without the red light on. The app then switches to the sleep screen, so the device sleeps with the mic off. When the sleep screen and mute overlap, the sleep screen display wins. If the mic is still off when you wake from the sleep screen, the logo shows a quiet gray slash.
 

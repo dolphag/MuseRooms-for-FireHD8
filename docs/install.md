@@ -52,6 +52,8 @@ The app checks GitHub Releases for a new version 3 minutes after it starts and t
 
 In the settings, "Update" under "This device" shows the current version and its date, or the new version and its date. "Check" checks now, and "Update" installs the new version. The app starts again when it is done. It never installs during a conversation; it waits for the conversation to end. You can also ask Muse "is there an update?" or "update the app" (`muserooms.update`).
 
+After an update, the app tells Muse once in the Echo Show's own chat (the one notices use) that MuseRooms was updated, and asks it to read the room's guides again. Muse then answers about the room's features from the new version. The message holds only the version numbers.
+
 When "Automatic updates" is "Daily", the app installs a new version by itself at the set time (3:00 at first). It is "Daily" at first. Set it to "Off" to get only the notice.
 
 The app can update itself only when the release APK is installed and the app is the device owner (kiosk). In an app you built yourself, or one that is not the device owner, "Update" and "Automatic updates" cannot be pressed.

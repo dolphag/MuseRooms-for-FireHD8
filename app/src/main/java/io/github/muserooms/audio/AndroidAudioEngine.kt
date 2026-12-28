@@ -42,18 +42,6 @@ object EarconPlayer {
         )
     }
 
-    /** Length of the short tick after the wake word. */
-    const val WAKE_TICK_MS = 120
-
-    private val wakeTickPcm: ByteArray by lazy {
-        synthesize(
-            totalDurationMs = WAKE_TICK_MS,
-            tones = listOf(
-                ToneSpec(freqHz = 1174.66, durationMs = 110, startOffsetMs = 0, amplitude = 0.42, decayRate = 16.0),
-            ),
-        )
-    }
-
     private val readyChimePcm: ByteArray by lazy {
         synthesize(
             totalDurationMs = 135,
@@ -126,9 +114,6 @@ object EarconPlayer {
         val clip = connectClip
         if (clip != null) playPcmAsync(clip.pcm, clip.sampleRate, CLIP_VOLUME) else playPcmAsync(wakeChimePcm)
     }
-
-    /** The short tick right after the wake word, short enough to speak straight over. */
-    fun playWakeTick() = playPcmAsync(wakeTickPcm)
 
     /** Silent when the connect earcon is used: it already played at the wake word. */
     fun playReadyChime() {

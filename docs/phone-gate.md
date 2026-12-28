@@ -39,7 +39,7 @@ To use it, turn on "Share System Notifications" for the Echo Show on the iPhone:
 
 While the iPhone rings, a card shows in the conversation window: the caller's name, and under it "Incoming call on iPhone" with what the iPhone shows under the name, such as the number's area or "mobile". The iPhone does not send the phone number, so the Echo Show cannot show it. The card goes away when the call is answered, declined or missed. The × button at its top right puts it away for that call. You answer the call on the iPhone; the Echo Show does not carry its sound.
 
-If Muse has made a "ringing" animation for the room, Muse plays it while the iPhone rings. You can ask Muse for one.
+If Muse has made an "incoming" animation for the room (optional), Muse plays it while the iPhone rings. To have one made, ask Muse, for example "make an incoming-call scene for MuseRooms".
 
 While the iPhone rings:
 

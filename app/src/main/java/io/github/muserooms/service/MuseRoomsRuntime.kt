@@ -85,6 +85,8 @@ import java.util.concurrent.atomic.AtomicReference
 @SuppressLint("StaticFieldLeak")
 object MuseRoomsRuntime {
     private const val TAG = "MuseRooms"
+    /** The version Muse was last told about, by pairing. */
+    private const val UPDATE_PREFS = "muserooms_update"
     private val runtimeExceptionHandler = CoroutineExceptionHandler { _, throwable ->
         Log.e(TAG, "Unhandled background coroutine exception", throwable)
     }
@@ -146,6 +148,28 @@ object MuseRoomsRuntime {
                 if (isMediaMuted()) throw CommandFailure("muted", "Sound is muted")
                 beforeStart()
             }
+    }
+
+    /**
+     * The player behind `sound.speak`: the same as [runtimeSoundPlayer], and while Muse's voice
+     * plays the room shows Muse talking ([MuseRoomsUiState.museSpeaking]).
+     */
+    internal val speakingSoundPlayer: SoundPlayer = object : SoundPlayer by runtimeSoundPlayer {
+        override suspend fun play(mp3: ByteArray, limitMs: Int, beforeStart: () -> Unit): Int {
+            val duration = runtimeSoundPlayer.play(mp3, limitMs) {
+                beforeStart()
+                _state.update { it.copy(museSpeaking = true) }
+            }
+            scope.launch {
+                // play() returns once the sound starts; the player stays busy until it ends or stops.
+                val until = SystemClock.elapsedRealtime() + minOf(duration, limitMs) + 1_000L
+                delay(200L)
+                while (SystemClock.elapsedRealtime() < until &&
+                    synchronized(soundPlayerLock) { soundPlayer?.state } == SoundPlayer.State.BUSY) delay(200L)
+                _state.update { it.copy(museSpeaking = false) }
+            }
+            return duration
+        }
     }
 
     private fun isMediaMuted(): Boolean {
@@ -235,7 +259,6 @@ object MuseRoomsRuntime {
     private const val WAKE_CHIME_MUTE_MS = 340L
     private const val READY_CHIME_MUTE_MS = 190L
     /** As the screen's wait before the conversation card opens after the wake word. */
-    private const val ENGAGE_CHIME_DELAY_MS = 800L
     /** How long the card stays closed for a request Muse may run; then the conversation shows. */
     private const val QUICK_HOLD_MS = 3_500L
     /** How long after the words a command from Muse still counts as their quick action. */
@@ -310,7 +333,7 @@ object MuseRoomsRuntime {
 
     private fun deviceGuide(firstMsg: String): String = """# Amazon Echo Show 5 (1st Gen)
 
-A smart display running MuseRooms on LineageOS 18.1 with a ${ScreenGeometry.current.widthPx}x${ScreenGeometry.current.heightPx} touchscreen, two mics, a speaker and local Hey Muse wake-word detection.
+A smart display running MuseRooms v${io.github.muserooms.BuildConfig.VERSION_NAME} on LineageOS 18.1 with a ${ScreenGeometry.current.widthPx}x${ScreenGeometry.current.heightPx} touchscreen, two mics, a speaker and local Hey Muse wake-word detection.
 
 - This device is your room in MuseRooms (called ルーム, 部屋 or MuseRooms).
 - Supports hands-free realtime voice conversations and live captions on screen.
@@ -319,16 +342,16 @@ A smart display running MuseRooms on LineageOS 18.1 with a ${ScreenGeometry.curr
 - For a new side chat, ask for any missing local name and whether to use it for future calls. Explain that creation sends "$firstMsg" to the new chat and ask permission. If declined, stop. Only after explicit consent call `chat.create` with confirmed=true and select=true for a requested switch (select=false for creation only).
 - E.g. "Use a side chat called Living Room from next time": select Living Room for future calls; if missing, create it as above. Report success only from the result. Never retry a failed creation automatically.
 - Changing the destination keeps the live call in its original chat. Tell the user to end the call and say "Hey Muse" or tap to start the next one. The selection persists. History is not copied.
-- Supports `muserooms.health` to inspect `sdk_version`, uptime, memory, and wake-word status.
-- Supports `display.card` to pin or clear a short reminder or status note on the clock screen.
-- Supports `sound.play` to play an MP3 file stored on this VM (up to 512 KiB and 30 seconds).
-- Use `audio.set_volume` for media volume and `display.set_brightness` for system brightness. Both take an integer percent (0-100).
-- The Echo Show is also a Bluetooth speaker for the owner's phone. While the phone is connected, `media.play`, `media.pause`, `media.next`, `media.previous`, `media.restart` (this track from the start) and `media.now_playing` act on the music it plays (source "bluetooth"), and a now-playing card with these buttons shows on the home screen. `media.queue` lists its play queue; `media.play_item` plays one item. Some phones share no queue. Without a phone, the commands act on the active Android media player. Use pause for stop requests. These commands cannot launch a player or pick music on the phone. For a music request, run the command first and say nothing before it; then answer in one short line: 了解, then the artist and title the result gives, like 了解、浜崎あゆみの「Dearest」だよ. No "I'll try to switch" or other narration of the step.
+- `muserooms.health`: `sdk_version`, uptime, memory and wake-word status.
+- `display.card`: pin or clear a short note on the clock screen.
+- `sound.play`: play an MP3 on this VM (up to 512 KiB, 30 s). `sound.speak`: the same for your TTS voice, to speak to the owner outside a call.
+- `audio.set_volume` (media) and `display.set_brightness` (system) take an integer percent, 0-100.
+- The Echo Show is also a Bluetooth speaker for the owner's phone. While the phone is connected, `media.play`, `media.pause`, `media.next`, `media.previous`, `media.restart` (this track from the start) and `media.now_playing` act on the music it plays (source "bluetooth"), and a now-playing card with these buttons shows on the home screen. `media.queue` lists its play queue; `media.play_item` plays one item. Some phones share no queue. Without a phone, the commands act on the active Android media player. Use pause for stop requests. These commands cannot launch a player or pick music on the phone. For a music request, run the command first and say nothing before it; then answer in one short line: 了解, then the artist and title the result gives, like 了解、浜崎あゆみの「Dearest」だよ. No narration of the step.
 - Quick actions: "Hey Muse" and then only a set phrase runs on the device and closes the call without you: music controls, showing a widget by its words (天気予報を表示して; give widget.save `words`, or widget.words for a widget without them), and phrases registered with `quick.add` (e.g. おやすみ → media.pause + display.set_brightness). When the owner asks for the same simple thing a second time, register it yourself and say so in one line.
 - If a command says settings opened for a permission, explain the access and ask the user to allow it and return to MuseRooms. If it says a request is waiting, wait. Do not repeat the command or claim success. The device retries once on return and displays the result locally.
 
 ## More features
-When you enter MuseRooms, read each guide with `muserooms.guide` to learn what this room can do.
+When you enter MuseRooms, and whenever its version above changes, read each guide with `muserooms.guide`. Answer about the room's features from them, not from memory.
 - scene: your home on the standby screen, a video scene with clips (`display.set_scene`, `scene.*`).
 - widgets: small panels beside you on the screen (`widget.*`).
 - notices: a widget made fresh at the same time each day, like morning news (`notice.*`).
@@ -350,7 +373,7 @@ When you enter MuseRooms, read each guide with `muserooms.guide` to learn what t
         WidgetControls.hideShown()
         NoticeControls.load(ctx)
         QuickActions.forget()
-        PhoneNotices.forgetLog()
+        PhoneNotices.forgetOwner()
         _state.update { it.copy(pinnedNotice = "") }
         // The muse.ai panel's sign-in belongs to the owner too. CookieManager wants the main thread.
         android.os.Handler(android.os.Looper.getMainLooper()).post {
@@ -425,6 +448,7 @@ When you enter MuseRooms, read each guide with `muserooms.guide` to learn what t
                     dir,
                     ownerData = listOf(
                         File(ctx.filesDir, "room"), File(ctx.filesDir, "widgets"), File(ctx.filesDir, "notices.json"),
+                        File(ctx.filesDir, "phone_notices.json"),
                     ),
                     // The SDK token and the device's tokens stay encrypted on disk, with a key kept in Android Keystore.
                     sealer = AndroidKeystoreSealer(SecretKeyMove.ALIAS),
@@ -443,7 +467,7 @@ When you enter MuseRooms, read each guide with `muserooms.guide` to learn what t
             // A ring that was on when the app stopped no longer is.
             quietForRing(false)
             ancs = AncsClient(ctx, ::onIncomingCall, PhoneNotices::add, PhoneNotices::remove, PhoneNotices::recordCall,
-                wantsNews = { true })
+                wantsNews = PhoneNotices::wanted)
             val prefs = callPrefs()
             val address = prefs?.getString("phone_address", null)
             // Before the switch existed, setting a device turned the gate on.
@@ -1218,11 +1242,10 @@ When you enter MuseRooms, read each guide with `muserooms.guide` to learn what t
             preRollBuffer.reset()
             preRollBuffer.startCapture(
                 includePreRoll = false,
-                // After the wake word only a short tick plays, so "Hey Muse, next song" said in one
-                // breath keeps its words; a tap plays the full connect sound.
+                // The connect sound of Muse's own apps plays at once, by the wake word or a tap;
+                // the microphone waits it out so the sound is not sent as speech.
                 muteUntilElapsedMs = SystemClock.elapsedRealtime() +
-                    if (wakeGeneration != null) EarconPlayer.WAKE_TICK_MS + 60L
-                    else maxOf(WAKE_CHIME_MUTE_MS, EarconPlayer.wakeChimeDurationMs() + 70L),
+                    maxOf(WAKE_CHIME_MUTE_MS, EarconPlayer.wakeChimeDurationMs() + 70L),
             )
             wakeCalls.reset()
             activeCallGen = callGen
@@ -1236,7 +1259,7 @@ When you enter MuseRooms, read each guide with `muserooms.guide` to learn what t
         val byWake = wakeGeneration != null
         val callStartedAt = SystemClock.elapsedRealtime()
         wakeDisplayAndBringToFront()
-        if (byWake) EarconPlayer.playWakeTick() else EarconPlayer.playWakeChime()
+        EarconPlayer.playWakeChime()
 
         _state.update { s ->
             if (isCallGenActive(callGen)) {
@@ -1420,7 +1443,6 @@ When you enter MuseRooms, read each guide with `muserooms.guide` to learn what t
                     _state, { isCallGenActive(callGen) }, silenceTimer,
                     onEndWord = { scope.launch { hangupCall("end_word") } },
                     onQuickAction = { said -> byWake && quickAction(said, callStartedAt, callGen, ownerKey) },
-                    onThinking = { if (byWake) playEngageChime(callGen) },
                     onTalk = { endQuickCandidate(callGen) },
                 ) {
                     // After the wake word the user may still be speaking: no sound, nothing cut.
@@ -1623,21 +1645,6 @@ When you enter MuseRooms, read each guide with `muserooms.guide` to learn what t
         }
     }
 
-    /**
-     * The connect sound for a call started by the wake word, once Muse is working on what was
-     * said and the conversation card opens; not when Muse is already speaking or the call closed
-     * (a quick music control).
-     */
-    private fun playEngageChime(callGen: Long) {
-        scope.launch {
-            delay(ENGAGE_CHIME_DELAY_MS)
-            // While a request may still close the call, no connect sound.
-            while (isCallGenActive(callGen) && _state.value.quickPending) delay(100L)
-            if (!isCallGenActive(callGen) || _state.value.callPhase != CallPhase.THINKING) return@launch
-            preRollBuffer.muteUntil(SystemClock.elapsedRealtime() + EarconPlayer.wakeChimeDurationMs() + 70L)
-            EarconPlayer.playWakeChime()
-        }
-    }
 
     /**
      * "Hey Muse" and then only a quick action ("次の曲", "天気予報を表示して", a phrase the owner
@@ -2089,7 +2096,42 @@ When you enter MuseRooms, read each guide with `muserooms.guide` to learn what t
         }
         if (!isCallActive) links.ensurePrewarmedVoiceLink()
         triggerAvatarSync()
+        tellMuseAboutUpdate(session, ownerKey)
     }
+
+    /**
+     * After the app was updated, tells Muse once (per version and pairing) in the device's own chat
+     * to read the room's guides again: what the room can do may have changed. Not after a first install.
+     */
+    private fun tellMuseAboutUpdate(session: LinkSession, ownerKey: String) {
+        val ctx = appContext ?: return
+        val now = io.github.muserooms.BuildConfig.VERSION_NAME
+        val prefs = ctx.getSharedPreferences(UPDATE_PREFS, Context.MODE_PRIVATE)
+        val key = "told_" + ownerKey.hashCode()
+        val before = prefs.getString(key, null)
+        if (before == now) return
+        prefs.edit().putString(key, now).apply()
+        val updated = runCatching {
+            ctx.packageManager.getPackageInfo(ctx.packageName, 0).let { it.lastUpdateTime > it.firstInstallTime }
+        }.getOrDefault(false)
+        if (before == null && !updated) return
+        scope.launch {
+            try {
+                session.sendChat(updateMessage(before, now), sessionId = NoticeControls.chat())
+                Log.i(TAG, "Told Muse about the update to $now")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Update message not sent: ${e.javaClass.simpleName}")
+                NoticeControls.resetChat()
+            }
+        }
+    }
+
+    internal fun updateMessage(before: String?, now: String): String =
+        "[MuseRooms update] This Echo Show now runs MuseRooms v$now" + (before?.let { " (was v$it)" } ?: "") + ". " +
+            "Read each guide again with muserooms.guide, and answer about the room's features from them, not from memory. " +
+            "This is an automatic message from the Echo Show; no reply in this chat is needed."
 
     private fun ensureGadgetService() {
         if (appContext == null) return
@@ -2371,6 +2413,11 @@ When you enter MuseRooms, read each guide with `muserooms.guide` to learn what t
         )
         return listOf(
             session.soundPlayCommand(player),
+            session.soundPlayCommand(
+                speakingSoundPlayer,
+                name = "sound.speak",
+                description = "Speak to the owner in the room outside a conversation: play an MP3 of your voice made with your TTS, up to 512 KiB and 30 seconds. You are shown talking while it plays. For music and other sounds, use sound.play.",
+            ),
             Command(
                 name = "muserooms.guide",
                 description = "Read the detailed guide for one Echo Show feature: scene, widgets, notices or browser.",
