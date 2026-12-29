@@ -710,6 +710,8 @@ p{font-size:19px;line-height:1.45;margin:0 0 14px;opacity:.85}
         private const val SETTINGS_TAB_H = 56
         private const val SETTINGS_PANE_X = 264
         private const val CALL_MUSIC_CARD_MS = 8_000L
+        /** After a touch on it: time to read the playlist or press again. */
+        private const val CALL_MUSIC_TOUCHED_MS = 20_000L
         /** How long the card keeps the last title while the phone sends none (between tracks). */
         private const val NP_TITLE_GAP_MS = 3_000L
         /** How often the card, due to go during a call, looks again whether the call is over. */
@@ -1916,6 +1918,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private var npInfoViews: List<View> = emptyList()
     /** How many playlist rows fit on the card. */
     private var npQueueRows = 0
+    /** Where the row of buttons begins, with a little room above it. */
+    private var npButtonsTop = 0
     /** The playlist shows in place of the track's details; back to the track after a minute untouched. */
     private var npQueueShown = false
     /** What the playlist rows show now, so they are rebuilt only when it changes. */
@@ -1939,6 +1943,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         val pad = 24
         val buttonH = 64
         val buttonsY = box.h - 18 - buttonH
+        npButtonsTop = buttonsY - 10
         // The bar sits midway: the same gap above it (to the art or the list) as below it (to the buttons).
         val barGap = 22
         val barY = buttonsY - barGap - NP_BAR_H
@@ -3014,11 +3019,17 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         refreshCallWidget()
     }
 
-    /** The music card in a call is a brief look: it slides away after [CALL_MUSIC_CARD_MS], or the time Muse gave. */
-    private fun scheduleMusicCardAway() {
+    /**
+     * The music card in a call is a brief look: it slides away after [CALL_MUSIC_CARD_MS], or the time
+     * Muse gave. In use it stays at least [atLeast] from the last touch.
+     */
+    private fun scheduleMusicCardAway(atLeast: Long = 0L) {
         callWidget.removeCallbacks(musicCardAway)
-        callWidget.postDelayed(musicCardAway, BluetoothMusic.askedMs ?: CALL_MUSIC_CARD_MS)
+        callWidget.postDelayed(musicCardAway, (BluetoothMusic.askedMs ?: CALL_MUSIC_CARD_MS).coerceAtLeast(atLeast))
     }
+
+    /** The player is what shows beside the conversation. */
+    private val playerInCall get() = callWidgetShown?.name == NOW_PLAYING_NAME
 
     /** A widget in a call slides in from the left edge and slides back out to it; [travel] is how far. */
     private fun slideCallWidget(show: Boolean, travel: Int) {
@@ -3210,9 +3221,20 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             visibility = View.GONE
             setBackgroundColor(0x80000000.toInt())
         }
-        // The page takes no touches: a tap anywhere on the card closes it for the rest of the call.
+        // A page takes no touches: a tap anywhere on it closes it for the rest of the call. The player's
+        // buttons work as on the home screen; a tap beside them closes it, but not one in their row,
+        // which is a button just missed.
         callWidget = object : FrameLayout(context) {
-            override fun onInterceptTouchEvent(ev: MotionEvent) = true
+            var missedButton = false
+            override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+                if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+                    missedButton = playerInCall && ev.y >= npButtonsTop
+                    if (playerInCall) scheduleMusicCardAway(CALL_MUSIC_TOUCHED_MS)
+                }
+                return super.dispatchTouchEvent(ev)
+            }
+            override fun onInterceptTouchEvent(ev: MotionEvent) = !playerInCall
+            override fun performClick() = missedButton || super.performClick()
         }.apply {
             setOnClickListener {
                 val w = callWidgetShown ?: return@setOnClickListener

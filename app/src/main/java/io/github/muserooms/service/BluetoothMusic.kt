@@ -502,10 +502,11 @@ internal object BluetoothMusic {
      * preview and shows the real state again. Nothing is sent to a phone.
      */
     fun previewForUi(on: Boolean) {
+        val was = previewing
         previewing = on
         if (!on) {
-            _art.value = null
-            publish()
+            // Only after its own preview, and the real cover is read again: other previews end here too.
+            if (was) { artKey = null; _art.value = null; publish() }
             return
         }
         val now = SystemClock.elapsedRealtime()
