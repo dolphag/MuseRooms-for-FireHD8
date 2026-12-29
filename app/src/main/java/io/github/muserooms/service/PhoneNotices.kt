@@ -297,6 +297,9 @@ internal object PhoneNotices {
         } else show(n)
     }
 
+    /** Shows a made-up one, to check the screen: it is not kept, and Muse never reads it. */
+    fun sample(n: PhoneNotice) = show(n)
+
     /** Muse's notifications that wait for the conversation to show the same. */
     private val waiting = HashSet<Int>()
 

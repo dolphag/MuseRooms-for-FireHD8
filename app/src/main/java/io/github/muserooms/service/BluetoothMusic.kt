@@ -498,13 +498,13 @@ internal object BluetoothMusic {
     @Volatile private var previewing = false
 
     /**
-     * Shows a made-up track on the now-playing card for an adb UI preview ([on]), or ends the
+     * Shows a made-up track on the now-playing card for an adb UI preview ([samples]), or ends the
      * preview and shows the real state again. Nothing is sent to a phone.
      */
-    fun previewForUi(on: Boolean) {
+    internal fun previewForUi(samples: PreviewSamples?) {
         val was = previewing
-        previewing = on
-        if (!on) {
+        previewing = samples != null
+        if (samples == null) {
             // Only after its own preview, and the real cover is read again: other previews end here too.
             if (was) { artKey = null; _art.value = null; publish() }
             return
@@ -512,13 +512,10 @@ internal object BluetoothMusic {
         val now = SystemClock.elapsedRealtime()
         _state.value = BluetoothMusicState(
             session = true, phoneConnected = true, device = "iPhone", playback = "playing",
-            title = "Morning Light", artist = "Sample Artist", album = "Preview",
+            title = samples.songs[2], artist = samples.artist, album = "Preview",
             durationMs = 225_000L, positionMs = 83_000L, positionAt = now, hasArt = true,
             playingSeenAt = now,
-            queue = listOf("First Snow", "Window Seat", "Morning Light", "Quiet Street", "Paper Boats",
-                "Long Way Home", "Evening Tea", "Last Train").mapIndexed { i, t ->
-                QueueEntry(title = t, artist = "Sample Artist", queueId = i.toLong())
-            },
+            queue = samples.songs.mapIndexed { i, t -> QueueEntry(title = t, artist = samples.artist, queueId = i.toLong()) },
             queueTitle = "Preview", activeQueueId = 2L,
         )
         _art.value = sampleArt()

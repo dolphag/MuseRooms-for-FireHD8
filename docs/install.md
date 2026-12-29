@@ -1,6 +1,6 @@
 # Install
 
-[日本語](ja/install.md)
+[日本語](ja/install.md) · [简体中文](zh-CN/install.md) · [繁體中文](zh-TW/install.md)
 
 Steps to install and pair MuseRooms, for people who use it. To build it yourself, see [development.md](development.md).
 

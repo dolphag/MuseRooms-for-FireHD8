@@ -8,6 +8,28 @@ All notable changes to this fork are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-30
+
+- Muse's voice is as loud as music at the same volume. Songs are made much louder than speech, so the voice sounded small beside them,
+  even with no music on. The app measures the voice as it plays and turns it up, by at most 14 dB, without distortion
+  (`VoiceLift`). Recorded messages (`sound.speak`, `muserooms.call`) are turned up by as much.
+- Muse's voice follows every step of the volume. Its stream has 5 steps and the music 15, so at some volumes it was about 5 dB
+  too quiet or too loud (`VoiceSteps`).
+- Music plays one level lower than before beside the voice, and its top is one level lower (about 3 dB on an Echo Show 5). The volume
+  is taken down by a level once, at the update; the voice stays as loud (`CallVolume.top`, `VoiceSteps.ABOVE_MUSIC`).
+- The other side of a phone call is as loud as Muse. It was not turned up, and with the 5 steps of the call volume it was often
+  5 dB too quiet besides. The volume keys move it in the music's small steps instead of up to 14 dB at once (`CallLoudness`).
+- The owner's own wake word works in a phone call. Only "Hey Muse" did (`OwnerWakeEar`).
+- The screens are translated into Chinese, Simplified (`zh-CN`) and Traditional with Taiwan's wording (`zh-TW`), and so are the
+  documents for people who use the app (`docs/zh-CN/`, `docs/zh-TW/`). Quick actions, the words that end a conversation or a phone
+  call, and the answers to a question on the screen are understood in Chinese. A permission takes only a whole answer (`ChineseAnswers`).
+- Muse settles whom to call (`phone.call`). When several people or numbers match, nobody is called and Muse gets them (`result: choose`),
+  after the question about the contacts, and asks the owner in the conversation. The list to choose from on the screen is gone. The
+  one person then shows on the call card, which takes the conversation's place, with "Cancel" and "Call"; a yes or no said aloud
+  counts as before.
+- The sample screens for pictures (`ACTION_PREVIEW_UI`) are in the language of the screen (`PreviewSamples`), and sample notices are not kept.
+- The list of quick actions names a widget in the language of the screen. In English it showed the Japanese word, such as 天気.
+
 ## [0.4.1] - 2026-12-29
 
 - The update check no longer uses GitHub's API, which takes 60 requests an hour from all devices of a network together. Past that,

@@ -178,10 +178,7 @@
     <string name="call_calling">Calling…</string>
     <string name="call_ended_unanswered">Call ended</string>
     <string name="dialog_call_out_title">Make this call?</string>
-    <string name="dialog_call_out_choose">Choose who to call</string>
     <string name="dialog_call_out_call">Call</string>
-    <string name="dialog_call_out_voice">Or say “Yes” or “No”</string>
-    <string name="dialog_call_out_voice_cancel">Or say “Cancel”</string>
     <string name="number_mobile">Mobile</string>
     <string name="number_home">Home</string>
     <string name="number_work">Work</string>

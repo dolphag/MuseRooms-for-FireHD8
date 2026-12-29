@@ -4,7 +4,7 @@ import io.github.muserooms.R
 import io.github.muserooms.phone.CallFace
 
 /** What the owner can do on the call card. */
-internal enum class CallAction { ANSWER, DECLINE, MUTE, RECORD, MUSE, BACK, HANG_UP, TO_PHONE }
+internal enum class CallAction { CALL, CANCEL, ANSWER, DECLINE, MUTE, RECORD, MUSE, BACK, HANG_UP, TO_PHONE }
 
 /** What the call card shows, whoever calls: the iPhone or Muse. */
 internal data class CallLook(
@@ -32,6 +32,8 @@ internal data class CallLook(
         private val TO_PHONE = Button(CallAction.TO_PHONE, R.drawable.ic_smartphone, R.string.call_to_phone, Tone.PLAIN)
         private val MUSE = Button(CallAction.MUSE, null, R.string.call_muse, Tone.PLAIN)
         private val BACK = Button(CallAction.BACK, R.drawable.ic_answer, R.string.call_back_to, Tone.GREEN)
+        private val CALL = Button(CallAction.CALL, R.drawable.ic_answer, R.string.dialog_call_out_call, Tone.GREEN)
+        private val CANCEL = Button(CallAction.CANCEL, R.drawable.ic_close, R.string.dialog_cancel, Tone.PLAIN)
         private fun mute(on: Boolean) =
             Button(CallAction.MUTE, if (on) R.drawable.ic_muted else R.drawable.ic_mic, R.string.call_mute, if (on) Tone.LIT else Tone.PLAIN)
 
@@ -41,6 +43,12 @@ internal data class CallLook(
         /** Muse calling the owner. Once answered the buttons go while the conversation connects. */
         fun muse(name: String, sub: String, answered: Boolean) =
             CallLook(Icon.MUSE, name, sub, if (answered) emptyList() else listOf(DECLINE, ANSWER))
+
+        /** Whether to call [name] at [number], as the phone would show it; [placing]: the owner said yes, and the phone begins. */
+        fun callOut(name: String, number: String, placing: Boolean, text: (id: Int) -> String) = CallLook(
+            if (placing) Icon.RINGING else Icon.TALKING, name.ifEmpty { number },
+            if (placing) text(R.string.call_calling) else if (name.isEmpty()) text(R.string.dialog_call_out_title) else number,
+            if (placing) emptyList() else listOf(CANCEL, CALL))
 
         /**
          * The phone's call at [now] on its clock. [micOff]: the Echo Show's own mic switch is off.

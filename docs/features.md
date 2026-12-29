@@ -1,6 +1,6 @@
 # What it does
 
-[日本語](ja/features.md)
+[日本語](ja/features.md) · [简体中文](zh-CN/features.md) · [繁體中文](zh-TW/features.md)
 
 A tour of MuseRooms with its screens. The [user guide](user-guide.md) has the details of each. The time, tracks, conversations, notifications and callers are samples, and some screens are shown in Japanese; the app is in English on a device set to English.
 
@@ -70,6 +70,8 @@ More: [Quick actions](quick-actions.md)
 
 ## A wake word of your own
 
+![The settings, with a list to choose the wake word from](images/settings-wake-word.jpg)
+
 Start a conversation with a word you like, such as "Hey Jolly", instead of "Hey Muse". It is learned from recordings of your voice, and reacts to your voice. Ask Muse to change the wake word, and it leads you from choosing the word to switching to it.
 
 More: [Changing the wake word](user-guide.md#changing-the-wake-word)
@@ -102,9 +104,9 @@ Answer your iPhone's calls on the Echo Show. The name and photo come from the iP
 
 During a call you can mute, record, or move it to the iPhone. Say "Hey Muse" and the call is put on hold, so you can talk to Muse without the other person hearing. Afterwards, ask Muse to summarise a call you recorded. Tell the other person when you record.
 
-![Choosing whom to call](images/call-choose.jpg)
+![The call card before a call](images/call-out.jpg)
 
-Ask Muse to call someone. It never calls by itself: the screen asks you every time. Emergency numbers cannot be called; use the iPhone for those.
+Ask Muse to call someone. When several people match, Muse asks you which one. Then the call card shows that person, and the call is made only when you press "Call" or say "Yes". Emergency numbers cannot be called; use the iPhone for those.
 
 More: [What it needs and how to set it up](https://github.com/muserooms/echo/blob/main/docs/calls.md)
 

@@ -40,7 +40,7 @@ When the device set for the phone switch is an iPhone, MuseRooms receives its no
 
 ## Phone calls (`phone.call`)
 
-- `phone.call` calls `to` (required), a name or a phone number, through the iPhone. The device looks the name up itself and asks the owner on the screen every time; a yes said aloud counts too. The answer is `result: calling`, without the name or number found.
+- `phone.call` calls `to` (required), a name or a phone number, through the iPhone. The device looks the name up itself. With one match it shows the call card and asks the owner every time; a yes said aloud counts too. The answer is `result: calling`, without the name or number found. With several matches nobody is called: once the owner allows access to the contacts, the answer is `result: choose` with `people` (`name`, `number`, `kind`), and Muse calls it again with the number of the one the owner means.
 - Errors: `declined`, `no_answer` (40 s), `not_found`, `ambiguous` (more than 8 numbers match), `unsupported` (emergency numbers), and `unavailable` when the device is not set up for calls, the iPhone is not connected, or the owner is on the phone.
 - `phone.hang_up` ends the call that goes on or is being made, or declines one that rings, without asking the owner. The answer is `result: ended` or `declined`. Errors: `not_found` (no call), `failed` (still there after 4 s) and `unavailable`.
 

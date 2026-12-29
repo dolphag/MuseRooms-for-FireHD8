@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.Locale
 
 /**
  * Quick actions: "Hey Muse" and then only a set phrase runs something on the device and
@@ -128,8 +129,8 @@ object QuickActions {
 
     private val tails = listOf("お願いします", "お願い", "ください", "ちょうだい", "して", "です", "ね", "よ")
 
-    /** Japanese words for what a widget is about, and parts of a widget name they stand for. */
-    private val topics = mapOf(
+    /** Words for what a widget is about, and parts of a widget name they stand for. One list for each language. */
+    private val japaneseTopics = mapOf(
         "天気" to listOf("weather", "tenki"), "天気予報" to listOf("weather", "tenki"), "週間天気" to listOf("weather"),
         "予報" to listOf("weather", "forecast"), "気温" to listOf("weather", "temp"), "雨" to listOf("rain", "weather"),
         "ニュース" to listOf("news"), "予定" to listOf("calendar", "schedule", "agenda"),
@@ -138,14 +139,38 @@ object QuickActions {
         "電車" to listOf("train", "transit"), "運行" to listOf("train", "transit"), "ゴミ" to listOf("garbage", "trash"),
         "ごみ" to listOf("garbage", "trash"), "献立" to listOf("menu", "recipe"), "レシピ" to listOf("recipe"),
         "メモ" to listOf("memo", "note"), "やること" to listOf("todo", "task"), "タスク" to listOf("task", "todo"),
+    )
+    private val englishTopics = mapOf(
         "weather" to listOf("weather"), "forecast" to listOf("weather", "forecast"), "news" to listOf("news"),
         "calendar" to listOf("calendar"), "schedule" to listOf("schedule", "calendar"), "clock" to listOf("clock"),
         "train" to listOf("train"), "stocks" to listOf("stock"), "todo" to listOf("todo", "task"),
     )
+    private val simplifiedTopics = mapOf(
+        "天气" to listOf("weather"), "天气预报" to listOf("weather", "forecast"), "新闻" to listOf("news"),
+        "日程" to listOf("schedule", "calendar", "agenda"), "日历" to listOf("calendar"), "时钟" to listOf("clock"),
+        "股票" to listOf("stock"), "汇率" to listOf("fx", "currency", "rate"), "备忘录" to listOf("memo", "note"),
+        "待办事项" to listOf("todo", "task"), "菜谱" to listOf("recipe", "menu"),
+    )
+    private val traditionalTopics = mapOf(
+        "天氣" to listOf("weather"), "天氣預報" to listOf("weather", "forecast"), "新聞" to listOf("news"),
+        "行程" to listOf("schedule", "calendar", "agenda"), "行事曆" to listOf("calendar"), "時鐘" to listOf("clock"),
+        "股票" to listOf("stock"), "匯率" to listOf("fx", "currency", "rate"), "備忘錄" to listOf("memo", "note"),
+        "待辦事項" to listOf("todo", "task"), "食譜" to listOf("recipe", "menu"),
+    )
+    private val topics = japaneseTopics + englishTopics + simplifiedTopics + traditionalTopics
 
-    /** What to say for a widget: what the owner calls it, else a topic word its name holds (ニュース for morning-news). */
-    fun spokenName(w: WidgetRef): String? =
-        w.words.firstOrNull() ?: topics.entries.firstOrNull { (_, keys) -> keys.any { w.name.contains(it) } }?.key
+    /**
+     * What to say for a widget: what the owner calls it, else a topic word its name holds, in the language of the
+     * screen (ニュース for morning-news).
+     */
+    fun spokenName(w: WidgetRef, locale: Locale): String? {
+        val words = when (locale.language) {
+            "ja" -> japaneseTopics
+            "zh" -> if (android.icu.util.ULocale.addLikelySubtags(android.icu.util.ULocale.forLocale(locale)).script == "Hant") traditionalTopics else simplifiedTopics
+            else -> englishTopics
+        }
+        return w.words.firstOrNull() ?: words.entries.firstOrNull { (_, keys) -> keys.any { w.name.contains(it) } }?.key
+    }
 
     /** [topics] as the spoken words arrive: normalised like them (ニュース reads ニュス). */
     private val normalTopics by lazy { topics.mapKeys { EndWords.normalise(it.key) } }

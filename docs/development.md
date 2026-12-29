@@ -40,13 +40,14 @@ The device side (the kiosk setup script, the system overlays, and the scripts fo
 
 ## Languages
 
-The app's display language follows the device's language. English (`res/values/strings.xml`) is the default, shown for every language without a translation. Japanese is in `res/values-ja/strings.xml`.
+The app's display language follows the device's language. English (`res/values/strings.xml`) is the default, shown for every language without a translation. Japanese is in `res/values-ja/strings.xml`, Simplified Chinese in `res/values-zh-rCN/` and Traditional Chinese, in Taiwan's wording, in `res/values-zh-rTW/`.
 
 To add a language, copy `res/values/strings.xml` to `res/values-<language>/strings.xml`, leave out the entries marked `translatable="false"`, and translate the rest. The app language setting in Android 13 and later picks the new language up by itself.
 
 - Keep every text on the screen in the string files, not in the code. Build a sentence as one string with placeholders, not by joining parts.
 - Write placeholders with their number (`%1$s`) inside `<xliff:g id="…" example="…">`, so translators see what goes there and can change the order.
 - Use `<plurals>` for a text that counts something, with the quantities the language needs.
+- A phrase the screen tells people to say must be one the app understands: add the words of the language to `QuickIntent`, `QuickActions`, `EndWords`, `PhoneWords` and the answers of `OwnerAsk`, with tests.
 - Take dates and lists of words from Android's own formats for the language.
 
 `lintDebug` fails when a language lacks a text or its placeholders do not match, and CI runs it. Debug builds also have two pseudolocales, shown with `ACTION_PREVIEW_LOCALE`: `en-XA` (longer text) and `ar-XB` (right to left).
@@ -88,7 +89,7 @@ GitHub Actions (`.github/workflows/release.yml`) makes releases. When you push a
 What the person making the release does:
 
 1. Raise `versionCode` by 1, and set `versionName` to the new version.
-2. Rename "Next version" in `docs/whats-new.md` and 「次のバージョン」 in `docs/ja/whats-new.md` to `X.Y.Z - YYYY-MM-DD`. The app, Muse and the release show these. Move the contents of `## [Unreleased]` in `CHANGELOG.md` to a dated `## [X.Y.Z] - YYYY-MM-DD` section.
+2. Rename "Next version" in all four `whats-new.md` (「次のバージョン」 in `docs/ja/`, 「下一版本」 in `docs/zh-CN/`, 「下一個版本」 in `docs/zh-TW/`) to `X.Y.Z - YYYY-MM-DD`. The app, Muse and the release show these. Move the contents of `## [Unreleased]` in `CHANGELOG.md` to a dated `## [X.Y.Z] - YYYY-MM-DD` section.
 3. Commit and push, then push the tag.
 
    ```sh

@@ -38,12 +38,13 @@ Metaの音（`res/raw/earcon_*.wav`）とMuseのロゴ（`res/drawable/ic_wave.p
 
 ## 表示言語
 
-アプリの表示言語は端末の言語に従います。標準は英語（`res/values/strings.xml`）で、翻訳のない言語の端末では英語で表示します。日本語は`res/values-ja/strings.xml`にあります。
+アプリの表示言語は端末の言語に従います。標準は英語（`res/values/strings.xml`）で、翻訳のない言語の端末では英語で表示します。日本語は`res/values-ja/strings.xml`、簡体字中国語は`res/values-zh-rCN/`、繁体字中国語（台湾の用語）は`res/values-zh-rTW/`にあります。
 
 言語を追加するときは、`res/values/strings.xml`を`res/values-<言語>/strings.xml`にコピーし、`translatable="false"`の付いた項目を除いて翻訳します。Android 13以降の「アプリの言語」の設定には、追加した言語が自動で表示されます。
 
 - 画面に出す文言は、コードに書かず、文字列のファイルに入れます。文は部品をつなげて作らず、プレースホルダーを使って1つの文字列にします。
 - プレースホルダーは番号付き（`%1$s`）で書き、`<xliff:g id="…" example="…">`で囲みます。翻訳する人が、何が入るかを確かめて語順を変えられます。
+- 画面で「こう話してください」と案内する言葉は、アプリが聞き取れるものにします。その言語の言葉を`QuickIntent`、`QuickActions`、`EndWords`、`PhoneWords`と、`OwnerAsk`の返事に加え、テストも書きます。
 - 数を数える文言には`<plurals>`を使い、その言語に必要な形を用意します。
 - 日付の書式と語の列挙は、Androidがロケールごとに用意している形式を使います。
 
@@ -86,7 +87,7 @@ READMEのスクリーンショットは、`ACTION_PREVIEW_UI`の`clock`、`now_p
 出す人がすること：
 
 1. `versionCode`を1つ上げ、`versionName`を新しいバージョンにします。
-2. `docs/whats-new.md`の「Next version」と`docs/ja/whats-new.md`の「次のバージョン」を、`X.Y.Z - YYYY-MM-DD`に変えます。アプリの画面、Museの回答、リリースの説明に使われます。`CHANGELOG.md`の`## [Unreleased]`の内容を、日付つきの`## [X.Y.Z] - YYYY-MM-DD`の節に移します。
+2. 4つの`whats-new.md`の見出し（英語は「Next version」、`docs/ja/`は「次のバージョン」、`docs/zh-CN/`は「下一版本」、`docs/zh-TW/`は「下一個版本」）を、`X.Y.Z - YYYY-MM-DD`に変えます。アプリの画面、Museの回答、リリースの説明に使われます。`CHANGELOG.md`の`## [Unreleased]`の内容を、日付つきの`## [X.Y.Z] - YYYY-MM-DD`の節に移します。
 3. コミットしてpushし、タグをpushします。
 
    ```sh

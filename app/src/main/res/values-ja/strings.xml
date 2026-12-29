@@ -173,10 +173,7 @@
     <string name="call_calling">発信中</string>
     <string name="call_ended_unanswered">通話終了</string>
     <string name="dialog_call_out_title">電話をかけますか？</string>
-    <string name="dialog_call_out_choose">発信先を選択</string>
     <string name="dialog_call_out_call">発信</string>
-    <string name="dialog_call_out_voice">音声：「はい」「いいえ」</string>
-    <string name="dialog_call_out_voice_cancel">音声：「キャンセル」で中止</string>
     <string name="number_mobile">携帯</string>
     <string name="number_home">自宅</string>
     <string name="number_work">勤務先</string>

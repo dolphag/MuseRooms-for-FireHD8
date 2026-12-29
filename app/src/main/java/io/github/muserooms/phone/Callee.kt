@@ -24,5 +24,10 @@ internal object Dialing {
             .filter { digits(it.number)?.let(::isEmergency) == false }
     }
 
+    /** Whose [number] it is among [found], or null. */
+    fun owner(found: List<Contact>, number: String): Callee? = found.firstNotNullOfOrNull { c ->
+        c.numbers.firstOrNull { ContactSearch.digits(it.first) == ContactSearch.digits(number) }?.let { Callee(c.name, it.first, it.second) }
+    }
+
     private val EMERGENCY = setOf("110", "118", "119", "112", "911", "999", "000")
 }

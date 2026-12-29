@@ -1,5 +1,7 @@
 # インストール
 
+[English](../install.md) · [简体中文](../zh-CN/install.md) · [繁體中文](../zh-TW/install.md)
+
 MuseRoomsを使う人に向けた、インストールとペアリングの手順です。自分でビルドする場合は[development.md](development.md)を参照してください。
 
 ## 用意するもの

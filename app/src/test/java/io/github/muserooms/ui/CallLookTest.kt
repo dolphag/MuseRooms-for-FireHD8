@@ -80,4 +80,15 @@ class CallLookTest {
         assertEquals(listOf("0:00", "0:59", "12:05", "1:02:03"),
             listOf(-5L, 59_999L, 725_000L, 3_723_000L).map(CallLook::length))
     }
+
+    @Test
+    fun aCallToMakeAsksAndThenWaitsForThePhone() {
+        fun out(name: String, placing: Boolean) = CallLook.callOut(name, "090-0000-0001", placing) { "$it" }
+        val asking = out("Hanako", false)
+        assertEquals(listOf(CallAction.CANCEL, CallAction.CALL), asking.buttons.map { it.action })
+        assertEquals("Hanako" to "090-0000-0001", asking.name to asking.sub)
+        assertEquals("090-0000-0001" to "${R.string.dialog_call_out_title}", out("", false).let { it.name to it.sub })
+        assertTrue(out("Hanako", true).buttons.isEmpty())
+        assertEquals("${R.string.call_calling}", out("Hanako", true).sub)
+    }
 }

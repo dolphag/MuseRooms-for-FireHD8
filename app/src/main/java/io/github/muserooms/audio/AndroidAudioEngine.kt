@@ -5,6 +5,7 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import io.github.muserooms.muse.protocol.VoiceCall
+import io.github.muserooms.service.CallVolume
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.Executors
@@ -195,7 +196,7 @@ object EarconPlayer {
                     .setTransferMode(AudioTrack.MODE_STATIC)
                     .build()
                 track.write(pcm, 0, pcm.size)
-                track.setVolume(volume)
+                track.setVolume(volume * CallVolume.chimeVolume())
                 track.play()
                 val durationMs = (pcm.size / 2L) * 1000L / sampleRate
                 Thread.sleep(durationMs + 90L)

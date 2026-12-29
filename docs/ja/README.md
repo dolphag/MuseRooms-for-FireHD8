@@ -1,6 +1,6 @@
 # MuseRooms
 
-[English](../../README.md)
+[English](../../README.md) · [简体中文](../zh-CN/README.md) · [繁體中文](../zh-TW/README.md)
 
 MuseRoomsは、画面付きのスマートスピーカーをMuseのスマートディスプレイにするアプリです。「Hey Muse」と言うか画面をタップすると、手を使わずに[Muse](https://muse.ai/)と話せます。待機画面ではMuseが部屋の中にいて、会話は字幕で表示されます。
 
@@ -12,7 +12,7 @@ MuseRoomsは、画面付きのスマートスピーカーをMuseのスマート�
 | 会話の画面。話した内容が字幕で出ます | 前回の会話。タップすると話せます |
 | ![時計の場所に出るiPhoneの通知](images/notices.jpg) | ![iPhoneへの着信](images/incoming-call.jpg) |
 | iPhoneの通知。アプリのアイコン付きで出ます | iPhoneへの着信。Museの横に出ます |
-| ![通話中の画面](../images/phone-talking.jpg) | ![会話の横に出したプレイヤー](../images/call-music.jpg) |
+| ![通話中の画面](images/phone-talking.jpg) | ![会話の横に出したプレイヤー](images/call-music.jpg) |
 | iPhoneの電話での通話（Echo Show 5の第1世代。専用の設定が必要） | 会話中に出した音楽プレイヤー |
 
 画面の時刻、曲、会話の内容、通知、着信の相手は見本です。

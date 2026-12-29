@@ -606,6 +606,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
                 AppUpdater.start(scope) { updateBusy() }
                 VoiceOutput.choose(ctx)
                 CallVolume.recover(ctx)
+                CallVolume.makeRoom(ctx)
                 CallVolume.syncVoice(ctx)
                 watchNetwork(ctx)
                 // A call that starts while Muse rests (wake word, or Muse calling) wakes it.
@@ -664,6 +665,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
             val main = android.os.Handler(android.os.Looper.getMainLooper())
             val faces = CallFaces(SystemClock::elapsedRealtime, { ms, step -> main.postDelayed(step, ms) }) { face ->
                 _state.update { it.copy(callFace = face) }
+                if (face != null) CallOut.begun()
             }
             val journal = CallJournal(System::currentTimeMillis, { ms, step -> main.postDelayed(step, ms) }, PhoneNotices::recordCall)
             var noticed = PhoneCalls()
@@ -1008,13 +1010,13 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
         talking = { isCallActive || _state.value.callPhase != CallPhase.IDLE },
     )
 
-    /** By "Hey Muse", or the button on the call card. */
+    /** By the wake word, or the button on the call card. */
     fun talkInPhoneCall() {
         scope.launch { if (echoPhone?.talking == true) aside.begin() }
     }
 
     private fun callEar(): CallEar? = if (!_state.value.wakeWordEnabled) null else
-        OwnerWakeEar(_state.value.wakeSensitivity, onWake = {
+        OwnerWakeEar({ WakeWords.open(_state.value.wakeSensitivity) }, onWake = {
             CallDiagnostics.note("wake heard in a phone call")
             talkInPhoneCall()
         }) { Log.i("MuseRoomsCall", it) }
@@ -1394,11 +1396,11 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
     private var previewFace: io.github.muserooms.phone.CallFace? = null
     private var previewMuseName: String? = null
 
-    private fun previewJapanese() = appContext?.resources?.configuration?.locales?.get(0)?.language == "ja"
+    private fun previewSamples() = PreviewSamples.of(appContext?.resources?.configuration?.locales?.get(0) ?: java.util.Locale.ENGLISH)
 
     fun applyUiPreview(mode: String) {
         previewStream?.cancel()
-        BluetoothMusic.previewForUi(mode == "now_playing")
+        BluetoothMusic.previewForUi(previewSamples().takeIf { mode == "now_playing" })
         when (mode) {
             "streaming" -> {
                 // Words arrive a few characters at a time, as in a real reply, to check the captions move.
@@ -1453,15 +1455,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
             "conversation" -> _state.update {
                 it.copy(
                     callPhase = CallPhase.LISTENING,
-                    transcriptText = if (previewJapanese()) {
-                        "${USER_LINE}今日の天気は？\n\n" +
-                            "東京は晴れで、最高気温は14度です。夕方から少し冷えます。\n\n" +
-                            "${USER_LINE}じゃあ傘はいらないね"
-                    } else {
-                        "${USER_LINE}What's the weather today?\n\n" +
-                            "Sunny in Tokyo, with a high of 14°C. It gets a little cold in the evening.\n\n" +
-                            "${USER_LINE}So no umbrella, then"
-                    },
+                    transcriptText = previewSamples().run { "$USER_LINE$question\n\n$answer\n\n$USER_LINE$remark" },
                 )
             }
             // A fixed time and a plain name for screenshots; "reset" shows the real ones again.
@@ -1470,12 +1464,12 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
                 _state.update { it.copy(previewTime = java.time.LocalDateTime.of(2026, 12, 12, 10, 8), museName = "Muse") }
             }
             "phone_ringing", "phone_calling", "phone_talking" -> {
-                val face = CallSamples.face(mode, previewJapanese())
+                val face = CallSamples.face(mode, previewSamples())
                 _state.update { if (it.callFace == null || it.callFace === previewFace) it.copy(callFace = face) else it }
                 previewFace = face
             }
             "muse_calling" -> _state.update {
-                it.copy(museCalling = true, museCallTopic = if (previewJapanese()) "動画ができたよ" else "The video is ready")
+                it.copy(museCalling = true, museCallTopic = previewSamples().topic)
             }
             "speaking-long" -> _state.update {
                 it.copy(
@@ -1654,6 +1648,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
                 acquire(CALL_WAKE_LOCK_MS)
             }
             var track: AndroidPcm24kTrack? = null
+            var loudVoice: LoudVoice? = null
             var voiceLinkStop: CompletableDeferred<Unit>? = null
             val callStartMs = SystemClock.elapsedRealtime()
             try {
@@ -1792,6 +1787,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
                     }
                     track = createdTrack
                 }
+                val louder = if (VoiceOutput.apart) LoudVoice(createdTrack).also { loudVoice = it } else createdTrack
 
                 val pcmSource = CallInput(preRollBuffer, frameReady) { isCallGenActive(callGen) }
 
@@ -1875,7 +1871,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
                     }
                     val following = scope.launch { thread.follow(destination) }
                     val reason = try {
-                        call.run(pcmSource, VoiceLevel.Tap(createdTrack))
+                        call.run(pcmSource, VoiceLevel.Tap(louder))
                     } finally {
                         following.cancel()
                         admissionSent = call.admissionSent
@@ -1957,6 +1953,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
                 voiceLinkStop?.complete(Unit)
                 try {
                     track?.close()
+                    loudVoice?.ended()
                 } catch (_: Exception) {
                 }
                 if (endedAsActiveCall) {
@@ -2096,8 +2093,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
             "widget.hide" -> { WidgetControls.hideShown(); BluetoothMusic.hidePlayer() }
             "audio.volume_up", "audio.volume_down" -> {
                 val audio = appContext?.getSystemService(android.media.AudioManager::class.java) ?: return
-                val stream = android.media.AudioManager.STREAM_MUSIC
-                val max = audio.getStreamMaxVolume(stream)
+                val max = CallVolume.top(audio)
                 // About a fifth of the range, a tenth for "a little"; at least one step.
                 val by = maxOf(1, max / if (step.params.optBoolean("small")) 10 else 5)
                 val now = CallVolume.musicIndex(audio)

@@ -1,6 +1,6 @@
 # How to use it
 
-[日本語](ja/user-guide.md)
+[日本語](ja/user-guide.md) · [简体中文](zh-CN/user-guide.md) · [繁體中文](zh-TW/user-guide.md)
 
 A guide for people who use the Echo Show. For installing and pairing, see [install.md](install.md). To make it a dedicated machine, see [kiosk.md](kiosk.md).
 
@@ -40,7 +40,7 @@ You can start a conversation with a word you like, such as "Hey Jolly", instead 
 4. Press "Send", and the recordings go to Muse, which starts the training. It takes about 20 minutes on a Mac.
 5. When it is done, [Muse calls you](#when-muse-calls-you). In that conversation the screen asks you to confirm: press "Change".
 
-- From then on "Hey Muse" no longer starts a conversation. You can go back at any time with "Wake word" under "Conversation" in the settings. Only during an iPhone call it stays "Hey Muse".
+- From then on "Hey Muse" no longer starts a conversation. You can go back at any time with "Wake word" under "Conversation" in the settings. The new wake word works in an iPhone call too.
 - The training needs 3 GB of free disk, 1.5 GB of free memory and Python 3.10 to 3.14. Muse's VM may not have enough memory.
 - It may react to someone with a similar voice, or to a recording of yours. It is not a lock. With other people's voices it was tested only with synthetic ones.
 - So far it was tried with Japanese words. English ones can be set up, but how well they work is not tested yet.

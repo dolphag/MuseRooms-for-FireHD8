@@ -61,6 +61,7 @@ internal object MuseVoice {
             runCatching { p.release() }
             return@withContext 0
         }
+        LoudVoice.clipVolume().let { p.setVolume(it, it) }
         player = p
         p.setOnCompletionListener { finish(p, onEnd) }
         p.setOnErrorListener { _, _, _ -> finish(p, onEnd); true }

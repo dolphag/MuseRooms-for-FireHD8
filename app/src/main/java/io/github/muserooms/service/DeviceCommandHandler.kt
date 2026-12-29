@@ -63,8 +63,7 @@ internal class DeviceCommandHandler(
                     val audio = ctx.getSystemService(AudioManager::class.java)
                         ?: throw CommandFailure("unavailable", "The device's audio service is not ready. Try again shortly.")
                     if (audio.isVolumeFixed) throw CommandFailure("unsupported", "volume is fixed")
-                    val stream = AudioManager.STREAM_MUSIC
-                    val max = audio.getStreamMaxVolume(stream)
+                    val max = CallVolume.top(audio)
                     // During a call that has the music down, this is the level it comes back to.
                     CallVolume.setMusicIndex(ctx, MuseRoomsRuntime.levelForPercent(value.toInt(), max))
                     val actual = CallVolume.musicIndex(audio)

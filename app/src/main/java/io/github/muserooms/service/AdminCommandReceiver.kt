@@ -247,9 +247,9 @@ class AdminCommandReceiver : BroadcastReceiver() {
                     "decline" -> { phone.line.decline(); true }
                     "hang_up" -> { phone.line.hangUp(); true }
                     "renew_music" -> { BluetoothMusic.renewLinkNow(); true }
-                    // --ei people N: the question with made-up people; calls nobody.
+                    // The question with a made-up person; calls nobody.
                     "call_sample" -> {
-                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { CallOut.sample(intent.getIntExtra("people", 1).coerceIn(1, 8), context.resources.configuration.locales.get(0)?.language == "ja") }
+                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { CallOut.sample(PreviewSamples.of(context.resources.configuration.locales[0])) }
                         true
                     }
                     // --es to NAME or number: as phone.call does, with the question to the owner.
@@ -292,7 +292,7 @@ class AdminCommandReceiver : BroadcastReceiver() {
                     intent.getStringExtra("title").orEmpty(),
                     Ancs.firstLine(intent.getStringExtra("message").orEmpty()),
                 )
-                android.os.Handler(android.os.Looper.getMainLooper()).post { PhoneNotices.add(n) }
+                android.os.Handler(android.os.Looper.getMainLooper()).post { PhoneNotices.sample(n) }
                 resultCode = 0
                 resultData = "OK: notice"
             }

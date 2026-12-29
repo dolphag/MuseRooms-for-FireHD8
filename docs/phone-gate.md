@@ -99,11 +99,11 @@ After the call, ask Muse to "summarise the call I just had". Once you allow it o
 
 ### Asking Muse to call someone
 
-On an Echo Show set up to take calls (see [Incoming calls](#incoming-calls)), you can ask Muse to "call Tanaka" or to call a number, and the call goes out through the iPhone (`phone.call`). Before it calls, the Echo Show always shows the name and number and asks you. Answer with the buttons, or say "Yes" or "No". There is no setting to skip the question. When there are several numbers, or several people with that name, you choose on the screen. Muse can also end a call, or decline one that rings (`phone.hang_up`). Use the button on the screen, or say "Hey Muse, hang up".
+On an Echo Show set up to take calls (see [Incoming calls](#incoming-calls)), you can ask Muse to "call Tanaka" or to call a number, and the call goes out through the iPhone (`phone.call`). When there are several numbers, or several people with that name, Muse asks you in the conversation which one you mean. For this, Muse receives the names and numbers that match, so the Echo Show first asks whether Muse may access your contacts, unless you have always allowed it. Before it calls, the Echo Show always shows that one person on the call card and asks you. Answer with the buttons, or say "Yes" or "No". There is no setting to skip the question. Muse can also end a call, or decline one that rings (`phone.hang_up`). Use the button on the screen, or say "Hey Muse, hang up".
 
 While you talk to Muse in a call, the call is on hold: the other person does not hear you or Muse, and you and Muse do not hear them. The call goes on when the conversation with Muse ends. "Resume" on the card goes back at once, and "End" ends the phone call. Only the "Hey Muse" itself can reach the other person.
 
-The other person cannot operate Muse: their voice is not played while Muse listens. The Echo Show also looks for "Hey Muse" in the sound that comes from the phone, and ignores one that the other person said. When "Hey Muse" is not heard, press "Ask Muse" on the call card.
+The other person cannot operate Muse: their voice is not played while Muse listens. The Echo Show also looks for the wake word ("Hey Muse", or your own) in the sound that comes from the phone, and ignores one that the other person said. When the wake word is not heard, press "Ask Muse" on the call card.
 
 - Muse is not told whose number was found. It only learns whether the call was made or declined.
 - Once you say yes, the conversation with Muse ends and a card shows "Calling…". You hear the ringing at the other end from the Echo Show. "End" hangs up, and "Use iPhone" moves the sound to the iPhone.

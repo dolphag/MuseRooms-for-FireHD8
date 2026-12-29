@@ -19,7 +19,8 @@ object OwnerAsk {
      * ("田中さんに電話かけて") can reach here a moment late, and must not be taken for the yes.
      */
     internal fun callAnswer(said: String): Boolean? {
-        val t = said.filterNot { it.isWhitespace() || it in "、。,.!！?？「」" }.lowercase()
+        val t = said.filterNot { it.isWhitespace() || it in "、。，,.!！?？「」" }.lowercase()
+        ChineseAnswers.yesOrNo(t)?.let { return it }
         return if (t in CALL_YES) true else if (t in CALL_NO) false else null
     }
 
@@ -38,8 +39,9 @@ object OwnerAsk {
 
     /** What the owner's words answer, or null if they are about something else. */
     internal fun voiceAnswer(said: String): Answer? {
-        val t = said.filterNot { it.isWhitespace() || it in "、。,.!！?？「」" }.lowercase()
+        val t = said.filterNot { it.isWhitespace() || it in "、。，,.!！?？「」" }.lowercase()
         if (t.isEmpty() || t.length > 24) return null
+        ChineseAnswers.permission(t)?.let { return it }
         if (t == "no" || t.startsWith("no,") || DENY_WORDS.any { it in t }) return Answer.DENY
         if (ALWAYS_WORDS.any { it in t }) return Answer.ALWAYS
         if (ONCE_WORDS.any { it in t }) return Answer.ONCE
@@ -51,8 +53,9 @@ object OwnerAsk {
      * "うん、ちょっと待って", "はい、今忙しい" and "いいよって言いたいけど" are not.
      */
     internal fun clearYes(said: String): Boolean {
-        val t = kana(said.filterNot { it.isWhitespace() || it in "、。,.!！?？「」~〜" }.lowercase())
+        val t = kana(said.filterNot { it.isWhitespace() || it in "、。，,.!！?？「」~〜" }.lowercase())
         if (t.isEmpty() || t.length > 20) return false
+        if (ChineseAnswers.clearYes(t)) return true
         if (t == "no" || DENY_WORDS.any { it in t } || NOT_NOW_WORDS.any { it in t }) return false
         return YES_WORDS.any { it in t }
     }

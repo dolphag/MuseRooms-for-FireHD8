@@ -8,7 +8,7 @@ Only the first words after the wake word count. If you add other words, it becom
 
 You do not have to use a fixed form. The app looks in what you said for "what to do" (stop, show, raise and so on) and "what to do it to" (music, weather forecast, volume and so on), in any order. If the rest is only words such as "please", "a little", "the" (in Japanese, 「を」「ちょっと」「にして」「ください」「お願い」), the app treats it as an action. "Stop the music", 「音楽ちょっと止めて」 (stop the music for a moment) and 「一旦音楽止めてください」 (please stop the music for now) all pause. If you add a question or a request to talk (`what`, `tell`, or Japanese words such as 「何」「教えて」「について」), it becomes a normal conversation.
 
-Quick actions work in English and in Japanese. They also work when the transcript comes back in katakana (プレイミュージック for "play music"), or when it starts with 「ミューズ」 ("Muse"). The app also hears you when you say it without a pause, as in "Hey Muse next song".
+Quick actions work in English, Japanese and Chinese (下一首, 播放音乐, 顯示天氣). They also work when the transcript comes back in katakana (プレイミュージック for "play music"), or when it starts with 「ミューズ」 ("Muse"). The app also hears you when you say it without a pause, as in "Hey Muse next song".
 
 The app uses Muse's transcript to hear what you said. So it takes a few seconds to connect to Muse and get the words.
 

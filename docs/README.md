@@ -1,6 +1,6 @@
 # MuseRooms
 
-[日本語](ja/README.md)
+[日本語](ja/README.md) · [简体中文](zh-CN/README.md) · [繁體中文](zh-TW/README.md)
 
 MuseRooms is an app that turns a smart speaker with a screen into a Muse smart display. Say "Hey Muse" or tap the screen, and you can talk to [Muse](https://muse.ai/) hands-free. On the standby screen, Muse is in a room. The conversation shows as captions.
 
@@ -17,19 +17,17 @@ MuseRooms is an app that turns a smart speaker with a screen into a Muse smart d
 
 The time, track, conversation, notifications and caller on these screens are samples.
 
-## Devices
+## Install it on an Echo Show
 
-The app runs on the Echo Show 5, 1st (`checkers`) and 2nd (`cronos`) generation alike. What matters is whether your device can be unlocked to run Android 11 or later (for example LineageOS) with USB debugging turned on. The app is tuned most for a 960x480 screen. This fork is tested on a 1st generation running LineageOS 18.1; the upstream repository targets the 2nd generation. This repository does not cover how to unlock the device.
+**If you have an Echo Show 5, start with [muserooms/echo](https://github.com/muserooms/echo).** It guides you from an Echo Show as you buy it to talking with Muse: which models work, installing LineageOS, installing MuseRooms, pairing, and making it a machine only for Muse (a kiosk).
 
-## Install
+| What you want to do | Page |
+| --- | --- |
+| Set up an Echo Show for the first time | [Set it up for the first time](https://github.com/muserooms/echo/blob/main/docs/setup.md) |
+| Make it a machine only for Muse | [Make it a kiosk](https://github.com/muserooms/echo/blob/main/docs/kiosk.md) |
+| Move to a new version | [Update](https://github.com/muserooms/echo/blob/main/docs/update.md) |
 
-We recommend installing the signed APK from [GitHub Releases](https://github.com/muserooms/android/releases).
-
-1. Download `muse-rooms-vX.Y.Z.apk` and `SHA256SUMS`, and check the file with `shasum -a 256 -c SHA256SUMS`.
-2. Install it with `adb install -r -g muse-rooms-vX.Y.Z.apk`.
-3. Follow the steps on the screen. Register your SDK token (made at [gadgets.muse.ai](https://gadgets.muse.ai/settings/sdk-tokens)), and pair with the Muse app on your phone.
-
-[install.md](install.md) has the full steps, updating, and the certificate that signs releases. To make the device a machine only for Muse, see [kiosk.md](kiosk.md).
+If the device already runs Android 11 or later and you only need the app, get the signed APK from [GitHub Releases](https://github.com/muserooms/android/releases) and follow [install.md](install.md). The app is tuned best for a 960x480 screen, and is tested on an Echo Show 5, 1st generation, running LineageOS 18.1.
 
 ## Features
 
@@ -42,9 +40,11 @@ We recommend installing the signed APK from [GitHub Releases](https://github.com
 | [Music over Bluetooth](bluetooth-music.md) | Shows music from your phone on a now-playing card. Muse can play, pause and skip tracks. |
 | [Quick actions](quick-actions.md) | Say a short phrase after "Hey Muse", such as "next track" or "volume down", and it acts without opening a conversation. |
 | [A wake word of your own](user-guide.md#changing-the-wake-word) | Start a conversation with a word you like, such as "Hey Jolly", instead of "Hey Muse". Muse trains it from recordings of your voice, and it reacts to your voice. |
-| [Talk only while the device you set is connected](phone-gate.md) | You can allow conversations only while the device you set is connected over Bluetooth. |
+| [Talk only while the device you set is connected](phone-gate.md) | You can allow conversations only while the device you set is connected over Bluetooth. An iPhone's incoming calls and notifications also show on the screen. |
 | [Take the iPhone's calls on the Echo Show](features.md#take-the-iphones-calls-on-the-echo-show) | Answer and talk through the Echo Show's microphone and speaker, or ask Muse to call someone. Only on the Echo Show 5, 1st generation, after a [setup of its own](https://github.com/muserooms/echo/blob/main/docs/calls.md). |
-| [Kiosk](kiosk.md) | Hides the system bars and puts the settings on one screen. The screen sleeps after a while with no use. |
+| [Kiosk](kiosk.md) ([set it up](https://github.com/muserooms/echo/blob/main/docs/kiosk.md)) | Hides the system bars and puts the settings on one screen. The screen sleeps after a while with no use. |
+
+After you update the app or change the settings, or when Muse does not seem to know a feature or remembers it wrongly, ask it to "check what MuseRooms can do" first. Muse then reads the device's guides again, and its answers match the device as it is now.
 
 ## Documents
 
@@ -57,7 +57,7 @@ For people who use it:
 | [whats-new.md](whats-new.md) | What changed in each version, for people who use it |
 | [user-guide.md](user-guide.md) | How to talk to Muse, the room, widgets, music, settings |
 | [rooms.md](rooms.md) | Having Muse make its room: steps, example pictures, videos |
-| [kiosk.md](kiosk.md) | Making the device a dedicated machine |
+| [kiosk.md](kiosk.md) | What the app does as a kiosk, and stopping it |
 | [security.md](security.md) | What is sent, what is stored, known weak points |
 | [top-button.md](top-button.md) | The top button |
 | [phone-gate.md](phone-gate.md) | Talk only while the device you set is connected |

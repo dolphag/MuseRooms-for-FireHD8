@@ -38,4 +38,11 @@ class DialingTest {
         assertEquals(3, Dialing.choices(listOf(hana, hanako), "Han").size)
         assertEquals(1, Dialing.choices(listOf(contact("\u82B1\u5B50", "\u30CF\u30CA\u30B3", "090-0000-0003"), hana), "\u306F\u306A\u3053\u3055\u3093").size)
     }
+
+    @Test
+    fun `whose number it is, however it is written`() {
+        val hana = contact("Hana", "", "03-0000-0001", "090-0000-0001")
+        assertEquals(Callee("Hana", "090-0000-0001", "mobile"), Dialing.owner(listOf(hana), "09000000001"))
+        assertNull(Dialing.owner(listOf(hana), "09000000002"))
+    }
 }

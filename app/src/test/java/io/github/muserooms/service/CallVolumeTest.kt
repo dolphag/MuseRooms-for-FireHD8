@@ -31,21 +31,6 @@ class CallVolumeTest {
         assertEquals(3, CallVolume.duckedIndex(8, -22.8f, List(16) { null }))
     }
 
-    @Test fun voiceFollowsTheMusicLevel() {
-        assertEquals(7, CallVolume.voiceIndexFor(15, 15, 1, 7))
-        assertEquals(4, CallVolume.voiceIndexFor(8, 15, 1, 7))
-        // Never below the voice stream's floor, even with the music at 0.
-        assertEquals(1, CallVolume.voiceIndexFor(0, 15, 1, 7))
-        assertEquals(7, CallVolume.voiceIndexFor(3, 0, 1, 7))
-    }
-
-    @Test fun nearestByLoudness() {
-        val db = mapOf(1 to -40f, 2 to -30f, 3 to -20f, 4 to -10f, 5 to 0f)
-        assertEquals(3, CallVolume.nearestIndex(-22f, 1, 5) { db.getValue(it) })
-        assertEquals(1, CallVolume.nearestIndex(-60f, 1, 5) { db.getValue(it) })
-        assertEquals(null, CallVolume.nearestIndex(-20f, 1, 5) { Float.NaN })
-    }
-
     @Test fun restartBringsTheMusicBackOnlyIfUntouched() {
         assertEquals(12, CallVolume.recoveredIndex(current = 4, saved = 12, duckedTo = 4))
         // Someone set another level meanwhile: kept.

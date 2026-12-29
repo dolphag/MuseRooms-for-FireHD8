@@ -1,8 +1,16 @@
 # What's new
 
-[日本語](ja/whats-new.md)
+[日本語](ja/whats-new.md) · [简体中文](zh-CN/whats-new.md) · [繁體中文](zh-TW/whats-new.md)
 
 What changed in MuseRooms, for the people who use it. The same list is under "What's new" in "System" in the settings, and you can ask Muse "What's new?" or "What came with 0.3.0?". Developers find every change in [CHANGELOG.md](../CHANGELOG.md).
+
+## 0.5.0 - 2026-12-30
+
+- Muse's voice is louder and music a little quieter, so they are closer at the same volume.
+- The other side of a phone call is louder, and the volume keys change it in smaller steps.
+- Your own wake word works during a phone call too.
+- The screens are also in Chinese, Simplified and Traditional. "Hey Muse, next song", and your answers to the questions on the screen, work in Chinese too.
+- When several people match a name you ask to call, Muse asks you which one instead of showing a list. The person then shows on the call card, where you say yes. <!-- phone.call -->
 
 ## 0.4.1 - 2026-12-29
 

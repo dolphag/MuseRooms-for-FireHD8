@@ -76,9 +76,10 @@ class WhatsNewTest {
     }
 
     @Test
-    fun `both languages tell the same`() {
+    fun `all languages tell the same`() {
         fun shape(text: String) = WhatsNew.parse(text).map { v -> Triple(v.name.takeIf { v.released }, v.date, v.changes.map { it.commands to it.inDevelopment }) }
         assertEquals(shape(english), shape(japanese))
+        for (folder in listOf("zh-CN", "zh-TW")) assertEquals(folder, shape(english), shape(File("../docs/$folder/whats-new.md").readText()))
     }
 
     @Test

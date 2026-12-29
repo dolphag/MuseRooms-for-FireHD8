@@ -1,5 +1,7 @@
 # 専用の機械にする（キオスク）
 
+[English](../kiosk.md) · [简体中文](../zh-CN/kiosk.md) · [繁體中文](../zh-TW/kiosk.md)
+
 Echo Showを、Muse専用の機械にできます。MuseRoomsだけが画面に出て、ほかのアプリやAndroidのホーム画面には移れなくなります。
 
 MuseRoomsがデバイスオーナー（端末を管理するアプリ）になると、次のことをします。

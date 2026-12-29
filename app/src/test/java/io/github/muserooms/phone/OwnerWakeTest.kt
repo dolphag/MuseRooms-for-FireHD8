@@ -50,4 +50,13 @@ class OwnerWakeTest {
         wake.forgetBest()
         assertEquals(listOf(0f, 0f), listOf(wake.roomBest, wake.callerBest))
     }
+
+    @Test
+    fun `the caller's sound that still waits is looked at first`() {
+        lateinit var late: OwnerWake
+        late = OwnerWake(room, caller, { at -> caller.score = 0.9f; late.caller(block, at) }) { woken++ }
+        room.score = 0.9f
+        late.room(block, 20_000)
+        assertEquals(0, woken)
+    }
 }

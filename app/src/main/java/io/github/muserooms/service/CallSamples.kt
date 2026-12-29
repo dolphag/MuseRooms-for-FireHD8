@@ -8,8 +8,8 @@ internal object CallSamples {
     private const val TALKED_MS = 83_000L
 
     /** The face for a preview [mode], or null when it is not one of these. */
-    fun face(mode: String, japanese: Boolean): CallFace? {
-        val caller = PhoneCaller(names(japanese).first(), number = number(1))
+    fun face(mode: String, samples: PreviewSamples): CallFace? {
+        val caller = PhoneCaller(samples.people.first(), number = samples.number(1))
         return when (mode) {
             "phone_ringing" -> CallFace.Ringing(caller, canAnswer = true)
             "phone_calling" -> CallFace.Calling(caller)
@@ -17,10 +17,4 @@ internal object CallSamples {
             else -> null
         }
     }
-
-    fun names(japanese: Boolean) =
-        if (japanese) listOf("山田 花子", "山田 太郎", "山田 次郎") else listOf("Hanako Yamada", "Taro Yamada", "Jiro Yamada")
-
-    /** Numbers that belong to nobody. */
-    fun number(n: Int) = "090-0000-000$n"
 }

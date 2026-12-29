@@ -1,8 +1,7 @@
 package io.github.muserooms.phone
 
 import io.github.muserooms.muse.rtc.Pcm16To24
-import io.github.muserooms.muse.wakeword.WakeSensitivity
-import io.github.muserooms.muse.wakeword.WakeWordDetector
+import io.github.muserooms.voice.WakeEar
 import java.io.Closeable
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -20,7 +19,7 @@ internal interface CallEar : Closeable {
     fun caller(samples: ShortArray)
 }
 
-/** Looks for "Hey Muse" in 24 kHz sound. */
+/** Looks for the wake word in 24 kHz sound. */
 internal interface WakeScorer {
     /** True when it is there. */
     fun feed(pcm24k: ShortArray): Boolean
@@ -29,20 +28,27 @@ internal interface WakeScorer {
 }
 
 /**
- * "Hey Muse" in a phone call, from the owner. The caller comes out of the speaker beside the microphone, so what
- * they say is looked at too, as it comes from the phone: a "Hey Muse" they just said is not the owner's.
+ * The wake word in a phone call, "Hey Muse" or the owner's own, from the owner. The caller comes out of the speaker beside the microphone, so what
+ * they say is looked at too, as it comes from the phone: the word they just said is not the owner's.
+ * [caller] and [room] may each have a thread of their own.
  *
  * This only decides when the call is held. That the caller cannot ask Muse for anything comes from the hold: they
  * are not played while Muse listens ([CallVoice.held]).
  */
-internal class OwnerWake(private val room: WakeScorer, private val caller: WakeScorer, private val onWake: () -> Unit) {
+internal class OwnerWake(
+    private val room: WakeScorer,
+    private val caller: WakeScorer,
+    /** Returns once the caller's sound up to this time has been looked at. */
+    private val callerHeard: (Long) -> Unit = {},
+    private val onWake: () -> Unit,
+) {
     private val roomTo24k = To24k()
     private val callerTo24k = To24k()
-    private var callerSaidAt = Long.MIN_VALUE / 2
+    @Volatile private var callerSaidAt = Long.MIN_VALUE / 2
 
     /** The best scores, for the log. */
     var roomBest = 0f; private set
-    var callerBest = 0f; private set
+    @Volatile var callerBest = 0f; private set
 
     fun caller(samples: ShortArray, now: Long) {
         val said = caller.feed(callerTo24k.convert(samples))
@@ -54,7 +60,9 @@ internal class OwnerWake(private val room: WakeScorer, private val caller: WakeS
     fun room(samples: ShortArray, now: Long) {
         val said = room.feed(roomTo24k.convert(samples))
         roomBest = maxOf(roomBest, room.best())
-        if (said && now - callerSaidAt > ECHO_MS) onWake()
+        if (!said) return
+        callerHeard(now)
+        if (now - callerSaidAt > ECHO_MS) onWake()
     }
 
     fun forgetBest() { roomBest = 0f; callerBest = 0f }
@@ -77,66 +85,89 @@ internal class OwnerWake(private val room: WakeScorer, private val caller: WakeS
     }
 }
 
-/** [OwnerWake] on a thread of its own: the call's sound must not wait for the detectors. */
-internal class OwnerWakeEar(sensitivity: WakeSensitivity, onWake: () -> Unit, private val log: (String) -> Unit) : CallEar {
-    private class Block(val samples: ShortArray, val fromRoom: Boolean, val at: Long)
+/**
+ * [OwnerWake] on threads of its own, one for each end: the call's sound must not wait for the detectors, and the
+ * owner's own word takes up to half of a processor core for each. [open] gives a detector of the word in use.
+ */
+internal class OwnerWakeEar(private val open: () -> WakeEar, private val onWake: () -> Unit, private val log: (String) -> Unit) : CallEar {
+    private class Block(val samples: ShortArray, val at: Long)
 
-    private class Scorer(private val detector: WakeWordDetector) : WakeScorer {
-        override fun feed(pcm24k: ShortArray) = detector.feed(pcm24k).also { if (it) { taken = detector.takePeakScore(); detector.reset() } }
+    private class Scorer(private val detector: WakeEar) : WakeScorer, Closeable by detector {
+        override fun feed(pcm24k: ShortArray) = detector.feed(pcm24k, pcm24k.size).also { if (it) { taken = detector.takePeakScore(); detector.reset() } }
         private var taken = 0f
         override fun best() = maxOf(taken, detector.takePeakScore()).also { taken = 0f }
     }
 
-    private val blocks = LinkedBlockingQueue<Block>(MAX_WAITING)
+    private val fromRoom = LinkedBlockingQueue<Block>(MAX_WAITING)
+    private val fromCaller = LinkedBlockingQueue<Block>(MAX_WAITING)
+    /** The caller's sound is looked at up to here. */
+    @Volatile private var callerDone = 0L
     @Volatile private var closed = false
     @Volatile private var lost = 0
 
     init {
         thread(name = "call-wake") {
             try {
-                WakeWordDetector(sensitivity).use { room ->
-                    WakeWordDetector(sensitivity).use { caller ->
-                        listen(OwnerWake(Scorer(room), Scorer(caller)) { if (!closed) onWake() })
+                Scorer(open()).use { room ->
+                    Scorer(open()).use { caller ->
+                        val wake = OwnerWake(room, caller, ::awaitCaller) { if (!closed) onWake() }
+                        val other = thread(name = "call-wake-caller") { listenToCaller(wake) }
+                        try { listenToRoom(wake) } finally { closed = true; other.join() }
                     }
                 }
             } catch (e: Exception) {
-                log("no Hey Muse in this call: ${e.message}")
+                log("no wake word in this call: ${e.message}")
             }
         }
     }
 
-    private fun listen(wake: OwnerWake) {
-        log("listening for Hey Muse in the call")
+    private fun listenToCaller(wake: OwnerWake) {
+        try {
+            while (!closed) fromCaller.poll(200, TimeUnit.MILLISECONDS)?.let { wake.caller(it.samples, it.at); callerDone = it.at }
+        } catch (e: Exception) {
+            // Without this side the caller could put the call on hold.
+            closed = true
+            log("no wake word any more in this call: ${e.message}")
+        }
+    }
+
+    /** Nothing waits while the caller's end is silent on the line, so not for long. */
+    private fun awaitCaller(until: Long) {
+        val end = now() + CALLER_WAIT_MS
+        while (!closed && callerDone < until && fromCaller.isNotEmpty() && now() < end) Thread.sleep(10)
+    }
+
+    private fun listenToRoom(wake: OwnerWake) {
+        log("listening for the wake word in the call")
         var toldAt = now()
         var loudest = 0.0
         while (!closed) {
-            val block = blocks.poll(200, TimeUnit.MILLISECONDS)
-            if (block != null && block.fromRoom) { loudest = maxOf(loudest, rms(block.samples)); wake.room(block.samples, block.at) }
-            else if (block != null) wake.caller(block.samples, block.at)
+            fromRoom.poll(200, TimeUnit.MILLISECONDS)?.let { loudest = maxOf(loudest, rms(it.samples)); wake.room(it.samples, it.at) }
             if (now() - toldAt < TELL_MS) continue
-            // Scores and loudness only: why a "Hey Muse" was not taken, without a word of the call.
-            log("call wake: room %.2f, caller %.2f, room rms up to %.0f, %d lost, %d waiting"
-                .format(Locale.ROOT, wake.roomBest, wake.callerBest, loudest, lost, blocks.size))
+            // Scores and loudness only: why the word was not taken, without a word of the call.
+            log("call wake: room %.2f, caller %.2f, room rms up to %.0f, %d lost, %d and %d waiting"
+                .format(Locale.ROOT, wake.roomBest, wake.callerBest, loudest, lost, fromRoom.size, fromCaller.size))
             wake.forgetBest()
             loudest = 0.0
             toldAt = now()
         }
     }
 
-    override fun room(samples: ShortArray) = add(samples, true)
-    override fun caller(samples: ShortArray) = add(samples, false)
+    override fun room(samples: ShortArray) = add(fromRoom, samples)
+    override fun caller(samples: ShortArray) = add(fromCaller, samples)
     override fun close() { closed = true }
 
-    private fun add(samples: ShortArray, fromRoom: Boolean) {
-        if (!blocks.offer(Block(samples, fromRoom, now()))) lost++
+    private fun add(queue: LinkedBlockingQueue<Block>, samples: ShortArray) {
+        if (!queue.offer(Block(samples, now()))) lost++
     }
 
     private fun now() = System.nanoTime() / 1_000_000
     private fun rms(s: ShortArray) = if (s.isEmpty()) 0.0 else sqrt(s.sumOf { it.toDouble() * it } / s.size)
 
     private companion object {
-        /** About three seconds of both, while the detectors load. */
-        const val MAX_WAITING = 350
+        /** About three seconds, while the detectors load. */
+        const val MAX_WAITING = 200
         const val TELL_MS = 5_000L
+        const val CALLER_WAIT_MS = 500L
     }
 }
