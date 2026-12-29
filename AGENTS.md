@@ -63,8 +63,8 @@ end event (`user_hangup`, `idle_timeout`, `end_word`, `quick_action`, `remote_st
   app, to Muse and in the releases. Add a line under "Next version" / 「次のバージョン」 in both for a change they
   notice: one plain sentence on what they can do or see now, without technical words, commands or causes. When Muse does it
   with a command, name that in a comment at the end of the line in both (`<!-- phone.calls -->`): people do not see it,
-  Muse gets it with `muserooms.history`. What works only on an Echo Show set up to take calls is a comment as a whole
-  (`<!-- in development: text | phone.call -->`): only Muse gets it, and only there. It stays under "Next version" until it is finished. The rest goes only to `CHANGELOG.md`.
+  Muse gets it with `muserooms.history`. What people cannot use yet is a comment as a whole
+  (`<!-- in development: text | phone.call -->`): only Muse gets it, and only on an Echo Show set up to take calls. It stays under "Next version" until it is finished. The rest goes only to `CHANGELOG.md`.
 - Keep the documents true to the code. A change that alters behaviour, a setting, a command, a
   script, a default or a version updates every document that describes it in the same commit:
   `README.md` and `docs/ja/README.md`, `docs/ja/user-guide.md`, `docs/ja/install.md`, `docs/ja/kiosk.md`,

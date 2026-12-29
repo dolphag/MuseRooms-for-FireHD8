@@ -48,9 +48,10 @@ internal object CallOut {
     }
 
     /** Shows the question with made-up people, to check the screen; calls nobody. */
-    suspend fun sample(people: Int) {
+    suspend fun sample(people: Int, japanese: Boolean) {
         val kinds = listOf("mobile", "home", "work")
-        runCatching { ask((1..people).map { Callee("Hanako Sample $it", "090-0000-000$it", kinds[it % 3]) }) }
+        val names = CallSamples.names(japanese)
+        runCatching { ask((1..people).map { Callee(names[(it - 1) % names.size], CallSamples.number(it), kinds[(it - 1) % 3]) }) }
     }
 
     private fun choices(ctx: Context, to: String): List<Callee> {

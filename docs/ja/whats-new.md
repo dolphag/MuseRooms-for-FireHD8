@@ -4,16 +4,17 @@
 
 MuseRoomsを使う人に向けた、更新内容のまとめです。同じ内容を、設定の「システム」の「更新履歴」でも見られます。Museに「何が新しくなった？」「0.3.0で何ができるようになった？」と聞くこともできます。開発者向けの詳しい変更点は[CHANGELOG.md](../../CHANGELOG.md)（英語）にあります。
 
-## 次のバージョン
+## 0.3.5 - 2026-12-29
 
 - Museの横に出る「前回の会話」を、スクロールしてさかのぼれます。タップすると、これまでどおり会話が始まります。
-<!-- in development: iPhoneにかかってきた電話に、Echo Showで出られます。応答、拒否、消音、終話、iPhoneへの切り替えができます。 -->
-<!-- in development: 通話中も「Hey Muse」と話しかけられます。Museと話している間、通話は保留になります。通話の相手はMuseを操作できません。「Hey Muse、電話切って」で通話を終えます。 | phone.hang_up -->
-<!-- in development: Museに頼んで電話をかけられます。かける前に、毎回画面で確認します。緊急通報の番号にはかけられません。 | phone.call -->
-<!-- in development: 声やチャットでMuseに頼んで、通話を終えたり、かかってきた電話を拒否したりできます。 | phone.hang_up -->
-<!-- in development: iPhoneの連絡先をMuseに聞けます。許可した場合のみ、Museに送信されます。 | phone.contacts -->
-<!-- in development: Echo Showでの通話を録音し、Museに要約を頼めます。通話カードの「録音」を押すか、設定で自動録音をオンにして、通話のあとに「さっきの電話、要約して」と言ってください。 | phone.recording, phone.delete_recording, phone.auto_record -->
-<!-- in development: 電話の相手の写真を、通話カードに表示します。iPhoneの連絡先に設定した写真を使います。 -->
+- Echo Show 5の第1世代で、iPhoneの電話を受けられるようになりました。使うには専用の設定が必要です。手順は、GitHubのmuserooms/echoにあります。通話についての次の項目は、設定した端末で使えます。
+- iPhoneにかかってきた電話に、Echo Showで出られます。応答、拒否、消音、終話、iPhoneへの切り替えができます。
+- 通話中も「Hey Muse」と話しかけられます。Museと話している間、通話は保留になります。通話の相手はMuseを操作できません。「Hey Muse、電話切って」で通話を終えます。 <!-- phone.hang_up -->
+- Museに頼んで電話をかけられます。かける前に、毎回画面で確認します。緊急通報の番号にはかけられません。 <!-- phone.call -->
+- 声やチャットでMuseに頼んで、通話を終えたり、かかってきた電話を拒否したりできます。 <!-- phone.hang_up -->
+- iPhoneの連絡先をMuseに聞けます。許可した場合のみ、Museに送信されます。 <!-- phone.contacts -->
+- Echo Showでの通話を録音し、Museに要約を頼めます。通話カードの「録音」を押すか、設定で自動録音をオンにして、通話のあとに「さっきの電話、要約して」と言ってください。 <!-- phone.recording, phone.delete_recording, phone.auto_record -->
+- 電話の相手の写真を、通話カードに表示します。iPhoneの連絡先に設定した写真を使います。
 
 ## 0.3.4 - 2026-12-29
 

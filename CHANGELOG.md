@@ -8,8 +8,15 @@ All notable changes to this fork are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-29
+
 - The card with the last conversation scrolls, so all that is kept of it can be read back. Touching it to scroll
   started a new conversation. A tap still does.
+- The list of people to choose from before a call has more room between its rows.
+- The iPhone's calls on the Echo Show (0.3.4) can now be set up by anyone with an Echo Show 5, 1st generation, with
+  `setup-calls` of [muserooms/echo](https://github.com/muserooms/echo) v0.2.0; the documents and the list of what is new say so.
+- `docs/features.md`: a tour of the features with their screens. `ACTION_PREVIEW_UI` has `phone_ringing`,
+  `phone_calling`, `phone_talking` and `muse_calling` for them, and `clock` shows the name as Muse.
 - The line with the track playing no longer lies over that card.
 - A conversation that opens with a long text goes on to its newest line. It could stay at the first one.
 

@@ -4040,10 +4040,10 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             if (only.name.isNotEmpty()) card.text(numberAndKind(only), 20, 0xD9FFFFFF.toInt(), top = 4)
             card.buttons(cancel, card.button(getString(R.string.dialog_call_out_call), true) { answer(only) }, note = hint)
         } else {
-            // The frame and header of the other lists.
-            card.body.setPadding(card.s(36), card.s(22), card.s(36), card.s(20))
+            // Roomier rows than the other lists: each is a choice to press, and there are few.
+            card.body.setPadding(card.s(36), card.s(28), card.s(36), card.s(26))
             card.text(getString(R.string.dialog_call_out_choose), 24, bold = true)
-            val cl = CardList(card)
+            val cl = CardList(card, row = 76, lineGap = 5)
             question.choices.forEach { c ->
                 cl.entry(c.name, numberAndKind(c), cl.pill(getString(R.string.dialog_call_out_call)).apply { setOnClickListener { answer(c) } }, card.s(90))
             }
@@ -4051,8 +4051,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             val more = question.choices.size > 3
             val chevron = if (more) ImageView(this).apply { setImageResource(R.drawable.ic_chevron_down) } else null
             card.body.addView(chevron?.let { scrollWithHints(cl.list, card, it) } ?: cl.list,
-                LinearLayout.LayoutParams(MATCH_PARENT, if (more) card.s(314) else WRAP_CONTENT).apply { topMargin = card.s(4) })
-            card.buttons(cancel, centre = chevron, note = hint, top = 10)
+                LinearLayout.LayoutParams(MATCH_PARENT, if (more) card.s(266) else WRAP_CONTENT).apply { topMargin = card.s(12) })
+            card.buttons(cancel, centre = chevron, note = hint, top = 18)
         }
         // A yes said aloud needs one person it can mean, and an owner no PIN is needed for.
         val voice: (Boolean) -> Unit = { yes -> if (!yes) answer(null) else if (only != null && ownerTrusted()) answer(only) }
@@ -4216,9 +4216,9 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
      * optional detail line under it, something at the end (a switch or a [pill]) and optionally
      * something at the start (an app's icon).
      */
-    private inner class CardList(private val card: MuseCard) {
+    private inner class CardList(private val card: MuseCard, row: Int = 62, private val lineGap: Int = 0) {
         val list = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
-        private val rowH = card.s(62)
+        private val rowH = card.s(row)
 
         fun heading(text: String) = list.addView(label(text, card.s(15), true).apply {
             gravity = Gravity.START or Gravity.BOTTOM
@@ -4265,7 +4265,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             val sub = if (detail.isEmpty()) null else label(detail, card.s(15)).apply {
                 gravity = Gravity.START; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
                 setTextColor(0x99FFFFFF.toInt())
-            }.also { texts.addView(it) }
+            }.also { texts.addView(it, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = card.s(lineGap) }) }
             row.addView(texts, LinearLayout.LayoutParams(0, rowH, 1f))
             row.addView(trailing, LinearLayout.LayoutParams(trailingW, card.s(if (trailing is android.widget.Switch) 56 else 44)))
             list.addView(row)

@@ -4,16 +4,17 @@
 
 What changed in MuseRooms, for the people who use it. The same list is under "What's new" in "System" in the settings, and you can ask Muse "What's new?" or "What came with 0.3.0?". Developers find every change in [CHANGELOG.md](../CHANGELOG.md).
 
-## Next version
+## 0.3.5 - 2026-12-29
 
 - The last conversation, on the card beside Muse, can be scrolled back. A tap on it still starts a conversation.
-<!-- in development: You can take the iPhone's calls on the Echo Show: answer or decline, mute, end the call, or move it to the iPhone. -->
-<!-- in development: In a call you can say "Hey Muse". The call is on hold while you talk to Muse, and the other person cannot operate Muse. "Hey Muse, hang up" ends the call. | phone.hang_up -->
-<!-- in development: You can ask Muse to call someone. The screen asks before every call. Emergency numbers cannot be called. | phone.call -->
-<!-- in development: You can ask Muse, by voice or in the chat, to end a call or decline one that rings. | phone.hang_up -->
-<!-- in development: You can ask Muse about the iPhone's contacts. They are sent to Muse only if you allow it. | phone.contacts -->
-<!-- in development: Calls on the Echo Show can be recorded, and Muse can summarise them. Press "Record" on the call card, or turn on automatic recording in the settings, and after the call say "Summarise the call I just had". | phone.recording, phone.delete_recording, phone.auto_record -->
-<!-- in development: The call card shows the photo of the person, from the iPhone's contacts. -->
+- The Echo Show 5, 1st generation, can take the iPhone's calls after a setup of its own. The steps are in muserooms/echo on GitHub. The lines on calls below are for a device set up this way.
+- You can take the iPhone's calls on the Echo Show: answer or decline, mute, end the call, or move it to the iPhone.
+- In a call you can say "Hey Muse". The call is on hold while you talk to Muse, and the other person cannot operate Muse. "Hey Muse, hang up" ends the call. <!-- phone.hang_up -->
+- You can ask Muse to call someone. The screen asks before every call. Emergency numbers cannot be called. <!-- phone.call -->
+- You can ask Muse, by voice or in the chat, to end a call or decline one that rings. <!-- phone.hang_up -->
+- You can ask Muse about the iPhone's contacts. They are sent to Muse only if you allow it. <!-- phone.contacts -->
+- Calls on the Echo Show can be recorded, and Muse can summarise them. Press "Record" on the call card, or turn on automatic recording in the settings, and after the call say "Summarise the call I just had". <!-- phone.recording, phone.delete_recording, phone.auto_record -->
+- The call card shows the photo of the person, from the iPhone's contacts.
 
 ## 0.3.4 - 2026-12-29
 

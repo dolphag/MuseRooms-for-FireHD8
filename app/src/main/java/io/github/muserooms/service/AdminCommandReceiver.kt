@@ -209,7 +209,7 @@ class AdminCommandReceiver : BroadcastReceiver() {
                     "renew_music" -> { BluetoothMusic.renewLinkNow(); true }
                     // --ei people N: the question with made-up people; calls nobody.
                     "call_sample" -> {
-                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { CallOut.sample(intent.getIntExtra("people", 1).coerceIn(1, 8)) }
+                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { CallOut.sample(intent.getIntExtra("people", 1).coerceIn(1, 8), context.resources.configuration.locales.get(0)?.language == "ja") }
                         true
                     }
                     // --es to NAME or number: as phone.call does, with the question to the owner.

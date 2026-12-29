@@ -12,6 +12,8 @@ MuseRooms is an app that turns a smart speaker with a screen into a Muse smart d
 | A conversation. What is said shows as captions | The last conversation. Tap it to talk |
 | ![iPhone notifications over the clock](images/notices.jpg) | ![An incoming call on the iPhone](images/incoming-call.jpg) |
 | The iPhone's notifications, with the app's icon | An incoming call on the iPhone, beside Muse |
+| ![During a phone call](images/phone-talking.jpg) | ![The player beside a conversation](images/call-music.jpg) |
+| A call of the iPhone (Echo Show 5, 1st generation, after a setup of its own) | The music player during a conversation |
 
 The time, track, conversation, notifications and caller on these screens are samples.
 
@@ -31,6 +33,8 @@ We recommend installing the signed APK from [GitHub Releases](https://github.com
 
 ## Features
 
+**[The feature tour](features.md) shows each with its screen.**
+
 | Feature | What it does |
 | --- | --- |
 | [The avatar's room](rooms.md) | Shows your avatar in a room on the standby screen. Muse makes and changes it with you. |
@@ -38,6 +42,7 @@ We recommend installing the signed APK from [GitHub Releases](https://github.com
 | [Music over Bluetooth](bluetooth-music.md) | Shows music from your phone on a now-playing card. Muse can play, pause and skip tracks. |
 | [Quick actions](quick-actions.md) | Say a short phrase after "Hey Muse", such as "next track" or "volume down", and it acts without opening a conversation. |
 | [Talk only while the device you set is connected](phone-gate.md) | You can allow conversations only while the device you set is connected over Bluetooth. |
+| [Take the iPhone's calls on the Echo Show](features.md#take-the-iphones-calls-on-the-echo-show) | Answer and talk through the Echo Show's microphone and speaker, or ask Muse to call someone. Only on the Echo Show 5, 1st generation, after a [setup of its own](https://github.com/muserooms/echo/blob/main/docs/calls.md). |
 | [Kiosk](kiosk.md) | Hides the system bars and puts the settings on one screen. The screen sleeps after a while with no use. |
 
 ## Documents
@@ -46,6 +51,7 @@ For people who use it:
 
 | Document | Contents |
 | --- | --- |
+| [features.md](features.md) | A tour of the features, with screens |
 | [install.md](install.md) | Installing the APK, pairing, updating |
 | [whats-new.md](whats-new.md) | What changed in each version, for people who use it |
 | [user-guide.md](user-guide.md) | How to talk to Muse, the room, widgets, music, settings |

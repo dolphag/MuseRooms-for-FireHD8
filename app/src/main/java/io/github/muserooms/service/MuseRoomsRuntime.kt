@@ -1325,6 +1325,9 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
     }
 
     private var previewStream: Job? = null
+    /** What the samples stand in for, to put back at "reset". */
+    private var previewFace: io.github.muserooms.phone.CallFace? = null
+    private var previewMuseName: String? = null
 
     private fun previewJapanese() = appContext?.resources?.configuration?.locales?.get(0)?.language == "ja"
 
@@ -1396,8 +1399,19 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
                     },
                 )
             }
-            // A fixed time for screenshots; "reset" shows the real time again.
-            "clock" -> _state.update { it.copy(previewTime = java.time.LocalDateTime.of(2026, 12, 12, 10, 8)) }
+            // A fixed time and a plain name for screenshots; "reset" shows the real ones again.
+            "clock" -> {
+                if (previewMuseName == null) previewMuseName = _state.value.museName
+                _state.update { it.copy(previewTime = java.time.LocalDateTime.of(2026, 12, 12, 10, 8), museName = "Muse") }
+            }
+            "phone_ringing", "phone_calling", "phone_talking" -> {
+                val face = CallSamples.face(mode, previewJapanese())
+                _state.update { if (it.callFace == null || it.callFace === previewFace) it.copy(callFace = face) else it }
+                previewFace = face
+            }
+            "muse_calling" -> _state.update {
+                it.copy(museCalling = true, museCallTopic = if (previewJapanese()) "動画ができたよ" else "The video is ready")
+            }
             "speaking-long" -> _state.update {
                 it.copy(
                     callPhase = CallPhase.SPEAKING,
@@ -1424,8 +1438,14 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
             }
             "reset" -> {
                 hangupCall("ui_preview")
+                val face = previewFace.also { previewFace = null }
+                val name = previewMuseName.also { previewMuseName = null }
                 _state.update {
                     it.copy(
+                        callFace = it.callFace.takeIf { now -> now !== face },
+                        museName = name ?: it.museName,
+                        museCalling = false,
+                        museCallTopic = "",
                         previewTime = null,
                         callPhase = CallPhase.IDLE,
                         hangupSeconds = 0,

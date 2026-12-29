@@ -12,6 +12,8 @@ MuseRooms turns a smart speaker with a screen into a Muse smart display. Say "He
 | A conversation with live captions | The last conversation; tap to talk |
 | ![iPhone notifications over the clock](docs/images/notices.jpg) | ![An incoming call on the iPhone](docs/images/incoming-call.jpg) |
 | The iPhone's notifications, with the app's icon | An incoming call on the iPhone, beside Muse |
+| ![During a phone call](docs/images/phone-talking.jpg) | ![The player beside a conversation](docs/images/call-music.jpg) |
+| A call of the iPhone (Echo Show 5, 1st generation, after a setup of its own) | The music player during a conversation |
 
 The time, track, conversation, notifications and caller in these screenshots are samples.
 
@@ -29,6 +31,8 @@ If the device already runs Android 11 or later and you only need the app, get th
 
 ## What it does
 
+**[The feature tour](docs/features.md) shows each with its screen.**
+
 | Feature | What it does |
 | --- | --- |
 | [The avatar's room](docs/rooms.md) | The standby screen shows your avatar in a room that Muse makes and changes with you. |
@@ -36,6 +40,7 @@ If the device already runs Android 11 or later and you only need the app, get th
 | [Bluetooth music](docs/bluetooth-music.md) | Music from your phone shows on a now-playing card; Muse can play, pause and skip. |
 | [Quick actions](docs/quick-actions.md) | "Hey Muse" and a short request ("next song", "volume down") runs on the device without opening a conversation. |
 | [Talk only while your phone is connected](docs/phone-gate.md) | An optional switch: calls start only while the device you set is connected over Bluetooth. An iPhone's incoming calls and notifications show on the screen. |
+| [Take the iPhone's calls on the Echo Show](docs/features.md#take-the-iphones-calls-on-the-echo-show) | Answer and talk through the Echo Show's microphone and speaker, or ask Muse to call someone. Only on the Echo Show 5, 1st generation, after a [setup of its own](https://github.com/muserooms/echo/blob/main/docs/calls.md). |
 | [Kiosk](docs/kiosk.md) ([set it up](https://github.com/muserooms/echo/blob/main/docs/kiosk.md)) | No system bars, all settings on one screen, sleep after idle time. |
 
 After you update the app or change the settings, or when Muse does not seem to know a feature or remembers it wrongly, ask it to "check what MuseRooms can do" first (「MuseRoomsの機能を確認して」). Muse then reads the device's guides again, and its answers match the device as it is now.
@@ -46,6 +51,7 @@ For people who use it:
 
 | Document | Contents |
 | --- | --- |
+| [docs/features.md](docs/features.md) | A tour of the features, with screens |
 | [docs/install.md](docs/install.md) | Installing the APK, pairing, updating |
 | [docs/whats-new.md](docs/whats-new.md) | What changed in each version, for people who use it |
 | [docs/user-guide.md](docs/user-guide.md) | Talking, the room, widgets, music, settings |

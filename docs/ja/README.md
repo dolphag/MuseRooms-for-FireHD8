@@ -12,6 +12,8 @@ MuseRoomsは、画面付きのスマートスピーカーをMuseのスマート�
 | 会話の画面。話した内容が字幕で出ます | 前回の会話。タップすると話せます |
 | ![時計の場所に出るiPhoneの通知](images/notices.jpg) | ![iPhoneへの着信](images/incoming-call.jpg) |
 | iPhoneの通知。アプリのアイコン付きで出ます | iPhoneへの着信。Museの横に出ます |
+| ![通話中の画面](../images/phone-talking.jpg) | ![会話の横に出したプレイヤー](../images/call-music.jpg) |
+| iPhoneの電話での通話（Echo Show 5の第1世代。専用の設定が必要） | 会話中に出した音楽プレイヤー |
 
 画面の時刻、曲、会話の内容、通知、着信の相手は見本です。
 
@@ -29,6 +31,8 @@ Android 11以降がもう動いていて、アプリだけを入れたいとき�
 
 ## できること
 
+**画面付きの紹介は[できること](features.md)にあります。**
+
 | 機能 | 内容 |
 | --- | --- |
 | [アバターの部屋](rooms.md) | 待機画面に、あなたのアバターがいる部屋を表示します。部屋はMuseと一緒に作って変えます。 |
@@ -36,6 +40,7 @@ Android 11以降がもう動いていて、アプリだけを入れたいとき�
 | [Bluetoothで流す音楽](bluetooth-music.md) | スマートフォンの音楽を、再生カードに表示します。Museから再生、一時停止、曲送りができます。 |
 | [クイックアクション](quick-actions.md) | 「Hey Muse」のあとに「次の曲」「音量下げて」のような短い言葉を言うと、会話を開かずに操作します。 |
 | [設定した端末がつながっているときだけ話す](phone-gate.md) | 設定した端末がBluetoothで接続している間だけ、会話を始められるようにできます。iPhoneの着信と通知も画面に表示します。 |
+| [iPhoneの電話をEcho Showで受ける](features.md#iphoneの電話をecho-showで受ける) | 電話に出て、Echo Showのマイクとスピーカーで話せます。Museに頼んで電話をかけることもできます。Echo Show 5の第1世代だけの機能で、[専用の設定](https://github.com/muserooms/echo/blob/main/docs/ja/calls.md)が必要です。 |
 | [キオスク](kiosk.md)（[設定する](https://github.com/muserooms/echo/blob/main/docs/ja/kiosk.md)） | システムバーを消し、設定を1つの画面にまとめます。しばらく操作しないと休みます。 |
 
 アプリをアップデートしたときや設定を変えたとき、Museが機能を知らないようなときや覚え違いをしているようなときは、まず「MuseRoomsの機能を確認して」と頼んでください。Museが端末の説明を読み直すので、今の端末に合った答えになります。
@@ -46,6 +51,7 @@ Android 11以降がもう動いていて、アプリだけを入れたいとき�
 
 | 文書 | 内容 |
 | --- | --- |
+| [features.md](features.md) | 機能の紹介（画面付き） |
 | [install.md](install.md) | APKのインストール、ペアリング、アップデート |
 | [whats-new.md](whats-new.md) | 使う人に向けた、バージョンごとの更新内容 |
 | [user-guide.md](user-guide.md) | 話しかけ方、部屋、ウィジェット、音楽、設定 |
