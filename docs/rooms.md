@@ -31,7 +31,7 @@ Muse also gets this empty room as a rough guide for where the walls and floor go
 
 ## Have Muse make it
 
-Ask Muse "Make a room in MuseRooms" (in Japanese, 「MuseRoomsに部屋を作って」). In front of the device, "Make the room" works too. Muse reads how to make it from the device, then works with you in these steps.
+Ask Muse "Make a room in MuseRooms". In front of the device, "Make the room" works too. Muse reads how to make it from the device, then works with you in these steps.
 
 1. **Talk it over.** Muse asks what kind of room you want: the mood, colors, season or time of day. Then it sums up the plan and asks "Something like this?". Muse generates nothing until you say yes.
 2. **The room alone.** Muse makes a picture of the room with no character in it. Look at it together, and ask for changes until you like it.

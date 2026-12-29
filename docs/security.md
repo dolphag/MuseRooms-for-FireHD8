@@ -18,7 +18,7 @@ This page explains what MuseRooms sends, what it stores, and what it protects. I
 - When a wake word of your own is added, the app downloads the model it listens with once from GitHub (`github.com`) and checks its checksum. No voice is sent.
 - The device talks to Muse directly, with the Muse Gadget SDK protocol. It checks the TLS certificate and refuses connections that go through a compromised certificate authority.
 - The app does not send crash reports or usage data.
-- For updates, the app asks GitHub (`api.github.com` and `github.com`) for a new version every 6 hours. It sends only plain HTTPS requests. Before it installs anything, it checks the checksum and the signing certificate ([install.md](install.md#update)).
+- For updates, the app asks GitHub (`github.com`) for a new version every 6 hours. It sends only plain HTTPS requests. Before it installs anything, it checks the checksum and the signing certificate ([install.md](install.md#update)).
 - For the icons of the iPhone's apps, the app asks Apple's App Store lookup (`itunes.apple.com`) once for each app that sends a notification, and downloads the icon from Apple. It sends only the app's bundle ID, such as `jp.naver.line`, and the country whose store to look in (from the language and the time zone). It keeps the icon on the device and asks again only after a failure, a day later ([iPhone notifications](#iphone-notifications)).
 
 ## What the app stores

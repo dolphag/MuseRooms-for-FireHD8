@@ -70,9 +70,7 @@ More: [Quick actions](quick-actions.md)
 
 ## A wake word of your own
 
-![The settings, where the wake word is picked from a list](images/settings-wake-word.jpg)
-
-Start a conversation with a word you like, such as 「ねえミューズ」, instead of "Hey Muse". It is learned from recordings of your voice, and reacts to your voice. Ask Muse to change the wake word, and it leads you from choosing the word to switching to it. The word must be one that can be written in Japanese kana.
+Start a conversation with a word you like, such as "Hey Jolly", instead of "Hey Muse". It is learned from recordings of your voice, and reacts to your voice. Ask Muse to change the wake word, and it leads you from choosing the word to switching to it.
 
 More: [Changing the wake word](user-guide.md#changing-the-wake-word)
 

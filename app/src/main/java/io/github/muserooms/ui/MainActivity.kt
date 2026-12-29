@@ -896,6 +896,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         uiScope.launch { MuseReadGate.question.collect { askMuseReads(it) } }
         uiScope.launch { CallOut.question.collect { askCallOut(it) } }
         uiScope.launch { WakeWords.state.collect { renderWakeWord(it) } }
+        uiScope.launch { AppUpdater.notInstalled.collect { showCommandResult(getString(R.string.settings_update_not_installed)) } }
         uiScope.launch { VoiceRecorder.enrollment.session.collect { voiceCard.follow(it) } }
         uiScope.launch { WakeAsk.question.collect { askWakeWord(it) } }
         uiScope.launch { RecordAsk.question.collect { q -> if (q != null) askRecordCalls() else recordCallsDialog?.dismiss() } }
@@ -4670,6 +4671,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         return getString(R.string.settings_version_day, version, text)
     }
 
+    private val renderUpdateAgain = Runnable { renderUpdate() }
+
     private fun renderUpdate() {
         if (!::updateStatus.isInitialized) return
         val u = AppUpdater
@@ -4684,8 +4687,13 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         // Check whenever nothing runs; Update only with a newer version and where it can install
         // (a release build as the device owner).
         val idle = !u.working.value
-        checkButton.isEnabled = idle
-        checkButton.alpha = if (idle) 1f else 0.45f
+        // Once a minute at most: the button comes back by itself.
+        val wait = u.checkAgainInMs()
+        checkButton.removeCallbacks(renderUpdateAgain)
+        if (wait > 0) checkButton.postDelayed(renderUpdateAgain, wait)
+        val mayCheck = idle && wait == 0L
+        checkButton.isEnabled = mayCheck
+        checkButton.alpha = if (mayCheck) 1f else 0.45f
         val usable = idle && found != null && u.canUpdate()
         updateButton.isEnabled = usable
         updateButton.alpha = if (usable) 1f else 0.45f

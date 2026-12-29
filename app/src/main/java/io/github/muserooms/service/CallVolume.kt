@@ -20,8 +20,10 @@ object CallVolume {
     private const val TAG = "MuseRoomsVolume"
     private const val VOICE_STREAM = AudioManager.STREAM_VOICE_CALL
     private const val MUSIC = AudioManager.STREAM_MUSIC
-    /** The music's share of its level while Muse talks. */
+    /** The most of its level the music keeps while Muse talks. */
     const val DUCK_PERCENT = 35
+    /** How far under Muse's voice the music goes, at least. Songs are made much louder than speech, so an even level drowns it. */
+    const val UNDER_VOICE_DB = 18f
     /** A volume change the app made itself in this window is not shown on screen. */
     private const val SELF_CHANGE_MS = 600L
     /** Where the level before the call is kept, so a restart during a call still brings it back. */
@@ -42,9 +44,17 @@ object CallVolume {
     /** Whether a volume change just now was the app's own (ducking, restoring, keeping the voice in step). */
     fun selfChange(now: Long = SystemClock.elapsedRealtime()): Boolean = now - selfChangeAt < SELF_CHANGE_MS
 
-    /** The music turned down for the call, at [percent] of [level], never to silence. */
-    fun duckedIndex(level: Int, percent: Int = DUCK_PERCENT): Int =
-        if (level <= 1) level else maxOf(1, (level * percent + 50) / 100)
+    /**
+     * The music turned down for the call from [level]: [UNDER_VOICE_DB] under the voice at [voiceDb], and no more than
+     * [DUCK_PERCENT] of its level, never to silence. The steps at the low end are large, so a share alone left the music
+     * too near to the voice there. [musicDb] is the music's loudness at each level; without it the share alone counts.
+     */
+    fun duckedIndex(level: Int, voiceDb: Float? = null, musicDb: List<Float?> = emptyList()): Int {
+        if (level <= 1) return level
+        val share = maxOf(1, (level * DUCK_PERCENT + 50) / 100)
+        if (voiceDb == null || musicDb.size <= share) return share
+        return (share downTo 1).firstOrNull { i -> musicDb[i].let { it == null || it <= voiceDb - UNDER_VOICE_DB } } ?: 1
+    }
 
     /** The voice stream's index for music at [music] of [musicMax], within [voiceMin]..[voiceMax]. */
     fun voiceIndexFor(music: Int, musicMax: Int, voiceMin: Int, voiceMax: Int): Int {
@@ -143,31 +153,35 @@ object CallVolume {
         (min..max).map { it to db(it) }.filter { !it.second.isNaN() && !it.second.isInfinite() }
             .minByOrNull { kotlin.math.abs(it.second - target) }?.first
 
-    /**
-     * The voice stream's index for each level of the music, made once, at the app's start. While
-     * something plays on the voice stream Android's answer for the music follows the voice's volume.
-     */
-    @Volatile private var voiceLevels: List<Int>? = null
+    /** For each level of the music: its loudness on the speaker, the voice stream's index for it, and the voice's loudness there. */
+    private class Levels(val musicDb: List<Float?>, val voice: List<Int>, val voiceDb: List<Float?>)
 
-    private fun voiceLevels(audio: AudioManager): List<Int> = voiceLevels ?: run {
+    /**
+     * Made once, at the app's start. While something plays on the voice stream Android's answer for the music follows
+     * the voice's volume.
+     */
+    @Volatile private var levels: Levels? = null
+
+    private fun levels(audio: AudioManager): Levels = levels ?: run {
         val vMin = audio.getStreamMinVolume(VOICE_STREAM)
         val vMax = audio.getStreamMaxVolume(VOICE_STREAM)
         val musicMax = audio.getStreamMaxVolume(MUSIC)
-        val speaker = android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
-        (0..musicMax).map { music ->
-            runCatching {
-                val target = audio.getStreamVolumeDb(MUSIC, music, speaker)
-                nearestIndex(target, vMin, vMax) { audio.getStreamVolumeDb(VOICE_STREAM, it, speaker) }
-            }.getOrNull() ?: voiceIndexFor(music, musicMax, vMin, vMax)
-        }.also { voiceLevels = it }
+        fun db(stream: Int, index: Int): Float? = runCatching {
+            audio.getStreamVolumeDb(stream, index, android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)
+        }.getOrNull()?.takeUnless { it.isNaN() }
+        val musicDb = (0..musicMax).map { db(MUSIC, it) }
+        val voice = musicDb.mapIndexed { music, target ->
+            target?.let { t -> nearestIndex(t, vMin, vMax) { db(VOICE_STREAM, it) ?: Float.NaN } } ?: voiceIndexFor(music, musicMax, vMin, vMax)
+        }
+        Levels(musicDb, voice, voice.map { db(VOICE_STREAM, it) }).also { levels = it }
     }
 
     /** Muse's voice to the music's own level: as loud on the speaker, else at the same share of its range. */
     fun syncVoice(ctx: Context) {
         if (!VoiceOutput.apart) return
         val audio = ctx.getSystemService(AudioManager::class.java) ?: return
-        val levels = voiceLevels(audio)
-        val want = levels[musicIndex(audio).coerceIn(levels.indices)]
+        val voice = levels(audio).voice
+        val want = voice[musicIndex(audio).coerceIn(voice.indices)]
         if (audio.getStreamVolume(VOICE_STREAM) != want) runCatching { audio.setStreamVolume(VOICE_STREAM, want, 0) }
     }
 
@@ -178,14 +192,14 @@ object CallVolume {
         val audio = ctx.getSystemService(AudioManager::class.java) ?: return
         syncVoice(ctx)
         val level = level(audio)
-        val to = duckedIndex(level)
+        val to = levels(audio).run { duckedIndex(level, voiceDb.getOrNull(level), musicDb) }
         if (to == level) return
         saved = level
         duckedTo = to
         remember(ctx, level, to)
         selfChangeAt = SystemClock.elapsedRealtime()
         setLevel(audio, to)
-        Log.i(TAG, "music down for the call")
+        Log.i(TAG, "music down for the call: $level to $to")
     }
 
     /** The call ended: the music back to its level, unless someone set another meanwhile. */

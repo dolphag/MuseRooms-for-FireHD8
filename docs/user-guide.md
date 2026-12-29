@@ -32,9 +32,9 @@ With "Call mode" in the settings, you can choose to talk with voice only or to u
 
 ### Changing the wake word
 
-You can start a conversation with a word you like instead of "Hey Muse". It is learned from recordings of your voice, and reacts to your voice.
+You can start a conversation with a word you like, such as "Hey Jolly", instead of "Hey Muse". It is learned from recordings of your voice, and reacts to your voice.
 
-1. Ask Muse to change the wake word. Muse asks which word you want. Choose one that can be written in Japanese kana, 4 to 12 beats long (about one beat for each kana), such as 「ねえミューズ」. A short word, or one you often say, wakes Muse by mistake more easily.
+1. Ask Muse to change the wake word. Muse asks which word you want. "Hey" and a name works well, such as "Hey Jolly". A name alone is often too short, and a short word, or one you often say, wakes Muse by mistake more easily. Muse works out how it is read, in Japanese sounds, and asks you whether that is right.
 2. Muse settles with you where it is trained: on a computer that Muse can use (Mac or Linux), or on Muse's VM. It runs a training program from GitHub ([muserooms/wakeword](https://github.com/muserooms/wakeword)) and downloads about 1 GB, so it asks for your permission.
 3. After the conversation ends, the recording screen opens. Read the lines it shows, one at a time. There are 25, and it takes about three minutes. The second half is said from about 2 m away.
 4. Press "Send", and the recordings go to Muse, which starts the training. It takes about 20 minutes on a Mac.
@@ -43,6 +43,7 @@ You can start a conversation with a word you like instead of "Hey Muse". It is l
 - From then on "Hey Muse" no longer starts a conversation. You can go back at any time with "Wake word" under "Conversation" in the settings. Only during an iPhone call it stays "Hey Muse".
 - The training needs 3 GB of free disk, 1.5 GB of free memory and Python 3.10 to 3.14. Muse's VM may not have enough memory.
 - It may react to someone with a similar voice, or to a recording of yours. It is not a lock. With other people's voices it was tested only with synthetic ones.
+- So far it was tried with Japanese words. English ones can be set up, but how well they work is not tested yet.
 - While it listens, it uses about half of one CPU core on an Echo Show 5.
 
 ### When Muse calls you
@@ -50,7 +51,7 @@ You can start a conversation with a word you like instead of "Hey Muse". It is l
 When Muse has something it wants to talk over, for example a video it was making is ready, it can call you. The Echo Show rings: a card shows the avatar's name and what it is about, and Muse calls out to you in its recorded voice, with what it is about in a few words, as a question you can answer with yes or no (for example "The video is ready. Shall we watch it?"). If music from your phone is playing, it goes down meanwhile.
 
 - When the message ends, the microphone opens for 15 seconds, and the card says it is listening for your answer.
-- Say "sure", "yes" or "OK" (or いいよ, うん, はい, どうぞ): the conversation goes on from there and Muse gets to its point. Muse writes its call-out first in the chat chosen on the Echo Show, so the chat reads call-out, your answer, then the conversation.
+- Say "sure", "yes" or "OK": the conversation goes on from there and Muse gets to its point. Muse writes its call-out first in the chat chosen on the Echo Show, so the chat reads call-out, your answer, then the conversation.
 - You can say more after it ("sure, what is it?"). "No", "later", a yes that puts it off ("yes, wait a moment"), anything else, or 15 seconds of silence ends the call.
 - Press the green button to start talking at once, with no answer needed. Press the red button to decline.
 
@@ -87,7 +88,7 @@ Tap the Muse mark at the top left to open the settings. When "the device you set
 
 The background of the standby screen is a video that Muse made. Your avatar is in a room, and the video changes with the state of the conversation (listening, thinking, speaking). At night (6 p.m. to 6 a.m.), the night video plays if there is one.
 
-Ask Muse "Make a room in MuseRooms" (in Japanese, 「MuseRoomsに部屋を作って」). Muse first talks it over with you, makes a picture of the room alone and one with the avatar in it, and makes the videos once you agree. Until then, an empty white room shows with your avatar in a circle. To go back to no room, ask "Delete the room".
+Ask Muse "Make a room in MuseRooms". Muse first talks it over with you, makes a picture of the room alone and one with the avatar in it, and makes the videos once you agree. Until then, an empty white room shows with your avatar in a circle. To go back to no room, ask "Delete the room".
 
 [rooms.md](rooms.md) has the steps with example pictures, the videos Muse makes, what to ask, the generation limit, and how to fix shifts.
 

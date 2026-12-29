@@ -8,6 +8,16 @@ All notable changes to this fork are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-29
+
+- The update check no longer uses GitHub's API, which takes 60 requests an hour from all devices of a network together. Past that,
+  the check said it failed, and Update did not install. It reads the address of the latest release's page and `SHA256SUMS` instead.
+- GitHub is asked for a new version at most once a minute, by the settings, Muse (`muserooms.update`) and an update together. "Check"
+  is off meanwhile, and Muse gets the last answer.
+- An update started by hand or by Muse that did not work says so on the screen. It ended without a word, after "Updating". A failed
+  check is logged.
+- Music goes at least 18 dB under Muse's voice in a conversation. At low volumes it went down by 9 dB only, and drowned the voice.
+
 ## [0.4.0] - 2026-12-29
 
 - A wake word of the owner's own that listens to their voice. The owner asks Muse for one. Muse asks which word, and for permission to

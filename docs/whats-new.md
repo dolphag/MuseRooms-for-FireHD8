@@ -4,9 +4,15 @@
 
 What changed in MuseRooms, for the people who use it. The same list is under "What's new" in "System" in the settings, and you can ask Muse "What's new?" or "What came with 0.3.0?". Developers find every change in [CHANGELOG.md](../CHANGELOG.md).
 
+## 0.4.1 - 2026-12-29
+
+- Fixed: checking for an update could fail, for example when you pressed "Check" many times.
+- When an update does not work, the screen tells you.
+- In a conversation, your phone's music goes down further when the volume is low, so Muse is easier to hear.
+
 ## 0.4.0 - 2026-12-29
 
-- You can start a conversation with a word you like instead of "Hey Muse". It is learned from recordings of your voice and reacts to your voice. Ask Muse to change the wake word. The training needs a computer that Muse can use, or enough room on Muse's VM. <!-- wakeword.record, wakeword.add, wakeword.status -->
+- You can start a conversation with a word you like, such as "Hey Jolly", instead of "Hey Muse". It is learned from recordings of your voice and reacts to your voice. Ask Muse to change the wake word. The training needs a computer that Muse can use, or enough room on Muse's VM. <!-- wakeword.record, wakeword.add, wakeword.status -->
 - "Wake word" in the settings switches between "Hey Muse" and your own word.
 - You can go on speaking right after "Hey Muse", without waiting for the sound: "Hey Muse, what's the weather today?"
 - The choices in the settings are joined in one control, so it is easier to see which one is on.

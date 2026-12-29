@@ -244,6 +244,7 @@
     <string name="settings_action_check">確認</string>
     <string name="settings_update_cannot">このビルドはアップデートに対応していません</string>
     <string name="settings_update_started">v<xliff:g id="version" example="1.0.0">%1$s</xliff:g>に更新しています。完了後にアプリが再起動します</string>
+    <string name="settings_update_not_installed">更新できませんでした。しばらくしてから、もう一度お試しください</string>
     <string name="settings_update_none">最新バージョンです</string>
     <string name="settings_update_failed">アップデートを確認できませんでした</string>
     <string name="settings_auto_update_at"><xliff:g id="hour" example="3">%1$d</xliff:g>:00</string>

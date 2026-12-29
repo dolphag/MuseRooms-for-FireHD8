@@ -133,7 +133,7 @@ In the official design, the client also sends Muse the 1 second of audio before 
 
 MuseRooms does not send this audio (`includePreRoll = false`). Outside a conversation, it does not even keep the recent audio in a buffer.
 
-The effect: when the user says 「Hey Muse、明日の天気は？」 ("Hey Muse, what's the weather tomorrow?") in one go, the first words may be lost. For privacy, MuseRooms's design is the more careful one.
+The effect: when the user says "Hey Muse, what's the weather tomorrow?" in one go, the first words may be lost. For privacy, MuseRooms's design is the more careful one.
 
 ### 8. Does not use the mechanism that ends a falsely detected wake word
 
@@ -225,7 +225,7 @@ These are features that MuseRooms added and the official design does not have. T
 | About 50 own commands | `display.*`, `scene.*`, `widget.*`, `notice.*`, `phone.*`, `media.*`, `chat.*`, `browser.*`, `quick.*`, `sound.speak`, `audio.set_volume`, `muserooms.guide`, `muserooms.health` and others. They use no reserved names. The registration message fits within the 256 KB limit. |
 | Device guide | `device.guide` is about 4 KB and fits within the 4096-byte limit. It uses two levels: detailed guides are returned per topic by `muserooms.guide`. |
 | Ending a conversation with end words | The app reads the transcript of the user's speech and ends the call on a goodbye phrase. The official design leaves ending to Muse (`session_control` stop). A misheard word can end the call. |
-| Quick actions | When the first words after the wake word are only 「次の曲」 ("next song"), 「天気予報を表示して」 ("show the weather forecast") or a registered phrase, the app performs the action and ends the call. The official design does not have this. |
+| Quick actions | When the first words after the wake word are only "next song", "show the weather forecast" or a registered phrase, the app performs the action and ends the call. The official design does not have this. |
 | Captions of the user's own words | The ESP32 firmware reads the transcript, but the Linux client does not. Not shown in video calls. |
 | Quiet voice detection | When the RMS level stays at 120 or more for 80 ms, the app extends the silence timer. It never mutes audio. |
 | Handling of unconfirmed conversation ends | Follows the ESP32 firmware rules (up to 3 times in 10 minutes, no retry on 4xx). Unlike the Linux client, the app goes back to listening for the wake word once the user turns it on again. |

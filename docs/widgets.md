@@ -76,7 +76,7 @@ When the page must fetch data from the network itself, as with a weather API, Mu
 
 - Permission is per widget. Even for the same host, the device asks again for another widget.
 - The device does not accept local names such as `localhost` and `.local`, or IP addresses. Widgets cannot reach devices on the home network.
-- The dialog offers "Deny", "Allow once" and "Always allow", and shows during a call too, so you can also answer by voice ("allow", "always allow", "deny", or 「許可」「今後も許可」「拒否」). "Allow once" lasts until Muse saves the widget again. Allowing on the screen asks for the passcode, unless the device you set is connected; allowing by voice works only when no passcode is needed then.
+- The dialog offers "Deny", "Allow once" and "Always allow", and shows during a call too, so you can also answer by voice ("allow", "always allow", "deny"). "Allow once" lasts until Muse saves the widget again. Allowing on the screen asks for the passcode, unless the device you set is connected; allowing by voice works only when no passcode is needed then.
 - You can change what you allowed or refused at any time with "Widget network access" in the settings. You can turn on a host you refused, too.
 - When Muse saves a widget again with the same name, your answers carry over for the hosts it still asks for, except "Allow once". When the widget is deleted, the answers are deleted too.
 

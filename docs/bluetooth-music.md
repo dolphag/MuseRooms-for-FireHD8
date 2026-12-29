@@ -12,7 +12,7 @@ While the room picture is in the center, the notice strip at the bottom of the s
 
 The card shows the cover art (when it arrives), the title, the artist, the device name, and the playback position. A bar shows the position, with the elapsed time on the left and the track length on the right. When the title or other text does not fit on one line, it waits 3 seconds, scrolls to the end, and fades back to the start. The previous track, play and pause, and next track buttons control playback.
 
-Music does not stop when a conversation starts, for example with "Hey Muse". During the conversation, the music volume goes down to about one third, and it goes back when the conversation ends. If you change the volume during the conversation with the volume buttons or through Muse, the volume it goes back to changes too.
+Music does not stop when a conversation starts, for example with "Hey Muse". During the conversation, the music goes down to about one third of its volume or lower, so that Muse's voice stands out, and it goes back when the conversation ends. If you change the volume during the conversation with the volume buttons or through Muse, the volume it goes back to changes too.
 
 On Android 11, when the app asks Android to make music quieter, it has no effect on Bluetooth music (because it plays through AAudio). So the app lowers the music volume itself. Muse's voice and the sound effects play as call audio (`STREAM_VOICE_CALL`), apart from the music, at the same level as the music volume setting. So lowering the music does not make Muse's voice quieter. Music that starts during a conversation is lowered too. If the app restarts during a conversation, it puts the volume back the next time it starts (if you changed the volume to something else in between, it leaves it). When the Echo's volume changes, the volume shown on the device (an iPhone, for example) may move too. If you ask Muse during a conversation, for example "next song", it switches right away. When Muse plays music or changes the track, the now-playing card also slides in from the left on the conversation screen and slides back to the left after 8 seconds.
 
@@ -42,7 +42,7 @@ The app connects to the MediaBrowserService that the Bluetooth app exports (`com
 
 When a track has played for a few seconds, an iPhone treats "previous track" as "play the current track from the start". When `media.previous` sees that the iPhone went back to the start of the current track, it sends "previous track" once more, to move to the previous track. To hear the current track from the start, use `media.restart`. If less than 3 seconds have passed since the start of the track, it does nothing and returns "already at the start". The previous track button on the standby card works like other players, and keeps the iPhone's behaviour.
 
-After it changes the track, Muse says "Got it" and then the new track's artist and title in one line (for example, in Japanese: 了解、浜崎あゆみの「Dearest」だよ, "Got it, "Dearest" by Ayumi Hamasaki").
+After it changes the track, Muse says "Got it" and then the new track's artist and title in one line, for example: Got it, "Dearest" by Ayumi Hamasaki.
 
 ## Control by voice only
 

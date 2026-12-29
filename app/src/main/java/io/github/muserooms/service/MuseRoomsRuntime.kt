@@ -506,7 +506,8 @@ object MuseRoomsRuntime {
     /** Installs a newer release now (Update in the settings); it waits for a call to end. */
     suspend fun updateApp(): String = AppUpdater.update { updateBusy() }
 
-    fun updateAppAsync() { scope.launch { runCatching { updateApp() } } }
+    /** The same for a press on the screen or for Muse: the screen says when it did not work. */
+    fun updateAppAsync() { scope.launch { AppUpdater.updateAsked { updateBusy() } } }
 
     private val isCallActive: Boolean
         get() = activeCallGen != 0L
@@ -2816,7 +2817,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
             ) { params -> invokeGuarded("muserooms.health", params) },
             Command(
                 name = "muserooms.update",
-                description = "The MuseRooms app version, whether a newer one is out on GitHub, and the automatic update time. With install=true, updates now: it installs after this call ends, then the app restarts. Install only when the owner asks. What each version changed is in muserooms.history.",
+                description = "The MuseRooms app version, whether a newer one is out on GitHub, and the automatic update time. With install=true, updates now: it installs after this call ends, then the app restarts. Install only when the owner asks. What each version changed is in muserooms.history. GitHub is asked at most once a minute; asked again sooner, this gives the last answer.",
                 optional = mapOf("install" to Parameter(JsonType.BOOLEAN, "true to update now (the owner asked).")),
                 timeoutMs = 60_000L,
             ) { params ->

@@ -10,17 +10,20 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import io.github.muserooms.BuildConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -40,10 +43,14 @@ import java.security.MessageDigest
  */
 object AppUpdater {
     private const val TAG = "AppUpdater"
-    private const val RELEASES = "https://api.github.com/repos/${BuildConfig.UPDATE_REPOSITORY}/releases/latest"
+    /** Leads to the page of the latest release. Not GitHub's API: that takes 60 requests an hour from all devices of a network together. */
+    private const val LATEST = "https://github.com/${BuildConfig.UPDATE_REPOSITORY}/releases/latest"
+    private const val SUMS = "SHA256SUMS"
+    private const val INSTALLING = "installing"
     private const val FIRST_CHECK_MS = 3 * 60_000L
     private const val CHECK_EVERY_MS = 6 * 60 * 60_000L
     private const val TICK_MS = 60_000L
+    const val ASK_AGAIN_MS = 60_000L
     /** The hour automatic updates install at, until the owner picks another (or off). */
     const val DEFAULT_HOUR = 3
     const val OFF = -1
@@ -75,6 +82,11 @@ object AppUpdater {
     private val _working = MutableStateFlow(false)
     /** True while it checks, downloads or installs. */
     val working: StateFlow<Boolean> = _working
+    private val _notInstalled = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    /** The update the owner asked for ended without installing. */
+    val notInstalled: SharedFlow<Unit> = _notInstalled
+    /** The owner asked for the update that runs, so its end is told. */
+    @Volatile private var asked = false
     private var prefs: SharedPreferences? = null
     private var appContext: Context? = null
     private val running = Mutex()
@@ -118,7 +130,7 @@ object AppUpdater {
                 val now = System.currentTimeMillis()
                 if (now - lastCheck >= CHECK_EVERY_MS) {
                     lastCheck = now
-                    runCatching { check() }.onFailure { note("check failed: ${it.message}") }
+                    runCatching { check() }
                 }
                 val today = java.time.LocalDate.now().toString()
                 if (autoDue(if (_autoOn.value) _autoHour.value else OFF, java.time.LocalTime.now(), prefs?.getString(KEY_DAY, null), today)) {
@@ -134,16 +146,54 @@ object AppUpdater {
     fun autoDue(hour: Int, now: java.time.LocalTime, lastDay: String?, today: String): Boolean =
         hour in 0..23 && now.hour == hour && lastDay != today
 
-    /** Reads the latest release; sets [available] when it is newer. Returns it, or null. */
-    suspend fun check(): Release? {
+    /**
+     * The latest release when it is newer, or null; sets [available]. GitHub is asked at most once in [ASK_AGAIN_MS],
+     * whoever wants to know (the settings, Muse, an update): until then the last answer stands, a failure too.
+     */
+    suspend fun check(): Release? = checking.withLock {
+        lastAnswer?.takeIf { waitMs(it.at, SystemClock.elapsedRealtime()) > 0 }?.let { return@withLock it.release.getOrThrow() }
         _working.value = true
         try {
-            val release = parseRelease(get(RELEASES, 256 * 1024).toString(Charsets.UTF_8))
-            val newer = release?.takeIf { isNewer(it.version, BuildConfig.VERSION_NAME) }
-            _available.value = newer?.let { Found(it.version, it.date) }
-            if (newer != null) note("found ${newer.version}")
-            return newer
+            val answer = try { Result.success(latest()) } catch (e: IOException) { Result.failure(e) }
+            lastAnswer = Answer(SystemClock.elapsedRealtime(), answer)
+            answer.onSuccess { newer ->
+                _available.value = newer?.let { Found(it.version, it.date) }
+                if (newer != null) note("found ${newer.version}")
+            }.onFailure { note("check failed: ${it.message}") }
+            answer.getOrThrow()
         } finally { _working.value = running.isLocked }
+    }
+
+    private class Answer(val at: Long, val release: Result<Release?>)
+    private val checking = Mutex()
+    @Volatile private var lastAnswer: Answer? = null
+
+    /** How long until GitHub may be asked again; 0 when it may now. */
+    fun checkAgainInMs(): Long = lastAnswer?.let { waitMs(it.at, SystemClock.elapsedRealtime()) } ?: 0L
+
+    fun waitMs(askedAt: Long, now: Long): Long = (askedAt + ASK_AGAIN_MS - now).coerceIn(0L, ASK_AGAIN_MS)
+
+    /** The latest release when it is newer than this app and has what an update needs, else null. */
+    private fun latest(): Release? {
+        val page = follow(LATEST) { TAG_PAGE.matches(it) } ?: return null
+        val version = versionOf(page) ?: return null
+        if (!isNewer(version, BuildConfig.VERSION_NAME)) return null
+        val sumsUrl = page.replace("/releases/tag/", "/releases/download/") + "/$SUMS"
+        val c = open(sumsUrl)
+        val day = c.lastModified
+        return releaseFrom(version, sumsUrl, read(c, MAX_SUMS).toString(Charsets.UTF_8), day)
+    }
+
+    /** [update] because the owner asked: when it ends without an install, [notInstalled] tells. */
+    suspend fun updateAsked(busy: () -> Boolean) {
+        asked = true
+        val said = try { update(busy) } catch (e: CancellationException) { throw e } catch (e: Exception) { note("update failed: ${e.message}") }
+        if (!said.startsWith(INSTALLING)) tellNotInstalled()
+    }
+
+    private fun tellNotInstalled() {
+        if (asked) _notInstalled.tryEmit(Unit)
+        asked = false
     }
 
     /** Installs a valid newer release, if there is one. Returns what happened. */
@@ -168,9 +218,9 @@ object AppUpdater {
             if (problem != null) return note("${release.version}: $problem")
             // Never in the middle of a call: the install restarts the app.
             while (busy()) delay(IDLE_POLL_MS)
-            note("installing ${release.version}")
+            note("$INSTALLING ${release.version}")
             install(ctx, apk, busy)
-            return "installing ${release.version}"
+            return "$INSTALLING ${release.version}"
         } finally {
             // The installer has its own copy once the session is committed.
             apk.delete()
@@ -186,31 +236,18 @@ object AppUpdater {
     private fun isDeviceOwner(ctx: Context): Boolean =
         (ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager).isDeviceOwnerApp(ctx.packageName)
 
-    /** The release's version and assets, or null when it has no APK or no SHA256SUMS. */
-    fun parseRelease(json: String, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Release? {
-        val o = runCatching { JSONObject(json) }.getOrNull() ?: return null
-        if (o.optBoolean("draft") || o.optBoolean("prerelease")) return null
-        val version = o.optString("tag_name").removePrefix("v")
-        if (parseVersion(version) == null) return null
-        val assets = o.optJSONArray("assets") ?: return null
-        var apk: Pair<String, String>? = null
-        var sums: String? = null
-        for (i in 0 until assets.length()) {
-            val a = assets.optJSONObject(i) ?: continue
-            val name = a.optString("name")
-            val url = a.optString("browser_download_url")
-            if (!url.startsWith("https://github.com/")) continue
-            when {
-                name == "SHA256SUMS" -> sums = url
-                name.endsWith(".apk") && apk == null -> apk = name to url
-            }
-        }
-        val (apkName, apkUrl) = apk ?: return null
-        // GitHub gives the time in UTC; the day is the device's (a release at 0:30 in Tokyo is that day).
-        val date = runCatching {
-            java.time.Instant.parse(o.optString("published_at")).atZone(zone).toLocalDate().toString()
-        }.getOrDefault("")
-        return Release(version, apkUrl, apkName, sums ?: return null, date)
+    private val TAG_PAGE = Regex("https://github\\.com/[^/?#]+/[^/?#]+/releases/tag/[^/?#]+")
+
+    /** The version a release's page is for (".../releases/tag/v1.2.3"), or null for any other address. */
+    fun versionOf(page: String): String? =
+        page.takeIf { TAG_PAGE.matches(it) }?.substringAfterLast('/')?.removePrefix("v")?.takeIf { parseVersion(it) != null }
+
+    /** The release from its list of checksums, which names the APK; null when it lists none. [publishedMs]: 0 when unknown. */
+    fun releaseFrom(version: String, sumsUrl: String, sums: String, publishedMs: Long, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Release? {
+        val apk = Regex("^[0-9a-fA-F]{64} [ *]([A-Za-z0-9._-]+\\.apk)$", RegexOption.MULTILINE).find(sums.replace("\r", ""))?.groupValues?.get(1) ?: return null
+        // The day is the device's (a release at 0:30 in Tokyo is that day).
+        val date = if (publishedMs > 0) java.time.Instant.ofEpochMilli(publishedMs).atZone(zone).toLocalDate().toString() else ""
+        return Release(version, sumsUrl.substringBeforeLast('/') + "/" + apk, apk, sumsUrl, date)
     }
 
     /** "1.2.3" as numbers; null for anything else. */
@@ -233,7 +270,18 @@ object AppUpdater {
         m.groupValues[1].takeIf { m.groupValues[2] == name }
     }.firstOrNull()
 
-    private fun open(url: String): HttpURLConnection {
+    /** The first address [url] leads to that is [wanted], without reading it; null when it leads elsewhere. */
+    private fun follow(url: String, wanted: (String) -> Boolean): String? {
+        var found: String? = null
+        val c = open(url) { next -> wanted(next).also { if (it) found = next } }
+        c?.disconnect()
+        return found
+    }
+
+    private fun open(url: String): HttpURLConnection = open(url) { false }!!
+
+    /** Opens [url] over https, through its redirects; null when [stop] says so for one of them. */
+    private fun open(url: String, stop: (String) -> Boolean): HttpURLConnection? {
         var target = URL(url)
         repeat(5) {
             if (target.protocol != "https") throw IOException("not https: ${target.host}")
@@ -242,13 +290,14 @@ object AppUpdater {
             c.connectTimeout = TIMEOUT_MS
             c.readTimeout = TIMEOUT_MS
             c.setRequestProperty("User-Agent", "muse-rooms-updater")
-            c.setRequestProperty("Accept", if (url.startsWith("https://api.github.com/")) "application/vnd.github+json" else "application/octet-stream")
+            c.setRequestProperty("Accept", "*/*")
             when (c.responseCode) {
                 in 200..299 -> return c
                 301, 302, 303, 307, 308 -> {
                     val next = c.getHeaderField("Location") ?: throw IOException("redirect without a location")
                     c.disconnect()
                     target = URL(target, next)
+                    if (stop(target.toString())) return null
                 }
                 else -> { c.disconnect(); throw IOException("HTTP ${c.responseCode} from ${target.host}") }
             }
@@ -257,8 +306,9 @@ object AppUpdater {
     }
 
     /** What [url] answers over https, up to [max] bytes. */
-    internal fun get(url: String, max: Int): ByteArray {
-        val c = open(url)
+    internal fun get(url: String, max: Int): ByteArray = read(open(url), max)
+
+    private fun read(c: HttpURLConnection, max: Int): ByteArray {
         try {
             c.inputStream.use { input ->
                 val out = java.io.ByteArrayOutputStream()
@@ -369,9 +419,11 @@ object AppUpdater {
             // Not the device owner any more: the system asks the user. Never prompt on the kiosk.
             if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
                 note("install needs the user; skipped")
+                tellNotInstalled()
                 return
             }
             note("install failed ($status) $message")
+            tellNotInstalled()
         }
     }
 }
