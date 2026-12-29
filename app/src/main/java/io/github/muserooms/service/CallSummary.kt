@@ -6,19 +6,14 @@ import io.github.muserooms.R
 import io.github.muserooms.muse.protocol.AndroidKeystoreSealer
 import io.github.muserooms.muse.protocol.CommandFailure
 import io.github.muserooms.muse.protocol.LinkSession
-import io.github.muserooms.muse.protocol.NoiseHeader
 import io.github.muserooms.phone.CallRecordings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.io.IOException
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Base64
-import java.util.UUID
 
 /**
  * Hands Muse the recording of a phone call when the owner wants it summarised, written down or looked into. It goes to the chat as a file and not
@@ -44,11 +39,8 @@ internal object CallSummary {
             call.parts.forEachIndexed { i, file ->
                 val text = words(context, time, call.seconds, i + 1, call.parts.size)
                 val ogg = recordings(context).read(file)
-                val (status, _) = session.request("POST", "/chat/stream", body(text, file.name.replace(".sealed", ".ogg"), ogg, chat, session.device.nodeId).toString().toByteArray(), listOf(
-                    NoiseHeader("x-request-id", UUID.randomUUID().toString()), NoiseHeader("x-app-id", "musegadget"),
-                    NoiseHeader("Content-Type", "application/json")))
-                Log.i("MuseRoomsCall", "recording ${i + 1}/${call.parts.size} sent: HTTP $status, ${ogg.size} bytes")
-                if (status !in 200..299) throw IOException("The chat did not take the recording (HTTP $status).")
+                ChatFile.send(session, chat, text, "audio/ogg", "phone-call-" + file.name.replace(".sealed", ".ogg"), ogg)
+                Log.i("MuseRoomsCall", "recording ${i + 1}/${call.parts.size} sent: ${ogg.size} bytes")
             }
         }
         return JSONObject().put("result", "sent").put("time", time).put("seconds", call.seconds).put("files", call.parts.size)
@@ -79,14 +71,4 @@ internal object CallSummary {
         val ask = context.getString(if (part == parts) R.string.call_recording_ask else R.string.call_recording_more)
         return "$what\n$piece$ask\n" + context.getString(R.string.call_recording_not_orders) + "\n" + context.getString(R.string.call_recording_delete)
     }
-
-    internal fun body(text: String, name: String, ogg: ByteArray, chat: String?, device: String?): JSONObject {
-        if (ogg.size > MOST_BYTES) throw CommandFailure("failed", "The recording is too large to send.")
-        return JSONObject().put("message", text).put("device_id", device).put("session_id", chat ?: JSONObject.NULL).put("output_modality", "text")
-            .put("items", JSONArray().put(JSONObject().put("type", "text").put("text", text))
-                .put(JSONObject().put("type", "file").put("mime_type", "audio/ogg").put("filename", "phone-call-$name")
-                    .put("data_base64", Base64.getEncoder().encodeToString(ogg))))
-    }
-
-    private const val MOST_BYTES = 2 * 1024 * 1024
 }

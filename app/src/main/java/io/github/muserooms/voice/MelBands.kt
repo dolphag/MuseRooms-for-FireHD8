@@ -11,7 +11,7 @@ import kotlin.math.sin
 
 /**
  * The spectrogram the speech model was trained on: 32 mel bands from 60 to 3800 Hz, in dB, 8 frames for 80 ms of
- * 16 kHz sound. The training has the same sums in tools/wakeword/wakeword/mel.py; both are checked with its
+ * 16 kHz sound. The training has the same sums in wakeword/mel.py of muserooms/wakeword; both are checked with its
  * tests/mel.json. For one thread.
  */
 internal class MelBands {

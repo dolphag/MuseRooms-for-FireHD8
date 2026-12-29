@@ -37,6 +37,16 @@ internal object VoiceRecorder {
         if (kept == null) kept = VoiceSamples(File(context.filesDir, FOLDER), AndroidKeystoreSealer("muserooms-voice"))
     }
 
+    /** How many recordings there are of these people. */
+    fun count(people: List<String>): Int = kept?.let { k -> people.sumOf(k::count) } ?: 0
+
+    fun read(person: String): List<ByteArray> = kept?.read(person).orEmpty()
+
+    fun delete(people: List<String>) { kept?.let { k -> people.forEach(k::delete) } }
+
+    /** Waits until everything said so far is written. */
+    suspend fun settled() = writing.launch { }.join()
+
     /**
      * For adb, while the training is being worked on: --es op record|cancel|list|delete|export|clear_export, --es who owner,
      * --es phrase X (or several to say in turn: X|Y|Z), --ei count N. "export" writes plain WAVs for `adb pull`; "clear_export" deletes them again.

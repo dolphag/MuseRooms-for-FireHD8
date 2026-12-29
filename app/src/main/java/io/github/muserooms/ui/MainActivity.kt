@@ -89,6 +89,7 @@ import io.github.muserooms.service.CallSummary
 import io.github.muserooms.service.MuseReads
 import io.github.muserooms.service.RecordAsk
 import io.github.muserooms.service.VoiceRecorder
+import io.github.muserooms.service.WakeAsk
 import io.github.muserooms.service.WakeWords
 import io.github.muserooms.service.OwnerAsk
 import io.github.muserooms.service.PhoneNotices
@@ -639,9 +640,9 @@ class MainActivity : Activity() {
     /** The "This device" group, where the update row is. */
     private var settingsDevicePage = 0
     private var chatDialog: AlertDialog? = null
-    private lateinit var modeButtons: List<TextView>
+    private lateinit var modeChoice: SegmentedChoice
     private var renderWakeWord: (WakeWords.State) -> Unit = {}
-    private lateinit var sensitivityButtons: Map<WakeSensitivity, TextView>
+    private lateinit var sensitivityChoice: SegmentedChoice
 
     private var userScrolledUp = false
     private var lastAutoScrollResetJob: Job? = null
@@ -841,6 +842,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         private val TIME_FMT = DateTimeFormatter.ofPattern("HH:mm")
         private const val REQ_PERMISSIONS = 2001
         private val AUTO_DIM_CHOICES = listOf(5, 10, 30, 60)
+        /** In the order of the settings row. */
+        private val SENSITIVITIES = listOf(WakeSensitivity.LOW, WakeSensitivity.DEFAULT, WakeSensitivity.HIGH)
         private const val PREF_AUTO_DIM_ENABLED = "auto_dim_enabled"
         private const val PREF_AUTO_DIM_MINUTES = "auto_dim_minutes"
         private const val AUTO_DIM_DEFAULT_MINUTES = 10
@@ -894,6 +897,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         uiScope.launch { CallOut.question.collect { askCallOut(it) } }
         uiScope.launch { WakeWords.state.collect { renderWakeWord(it) } }
         uiScope.launch { VoiceRecorder.enrollment.session.collect { voiceCard.follow(it) } }
+        uiScope.launch { WakeAsk.question.collect { askWakeWord(it) } }
         uiScope.launch { RecordAsk.question.collect { q -> if (q != null) askRecordCalls() else recordCallsDialog?.dismiss() } }
         // A newer version found: the standby pill says so, and the settings row follows.
         uiScope.launch {
@@ -3630,41 +3634,40 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             addView(button, LinearLayout.LayoutParams(WRAP_CONTENT, 48).apply { marginStart = 12 })
             return button
         }
+        fun LinearLayout.choice(names: List<String>, pick: (Int) -> Unit) = SegmentedChoice(this@MainActivity, names, pick).also {
+            addView(it, LinearLayout.LayoutParams(WRAP_CONTENT, SegmentedChoice.HEIGHT).apply { marginStart = 12 })
+        }
 
         section(getString(R.string.settings_section_talk), R.drawable.ic_mic)
         wakeSwitch = museSwitch(getString(R.string.cd_wake_listening)) { MuseRoomsRuntime.setWakeWordEnabled(it) }
         val wakeRow = row(getString(R.string.settings_row_wake, WakeWords.HEY_MUSE)).apply { addView(wakeSwitch, 90, 60) }
         // Only once a word was learned from the owner's voice.
         val wordRow = row(getString(R.string.settings_row_wake_word))
-        val heyMuse = wordRow.option(getString(R.string.settings_wake_quoted, WakeWords.HEY_MUSE)) { MuseRoomsRuntime.useOwnWakeWord(false) }
-        val ownWord = wordRow.option("") { MuseRoomsRuntime.useOwnWakeWord(true) }
+        val word = wordRow.option("") { showWakeWordPicker() }.apply {
+            maxWidth = 520
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
         val sensitivity = row(getString(R.string.settings_row_sensitivity, WakeWords.HEY_MUSE))
         renderWakeWord = { words ->
             wordRow.visibility = if (words.own == null) View.GONE else View.VISIBLE
-            ownWord.text = getString(R.string.settings_wake_quoted, words.own ?: "")
-            heyMuse.selectOption(!words.useOwn)
-            ownWord.selectOption(words.useOwn)
+            word.text = dropdown(getString(R.string.settings_wake_quoted, words.phrase))
             (wakeRow.getChildAt(0) as TextView).text = getString(R.string.settings_row_wake, words.phrase)
             (sensitivity.getChildAt(0) as TextView).text = getString(R.string.settings_row_sensitivity, words.phrase)
         }
         renderWakeWord(WakeWords.state.value)
-        sensitivityButtons = mapOf(
-            WakeSensitivity.LOW to getString(R.string.settings_sensitivity_low),
-            WakeSensitivity.DEFAULT to getString(R.string.settings_sensitivity_default),
-            WakeSensitivity.HIGH to getString(R.string.settings_sensitivity_high),
-        ).mapValues { (level, name) ->
-            sensitivity.option(name) { MuseRoomsRuntime.setWakeSensitivity(level) }
+        sensitivityChoice = sensitivity.choice(listOf(R.string.settings_sensitivity_low, R.string.settings_sensitivity_default, R.string.settings_sensitivity_high).map(::getString)) {
+            MuseRoomsRuntime.setWakeSensitivity(SENSITIVITIES[it])
         }
         val modes = row(getString(R.string.settings_row_call_mode))
-        modeButtons = listOf(getString(R.string.settings_mode_voice), getString(R.string.settings_mode_video)).mapIndexed { index, name ->
-            modes.option(name) {
-                if (MuseRoomsRuntime.state.value.videoCallEnabled != (index == 1)) MuseRoomsRuntime.toggleVideoCallMode()
-            }
+        modeChoice = modes.choice(listOf(R.string.settings_mode_voice, R.string.settings_mode_video).map(::getString)) {
+            if (MuseRoomsRuntime.state.value.videoCallEnabled != (it == 1)) MuseRoomsRuntime.toggleVideoCallMode()
         }
         // How long a call waits through silence before it hangs up.
         val silence = row(getString(R.string.settings_row_silence))
-        silenceButtons = listOf(R.string.settings_silence_short, R.string.settings_silence_standard, R.string.settings_silence_long)
-            .mapIndexed { i, res -> silence.option(getString(res)) { MuseRoomsRuntime.setSilenceLength(i) } }
+        silenceChoice = silence.choice(listOf(R.string.settings_silence_short, R.string.settings_silence_standard, R.string.settings_silence_long).map(::getString)) {
+            MuseRoomsRuntime.setSilenceLength(it)
+        }
         chatButton = row(getString(R.string.settings_row_chat)).option("") { showChatPicker() }.apply {
             maxWidth = 520
             maxLines = 1
@@ -3740,23 +3743,19 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         row(getString(R.string.settings_row_widget_hosts)).option(getString(R.string.settings_action_change)) { showWidgetHosts() }
         // Off or a number of idle minutes before Muse goes to sleep.
         val sleep = row(getString(R.string.settings_row_auto_dim))
-        autoDimButtons = (listOf(0) + AUTO_DIM_CHOICES).associateWith { minutes ->
-            sleep.option(if (minutes == 0) getString(R.string.settings_auto_sleep_off) else getString(R.string.settings_minutes, minutes)) {
-                displayPrefs.edit().apply {
-                    putBoolean(PREF_AUTO_DIM_ENABLED, minutes != 0)
-                    if (minutes != 0) putInt(PREF_AUTO_DIM_MINUTES, minutes)
-                }.apply()
-                lastInteractionMs = SystemClock.elapsedRealtime()
-                renderSettings(MuseRoomsRuntime.state.value)
-            }
+        autoDimChoice = sleep.choice(listOf(getString(R.string.settings_auto_sleep_off)) + AUTO_DIM_CHOICES.map { getString(R.string.settings_minutes, it) }) { index ->
+            displayPrefs.edit().apply {
+                putBoolean(PREF_AUTO_DIM_ENABLED, index > 0)
+                if (index > 0) putInt(PREF_AUTO_DIM_MINUTES, AUTO_DIM_CHOICES[index - 1])
+            }.apply()
+            lastInteractionMs = SystemClock.elapsedRealtime()
+            renderSettings(MuseRoomsRuntime.state.value)
         }
         // Full size, or half size that the device scales up (much less of Muse's video allowance).
         val sceneSize = row(getString(R.string.settings_row_scene_size))
-        sceneSizeButtons = listOf(R.string.settings_scene_full, R.string.settings_scene_half).mapIndexed { i, res ->
-            sceneSize.option(getString(res)) {
-                io.github.muserooms.service.SceneSize.set(this@MainActivity, i == 1)
-                renderSettings(MuseRoomsRuntime.state.value)
-            }
+        sceneSizeChoice = sceneSize.choice(listOf(R.string.settings_scene_full, R.string.settings_scene_half).map(::getString)) {
+            io.github.muserooms.service.SceneSize.set(this@MainActivity, it == 1)
+            renderSettings(MuseRoomsRuntime.state.value)
         }
 
         section(getString(R.string.settings_section_muse), R.drawable.ic_bluetooth)
@@ -4469,11 +4468,12 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             lastInteractionMs = SystemClock.elapsedRealtime()
             if (card == null) open()
             phrase.text = getString(R.string.voice_phrase, session.phrase)
-            lead.text = getString(if (session.varied) R.string.voice_varied else if (session.place == VoiceEnrollment.Place.NEAR) R.string.voice_near else R.string.voice_across)
+            val near = session.place == VoiceEnrollment.Place.NEAR
+            lead.text = getString(if (session.varied) { if (near) R.string.voice_varied else R.string.voice_varied_across } else if (near) R.string.voice_near else R.string.voice_across)
             count.text = getString(R.string.voice_count, session.done, session.needed)
             hint.text = getString(if (session.finished) R.string.voice_done else when (session.hint) {
                 VoiceEnrollment.Hint.SAY_IT -> R.string.voice_say_it
-                VoiceEnrollment.Hint.HEARD -> if (session.varied) R.string.voice_heard_next else R.string.voice_heard
+                VoiceEnrollment.Hint.HEARD -> if (session.changed) R.string.voice_heard_next else R.string.voice_heard
                 VoiceEnrollment.Hint.SHORT -> R.string.voice_short
                 VoiceEnrollment.Hint.LONG -> R.string.voice_long
                 VoiceEnrollment.Hint.TOO_LOUD -> R.string.voice_too_loud
@@ -4503,6 +4503,32 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     }
 
     private val voiceCard = VoiceCard()
+
+    private var wakeAskDialog: android.app.Dialog? = null
+
+    /** The owner's voice goes to Muse, or their own wake word comes into use, only with a press here. */
+    private fun askWakeWord(question: WakeAsk.Question?) {
+        wakeAskDialog?.dismiss()
+        wakeAskDialog = null
+        if (question == null) return
+        if (MuseRoomsRuntime.state.value.resting) MuseRoomsRuntime.setResting(false)
+        lastInteractionMs = SystemClock.elapsedRealtime()
+        val send = question.what == WakeAsk.What.SEND
+        val card = MuseCard(680)
+        wakeAskDialog = card.dialog
+        var pressed = false
+        // Whatever takes the card away is a no, unless the button was pressed: then the PIN may still be asked for.
+        card.dialog.setOnDismissListener { if (!pressed) WakeAsk.answer(question, false) }
+        card.text(getString(if (send) R.string.wake_send_title else R.string.wake_use_title, question.phrase), 26, bold = true)
+        card.text(getString(if (send) R.string.wake_send_lead else R.string.wake_use_lead, question.phrase), 20, 0xD9FFFFFF.toInt(), top = 14)
+        card.buttons(card.button(getString(R.string.dialog_cancel), false) { card.dialog.dismiss() },
+            card.button(getString(if (send) R.string.wake_send_yes else R.string.wake_use_yes), true) {
+                pressed = true
+                card.dialog.dismiss()
+                withOwner { WakeAsk.answer(question, true) }
+            })
+        card.show(cancelable = false)
+    }
 
     private var recordCallsDialog: android.app.Dialog? = null
 
@@ -4692,6 +4718,20 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 else -> r.getOrNull()!!.let { getString(R.string.settings_update_available, versionAndDay(it.version, it.date)) }
             })
         }
+    }
+
+    /** What wakes Muse: "Hey Muse", or the word learned from the owner's voice. */
+    private fun showWakeWordPicker() {
+        val words = WakeWords.state.value
+        val labels = listOfNotNull(WakeWords.HEY_MUSE, words.own).map { getString(R.string.settings_wake_quoted, it) }.toTypedArray()
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle(getString(R.string.settings_row_wake_word))
+            .setSingleChoiceItems(labels, if (words.useOwn) 1 else 0) { dialog, index ->
+                dialog.dismiss()
+                MuseRoomsRuntime.useOwnWakeWord(index == 1)
+            }
+            .setNegativeButton(getString(R.string.dialog_cancel), null)
+            .showChatDialog()
     }
 
     /** Off or daily: whether a newer version installs by itself at the set hour. */
@@ -4941,9 +4981,9 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private var errorFrameSinceMs = 0L
 
     // Auto night mode: dim after the standby screen has been idle for a while.
-    private lateinit var autoDimButtons: Map<Int, TextView>
-    private lateinit var silenceButtons: List<TextView>
-    private lateinit var sceneSizeButtons: List<TextView>
+    private lateinit var autoDimChoice: SegmentedChoice
+    private lateinit var silenceChoice: SegmentedChoice
+    private lateinit var sceneSizeChoice: SegmentedChoice
     private val displayPrefs by lazy { getSharedPreferences("display", MODE_PRIVATE) }
     private var lastInteractionMs = SystemClock.elapsedRealtime()
     private var autoDimmed = false
@@ -5478,14 +5518,6 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     }
 
     /** Marks a settings button as the chosen one of its row, or not. */
-    private fun TextView.selectOption(selected: Boolean) {
-        if (tag == selected) return
-        tag = selected
-        isSelected = selected
-        setTextColor(Color.WHITE)
-        background = if (selected) roundedBg(MUSE_BLUE, 24f) else roundedBg(0x12FFFFFF, 24f, 0x2BFFFFFF, 1)
-    }
-
     private fun renderSettings(st: MuseRoomsUiState) {
         val selectedChat = st.chats?.selected
         chatButton.text = when (selectedChat) {
@@ -5506,13 +5538,13 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         quickSwitch.isChecked = QuickActions.enabled.value
         renderUpdate()
         phoneAutoSwitch.alpha = if (st.phoneCanReach) 1f else 0.45f
-        sensitivityButtons.forEach { (level, button) -> button.selectOption(level == st.wakeSensitivity) }
-        modeButtons.forEachIndexed { i, button -> button.selectOption((i == 1) == st.videoCallEnabled) }
-        silenceButtons.forEachIndexed { i, button -> button.selectOption(i == st.silenceLength) }
+        sensitivityChoice.choose(SENSITIVITIES.indexOf(st.wakeSensitivity))
+        modeChoice.choose(if (st.videoCallEnabled) 1 else 0)
+        silenceChoice.choose(st.silenceLength)
         val halfScene = io.github.muserooms.service.SceneSize.half.value
-        sceneSizeButtons.forEachIndexed { i, button -> button.selectOption((i == 1) == halfScene) }
+        sceneSizeChoice.choose(if (halfScene) 1 else 0)
         val sleepMinutes = if (autoDimEnabled()) autoDimMinutes() else 0
-        autoDimButtons.forEach { (minutes, button) -> button.selectOption(minutes == sleepMinutes) }
+        autoDimChoice.choose((listOf(0) + AUTO_DIM_CHOICES).indexOf(sleepMinutes))
         val pinSet = ownerPin.isSet
         pinStatus.text = getString(if (pinSet) R.string.settings_pin_set else R.string.settings_pin_unset)
         pinStatus.setTextColor(if (pinSet) 0xFFB4C1DF.toInt() else 0xFFFFB4A8.toInt())

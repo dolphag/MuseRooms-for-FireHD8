@@ -3,6 +3,7 @@ package io.github.muserooms.service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import io.github.muserooms.voice.WakeWish
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -131,6 +132,7 @@ class AdminCommandReceiver : BroadcastReceiver() {
             }
             "io.github.muserooms.ACTION_WAKE_WORD" -> {
                 // --es op status|install|own|hey_muse|delete; install reads files/wake.mrwake, put there with adb, and deletes it.
+                // setup --es phrase X --es reading Y starts what wakeword.record does; ask --es what send|use --es phrase X only shows the question.
                 val pending = goAsync()
                 CoroutineScope(Dispatchers.IO).launch {
                     val answer = runCatching {
@@ -142,6 +144,10 @@ class AdminCommandReceiver : BroadcastReceiver() {
                             }
                             "own" -> if (MuseRoomsRuntime.useOwnWakeWord(true)) "OK" else "ERROR: no learned word"
                             "hey_muse" -> { MuseRoomsRuntime.useOwnWakeWord(false); "OK" }
+                            "setup" -> "OK: " + WakeWordSetup.record(context.applicationContext,
+                                WakeWish.of(intent.getStringExtra("phrase") ?: "", intent.getStringExtra("reading") ?: ""))
+                            "ask" -> "OK: " + WakeAsk.ask(if (intent.getStringExtra("what") == "use") WakeAsk.What.USE else WakeAsk.What.SEND,
+                                intent.getStringExtra("phrase") ?: "", 8_000L)
                             "delete" -> { MuseRoomsRuntime.deleteOwnWakeWord(); "OK" }
                             else -> "ERROR: unknown op"
                         }

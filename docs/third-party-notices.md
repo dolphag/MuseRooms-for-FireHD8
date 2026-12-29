@@ -21,8 +21,8 @@ changes are listed in [ja/fork-changes.md](ja/fork-changes.md) (Japanese).
 This model turns sound into the numbers the owner's own wake word is recognized from. It is not in the app: the
 app fetches it when such a word is added, and checks it. It is Google's [speech_embedding](https://tfhub.dev/google/speech_embedding/1), Apache License 2.0, in the form
 [openWakeWord](https://github.com/dscripka/openWakeWord) v0.5.1 publishes (`embedding_model.tflite`). None of
-openWakeWord's own models or data, which are for non-commercial use, is used. What the training in `tools/wakeword`
-fetches, with each license, is listed by `python -m wakeword materials`.
+openWakeWord's own models or data, which are for non-commercial use, is used. The training is in
+[muserooms/wakeword](https://github.com/muserooms/wakeword), with the licenses of what it uses.
 
 ## Muse and Meta's materials
 

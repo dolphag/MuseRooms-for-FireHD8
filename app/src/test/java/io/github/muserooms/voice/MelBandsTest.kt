@@ -4,14 +4,13 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
 
 class MelBandsTest {
     @Test fun givesWhatTheTrainingGives() {
-        val kept = JSONObject(File("../tools/wakeword/tests/mel.json").readText())
+        val kept = JSONObject(javaClass.getResource("/mel.json")!!.readText())
         val samples = kept.getJSONArray("samples")
         val out = MelBands().of(FloatArray(samples.length()) { samples.getInt(it).toFloat() })
         val frames = kept.getJSONArray("frames")

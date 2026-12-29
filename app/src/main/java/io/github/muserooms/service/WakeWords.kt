@@ -26,6 +26,7 @@ internal object WakeWords {
     const val HEY_MUSE = "Hey Muse"
     /** Under the app's files; goes with the pairing. */
     const val FILE = "wake-word.sealed"
+    const val MOST_BYTES = 1_000_000
 
     /** [own]: the learned word, if there is one. */
     data class State(val own: String? = null, val useOwn: Boolean = false) {
@@ -56,9 +57,15 @@ internal object WakeWords {
      * not be fetched or saved.
      */
     fun install(bytes: ByteArray): String {
-        val next = WakeModel.parse(bytes)
+        check(bytes)
+        return keep(WakeModel.parse(bytes), bytes)
+    }
+
+    /** Whether [install] would take it: the same exceptions, and nothing changes. The word's phrase. */
+    fun check(bytes: ByteArray): String {
+        val phrase = WakeModel.parse(bytes).phrase
         (speech() ?: throw IOException("not ready")).ensure()
-        return keep(next, bytes)
+        return phrase
     }
 
     @Synchronized

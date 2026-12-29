@@ -4,10 +4,12 @@
 
 What changed in MuseRooms, for the people who use it. The same list is under "What's new" in "System" in the settings, and you can ask Muse "What's new?" or "What came with 0.3.0?". Developers find every change in [CHANGELOG.md](../CHANGELOG.md).
 
-## Next version
+## 0.4.0 - 2026-12-29
 
+- You can start a conversation with a word you like instead of "Hey Muse". It is learned from recordings of your voice and reacts to your voice. Ask Muse to change the wake word. The training needs a computer that Muse can use, or enough room on Muse's VM. <!-- wakeword.record, wakeword.add, wakeword.status -->
+- "Wake word" in the settings switches between "Hey Muse" and your own word.
 - You can go on speaking right after "Hey Muse", without waiting for the sound: "Hey Muse, what's the weather today?"
-<!-- in development: A wake word of the owner's own that reacts to their voice only. It cannot be set up from the settings or by Muse yet. -->
+- The choices in the settings are joined in one control, so it is easier to see which one is on.
 
 ## 0.3.5 - 2026-12-29
 

@@ -41,9 +41,12 @@ internal class VoiceSamples(private val dir: File, private val sealer: SecretSea
         private val PERSON = Regex("[a-z0-9]{1,20}")
         private val NAME = Regex("""\d{1,4}\.sealed""")
 
-        fun wav(pcm: ByteArray): ByteArray = ByteBuffer.allocate(44 + pcm.size).order(ByteOrder.LITTLE_ENDIAN).apply {
+        /** [wav]'s bytes before the samples. */
+        const val HEADER = 44
+
+        fun wav(pcm: ByteArray, rate: Int = RATE): ByteArray = ByteBuffer.allocate(HEADER + pcm.size).order(ByteOrder.LITTLE_ENDIAN).apply {
             put("RIFF".toByteArray()); putInt(36 + pcm.size); put("WAVEfmt ".toByteArray()); putInt(16)
-            putShort(1); putShort(1); putInt(RATE); putInt(RATE * 2); putShort(2); putShort(16)
+            putShort(1); putShort(1); putInt(rate); putInt(rate * 2); putShort(2); putShort(16)
             put("data".toByteArray()); putInt(pcm.size); put(pcm)
         }.array()
     }

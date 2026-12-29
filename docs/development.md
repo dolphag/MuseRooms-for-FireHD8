@@ -31,13 +31,12 @@ Meta's sounds (`res/raw/earcon_*.wav`) and the Muse logo (`res/drawable/ic_wave.
 | `app/src/main/java/io/github/muserooms/screen/` | Sizes and positions computed from the device's screen size. Also used for the sizes of things Muse makes |
 | `app/src/main/java/io/github/muserooms/kiosk/` | The kiosk (device owner policies) |
 | `app/src/main/java/io/github/muserooms/audio/` | Plays the sound effects, such as the connect and disconnect sounds |
-| `app/src/main/java/io/github/muserooms/voice/` | The owner's own wake word (in development): recording it, recognizing it, and what follows a wake word |
-| `tools/wakeword/` | Trains that wake word from the owner's recordings (Python) |
+| `app/src/main/java/io/github/muserooms/voice/` | The owner's own wake word: recording it, recognizing it, and what follows a wake word |
 | `gradle/libs.versions.toml` | Dependency versions. The SDK is `museGadget` |
 | `.github/workflows/` | CI (`ci.yml`) and releases (`release.yml`) |
 | `docs/ja/` | Japanese documents |
 
-The device side (the kiosk setup script, the system overlays, and the scripts for a system app, WebView and the SDK token) is in [muserooms/echo](https://github.com/muserooms/echo).
+The device side (the kiosk setup script, the system overlays, and the scripts for a system app, WebView and the SDK token) is in [muserooms/echo](https://github.com/muserooms/echo). The program that trains the owner's own wake word is in [muserooms/wakeword](https://github.com/muserooms/wakeword).
 
 ## Languages
 

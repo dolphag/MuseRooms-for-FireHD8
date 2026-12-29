@@ -41,6 +41,7 @@ We recommend installing the signed APK from [GitHub Releases](https://github.com
 | [Widgets](widgets.md) and [notices](notices.md) | Small panels that Muse makes and shows on the standby screen. You can also use them for a news summary every morning. |
 | [Music over Bluetooth](bluetooth-music.md) | Shows music from your phone on a now-playing card. Muse can play, pause and skip tracks. |
 | [Quick actions](quick-actions.md) | Say a short phrase after "Hey Muse", such as "next track" or "volume down", and it acts without opening a conversation. |
+| [A wake word of your own](user-guide.md#changing-the-wake-word) | Start a conversation with a word you like instead of "Hey Muse". Muse trains it from recordings of your voice, and it reacts to your voice. |
 | [Talk only while the device you set is connected](phone-gate.md) | You can allow conversations only while the device you set is connected over Bluetooth. |
 | [Take the iPhone's calls on the Echo Show](features.md#take-the-iphones-calls-on-the-echo-show) | Answer and talk through the Echo Show's microphone and speaker, or ask Muse to call someone. Only on the Echo Show 5, 1st generation, after a [setup of its own](https://github.com/muserooms/echo/blob/main/docs/calls.md). |
 | [Kiosk](kiosk.md) | Hides the system bars and puts the settings on one screen. The screen sleeps after a while with no use. |

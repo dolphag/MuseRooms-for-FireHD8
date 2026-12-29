@@ -28,15 +28,24 @@ class VoiceEnrollmentTest {
         assertEquals(listOf(VoiceEnrollment.Cue.BEGIN, VoiceEnrollment.Cue.TAKEN, VoiceEnrollment.Cue.TAKEN, VoiceEnrollment.Cue.DONE), cues)
     }
 
-    @Test fun theSecondHalfIsFromAcrossTheRoom() {
-        val places = (0 until 4).map { VoiceEnrollment.Session("owner", listOf("x"), 4, it).place }
-        assertEquals(listOf(VoiceEnrollment.Place.NEAR, VoiceEnrollment.Place.NEAR, VoiceEnrollment.Place.ACROSS, VoiceEnrollment.Place.ACROSS), places)
+    @Test fun severalPhrasesComeInTurnTheSecondHalfFromAcrossTheRoom() {
+        enrollment.begin("talk", listOf("a", "b", "c"), 4)
+        val all = enrollment.session.value!!
+        assertEquals(listOf("a", "b", "c", "a", "a"), (0..4).map { all.copy(done = it).phrase })
+        assertEquals(listOf(VoiceEnrollment.Place.NEAR, VoiceEnrollment.Place.NEAR, VoiceEnrollment.Place.ACROSS, VoiceEnrollment.Place.ACROSS), all.lines.map { it.place })
+        enrollment.end()
+        assertFalse(enrollment.begin("talk", listOf("a", " "), 4))
     }
 
-    @Test fun severalPhrasesComeInTurn() {
-        val shown = (0..4).map { VoiceEnrollment.Session("talk", listOf("a", "b", "c"), 4, it).phrase }
-        assertEquals(listOf("a", "b", "c", "a", "a"), shown)
-        assertFalse(enrollment.begin("talk", listOf("a", " "), 4))
+    @Test fun eachLineIsKeptWhereItBelongs() {
+        val near = VoiceEnrollment.Place.NEAR
+        enrollment.begin(listOf(VoiceEnrollment.Line("word", "x", near), VoiceEnrollment.Line("word", "x", near), VoiceEnrollment.Line("talk", "y", near)))
+        phrase()
+        assertFalse(enrollment.session.value!!.changed)
+        phrase()
+        assertTrue(enrollment.session.value!!.changed)
+        phrase()
+        assertEquals(listOf("word", "word", "talk"), saved)
     }
 
     @Test fun theSoundOfTheDeviceIsNotTaken() {

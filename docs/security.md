@@ -6,7 +6,7 @@ This page explains what MuseRooms sends, what it stores, and what it protects. I
 
 ## Microphone and voice
 
-- The device listens for "Hey Muse" on the device itself. The audio used for this is not sent anywhere.
+- The device listens for "Hey Muse", or for a wake word of your own, on the device itself. The audio used for this is not sent anywhere.
 - The app sends microphone audio to Muse only during a conversation.
 - A long press on the button on top of the device cuts the microphone in hardware. The app cannot turn it back on.
 - While the screen rests after a short press of the top button, the device does not listen for "Hey Muse". When it rests through "Auto sleep", it keeps listening.
@@ -14,6 +14,8 @@ This page explains what MuseRooms sends, what it stores, and what it protects. I
 
 ## What the app sends
 
+- For a wake word of your own, recordings of your voice go to Muse's chat, only when you press "Send" on the screen. The training runs where you allowed it: on Muse's VM, or on a computer that Muse can use. After it, the Echo Show deletes its recordings, and Muse is told to delete the ones you sent.
+- When a wake word of your own is added, the app downloads the model it listens with once from GitHub (`github.com`) and checks its checksum. No voice is sent.
 - The device talks to Muse directly, with the Muse Gadget SDK protocol. It checks the TLS certificate and refuses connections that go through a compromised certificate authority.
 - The app does not send crash reports or usage data.
 - For updates, the app asks GitHub (`api.github.com` and `github.com`) for a new version every 6 hours. It sends only plain HTTPS requests. Before it installs anything, it checks the checksum and the signing certificate ([install.md](install.md#update)).
@@ -27,12 +29,13 @@ This page explains what MuseRooms sends, what it stores, and what it protects. I
 | Room videos, widgets, notices | The app's private storage. They are deleted when you unpair from Muse. |
 | Settings, the name and address of the device you set | The app's private storage. They stay after you unpair. |
 | The iPhone's notifications and calls (history) | The app's private storage, encrypted, for 7 days and up to 500. They are deleted when you clear them or unpair from Muse. |
+| A wake word of your own, and the recordings of your voice for it | The app's private storage, encrypted. The recordings are deleted when you switch to the word or cancel sending them. Both are deleted when you unpair from Muse. |
 | The iPhone's contacts and its list of calls (on an Echo Show set up to take calls) | Android's own database of contacts and calls, not encrypted by the app. Only apps with that permission can read it. They are no longer copied when you turn off "Sync Contacts" on the iPhone. |
 | The names and icons of the iPhone's apps that sent a notification | The app's private storage |
 
 The app's private storage is Android's per-app storage. Other apps cannot read it.
 
-The app encrypts the SDK token, the pairing data (the device's access token and refresh token), the history of the iPhone's notifications and calls, call recordings, and (in development) the owner's voice recordings and the wake word learned from them with AES-256-GCM before it stores them. The key is in the Android Keystore and never leaves it. A copy of the files cannot be read without the key. When the app starts, it encrypts any file that an older version stored in plain text.
+The app encrypts the SDK token, the pairing data (the device's access token and refresh token), the history of the iPhone's notifications and calls, call recordings, and the owner's voice recordings and the wake word learned from them with AES-256-GCM before it stores them. The key is in the Android Keystore and never leaves it. A copy of the files cannot be read without the key. When the app starts, it encrypts any file that an older version stored in plain text.
 
 But encryption protects only the files. The release build of the app cannot be entered with `run-as`, but this device runs a userdebug build of LineageOS. Anyone who can use ADB over USB can get root with `adb root` and read the app's files. A debug build of the app (one you build yourself) is weaker still: `run-as` lets anyone with ADB run code with the app's permissions and use the key. Also, the Keystore on this device protects keys in software, not in hardware (TEE). The SDK's device test confirmed this. Someone who gets root can read the key itself. On a userdebug build, they can also connect to the WebView developer tools. Android copies the contacts and the iPhone's list of calls itself, so the app cannot encrypt them. Other files, such as room videos and widgets, are not encrypted. Before you give the device to someone or get rid of it, unpair it and uninstall the app.
 

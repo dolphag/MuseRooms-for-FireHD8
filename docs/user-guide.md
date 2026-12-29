@@ -30,6 +30,21 @@ To end a conversation, say only a word such as "bye" or "that's all", or press t
 
 With "Call mode" in the settings, you can choose to talk with voice only or to use video too.
 
+### Changing the wake word
+
+You can start a conversation with a word you like instead of "Hey Muse". It is learned from recordings of your voice, and reacts to your voice.
+
+1. Ask Muse to change the wake word. Muse asks which word you want. Choose one that can be written in Japanese kana, 4 to 12 beats long (about one beat for each kana), such as 「ねえミューズ」. A short word, or one you often say, wakes Muse by mistake more easily.
+2. Muse settles with you where it is trained: on a computer that Muse can use (Mac or Linux), or on Muse's VM. It runs a training program from GitHub ([muserooms/wakeword](https://github.com/muserooms/wakeword)) and downloads about 1 GB, so it asks for your permission.
+3. After the conversation ends, the recording screen opens. Read the lines it shows, one at a time. There are 25, and it takes about three minutes. The second half is said from about 2 m away.
+4. Press "Send", and the recordings go to Muse, which starts the training. It takes about 20 minutes on a Mac.
+5. When it is done, [Muse calls you](#when-muse-calls-you). In that conversation the screen asks you to confirm: press "Change".
+
+- From then on "Hey Muse" no longer starts a conversation. You can go back at any time with "Wake word" under "Conversation" in the settings. Only during an iPhone call it stays "Hey Muse".
+- The training needs 3 GB of free disk, 1.5 GB of free memory and Python 3.10 to 3.14. Muse's VM may not have enough memory.
+- It may react to someone with a similar voice, or to a recording of yours. It is not a lock. With other people's voices it was tested only with synthetic ones.
+- While it listens, it uses about half of one CPU core on an Echo Show 5.
+
 ### When Muse calls you
 
 When Muse has something it wants to talk over, for example a video it was making is ready, it can call you. The Echo Show rings: a card shows the avatar's name and what it is about, and Muse calls out to you in its recorded voice, with what it is about in a few words, as a question you can answer with yes or no (for example "The video is ready. Shall we watch it?"). If music from your phone is playing, it goes down meanwhile.

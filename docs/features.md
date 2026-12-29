@@ -10,6 +10,7 @@ A tour of MuseRooms with its screens. The [user guide](user-guide.md) has the de
 - [Music from your phone](#music-from-your-phone)
 - [Widgets and notices](#widgets-and-notices)
 - [Quick actions](#quick-actions)
+- [A wake word of your own](#a-wake-word-of-your-own)
 - [Calls from Muse](#calls-from-muse)
 - [The iPhone's notifications and calls](#the-iphones-notifications-and-calls)
 - [Take the iPhone's calls on the Echo Show](#take-the-iphones-calls-on-the-echo-show)
@@ -66,6 +67,14 @@ More: [Widgets](widgets.md), [notices](notices.md)
 Short requests such as "Hey Muse, next song" or "Hey Muse, volume down" run at once, without opening a conversation. You can add your own words.
 
 More: [Quick actions](quick-actions.md)
+
+## A wake word of your own
+
+![The settings, where the wake word is picked from a list](images/settings-wake-word.jpg)
+
+Start a conversation with a word you like, such as 「ねえミューズ」, instead of "Hey Muse". It is learned from recordings of your voice, and reacts to your voice. Ask Muse to change the wake word, and it leads you from choosing the word to switching to it. The word must be one that can be written in Japanese kana.
+
+More: [Changing the wake word](user-guide.md#changing-the-wake-word)
 
 ## Calls from Muse
 

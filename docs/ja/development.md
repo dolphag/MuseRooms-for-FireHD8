@@ -29,13 +29,12 @@ Metaの音（`res/raw/earcon_*.wav`）とMuseのロゴ（`res/drawable/ic_wave.p
 | `app/src/main/java/io/github/muserooms/screen/` | 端末の画面サイズから計算するサイズと位置。Museに作らせるもののサイズにも使います |
 | `app/src/main/java/io/github/muserooms/kiosk/` | キオスク（デバイスオーナーのポリシー） |
 | `app/src/main/java/io/github/muserooms/audio/` | 接続時と切断時などの効果音の再生 |
-| `app/src/main/java/io/github/muserooms/voice/` | 持ち主専用のウェイクワード（開発中）の録音と検出、ウェイクワードに続く言葉の処理 |
-| `tools/wakeword/` | 持ち主の録音からウェイクワードを学習するプログラム（Python） |
+| `app/src/main/java/io/github/muserooms/voice/` | 持ち主専用のウェイクワードの録音と検出、ウェイクワードに続く言葉の処理 |
 | `gradle/libs.versions.toml` | 依存関係のバージョン。SDKは`museGadget` |
 | `.github/workflows/` | CI（`ci.yml`）とリリース（`release.yml`） |
 | `docs/ja/` | 日本語の文書 |
 
-端末側のもの（キオスクの設定のスクリプト、システムのオーバーレイ、システムアプリ・WebView・SDKトークンのスクリプト）は、[muserooms/echo](https://github.com/muserooms/echo)にあります。
+端末側のもの（キオスクの設定のスクリプト、システムのオーバーレイ、システムアプリ・WebView・SDKトークンのスクリプト）は、[muserooms/echo](https://github.com/muserooms/echo)にあります。持ち主専用のウェイクワードを学習するプログラムは、[muserooms/wakeword](https://github.com/muserooms/wakeword)にあります。
 
 ## 表示言語
 

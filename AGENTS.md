@@ -113,6 +113,12 @@ end event (`user_hangup`, `idle_timeout`, `end_word`, `quick_action`, `remote_st
   To release: raise `versionCode` and `versionName`, move Unreleased into a dated section, name the
   next version in both `whats-new.md`, commit,
   then push the tag. The key is never committed.
+- The version says what kind of change it is (Semantic Versioning): **major** for a change that makes owners set
+  it up again or takes a feature away; **minor** for a new feature, or a changed way to use one; **patch** for
+  fixes and small looks that add nothing new. The biggest change decides. Before 1.0.0, a minor covers what
+  would be a major.
+- The owner decides the number. Before a release, propose major, minor or patch with the reason in one line, and ask. Never tag
+  a number the owner did not confirm.
 - Workflows name actions by major version only (`actions/checkout@v7`). The commit each one runs is
   pinned in `.github/workflows/actions.lock`. After changing any `uses:` line, run
   `gh actions-lock --no-narrow` (extension `github/gh-actions-lock`) and commit the lockfile with it.

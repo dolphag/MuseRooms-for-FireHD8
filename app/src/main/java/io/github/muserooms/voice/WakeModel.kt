@@ -6,7 +6,7 @@ import java.nio.ByteOrder
 import kotlin.math.exp
 
 /**
- * A wake word learned from its owner's voice, as tools/wakeword writes it: a magic line, a JSON header, then numbers.
+ * A wake word learned from its owner's voice, as muserooms/wakeword writes it: a magic line, a JSON header, then numbers.
  * It comes from outside, so everything is checked, and there is nothing in it to run.
  */
 internal class WakeModel private constructor(

@@ -8,13 +8,18 @@ All notable changes to this fork are recorded here. The format follows
 
 ## [Unreleased]
 
-- In development: a wake word of the owner's own that listens to their voice only. `tools/wakeword` trains it from
-  recordings of the owner, with everyone else saying the word as wrong. The app records them with a card that leads through
-  it, runs the result (`OwnVoiceDetector`, about half of one core on an Echo Show 5) in place of "Hey Muse", and has a
-  settings row to choose once a word is there. Recordings and the word are encrypted and go with the pairing. For now adb
-  does the rest: `ACTION_VOICE` (`--es op record|cancel|list|delete|export|clear_export`) and `ACTION_WAKE_WORD`
-  (`--es op status|install|own|hey_muse|delete`). In a phone call "Hey Muse" stays the word.
-  The speech model it runs on is fetched and checked when a word is added; it is not in the app.
+## [0.4.0] - 2026-12-29
+
+- A wake word of the owner's own that listens to their voice. The owner asks Muse for one. Muse asks which word, and for permission to
+  run the training program, [muserooms/wakeword](https://github.com/muserooms/wakeword) v0.1.1, on the owner's computer or on its VM.
+  A card leads the owner through 25 lines to say (`wakeword.record`). Muse trains the word from the recordings, calls the owner when it is
+  done (`muserooms.call`), and brings the word back (`wakeword.add`). Sending the recordings and changing the wake word each need a press
+  on the screen. `wakeword.status`, `wakeword.send` and `wakeword.delete_recordings` go with it, and `muserooms.guide` has the topic wakeword.
+  The app runs the word (`OwnVoiceDetector`, about half of one core on an Echo Show 5) in place of "Hey Muse", and has a settings row to
+  switch between the two. Recordings and the word are encrypted and go with the pairing. In a phone call "Hey Muse" stays the word.
+  The speech model it runs on is fetched and checked when a word is added; it is not in the app. For developers: `ACTION_VOICE` and `ACTION_WAKE_WORD`.
+- In the settings, the choices of a row (sensitivity, talk mode, silence, sleep, scene size) are joined in one control, and the
+  wake word is picked from a list.
 - Words said right after the wake word reach Muse ("Hey Muse, play music" in one breath). The start sound cut off about the
   first 0.6 seconds; it now plays only when nothing follows the wake word (`WakeOpening`).
 - The wake word is heard about a second sooner after a conversation.

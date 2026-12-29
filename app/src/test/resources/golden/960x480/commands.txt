@@ -5,8 +5,8 @@ Play an MP3 from this VM, up to 512 KiB and 30 seconds.
 Tell the owner something in the room, with no conversation after: play an MP3 of your voice made with your TTS, up to 512 KiB and 30 seconds. You are shown talking while it plays. To talk with them, use muserooms.call; for music and other sounds, sound.play.
 - required path: MP3 path on the VM, e.g. workspace/chime.mp3
 ## muserooms.guide
-Read the detailed guide for one Echo Show feature: scene, widgets, notices, browser or phone.
-- required topic: scene, widgets, notices, browser or phone.
+Read the detailed guide for one Echo Show feature: scene, widgets, notices, browser, phone or wakeword.
+- required topic: scene, widgets, notices, browser, phone or wakeword.
 ## muserooms.health
 Report muse-gadget-android sdk_version, uptime, JVM memory usage, and Hey Muse wake-word status on Echo Show 5.
 ## muserooms.update
@@ -163,6 +163,19 @@ Delete recordings of phone calls from the Echo Show, for さっきの録音消�
 ## phone.auto_record
 Turn the recording of every phone call on the Echo Show on or off, for 自動録音オンにして or オフにして. Only when the owner asks. Turning it on shows a question on the screen, which the owner must press オンにする on; the call waits up to 40 s for it. A yes said to you is not enough.
 - required on: true to record every call, false to stop doing so.
+## wakeword.status
+What wakes this Echo Show: wake_word, whether it takes the owner's voice only, the word learned from it, and how far the setup of a new one is (none, waiting, recording, recorded, sent, in_use or declined). next is what you do now.
+## wakeword.record
+Start a wake word of the owner's own, for ウェイクワード変えたい. Read muserooms.guide topic wakeword first, ask the owner which word they want (never choose for them), and settle with them where you train it (your VM or their computer) and get their permission to run the program there. After the conversation ends, the Echo Show leads them through about 25 lines to say, and asks on the screen whether the recordings may be sent to you. It returns at once. A new recording replaces the last.
+- required phrase: The word as it is shown, e.g. ねえミューズ.
+- required reading: How it is said, in kana, with a space between words, e.g. ねえ ミューズ.
+## wakeword.send
+Ask the owner once more, on the screen, to send you the recordings for their wake word, when nobody pressed anything the first time. It waits up to 2 minutes for them.
+## wakeword.add
+Give the Echo Show the wake word you trained, only when the training said GOOD. It asks the owner on the screen, and they must press 変更 there within a minute; a yes said to you is not enough. Call out to them first with muserooms.call, that it is ready and whether to change now, and use this in that conversation.
+- required path: The .mrwake file on the VM.
+## wakeword.delete_recordings
+Delete the recordings of the owner's voice from the Echo Show, when they ask or gave up on a new wake word. The wake word in use stays.
 ## media.play
 Play or resume music: the phone's over Bluetooth while one is connected, else the active Android media player.
 ## media.pause

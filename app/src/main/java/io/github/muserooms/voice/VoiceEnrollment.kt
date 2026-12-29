@@ -21,11 +21,18 @@ internal class VoiceEnrollment(
     /** Where to speak from: the device hears a voice differently across the room. */
     enum class Place { NEAR, ACROSS }
 
-    data class Session(val person: String, val phrases: List<String>, val needed: Int, val done: Int = 0, val hint: Hint = Hint.SAY_IT) {
-        /** What to say now: the phrases in turn. Once finished, the last one stays. */
-        val phrase get() = phrases[minOf(done, needed - 1) % phrases.size]
-        val varied get() = phrases.size > 1
-        val place get() = if (done < (needed + 1) / 2) Place.NEAR else Place.ACROSS
+    /** One thing to say: as whom it is kept, the words, and from where. */
+    data class Line(val person: String, val phrase: String, val place: Place)
+
+    data class Session(val lines: List<Line>, val done: Int = 0, val hint: Hint = Hint.SAY_IT) {
+        val needed get() = lines.size
+        /** What to say now. Once finished, the last one stays. */
+        val line get() = lines[minOf(done, needed - 1)]
+        val phrase get() = line.phrase
+        val place get() = line.place
+        val varied get() = lines.any { it.phrase != lines[0].phrase }
+        /** The words are not the ones just said. */
+        val changed get() = done in 1 until needed && lines[done].phrase != lines[done - 1].phrase
         val finished get() = done >= needed
     }
 
@@ -37,13 +44,19 @@ internal class VoiceEnrollment(
     private var pausedUntil = 0L
     private var lastAt = 0L
 
-    @Synchronized
+    /** [phrases] in turn, [needed] times in all, the second half from across the room. */
     fun begin(person: String, phrases: List<String>, needed: Int): Boolean {
-        if (active || needed !in 1..MOST || phrases.isEmpty() || phrases.any { it.isBlank() }) return false
+        if (needed !in 1..MOST || phrases.isEmpty()) return false
+        return begin(List(needed) { Line(person, phrases[it % phrases.size], if (it < (needed + 1) / 2) Place.NEAR else Place.ACROSS) })
+    }
+
+    @Synchronized
+    fun begin(lines: List<Line>): Boolean {
+        if (active || lines.size !in 1..MOST || lines.any { it.phrase.isBlank() }) return false
         cutter = PhraseCutter()
         lastAt = clock()
         pausedUntil = lastAt + SETTLE_MS
-        _session.value = Session(person, phrases, needed)
+        _session.value = Session(lines)
         cue(Cue.BEGIN)
         return true
     }
@@ -61,7 +74,7 @@ internal class VoiceEnrollment(
         if (now < pausedUntil) return
         when (val heard = cutter.hear(pcm) ?: return) {
             is PhraseCutter.Heard.Phrase -> {
-                save(s.person, heard.pcm)
+                save(s.line.person, heard.pcm)
                 lastAt = now
                 pausedUntil = now + PAUSE_MS
                 val next = s.copy(done = s.done + 1, hint = Hint.HEARD)

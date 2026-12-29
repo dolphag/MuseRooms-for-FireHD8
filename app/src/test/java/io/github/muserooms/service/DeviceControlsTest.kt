@@ -75,6 +75,7 @@ class DeviceControlsTest {
                 "display.set_brightness",
                 "phone.notifications",
                 "phone.contacts", "phone.call", "phone.hang_up", "phone.recording", "phone.delete_recording", "phone.auto_record",
+                "wakeword.status", "wakeword.record", "wakeword.send", "wakeword.add", "wakeword.delete_recordings",
                 "phone.calls",
                 "media.play",
                 "media.pause",
