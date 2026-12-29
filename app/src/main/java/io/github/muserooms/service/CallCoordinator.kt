@@ -50,14 +50,14 @@ internal class CallCoordinator(
         if (!active() || _state.value.callPhase == CallPhase.IDLE) return
         when (ev) {
             is VoiceCallEvent.Ready -> ready()
-            is VoiceCallEvent.WorkingChanged -> updateCall { state ->
+            is VoiceCallEvent.WorkingChanged -> { if (ev.working) transcript.userSpoke(); updateCall { state ->
                 if (ev.working && !thought && state.callPhase != CallPhase.SPEAKING) { thought = true; onThinking() }
                 when {
                     ev.working && state.callPhase != CallPhase.SPEAKING -> state.copy(callPhase = CallPhase.THINKING)
                     !ev.working && state.callPhase == CallPhase.THINKING -> state.copy(callPhase = CallPhase.LISTENING)
                     else -> state
                 }
-            }
+            } }
             is VoiceCallEvent.TranscriptDelta -> {
                 onTalk()
                 val text = transcript.update(ev.responseId, sanitizeDisplayText(ev.text), final = false)
@@ -110,7 +110,11 @@ internal class CallCoordinator(
                 }
             }
             is VoiceCallEvent.AudioLevel -> audioLevel(ev.micRms, ev.speaking)
-            is VoiceCallEvent.PlaybackFlushed -> updateCall { it.copy(callPhase = CallPhase.LISTENING) }
+            is VoiceCallEvent.PlaybackFlushed -> {
+                // The user spoke over the reply.
+                transcript.userSpoke()
+                updateCall { it.copy(callPhase = CallPhase.LISTENING) }
+            }
             is VoiceCallEvent.ResponseStarted,
             is VoiceCallEvent.ResponseDone,
             is VoiceCallEvent.AudioChunk,
@@ -134,9 +138,13 @@ internal class CallCoordinator(
 /**
  * The captions: Muse's replies and what the user said, oldest first. User lines start with
  * [USER_LINE] so the screen can set them apart.
+ *
+ * The user's words arrive as text only later, often after Muse has begun to answer them. So their place is kept
+ * when Muse takes them in ([userSpoke]), and the text goes there. Without a kept place they were said last.
  */
-internal class CallTranscript(private val now: () -> Long = { android.os.SystemClock.elapsedRealtime() }) {
-    private class Line(val user: Boolean, val key: String, var text: String, val at: Long)
+internal class CallTranscript {
+    /** A user line without text is a place that is kept. */
+    private class Line(val user: Boolean, val key: String, var text: String)
     private val lines = ArrayList<Line>()
     private var anonymous = 0L
 
@@ -149,20 +157,27 @@ internal class CallTranscript(private val now: () -> Long = { android.os.SystemC
 
     fun update(id: String?, text: String, final: Boolean): String {
         val key = id?.let { "id:$it" } ?: "anonymous:$anonymous"
-        val line = lines.lastOrNull { !it.user && it.key == key } ?: Line(false, key, "", now()).also { lines.add(it) }
+        val line = lines.lastOrNull { !it.user && it.key == key } ?: Line(false, key, "").also { lines.add(it) }
         line.text = (if (final) text else line.text + text).takeLast(2400)
         lastReply = line.text
         if (id == null && final) anonymous++
         return render()
     }
 
+    /** Muse takes in something the user said; its words come later with [addUser], or came just before. */
+    fun userSpoke() {
+        if (lines.lastOrNull()?.user != true) lines.add(Line(true, "", ""))
+    }
+
+    private val Line.isKept get() = user && text.isEmpty()
+
     fun addUser(id: String?, text: String): String {
         hasUserLine = true
-        val said = Line(true, "user:$id", text, now())
-        // Muse often starts answering before the words it heard arrive; then they belong above that reply.
-        val last = lines.lastOrNull()
-        if (last != null && !last.user && said.at - last.at < USER_CAPTION_LATE_MS) lines.add(lines.size - 1, said)
-        else lines.add(said)
+        val said = Line(true, "user:$id", text)
+        val at = lines.indexOfLast { it.isKept }
+        if (at >= 0) lines[at] = said else lines.add(said)
+        // An older place was for a sound that was no words.
+        lines.removeAll { it.isKept }
         return render()
     }
 
@@ -170,7 +185,7 @@ internal class CallTranscript(private val now: () -> Long = { android.os.SystemC
 
     private fun render(): String {
         while (lines.size > 1 && lines.drop(1).sumOf { shown(it).length + 2 } >= 2400) lines.removeAt(0)
-        return lines.joinToString("\n\n") { shown(it) }.takeLast(2400)
+        return lines.filterNot { it.isKept }.joinToString("\n\n") { shown(it) }.takeLast(2400)
     }
 }
 

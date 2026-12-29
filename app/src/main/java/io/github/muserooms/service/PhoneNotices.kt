@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import io.github.muserooms.muse.protocol.AndroidKeystoreSealer
 import io.github.muserooms.phone.CallRecord
 import io.github.muserooms.phone.PastCall
 import kotlinx.coroutines.CoroutineScope
@@ -167,7 +168,11 @@ internal object PhoneNotices {
     val enabled: StateFlow<Boolean> = _enabled
 
     private val log = NoticeLog()
-    private const val LOG_FILE = "phone_notices.json"
+    /** Its messages and callers are the owner's: encrypted, as the device's storage is not. */
+    @Volatile private var logFile: SealedFile? = null
+    const val LOG_FILE = "phone_notices.sealed"
+    /** From before it was encrypted. */
+    const val PLAIN_LOG_FILE = "phone_notices.json"
 
     /** Icons loaded so far, by bundle id; a missing key is not looked up yet. */
     private val _icons = MutableStateFlow<Map<String, Bitmap>>(emptyMap())
@@ -180,26 +185,22 @@ internal object PhoneNotices {
         _enabled.value = p.getBoolean("enabled", true)
         MuseReadGate.load(p)
         _apps.value = readApps()
-        val text = runCatching { logFile(ctx).readFully().toString(Charsets.UTF_8) }.getOrNull()
-        if (text != null) synchronized(log) { log.load(text, System.currentTimeMillis()) }
+        logFile = SealedFile(File(ctx.filesDir, LOG_FILE), File(ctx.filesDir, PLAIN_LOG_FILE), AndroidKeystoreSealer("muserooms-notices"))
+        // Android Keystore can fail once and work the next time.
+        val read = runCatching { logFile?.read() }.recoverCatching { logFile?.read() }
+            .onFailure { Log.w(TAG, "log not read: ${it.javaClass.simpleName}") }
+        read.getOrNull()?.let { text -> synchronized(log) { log.load(text, System.currentTimeMillis()) } }
     }
 
     private fun prefs() = context?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    /** Written whole each time, so a cut-off write leaves the last good copy. */
-    private fun logFile(ctx: Context) = android.util.AtomicFile(File(ctx.filesDir, LOG_FILE))
-
     /** Writes the log as it is when the writer gets to it; the latest state always wins. */
     private fun save() {
-        val ctx = context ?: return
+        val f = logFile ?: return
         scope.launch(writer) {
             val json = synchronized(log) { if (log.entries.isEmpty()) null else log.toJson() }
-            val f = logFile(ctx)
             if (json == null) { f.delete(); return@launch }
-            runCatching {
-                val out = f.startWrite()
-                try { out.write(json.toByteArray(Charsets.UTF_8)); f.finishWrite(out) } catch (e: Exception) { f.failWrite(out); throw e }
-            }.onFailure { Log.w(TAG, "log not saved: ${it.javaClass.simpleName}") }
+            runCatching { f.write(json) }.onFailure { Log.w(TAG, "log not saved: ${it.javaClass.simpleName}") }
         }
     }
 

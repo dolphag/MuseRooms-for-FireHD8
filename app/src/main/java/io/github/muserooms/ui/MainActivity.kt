@@ -1712,10 +1712,12 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             setTextColor(Color.WHITE)
         }
         talkCard.addView(talkText, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT).apply { setMargins(24, 24, 24, 76) })
-        talkCard.addView(label(getString(R.string.talk_card_hint), 19, true).apply {
-            gravity = Gravity.CENTER_VERTICAL or Gravity.START
+        talkHint = label("", 19, true).apply {
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
             setTextColor(0xD9FFFFFF.toInt())
-        }, FrameLayout.LayoutParams(MATCH_PARENT, 52, Gravity.BOTTOM).apply { setMargins(24, 0, 24, 14) })
+        }
+        talkCard.addView(talkHint, FrameLayout.LayoutParams(MATCH_PARENT, 52, Gravity.BOTTOM).apply { setMargins(24, 0, 24, 14) })
         place(talkCard, glassX, glassY, glassW, glassH)
         // A call, in the same window; over the talk card.
         ringCard = buildCallCard()
@@ -2257,12 +2259,22 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private var lastTalk = ""
     private lateinit var talkCard: FrameLayout
     private lateinit var talkText: TextView
+    private lateinit var talkHint: TextView
 
     private fun setTalkLook(on: Boolean) {
         if (talkLook == on) return
         talkLook = on
         if (on) {
-            talkText.text = if (lastTalk.isBlank()) getString(R.string.talk_card_empty) else emphasiseLatest(lastTalk)
+            talkText.text = emphasiseLatest(lastTalk)
+            talkHint.text = getString(R.string.talk_card_hint, MuseRoomsRuntime.state.value.museName.ifBlank { getString(R.string.ring_muse_name) })
+            // Alone it stands in the middle, else under the last conversation.
+            val alone = lastTalk.isBlank()
+            talkHint.gravity = if (alone) Gravity.CENTER else Gravity.CENTER_VERTICAL or Gravity.START
+            (talkHint.layoutParams as FrameLayout.LayoutParams).let { lp ->
+                lp.gravity = if (alone) Gravity.CENTER_VERTICAL else Gravity.BOTTOM
+                lp.bottomMargin = if (alone) 0 else 14
+                talkHint.layoutParams = lp
+            }
             talkCard.translationX = 60f
             talkCard.alpha = 0f
             talkCard.visibility = View.VISIBLE

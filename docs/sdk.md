@@ -26,7 +26,7 @@ The SDK's `GadgetService` handles the connection to Muse. The app passes its pol
 
 The app calls `retryNow()` when Wi-Fi comes back, when pairing completes and when it has woken the VM for a notice. It calls `reconnect()` when the "can't reach Muse" message is tapped and when it sends a conversation end that could not be sent before.
 
-As the owner's data, the app passes the room scene (`room`), widgets (`widgets`), notices (`notices.json`) and the history of the iPhone's notifications and calls (`phone_notices.json`) to `GadgetStateStore`. These are deleted when the pairing is gone.
+As the owner's data, the app passes the room scene (`room`), widgets (`widgets`), notices (`notices.json`) and the history of the iPhone's notifications and calls (`phone_notices.sealed`) to `GadgetStateStore`. These are deleted when the pairing is gone.
 
 The app does not use the crash report feature. By default, nothing is sent.
 

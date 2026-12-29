@@ -12,6 +12,8 @@ What changed in MuseRooms, for the people who use it. The same list is under "Wh
 - Music that was playing goes on by itself after a phone call.
 - After a phone call, the music's title and buttons work again, and music that has stopped no longer shows as playing.
 - Notifications show the icons of apps that are only in your country's App Store.
+- The history of your iPhone's notifications and calls is now encrypted on the device.
+- In the text of a conversation, what you said no longer slips above Muse's earlier reply.
 - Music played at another speed, such as 2x, shows the pause button and the right position.
 - When the phone rings while the screen is dimmed, the screen lights up and shows who is calling.
 - You can ask Muse about your calls. They are sent to Muse only if you allow it. <!-- phone.calls -->

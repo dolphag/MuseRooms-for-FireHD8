@@ -266,8 +266,7 @@
     <string name="widget_howto_lead">Ask Muse for a widget and it appears here.</string>
     <string name="widget_howto_example1">“Make a weather widget”</string>
     <string name="widget_howto_example2">“Show the news every morning”</string>
-    <string name="talk_card_empty">Talk to Muse.</string>
-    <string name="talk_card_hint">Tap to talk</string>
+    <string name="talk_card_hint">Tap to talk to <xliff:g id="name" example="Muse">%1$s</xliff:g></string>
     <string name="mic_hint_press">Hold to turn the mic on</string>
     <string name="standby_no_wifi">No Wi-Fi connection</string>
     <string name="standby_no_link">Can\'t reach Muse (tap to reconnect)</string>

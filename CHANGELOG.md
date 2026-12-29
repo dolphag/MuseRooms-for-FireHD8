@@ -34,6 +34,11 @@ All notable changes to this fork are recorded here. The format follows
 - The play button changes at once when pressed; the iPhone's sound can take seconds to follow.
 - The music card is no longer kept away for good when the music plays on right after a call, and comes when asked for.
 - A caller's name and photo appear during the ring when the contacts are still being copied as it begins.
+- The history of the iPhone's notifications and calls is encrypted on the device (AES-256-GCM, key in Android Keystore). One
+  kept in plain text by an older version is encrypted when the app starts.
+- In a conversation's captions the user's words stand where they were said. They were put above any reply that had begun
+  less than 8 seconds before, also when they were an answer to it. Their place is now kept when Muse takes them in.
+- The talk card shows one line, "Tap to talk to" and the avatar's name, instead of two.
 - App icons on notifications are looked up in the App Store of the owner's country too (language, then time zone). Apps
   sold only there had no icon.
 - The call card shows the photo from the iPhone's contacts. "Use iPhone" moved to the card's top corner.

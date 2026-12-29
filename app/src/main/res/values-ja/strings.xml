@@ -259,8 +259,7 @@
     <string name="widget_howto_lead">Museに頼むと、ここに表示されます。</string>
     <string name="widget_howto_example1">「天気のウィジェットを作って」</string>
     <string name="widget_howto_example2">「毎朝ニュースを出して」</string>
-    <string name="talk_card_empty">Museと話しましょう。</string>
-    <string name="talk_card_hint">タップして話す</string>
+    <string name="talk_card_hint">タップして<xliff:g id="name" example="Muse">%1$s</xliff:g>と話す</string>
     <string name="mic_hint_press">長押しでマイクをオン</string>
     <string name="standby_no_wifi">Wi-Fiに接続できません</string>
     <string name="standby_no_link">Museに接続できません（タップで再接続）</string>

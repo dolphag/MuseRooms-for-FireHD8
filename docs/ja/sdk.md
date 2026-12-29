@@ -24,7 +24,7 @@ Museとの接続は、SDKの`GadgetService`が担当します。アプリの方�
 
 Wi-Fiが戻ったとき、ペアリングが完了したとき、お知らせのためにVMを起こしたときは`retryNow()`を呼びます。接続が切れた表示をタップしたときと、送れていない会話の終了を送るときは`reconnect()`を呼びます。
 
-持ち主のデータとして、部屋のシーン（`room`）、ウィジェット（`widgets`）、お知らせ（`notices.json`）、iPhoneの通知と着信の記録（`phone_notices.json`）を`GadgetStateStore`に渡しています。これらはペアリングがなくなると消えます。
+持ち主のデータとして、部屋のシーン（`room`）、ウィジェット（`widgets`）、お知らせ（`notices.json`）、iPhoneの通知と着信の記録（`phone_notices.sealed`）を`GadgetStateStore`に渡しています。これらはペアリングがなくなると消えます。
 
 クラッシュレポートの機能は使っていません。初期設定では送信しません。
 

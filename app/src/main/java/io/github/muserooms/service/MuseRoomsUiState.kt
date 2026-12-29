@@ -6,8 +6,6 @@ import io.github.muserooms.muse.wakeword.WakeSensitivity
 /** Starts a caption paragraph that the user said; Muse's paragraphs carry no mark. */
 const val USER_LINE = '\u2063'
 
-/** How long after a reply starts the user's words may still arrive and go above it. */
-internal const val USER_CAPTION_LATE_MS = 8_000L
 
 enum class ScreenStage {
     SETUP,

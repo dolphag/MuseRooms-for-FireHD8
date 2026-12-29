@@ -618,7 +618,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
                     dir,
                     ownerData = listOf(
                         File(ctx.filesDir, "room"), File(ctx.filesDir, "widgets"), File(ctx.filesDir, "notices.json"),
-                        File(ctx.filesDir, "phone_notices.json"),
+                        File(ctx.filesDir, PhoneNotices.LOG_FILE), File(ctx.filesDir, PhoneNotices.PLAIN_LOG_FILE),
                     ),
                     // The SDK token and the device's tokens stay encrypted on disk, with a key kept in Android Keystore.
                     sealer = AndroidKeystoreSealer(SecretKeyMove.ALIAS),
