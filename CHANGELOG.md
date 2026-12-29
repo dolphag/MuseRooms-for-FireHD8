@@ -11,7 +11,7 @@ All notable changes to this fork are recorded here. The format follows
 - A ringing iPhone wakes the screen from rest. The card with the caller was there, but hidden on the dimmed
   screen. When the ringing stops and nobody touched the screen, it goes back to rest.
 - The incoming call card goes away when you answer. It stayed until the call ended, and also came up for a
-  call made from the iPhone. During the call the music stays off and Muse does not listen, as while it rings.
+  call made from the iPhone. During the call the music stays off, as while it rings, and Muse does not listen unless the call is taken here (below).
 - The screen edge no longer flashes red, and the Muse mark no longer turns red, when another app takes the
   microphone. Android gives MuseRooms silence then, which was taken for a switched-off mic.
 - Groundwork for taking the iPhone's calls on the Echo Show itself (the `phone` package): answering, hanging up,
@@ -27,6 +27,18 @@ All notable changes to this fork are recorded here. The format follows
   An Echo Show set up to take calls has the iPhone's own list, up to 100 of each; others have the last 7 days.
 - The settings have "Muse access" under "Phone": the iPhone's notifications, the call history and the contacts, each
   with what you allowed. `phone.notifications` no longer includes calls, nor other apps' notifications of a call; they are in `phone.calls`, asked about by itself.
+- Music that a phone call stopped plays on 2 seconds after the call, unless it was changed on the device or by Muse meanwhile.
+- Music over Bluetooth follows its sound (Android's list of what plays) where that differs from the phone's last word: after
+  a call the iPhone can stop telling the track and whether it plays. The buttons then sent "pause" whatever was pressed.
+  MuseRooms notices this in silence, and connects the music (not the calls) anew, which brings the track back.
+- The play button changes at once when pressed; the iPhone's sound can take seconds to follow.
+- The music card is no longer kept away for good when the music plays on right after a call, and comes when asked for.
+- A caller's name and photo appear during the ring when the contacts are still being copied as it begins.
+- App icons on notifications are looked up in the App Store of the owner's country too (language, then time zone). Apps
+  sold only there had no icon.
+- The call card shows the photo from the iPhone's contacts. "Use iPhone" moved to the card's top corner.
+- Calls taken on the Echo Show can be recorded, for Muse to summarise when you ask (`phone.recording`): with "Record" on
+  the call card, or every call once you turn that on in the settings. The last 5 recordings stay on the device for 24 hours, and go to Muse only when you allow it.
 - Muse has a guide to the iPhone's notifications, calls and contacts (`muserooms.guide`, topic phone).
 - The call history that Muse can read, once you allow it, now has one entry for each call: whether you answered,
   how long you talked, and the number where the hands-free connection gives it. It had one entry for the ring and
@@ -38,6 +50,17 @@ All notable changes to this fork are recorded here. The format follows
   The phrase list no longer suggests "louder" by itself, which did not work without "volume".
 - Dates, plurals and lists follow the language of the device, and Android 13 and later offers the app's languages
   in its settings. The build fails when a language lacks a text.
+- Muse can call someone through the iPhone when you ask (`phone.call`), on an Echo Show set up to take calls. The screen
+  asks you every time, with the name and number, and a card shows the call from dialing to its end. It does not call
+  emergency numbers. Muse can also end a call, or decline one that rings (`phone.hang_up`).
+  "Hey Muse" works in a call that is taken here, and the call is held while the owner talks to Muse: the other person is
+  not played and hears nothing. A "Hey Muse" they say is
+  ignored. The call card has a button for it too.
+- Music fades out in 0.4 seconds before it is paused, by voice, by Muse or on the card.
+- "What's new" in the settings tells what changed in each version, in plain words; Muse reads the same with
+  `muserooms.history`, for all versions, one, or those since one, with the commands behind each change, and is told of it
+  after an update. On an Echo Show set up to take calls, Muse also reads there what is still in development.
+  Releases start with it. It is written in `docs/whats-new.md` and `docs/ja/whats-new.md`.
 - The standby screen no longer shows the chat's name at the top right.
 - The music card shows the pause button, and pauses, while the phone plays at another speed such as 2x. It showed
   the play button when the phone reported that as fast forward. The time and the bar follow

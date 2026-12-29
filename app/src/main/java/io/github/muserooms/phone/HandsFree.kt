@@ -20,6 +20,10 @@ internal data class HandsFreeState(
     val ringing: Boolean = false,
     /** Answered, or made from the phone and picked up at the other end. */
     val active: Boolean = false,
+    /** The owner made a call and the other end has not picked up yet. */
+    val dialing: Boolean = false,
+    /** That call was made here, not on the phone. */
+    val placedHere: Boolean = false,
     /** The call's sound is here and not on the phone. */
     val soundHere: Boolean = false,
     /** The call going on was made by the owner. */
@@ -29,9 +33,11 @@ internal data class HandsFreeState(
     /** The name the phone's contacts have for [number]; for the screen only. */
     val name: String = "",
 ) {
+    val inCall: Boolean get() = ringing || dialing || active
+
     /** For the log, which must not hold anyone's number. */
     override fun toString() =
-        "connected=$connected ringing=$ringing active=$active soundHere=$soundHere number=${if (number.isEmpty()) "no" else "yes"}"
+        "connected=$connected ringing=$ringing dialing=$dialing active=$active soundHere=$soundHere number=${if (number.isEmpty()) "no" else "yes"}"
 }
 
 /**
@@ -42,9 +48,18 @@ internal data class HandsFreeState(
 @SuppressLint("MissingPermission")
 internal class HandsFree(private val context: Context, private val onChange: (HandsFreeState) -> Unit) {
     private val worker by lazy { Handler(HandlerThread("hands-free").apply { start() }.looper) }
-    private val book by lazy { PhoneBook(context, worker) }
+    private val book by lazy { PhoneBook(context, worker) { if (state.inCall && state.name.isEmpty()) look() } }
     private var client: BluetoothProfile? = null
-    private var state = HandsFreeState()
+    @Volatile private var state = HandsFreeState()
+    /** A call was dialled here and has not ended yet. */
+    private var placed = false
+
+    /** The phone can be called through. */
+    val connected: Boolean get() = state.connected
+    /** A call rings, is being made or goes on. */
+    val inCall: Boolean get() = state.inCall
+    /** Rings here and waits for an answer; no other call goes on. */
+    val ringing: Boolean get() = state.ringing && !state.active && !state.dialing
 
     fun start() {
         val adapter = BluetoothAdapter.getDefaultAdapter() ?: return
@@ -63,6 +78,15 @@ internal class HandsFree(private val context: Context, private val onChange: (Ha
     }
 
     fun decline() = ask("decline") { hf, phone -> hf.tell("rejectCall", phone) }
+
+    /** Calls [digits]. The phone usually hands over the sound by itself; if not, it is asked for. */
+    fun dial(digits: String) = ask("dial") { hf, phone ->
+        placed = true
+        val call = hf.javaClass.getMethod("dial", BluetoothDevice::class.java, String::class.java).invoke(hf, phone, digits)
+        worker.postDelayed({ if ((state.dialing || state.active) && !state.soundHere) moveHere() }, SOUND_WAIT_MS)
+        if (call == null) placed = false
+        call != null
+    }
 
     fun hangUp() = ask("hang up") { hf, phone ->
         calls(hf, phone).filter { stateOf(it) != ENDED }.forEach { call ->
@@ -93,8 +117,10 @@ internal class HandsFree(private val context: Context, private val onChange: (Ha
             book.follow(phone)
             if (hf == null || phone == null) HandsFreeState() else {
                 val calls = calls(hf, phone).associateBy(::stateOf)
-                val number = (calls[ACTIVE] ?: calls[INCOMING])?.let(::numberOf).orEmpty()
-                HandsFreeState(true, INCOMING in calls, ACTIVE in calls, hf.tell("getAudioState", phone) == AUDIO_CONNECTED,
+                val dialing = calls[DIALING] ?: calls[ALERTING]
+                if (calls.keys.all { it == ENDED } && (state.dialing || state.active)) placed = false
+                val number = (calls[ACTIVE] ?: dialing ?: calls[INCOMING])?.let(::numberOf).orEmpty()
+                HandsFreeState(true, INCOMING in calls, ACTIVE in calls, dialing != null, placed, hf.tell("getAudioState", phone) == AUDIO_CONNECTED,
                     calls[ACTIVE]?.let { it.javaClass.getMethod("isOutgoing").invoke(it) } == true,
                     number, if (number == state.number && state.name.isNotEmpty()) state.name else book.nameOf(number))
             }
@@ -122,8 +148,12 @@ internal class HandsFree(private val context: Context, private val onChange: (Ha
         const val HEADSET_CLIENT = 16
         const val AUDIO_CONNECTED = 2
         const val ACTIVE = 0
+        const val DIALING = 2
+        /** It rings at the other end. */
+        const val ALERTING = 3
         const val INCOMING = 4
         const val ENDED = 7
+        const val SOUND_WAIT_MS = 2_000L
         val CHANGES = listOf("AG_CALL_CHANGED", "AUDIO_STATE_CHANGED", "CONNECTION_STATE_CHANGED")
             .map { "android.bluetooth.headsetclient.profile.action.$it" }
     }

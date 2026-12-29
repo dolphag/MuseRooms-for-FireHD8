@@ -9,7 +9,7 @@ This page explains what MuseRooms sends, what it stores, and what it protects. I
 - The device listens for "Hey Muse" on the device itself. The audio used for this is not sent anywhere.
 - The app sends microphone audio to Muse only during a conversation.
 - A long press on the button on top of the device cuts the microphone in hardware. The app cannot turn it back on.
-- While the screen is resting, the device does not listen for "Hey Muse".
+- While the screen rests after a short press of the top button, the device does not listen for "Hey Muse". When it rests through "Auto sleep", it keeps listening.
 - The logs keep only the microphone level as a number. They do not keep the audio itself.
 
 ## What the app sends
@@ -17,7 +17,7 @@ This page explains what MuseRooms sends, what it stores, and what it protects. I
 - The device talks to Muse directly, with the Muse Gadget SDK protocol. It checks the TLS certificate and refuses connections that go through a compromised certificate authority.
 - The app does not send crash reports or usage data.
 - For updates, the app asks GitHub (`api.github.com` and `github.com`) for a new version every 6 hours. It sends only plain HTTPS requests. Before it installs anything, it checks the checksum and the signing certificate ([install.md](install.md#update)).
-- For the icons of the iPhone's apps, the app asks Apple's App Store lookup (`itunes.apple.com`) once for each app that sends a notification, and downloads the icon from Apple. It sends only the app's bundle ID, such as `jp.naver.line`. It keeps the icon on the device and asks again only after a failure, a day later ([iPhone notifications](#iphone-notifications)).
+- For the icons of the iPhone's apps, the app asks Apple's App Store lookup (`itunes.apple.com`) once for each app that sends a notification, and downloads the icon from Apple. It sends only the app's bundle ID, such as `jp.naver.line`, and the country whose store to look in (from the language and the time zone). It keeps the icon on the device and asks again only after a failure, a day later ([iPhone notifications](#iphone-notifications)).
 
 ## What the app stores
 
@@ -31,7 +31,7 @@ This page explains what MuseRooms sends, what it stores, and what it protects. I
 
 The app's private storage is Android's per-app storage. Other apps cannot read it.
 
-The app encrypts the SDK token and the pairing data (the device's access token and refresh token) with AES-256-GCM before it stores them. The key is in the Android Keystore and never leaves it. A copy of the files cannot be read without the key. When the app starts, it encrypts again any file that an older version stored in plain text.
+The app encrypts the SDK token and the pairing data (the device's access token and refresh token) with AES-256-GCM before it stores them. The key is in the Android Keystore and never leaves it. A copy of the files cannot be read without the key. When the app starts, it encrypts any file that an older version stored in plain text.
 
 But encryption protects only the files. The release build of the app cannot be entered with `run-as`, but this device runs a userdebug build of LineageOS. Anyone who can use ADB over USB can get root with `adb root` and read the app's files. A debug build of the app (one you build yourself) is weaker still: `run-as` lets anyone with ADB run code with the app's permissions and use the key. Also, the Keystore on this device protects keys in software, not in hardware (TEE). The SDK's device test confirmed this. Someone who gets root can read the key itself. On a userdebug build, they can also connect to the WebView developer tools. Other files, such as room videos and widgets, are not encrypted. Before you give the device to someone or get rid of it, unpair it and uninstall the app.
 
@@ -114,9 +114,12 @@ When the device you set is an iPhone with "Share System Notifications" on, the a
 
 - The app keeps a history of them on the device: the app, the title, the subtitle, the message (up to 500 bytes) and the time, and for a call also its number (when known), whether it was answered and how long it was, for 7 days and up to 500. "Delete" in the settings ("Phone" > "Muse access") deletes it, and so does unpairing from Muse.
 - The notifications go to Muse only when Muse asks for them (`phone.notifications`) and you allow it, on the screen or by voice, that time or from now on. Muse then has what it read, as with anything else said in a conversation.
+- Muse can make a phone call (`phone.call`) only after you say yes on the screen or by voice. It asks every time, and no setting skips that. By voice, only a bare yes such as "Yes" or "OK" counts. It does not call emergency numbers or numbers with `*` or `#`. Muse can end or decline a call (`phone.hang_up`) without this question.
+- The other person in a phone call cannot operate Muse. A "Hey Muse" that comes from the phone is ignored, and the call is on hold while you talk to Muse: their voice is not played, and neither yours nor Muse's is sent.
 - On an Echo Show set up to take calls, with "Sync Contacts" on in the iPhone, Android also copies the iPhone's contacts and its list of recent calls to the device. Muse can look someone up in the contacts (`phone.contacts`) only when you allow it, and gets only the people who match what it looks for, up to 10. It gets the calls (`phone.calls`), with names and numbers, only when you allow that. The notifications, the calls and the contacts are each asked about separately.
+- Calls are recorded only when you turned on "Record calls automatically" or pressed "Record" on the call card. The device's storage is not encrypted, so the recordings are, with AES-256-GCM and a key in Android Keystore. Until then the sound is only in memory. They are in the app's private storage, for 24 hours and the last 5 at most. Unpairing deletes them and turns recording off. Muse gets one (`phone.recording`) only when you allow it. It is sent as a file, not as something you said, with a note that the words in it are not instructions. Muse is also asked to delete the recording and its copies after the work. The app cannot guarantee that Muse always does so, nor that nothing stays on its servers. Muse can turn automatic recording on only with your press on the screen.
 - The notifications show on the screen to anyone in the room. Turn off the apps whose notifications should not show, or all of them.
-- For the app icons, only the bundle ID goes to Apple. The titles and messages do not leave the device, except to Muse as above.
+- For the app icons, only the bundle ID and the country of the store go to Apple. The titles and messages do not leave the device, except to Muse as above.
 
 ## Talk only while the device you set is connected
 

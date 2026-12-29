@@ -18,13 +18,13 @@ SDK自体の説明は、SDKのリポジトリの文書を参照してくださ�
 
 Museとの接続は、SDKの`GadgetService`が担当します。アプリの方針は`ServicePolicy`で渡しています。渡している方針は次の3つです。
 
-- 眠っているVMは起こさない。起こすのは、会話を始めるときと、お知らせを送るときだけ
+- 休止中のVMは起こさない。起こすのは、会話を始めるときと、お知らせを送るときだけ
 - `vm_state: SUSPENDED`のVMには接続しない
 - ネットワークがない間は待つ
 
-Wi-Fiが戻ったときと、ペアリングが完了したときは`retryNow()`を呼びます。画面をタップしたときと、送れていない会話の終了を送るときは`reconnect()`を呼びます。
+Wi-Fiが戻ったとき、ペアリングが完了したとき、お知らせのためにVMを起こしたときは`retryNow()`を呼びます。接続が切れた表示をタップしたときと、送れていない会話の終了を送るときは`reconnect()`を呼びます。
 
-持ち主のデータとして、部屋の場面（`room`）、ウィジェット（`widgets`）、お知らせ（`notices.json`）を`GadgetStateStore`に渡しています。これらはペアリングがなくなると消えます。
+持ち主のデータとして、部屋のシーン（`room`）、ウィジェット（`widgets`）、お知らせ（`notices.json`）、iPhoneの通知と着信の記録（`phone_notices.json`）を`GadgetStateStore`に渡しています。これらはペアリングがなくなると消えます。
 
 クラッシュレポートの機能は使っていません。初期設定では送信しません。
 
@@ -32,7 +32,7 @@ Wi-Fiが戻ったときと、ペアリングが完了したときは`retryNow()`
 
 SDKは[JitPack](https://jitpack.io/#muserooms/muse-gadget-android)から取得します。通常のビルドだけで取得されるので、ほかに準備は要りません。
 
-使うバージョンは、[gradle/libs.versions.toml](../../gradle/libs.versions.toml)の`museGadget`に書いてあります（例: `v0.8.0`）。JitPackから取得するのは`com.github.muserooms.muse-gadget-android`だけになるよう、[settings.gradle.kts](../../settings.gradle.kts)で制限しています。端末の「状態」画面などに表示するSDKのバージョンも、この値から作っています。
+使うバージョンは、[gradle/libs.versions.toml](../../gradle/libs.versions.toml)の`museGadget`に書いてあります（例：`v0.8.2`）。JitPackから取得するのは`com.github.muserooms.muse-gadget-android`だけになるよう、[settings.gradle.kts](../../settings.gradle.kts)で制限しています。`muserooms.health`がMuseに返すSDKのバージョン（`sdk_version`）も、この値です。
 
 ## SDKのバージョンを上げる手順
 
@@ -48,14 +48,14 @@ SDKは[JitPack](https://jitpack.io/#muserooms/muse-gadget-android)から取得�
 
 書き込まなかった場合、ビルドは「Dependency verification failed」で止まります。DependabotはSDKのバージョンを上げません（`.github/dependabot.yml`で除外しています）。
 
-## 手元のSDKでビルドする
+## ローカルのSDKでビルドする
 
-SDKを修正しながらアプリで試すときは、JitPackを使わず、手元にcheckoutしたSDKからビルドできます。`local.properties`にSDKのフォルダを指定してください。
+SDKを修正しながらアプリで試すときは、JitPackを使わず、ローカルにチェックアウトしたSDKからビルドできます。`local.properties`にSDKのフォルダを指定してください。
 
 ```properties
 museGadgetSdkDir=../muse-gadget-android
 ```
 
-1回だけなら、`./gradlew -PmuseGadgetSdkDir=../muse-gadget-android :app:assembleDebug`でも同じ結果になります。ビルドの最初に「Using the Muse gadget SDK from …」と表示されれば、手元のSDKが使われています。追加した行を消すと、JitPackからの取得に戻ります。
+1回だけなら、`./gradlew -PmuseGadgetSdkDir=../muse-gadget-android :app:assembleDebug`でも同じ結果になります。ビルドの最初に「Using the Muse gadget SDK from …」と表示されれば、ローカルのSDKが使われています。追加した行を消すと、JitPackからの取得に戻ります。
 
-SDKのcheckoutにも、SDK側の`local.properties`（Android SDKの場所）が必要です。アプリ側と同じ内容で作成してください。
+チェックアウトしたSDKにも、SDK側の`local.properties`（Android SDKの場所）が必要です。アプリ側と同じ内容で作成してください。

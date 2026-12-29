@@ -47,6 +47,7 @@ For people who use it:
 | Document | Contents |
 | --- | --- |
 | [docs/install.md](docs/install.md) | Installing the APK, pairing, updating |
+| [docs/whats-new.md](docs/whats-new.md) | What changed in each version, for people who use it |
 | [docs/user-guide.md](docs/user-guide.md) | Talking, the room, widgets, music, settings |
 | [docs/rooms.md](docs/rooms.md) | Having Muse make its room: steps, example pictures, videos |
 | [docs/kiosk.md](docs/kiosk.md) | What the app does as a kiosk, and stopping it |

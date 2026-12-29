@@ -8,7 +8,10 @@ import org.junit.Test
 class PhoneQuietTest {
     private class FakeSpeaker(override var muted: Boolean = false) : PhoneQuiet.Speaker {
         var pauses = 0
-        override fun pauseMusic() { pauses++ }
+        var resumes = 0
+        var playing = true
+        override fun pauseMusic(): Boolean { pauses++; return playing }
+        override fun resumeMusic() { resumes++ }
     }
 
     private val speaker = FakeSpeaker()
@@ -23,6 +26,16 @@ class PhoneQuietTest {
         assertTrue(speaker.muted)
         runSteps()
         assertFalse(speaker.muted)
+        assertEquals(1, speaker.resumes)
+    }
+
+    @Test fun musicThatDidNotPlayStaysOff() {
+        speaker.playing = false
+        quiet.follow(true); quiet.follow(false); runSteps()
+        assertEquals(0, speaker.resumes)
+        speaker.playing = true
+        quiet.follow(true); quiet.follow(false); runSteps()
+        assertEquals(1, speaker.resumes)
     }
 
     @Test fun theGapBetweenTheRingAndTheAnsweredCallStaysQuiet() {
@@ -30,6 +43,9 @@ class PhoneQuietTest {
         runSteps()
         assertTrue(speaker.muted)
         assertEquals(1, speaker.pauses)
+        assertEquals(0, speaker.resumes)
+        quiet.follow(false); runSteps()
+        assertEquals(1, speaker.resumes)
     }
 
     @Test fun aRestartDuringACallDoesNotLeaveTheMusicMuted() {

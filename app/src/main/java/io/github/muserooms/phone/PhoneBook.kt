@@ -7,9 +7,11 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothProfile
 import android.content.Context
 import android.content.pm.PackageManager
+import android.database.ContentObserver
 import android.net.Uri
 import android.os.Handler
 import android.os.SystemClock
+import android.provider.ContactsContract
 import android.provider.ContactsContract.PhoneLookup
 import android.util.Log
 import java.lang.reflect.InvocationTargetException
@@ -18,16 +20,28 @@ import java.lang.reflect.InvocationTargetException
  * The phone's contacts, to put a name to a number on the screen. Android's Bluetooth copies them here when the
  * phone connects (BluetoothPbapClient, hidden in the public SDK), if the owner allows it on the phone. Here for the call's card: names from
  * here do not go into the call history. Muse looks in the contacts only through [ContactList], when the owner allows it.
- * Everything runs on [worker].
+ * Everything runs on [worker], [onChange] too: the contacts changed. The copy takes a minute or two, and a call can come first.
  */
 @SuppressLint("MissingPermission")
-internal class PhoneBook(private val context: Context, private val worker: Handler) {
+internal class PhoneBook(private val context: Context, private val worker: Handler, private val onChange: () -> Unit) {
     private var client: BluetoothProfile? = null
     private var phone: BluetoothDevice? = null
     /** Raised by each change of the phone, so a step scheduled before it does nothing. */
     private var change = 0
 
+    /** They change many times a second during the copy. */
+    private var telling = false
+    private val changes = object : ContentObserver(worker) {
+        override fun onChange(selfChange: Boolean) {
+            if (telling) return
+            telling = true
+            worker.postDelayed({ telling = false; this@PhoneBook.onChange() }, TELL_MS)
+        }
+    }
+
     fun start() {
+        runCatching { context.contentResolver.registerContentObserver(ContactsContract.AUTHORITY_URI, true, changes) }
+            .onFailure { Log.w(TAG, "cannot follow the contacts: ${it.javaClass.simpleName}") }
         // Never answers where the device has no such profile.
         BluetoothAdapter.getDefaultAdapter()?.getProfileProxy(context, object : BluetoothProfile.ServiceListener {
             override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) { worker.post { client = proxy; askSoon() } }
@@ -78,6 +92,7 @@ internal class PhoneBook(private val context: Context, private val worker: Handl
 
     private companion object {
         const val TAG = "MuseRoomsCall"
+        const val TELL_MS = 1_000L
         /** BluetoothProfile.PBAP_CLIENT, hidden in the public SDK. */
         const val PBAP_CLIENT = 17
         /** BluetoothProfile.CONNECTION_POLICY_UNKNOWN and _ALLOWED, hidden too. */

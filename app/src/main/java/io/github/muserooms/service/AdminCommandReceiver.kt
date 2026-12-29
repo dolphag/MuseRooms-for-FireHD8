@@ -199,12 +199,27 @@ class AdminCommandReceiver : BroadcastReceiver() {
             }
             "io.github.muserooms.ACTION_PHONE" -> {
                 // The set phone's call from a computer: --es op answer|decline|hang_up|to_phone|here|mute|unmute.
+                // renew_music connects the phone's music anew.
                 // sound_on and sound_off run the call's sound without a call.
                 val phone = MuseRoomsRuntime.echoPhone
                 val known = phone != null && when (intent.getStringExtra("op")) {
                     "answer" -> { phone.line.answer(); true }
                     "decline" -> { phone.line.decline(); true }
                     "hang_up" -> { phone.line.hangUp(); true }
+                    "renew_music" -> { BluetoothMusic.renewLinkNow(); true }
+                    // --ei people N: the question with made-up people; calls nobody.
+                    "call_sample" -> {
+                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { CallOut.sample(intent.getIntExtra("people", 1).coerceIn(1, 8)) }
+                        true
+                    }
+                    // --es to NAME or number: as phone.call does, with the question to the owner.
+                    "call" -> {
+                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                            val r = runCatching { CallOut.call(context, intent.getStringExtra("to").orEmpty()) }
+                            android.util.Log.i("MuseRooms", "Test call out: " + (r.exceptionOrNull()?.message ?: "calling"))
+                        }
+                        true
+                    }
                     "to_phone" -> { phone.line.moveToPhone(); true }
                     "here" -> { phone.line.moveHere(); true }
                     "sound_on" -> { phone.testSound(true); true }

@@ -23,7 +23,7 @@ If the device goes away during a conversation, the conversation ends. The log re
 
 ## Notes
 
-Here, "connected" means that the device's audio (A2DP), media control (AVRCP) or phone call (HFP) profile is connected. None of them can connect without the pairing key. HFP counts only on an Echo Show where it is turned on; LineageOS 18.1 has it off. A plain Bluetooth link (ACL) alone does not count as connected. An ACL link is made before authentication, so another machine copying the device's address could make one. The Echo Show can act as a speaker on the A2DP receiving side, so the device connects to it as an audio device.
+Here, "connected" means that the device's audio (A2DP), media control (AVRCP) or phone call (HFP) profile is connected. None of them can connect without the pairing key. HFP counts only on an Echo Show where it is turned on; LineageOS 18.1 has it off. A plain Bluetooth link (ACL) alone does not count as connected. An ACL link is made before authentication, so another machine spoofing the device's address could make one. The Echo Show acts as a speaker (an A2DP sink), so the device connects to it as an audio device.
 
 So while connected, the sound of music or video on your device may come out of the Echo Show. On Android, you can choose the audio output in the settings for that device. On iPhone and iPad, choose the output again in Control Center. You can also control music playing on the Echo Show through Muse ([bluetooth-music.md](bluetooth-music.md)).
 
@@ -42,7 +42,8 @@ While the iPhone rings, a card shows in the conversation window: the caller's na
 Taking the call on the Echo Show itself is in the works. It needs a system service, `callaudio`, that is not released yet. Where it is installed, the iPhone also sends the caller's number over the hands-free connection, and the card shows all of it on its own line. For a withheld or unavailable number the card shows the iPhone's words for it, or "Unknown number" when the iPhone gives none. A call made from the iPhone has no notification with a name; with "Sync Contacts" on for the Echo Show in the iPhone's Bluetooth settings, the card takes the name from the iPhone's contacts. Android copies the contacts, and the iPhone's list of recent calls, to the Echo Show when the iPhone connects. They reach Muse only when you allow it ([Contacts and Muse](#contacts-and-muse)). The card also has these buttons:
 
 - While it rings: "Decline" and "Answer".
-- During the call: "Mute", "End" and "Use iPhone", which moves the call to the iPhone. The card shows how long you have talked.
+- During the call: "Mute", "Ask Muse" (holds the call while you talk to Muse) and "End", with "Record" in the top left corner and "Use iPhone" (moves the call to the iPhone) in the top right. Under the name is how long you have talked. Tap the name to see the number there for 5 seconds.
+- Photo: when the person has one in the iPhone's contacts, the card shows it. Without one it shows the initials, or a figure when there is no name.
 
 While you talk through the Echo Show, the card stays up, so notifications do not show. After the call the card shows its length for 2 seconds.
 
@@ -51,7 +52,7 @@ If Muse has made an "incoming" animation for the room (optional), Muse plays it 
 While the iPhone rings, and during the call whether you answered it or made it:
 
 - A conversation with Muse cannot start, and a conversation in progress ends. This keeps the room's microphone from sending the phone call to Muse.
-- The iPhone's music pauses, and the Echo Show plays no music. The iPhone sends its ringtone as Bluetooth audio, so the Echo Show mutes it, and it does not show it as music.
+- The iPhone's music pauses, and the Echo Show plays no music. Music that was playing goes on 2 seconds after the call, unless you changed it on the Echo Show or by Muse during the call. The iPhone sends its ringtone as Bluetooth audio, so the Echo Show mutes it, and it does not show it as music.
 - Notifications do not show while it rings. They show during a call on the iPhone.
 
 ### Notifications
@@ -66,7 +67,7 @@ In the settings, "iPhone notifications" under "Phone" turns off all notification
 
 MuseRooms keeps a history of the notifications and calls it receives in the app's private storage: the app, the title, the subtitle, the message (up to 500 bytes) and the time. For a call it also keeps whether you answered it (or made it), for how long you talked, on the iPhone or the Echo Show, and the number where the card can show it. For a call in another app, such as LINE, whether you answered may not be known. It keeps them for 7 days, up to 500. "Delete" in "Muse access" under "Phone" in the settings deletes the history, and so does unpairing from Muse.
 
-When Muse wants to read the notifications, for example when you ask "any notifications?", the screen asks you first: "Deny", "Allow once" or "Always allow". You can also answer by voice ("allow", "always allow", "deny", or in Japanese 「許可」「今後も許可」「拒否」). Allowing on the screen asks for the PIN unless the device you set is connected; allowing by voice works only when no PIN is needed then. The history goes to Muse only when you allow it ([security.md](security.md#iphone-notifications)). To go back to being asked after "Always allow", press "Revoke" on "iPhone notifications" in "Muse access" under "Phone" in the settings.
+When Muse wants to read the notifications, for example when you ask "any notifications?", the screen asks you first: "Deny", "Allow once" or "Always allow". You can also answer by voice ("allow", "always allow", "deny", or in Japanese 「許可」「今後も許可」「拒否」). Allowing on the screen asks for the passcode unless the device you set is connected; allowing by voice works only when no passcode is needed then. The history goes to Muse only when you allow it ([security.md](security.md#iphone-notifications)). To go back to being asked after "Always allow", press "Revoke" on "iPhone notifications" in "Muse access" under "Phone" in the settings.
 
 ### Call history and Muse
 
@@ -78,7 +79,33 @@ On an Echo Show that has the iPhone's contacts, the iPhone's own list of calls c
 
 ### Contacts and Muse
 
-On an Echo Show that has the iPhone's contacts (see [Incoming calls](#incoming-calls)), you can ask Muse things like "what is Tanaka's number?" or "whose number is this?". The screen asks you first, and shows what Muse is looking for: "Deny", "Allow once" or "Always allow". Voice and the PIN work as for the history. Muse gets only the names and numbers that match, up to 10 people, and cannot get the whole list. "Always allow" holds for the notifications, the call history and the contacts each by itself. To go back to being asked, press "Revoke" on "Contacts" in "Muse access".
+On an Echo Show that has the iPhone's contacts (see [Incoming calls](#incoming-calls)), you can ask Muse things like "what is Tanaka's number?" or "whose number is this?". The screen asks you first, and shows what Muse is looking for: "Deny", "Allow once" or "Always allow". Voice and the passcode work as for the history. Muse gets only the names and numbers that match, up to 10 people, and cannot get the whole list. "Always allow" holds for the notifications, the call history and the contacts each by itself. To go back to being asked, press "Revoke" on "Contacts" in "Muse access".
+
+### Call recordings and summaries
+
+On an Echo Show set up to take calls (see [Incoming calls](#incoming-calls)), calls can be recorded for Muse to summarise. "Record" on the call card starts recording, and stops it when pressed again. To record every call, turn on "Record calls automatically" under "Phone" in the settings; it is off at first.
+
+After the call, ask Muse to "summarise the call I just had". Once you allow it on the screen, the recording goes to the chat with Muse as a file, and the summary comes there too. You answer as for the call history, with its own "Always allow".
+
+- The other person is not told automatically. Tell them that you record the call. In some places you need their consent.
+- Meanwhile the button on the call card has a red mark and says "Recording". Pressing it stops recording this call only.
+- Only what is said through the Echo Show is recorded: not the call after you move it to the iPhone, nor your voice while muted, nor what you say to Muse while the call is on hold. The first 64 minutes of a call are recorded.
+- The recordings stay on the Echo Show for 24 hours, the last 5 at most. "Delete" on "Call recordings" in "Muse access" removes them at once. You can also ask Muse to "delete that recording" or "delete all recordings".
+- The recordings are encrypted on the device.
+- Besides a summary, you can ask for a transcript or about what was said. With each recording, Muse is asked to delete it and its copies once the work is done. Transcripts and summaries stay. MuseRooms cannot check whether it is really gone from Muse's servers and the chat. Do not hand Muse a call that must not stay there.
+- When you ask Muse to turn on automatic recording, the screen asks you. It is on only after you press "Turn on" there.
+
+### Asking Muse to call someone
+
+On an Echo Show set up to take calls (see [Incoming calls](#incoming-calls)), you can ask Muse to "call Tanaka" or to call a number, and the call goes out through the iPhone (`phone.call`). Before it calls, the Echo Show always shows the name and number and asks you. Answer with the buttons, or say "Yes" or "No". There is no setting to skip the question. When there are several numbers, or several people with that name, you choose on the screen. Muse can also end a call, or decline one that rings (`phone.hang_up`). Use the button on the screen, or say "Hey Muse, hang up".
+
+While you talk to Muse in a call, the call is on hold: the other person does not hear you or Muse, and you and Muse do not hear them. The call goes on when the conversation with Muse ends. "Resume" on the card goes back at once, and "End" ends the phone call. Only the "Hey Muse" itself can reach the other person.
+
+The other person cannot operate Muse: their voice is not played while Muse listens. The Echo Show also looks for "Hey Muse" in the sound that comes from the phone, and ignores one that the other person said. When "Hey Muse" is not heard, press "Ask Muse" on the call card.
+
+- Muse is not told whose number was found. It only learns whether the call was made or declined.
+- Once you say yes, the conversation with Muse ends and a card shows "Calling…". You hear the ringing at the other end from the Echo Show. "End" hangs up, and "Use iPhone" moves the sound to the iPhone.
+- It does not call emergency numbers such as 110, 119, 911 or 112. Call those from the iPhone. It does not dial numbers with `*` or `#` either.
 
 ## Auto-connect
 

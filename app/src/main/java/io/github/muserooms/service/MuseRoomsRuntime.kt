@@ -13,7 +13,11 @@ import android.util.Log
 import android.view.Surface
 import io.github.muserooms.phone.CallFaces
 import io.github.muserooms.phone.CallJournal
+import io.github.muserooms.phone.CallEar
+import io.github.muserooms.phone.CallRecorder
+import io.github.muserooms.phone.CallTape
 import io.github.muserooms.phone.EchoPhone
+import io.github.muserooms.phone.OwnerWakeEar
 import io.github.muserooms.phone.MicLoan
 import io.github.muserooms.phone.HandsFreeState
 import io.github.muserooms.screen.ScreenGeometry
@@ -91,6 +95,8 @@ import java.util.concurrent.atomic.AtomicReference
 @SuppressLint("StaticFieldLeak")
 object MuseRoomsRuntime {
     private const val TAG = "MuseRooms"
+    private const val RECORDINGS_LOOK_MS = 10 * 60_000L
+    private const val CALL_OUT_DELAY_MS = 300L
     /** The version Muse was last told about, by pairing. */
     private const val UPDATE_PREFS = "muserooms_update"
     private val runtimeExceptionHandler = CoroutineExceptionHandler { _, throwable ->
@@ -371,7 +377,7 @@ object MuseRoomsRuntime {
     /** What Muse may run for such a request; the call closes once it has. */
     private val museQuickCommands = setOf(
         "media.play", "media.pause", "media.next", "media.previous", "media.restart", "media.play_item",
-        "media.show_queue", "audio.set_volume", "display.set_brightness", "widget.show", "widget.hide",
+        "media.show_queue", "audio.set_volume", "display.set_brightness", "widget.show", "widget.hide", "phone.hang_up",
     )
     @Volatile
     private var activeCallOwnerKey: String = ""
@@ -536,6 +542,8 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
         NoticeControls.load(ctx)
         QuickActions.forget()
         PhoneNotices.forgetOwner()
+        CallSummary.recordings(ctx).clear()
+        setRecordCalls(false)
         _state.update { it.copy(pinnedNotice = "") }
         // The muse.ai panel's sign-in belongs to the owner too. CookieManager wants the main thread.
         android.os.Handler(android.os.Looper.getMainLooper()).post {
@@ -642,13 +650,18 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
                     followCalls(noticed.with(line))
                 }
             }
-            echoPhone = EchoPhone.install(ctx, micLoan) { now, muted ->
+            echoPhone = EchoPhone.install(ctx, micLoan, ::callEar, { _state.value.recordCalls }, ::callTape) { now, muted ->
                 main.post {
                     line = now
                     faces.line(now, muted)
+                    _state.update { it.copy(callRecording = echoPhone?.recording == true) }
                     journal.follow(noticed, line)
                     followCalls(noticed.with(line))
                 }
+            }
+            // Recordings go when their day is over, not only when someone looks.
+            if (echoPhone != null) scope.launch(Dispatchers.IO) {
+                while (isActive) { CallSummary.recordings(ctx).prune(); delay(RECORDINGS_LOOK_MS) }
             }
             phoneQuiet = callPrefs()?.let { prefs ->
                 PhoneQuiet(PhoneQuietSpeaker(ctx, prefs)) { ms, step -> main.postDelayed(step, ms) }.also { it.recover() }
@@ -661,6 +674,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
             applyPhoneRequired(prefs?.getBoolean("phone_required", address != null) ?: false)
             applyPhone(address, prefs?.getString("phone_name", null))
             applyPhoneAutoConnect(prefs?.getBoolean("phone_auto_connect", false) ?: false)
+            _state.update { it.copy(recordCalls = prefs?.getBoolean("record_calls", false) ?: false) }
         }
         BluetoothMusic.start(ctx)
         ensureBackgroundLoops()
@@ -957,6 +971,70 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
     @Volatile internal var echoPhone: EchoPhone? = null
         private set
 
+    /** Why no phone call can be made from here now, for Muse; null when it can. */
+    /** The owner says "Hey Muse" in a phone call: the call is held while they talk. */
+    private val aside = CallAside(scope,
+        hold = { on ->
+            echoPhone?.held = on
+            _state.update { it.copy(phoneHeld = on) }
+        },
+        startTalk = { startVoiceCall(wakeGeneration = wakeCalls.generation.takeIf { _state.value.wakeWordEnabled }, inPhoneCall = true) },
+        talking = { isCallActive || _state.value.callPhase != CallPhase.IDLE },
+    )
+
+    /** By "Hey Muse", or the button on the call card. */
+    fun talkInPhoneCall() {
+        scope.launch { if (echoPhone?.talking == true) aside.begin() }
+    }
+
+    private fun callEar(): CallEar? = if (!_state.value.wakeWordEnabled) null else
+        OwnerWakeEar(_state.value.wakeSensitivity, onWake = {
+            CallDiagnostics.note("wake heard in a phone call")
+            talkInPhoneCall()
+        }) { Log.i("MuseRoomsCall", it) }
+
+    private fun callTape(): CallTape? = appContext?.let { ctx ->
+        CallRecorder(CallSummary.recordings(ctx), { Log.i("MuseRoomsCall", it) }, onLost = { echoPhone?.recording = false })
+    }
+
+    /** Records every phone call taken here, on this device only. Off until the owner turns it on. */
+    fun setRecordCalls(on: Boolean) {
+        callPrefs()?.edit()?.putBoolean("record_calls", on)?.apply()
+        _state.update { it.copy(recordCalls = on) }
+    }
+
+    /** Sends the recording of a call to the chat that is chosen now. */
+    internal suspend fun sendRecording(session: LinkSession, number: Int): JSONObject {
+        val ctx = appContext ?: throw CommandFailure("unavailable", "The device is not ready yet. Try again shortly.")
+        if (echoPhone == null) throw CommandFailure("unavailable", "This Echo Show is not set up for phone calls.")
+        return CallSummary.send(ctx, number, session, _state.value.chats?.threadId)
+    }
+
+    /** The first words after "Hey Muse" in a phone call ask to end that call: done here, without waiting for Muse. */
+    private fun endsPhoneCall(said: String, callGen: Long): Boolean {
+        if (!aside.on || !PhoneWords.endCall(said)) return false
+        echoPhone?.line?.hangUp()
+        scope.launch { hangupCall("phone_hang_up", expectedCall = callGen) }
+        return true
+    }
+
+    internal fun callOutProblem(): String? = when {
+        echoPhone == null -> "This Echo Show is not set up for phone calls."
+        echoPhone?.line?.connected != true -> "The iPhone is not connected for calls. It has to be near, with Bluetooth on."
+        _state.value.phoneCalls.busy -> "The owner is on the phone already."
+        else -> null
+    }
+
+    /** Ends the conversation with Muse and calls [digits] through the owner's phone. */
+    internal fun placeCall(digits: String) {
+        scope.launch {
+            // Muse gets the command's answer first.
+            delay(CALL_OUT_DELAY_MS)
+            if (isCallActive) hangupCall("phone_calling")
+            echoPhone?.line?.dial(digits)
+        }
+    }
+
     /** The iPhone's notifications tell of its calls. */
     internal fun onPhoneCalls(calls: PhoneCalls) = onNoticedCalls(calls)
 
@@ -966,8 +1044,9 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
         _state.update { it.copy(phoneCalls = calls) }
         PhoneNotices.setRinging(calls.ringing != null)
         phoneQuiet?.follow(calls.busy)
-        // The phone call is the owner's: Muse stops, and the room's microphone stops sending.
-        if (calls.busy && isCallActive) {
+        // The phone call is the owner's: Muse stops, and the room's microphone stops sending. Not when the
+        // call is held for this conversation, unless another one rings.
+        if (calls.busy && isCallActive && !(aside.on && calls.ringing == null)) {
             Log.i(TAG, "phone call; ending the conversation")
             hangupCall("phone_ringing")
         }
@@ -1358,9 +1437,9 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
     /**
      * Starts a conversation. With [greeting] Muse speaks first: the owner answered Muse's call
      * with the button while its message played. With [answering] it is the call that listens for
-     * the answer to Muse's call, under the ring card.
+     * the answer to Muse's call, under the ring card. [inPhoneCall]: the owner's phone call is held for it ([CallAside]).
      */
-    fun startVoiceCall(threadId: String? = null, wakeGeneration: Long? = null, greeting: Boolean = false, answering: Boolean = false): Boolean {
+    fun startVoiceCall(threadId: String? = null, wakeGeneration: Long? = null, greeting: Boolean = false, answering: Boolean = false, inPhoneCall: Boolean = false): Boolean {
         if (threadId != null && threadId.isBlank()) return false
         if (_state.value.suspendedVmId != null) return false
         // Muse cannot be reached (grey mark): no conversation until the link is back. Try at once.
@@ -1371,7 +1450,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
             return false
         }
         // The owner is on the phone, or about to be: what is said there must not reach Muse.
-        if (_state.value.phoneCalls.busy || echoPhone?.talking == true) {
+        if (!inPhoneCall && (_state.value.phoneCalls.busy || echoPhone?.talking == true)) {
             Log.i(TAG, "Call refused: the owner is on the phone")
             _talkRefused.tryEmit(Unit)
             return false
@@ -1637,7 +1716,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
                 val events = CallCoordinator(
                     _state, { isCallGenActive(callGen) }, silenceTimer,
                     onEndWord = { scope.launch { hangupCall("end_word") } },
-                    onQuickAction = { said -> byWake && quickAction(said, callStartedAt, callGen, ownerKey) },
+                    onQuickAction = { said -> endsPhoneCall(said, callGen) || byWake && quickAction(said, callStartedAt, callGen, ownerKey) },
                     onTalk = { endQuickCandidate(callGen) },
                     onMuseAnswer = { yes -> scope.launch { if (isCallGenActive(callGen)) museCallAnswered(yes) } },
                 ) {
@@ -2329,6 +2408,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
 
     internal fun updateMessage(before: String?, now: String): String =
         "[MuseRooms update] This Echo Show now runs MuseRooms v$now" + (before?.let { " (was v$it)" } ?: "") + ". " +
+            "See what changed with muserooms.history" + (before?.let { " (since: $it)" } ?: "") + ". " +
             "Read each guide again with muserooms.guide, and answer about the room's features from them, not from memory. " +
             "This is an automatic message from the Echo Show; no reply in this chat is needed."
 
@@ -2636,7 +2716,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
             ) { params -> invokeGuarded("muserooms.health", params) },
             Command(
                 name = "muserooms.update",
-                description = "The MuseRooms app version, whether a newer one is out on GitHub, and the automatic update time. With install=true, updates now: it installs after this call ends, then the app restarts. Install only when the owner asks.",
+                description = "The MuseRooms app version, whether a newer one is out on GitHub, and the automatic update time. With install=true, updates now: it installs after this call ends, then the app restarts. Install only when the owner asks. What each version changed is in muserooms.history.",
                 optional = mapOf("install" to Parameter(JsonType.BOOLEAN, "true to update now (the owner asked).")),
                 timeoutMs = 60_000L,
             ) { params ->
@@ -2652,6 +2732,17 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
                     result.put("installing", true).put("note", "installs when this call ends; the app then restarts")
                 }
                 result
+            },
+            Command(
+                name = "muserooms.history",
+                description = "What each version of MuseRooms changed, newest first: version, date and changes, each with what it is for the owner and the commands you do it with. current is the version on this Echo Show. next_version (次のバージョン) is what this Echo Show has beyond current, not released yet; its in_development works here too, but is still being made and tested. Include both when the owner asks what is new or what is being made. Use it for 何が新しくなった？, 開発中の機能は？, いつからできるの？ or 前のバージョンと何が違う？, and to know which features are there. Tell the owner only the few that matter, in your own words, without command names.",
+                optional = mapOf(
+                    "version" to Parameter(JsonType.STRING, "Only this version, e.g. 0.3.0, or next for next_version."),
+                    "since" to Parameter(JsonType.STRING, "Only the versions after this one, e.g. the one you knew before."),
+                ),
+            ) { params ->
+                val ctx = appContext ?: throw CommandFailure("unavailable", "The device is not ready yet. Try again shortly.")
+                WhatsNew.json(WhatsNew.read(ctx), io.github.muserooms.BuildConfig.VERSION_NAME, params.optString("version").trim(), params.optString("since").trim(), takesCalls = echoPhone != null)
             },
             Command(
                 name = "display.card",
@@ -2694,7 +2785,8 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
             WidgetControls.commands(session, ran = ::museRanQuick, guard = stillPaired) +
             NoticeControls.commands(guard = stillPaired) + SpaceControls.commands(stillPaired) +
             BrowserControls.commands(stillPaired) + QuickActions.commands(stillPaired) +
-            PhoneCommands.commands(stillPaired) { appContext } +
+            PhoneCommands.commands(stillPaired, { appContext }) { sendRecording(session, it) } +
+            RecordingCommands.commands(stillPaired, { appContext }) +
             MediaControls.descriptions.map { (name, description) ->
             Command(name = name, description = description, required = MediaControls.required[name].orEmpty()) { params ->
                 invokeGuarded(name, params)

@@ -92,6 +92,37 @@ android {
     }
 }
 
+/** Puts the what's-new pages of the documents into the app, one for each language. */
+abstract class WhatsNewResources : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val english: RegularFileProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val japanese: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun run() {
+        mapOf("raw" to english, "raw-ja" to japanese).forEach { (folder, page) ->
+            page.get().asFile.copyTo(output.file("$folder/whats_new.md").get().asFile, overwrite = true)
+        }
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val task = tasks.register<WhatsNewResources>("whatsNew${variant.name.replaceFirstChar(Char::uppercase)}") {
+            english.set(rootProject.file("docs/whats-new.md"))
+            japanese.set(rootProject.file("docs/ja/whats-new.md"))
+        }
+        variant.sources.res?.addGeneratedSourceDirectory(task, WhatsNewResources::output)
+    }
+}
+
 dependencies {
     implementation(libs.coroutines.core)
     implementation(libs.coroutines.android)

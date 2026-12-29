@@ -16,14 +16,14 @@ Muse registers the schedule with `notice.schedule`. You can check registered sch
 
 1. Muse registers the schedule. It registers the name, the time to show it, a description of what to make, the time to stop showing it, the days of the week, the side (left or right) and the size.
 2. Ten minutes before the time to show it, the device asks Muse to make it. The request is a text message sent to a chat only for the device. There is no voice conversation. It does not show in your usual chat history either.
-3. Muse makes the content and sends it to the device with `widget.save`. The widget has the same name as the schedule. If a zip frame was sent before and the page is built to read `data.json`, Muse sends only the data with `widget.save_data` (see [Widgets](widgets.md)).
+3. Muse makes the content and sends it to the device with `widget.save`. The widget has the same name as the schedule. If a zip template was sent before and the page is built to read `data.json`, Muse sends only the data with `widget.save_data` (see [Widgets](widgets.md)).
 4. The device stores the files it receives and shows them on the screen during the set hours. The display happens only on the device. It does not open a muse.ai page.
 
 For example, for a schedule shown from 7:00 to 10:00, the device sends the request at 6:50 and shows what it receives from 7:00 to 10:00.
 
 ## Suspended VM
 
-The device usually does not wake Muse's VM when it is suspended. Notices are the exception: at a notice's time, the device wakes the VM.
+The device usually does not wake Muse's VM when it is suspended. It wakes the VM only to start a conversation and to send a notice's request.
 
 If the device cannot connect to Muse within 4 minutes of waking it, it cancels that day's send. The log then shows `Notice <name> not sent`.
 

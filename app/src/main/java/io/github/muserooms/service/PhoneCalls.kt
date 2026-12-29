@@ -18,14 +18,17 @@ data class PhoneCalls(
     val ringing: PhoneCaller? = null,
     /** A call is going on: answered, or made from the phone. */
     val talking: Boolean = false,
+    /** The owner made a call and waits for the other end to pick up. */
+    val dialing: Boolean = false,
 ) {
     /** The owner is busy with the phone. */
-    val busy: Boolean get() = ringing != null || talking
+    val busy: Boolean get() = ringing != null || talking || dialing
 
     /** Together with what the hands-free connection tells, for a phone that does not share its notifications. */
     internal fun with(line: HandsFreeState) = PhoneCalls(
         ringing = ringing ?: if (line.ringing) PhoneCaller("") else null,
         talking = talking || line.active,
+        dialing = line.dialing,
     )
 }
 

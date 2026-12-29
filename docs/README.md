@@ -47,6 +47,7 @@ For people who use it:
 | Document | Contents |
 | --- | --- |
 | [install.md](install.md) | Installing the APK, pairing, updating |
+| [whats-new.md](whats-new.md) | What changed in each version, for people who use it |
 | [user-guide.md](user-guide.md) | How to talk to Muse, the room, widgets, music, settings |
 | [rooms.md](rooms.md) | Having Muse make its room: steps, example pictures, videos |
 | [kiosk.md](kiosk.md) | Making the device a dedicated machine |

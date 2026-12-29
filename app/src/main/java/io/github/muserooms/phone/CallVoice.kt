@@ -10,12 +10,43 @@ internal class CallVoice(
     /** The sound could not start, or stopped by itself in the call. */
     private val onLost: () -> Unit = {},
     private val log: (String) -> Unit = {},
+    /** Listens to both ends, or null for nobody. */
+    private val openEar: () -> CallEar? = { null },
+    /** Whether a call is recorded from its start. */
+    private val recordsAll: () -> Boolean = { false },
+    private val openTape: () -> CallTape? = { null },
 ) {
-    private class Line(val pipe: CallPipe, val speaker: CallSpeaker)
+    private class Line(val pipe: CallPipe, val speaker: CallSpeaker) {
+        @Volatile var ear: CallEar? = null
+        private var tape: CallTape? = null
+        private var over = false
+
+        /** The call's tape, from the first time it is recorded: one for all of the call. */
+        @Synchronized
+        fun tape(open: () -> CallTape?): CallTape? {
+            if (over) return null
+            if (tape?.broken == true) tape = null
+            return tape ?: open().also { tape = it }
+        }
+
+        @Synchronized
+        fun endTape() {
+            over = true
+            tape?.close()
+        }
+    }
 
     @Volatile private var line: Line? = null
     /** The caller does not hear the room. */
     @Volatile var muted = false
+    /**
+     * The call waits: the caller is neither heard here nor hears the room, and the microphone is free. The call
+     * itself goes on.
+     */
+    @Volatile var held = false
+
+    /** What is said now is recorded. Turned off and on again, the recording goes on in the same tape. */
+    @Volatile var recording = false
 
     val running: Boolean get() = line != null
 
@@ -23,6 +54,8 @@ internal class CallVoice(
     fun start() {
         if (line != null) return
         muted = false
+        held = false
+        recording = recordsAll()
         val opened = mutableListOf<AutoCloseable>()
         val mine = try {
             // The pipe first: callaudio must have its sound device before the speaker starts.
@@ -52,16 +85,25 @@ internal class CallVoice(
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO)
         val toPhone = MicToPhone()
         val howl = HowlStop { log("to the phone: $it") }
-        // Opened here: it may take a moment, and the caller should be heard meanwhile.
-        val opened = try { openMic() } catch (e: Exception) { ended(mine, "no microphone: ${e.message}"); return }
-        opened.use { mic ->
-            while (line === mine) {
-                val samples = toPhone.convert(mic.read() ?: break)
-                howl.pass(samples)
-                if (!muted && line === mine) mine.pipe.write(samples)
+        while (line === mine) {
+            if (held) { Thread.sleep(HELD_LOOK_MS); continue }
+            // Opened here: it may take a moment, and the caller should be heard meanwhile.
+            val opened = try { openMic() } catch (e: Exception) { ended(mine, "no microphone: ${e.message}"); return }
+            opened.use { mic ->
+                openEar().use { ear ->
+                    mine.ear = ear
+                    while (line === mine && !held) {
+                        val room = mic.read() ?: run { ended(mine, "the microphone stopped"); return }
+                        ear?.room(room)
+                        val samples = toPhone.convert(room)
+                        howl.pass(samples)
+                        if (!muted && !held && line === mine) mine.pipe.write(samples)
+                        // What is said while muted is not part of the call.
+                        if (recording && !held) mine.tape(openTape)?.room(if (muted) ShortArray(samples.size) else samples)
+                    }
+                }
             }
         }
-        ended(mine, "the microphone stopped")
     }
 
     private fun listen(mine: Line) {
@@ -71,10 +113,16 @@ internal class CallVoice(
             while (line === mine) {
                 val samples = mine.pipe.read() ?: break
                 howl.pass(samples)
-                speaker.play(samples)
+                if (!held) {
+                    mine.ear?.caller(samples.copyOf())
+                    if (recording) mine.tape(openTape)?.caller(samples)
+                }
+                // Silence rather than nothing, so the speaker runs on without a break.
+                speaker.play(if (held) ShortArray(samples.size) else samples)
             }
             log(speaker.report)
         }
+        mine.endTape()
         ended(mine, "callaudio went away")
     }
 
@@ -85,5 +133,9 @@ internal class CallVoice(
             stop()
         }
         onLost()
+    }
+
+    private companion object {
+        const val HELD_LOOK_MS = 20L
     }
 }

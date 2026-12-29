@@ -2,6 +2,8 @@ package io.github.muserooms.service
 
 import android.content.Context
 import android.media.AudioManager
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 
@@ -26,6 +28,8 @@ object CallVolume {
     private const val PREFS = "call_volume"
     private const val KEY_SAVED = "saved"
     private const val KEY_DUCKED_TO = "ducked_to"
+    /** The same for music that is fading out. */
+    private const val KEY_FADED_FROM = "faded_from"
 
     /** The music's level before the call turned it down, while it is down; else null. */
     @Volatile private var saved: Int? = null
@@ -58,6 +62,11 @@ object CallVolume {
     /** The app started: music a call left turned down (the app stopped before it ended) comes back. */
     fun recover(ctx: Context) {
         val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val faded = prefs.getInt(KEY_FADED_FROM, -1)
+        if (faded > 0) {
+            prefs.edit().remove(KEY_FADED_FROM).apply()
+            ctx.getSystemService(AudioManager::class.java)?.setStreamVolume(MUSIC, faded, 0)
+        }
         val level = prefs.getInt(KEY_SAVED, -1)
         if (level < 0) return
         val to = prefs.getInt(KEY_DUCKED_TO, -1)
@@ -72,16 +81,49 @@ object CallVolume {
 
     private fun remember(ctx: Context, level: Int?, to: Int) {
         val edit = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-        if (level == null) edit.clear() else edit.putInt(KEY_SAVED, level).putInt(KEY_DUCKED_TO, to)
+        if (level == null) edit.remove(KEY_SAVED).remove(KEY_DUCKED_TO) else edit.putInt(KEY_SAVED, level).putInt(KEY_DUCKED_TO, to)
         edit.apply()
     }
 
     /** The music is muted because the owner is on the phone ([PhoneQuiet]); its level then reads as 0. */
     @Volatile internal var mutedForPhone = false
 
+    private val main by lazy { Handler(Looper.getMainLooper()) }
+    @Volatile private var fade: MusicFade? = null
+
+    /** The music stream's level, or the one it comes back to while it fades out. */
+    private fun level(audio: AudioManager): Int = fade?.level ?: audio.getStreamVolume(MUSIC)
+
+    private fun setLevel(audio: AudioManager, index: Int) {
+        val f = fade
+        if (f?.level != null) f.level = index else audio.setStreamVolume(MUSIC, index, 0)
+    }
+
+    /** Fades the music out, then runs [stop], which stops the player; [playing] tells when it did. */
+    fun fadeOut(ctx: Context, playing: () -> Boolean, stop: () -> Unit) {
+        val audio = ctx.getSystemService(AudioManager::class.java) ?: return stop()
+        main.post {
+            val f = fade ?: MusicFade({ audio.getStreamVolume(MUSIC) }, { index ->
+                selfChangeAt = SystemClock.elapsedRealtime()
+                audio.setStreamVolume(MUSIC, index, 0)
+                // A restart in the middle must not leave the music silent.
+                val edit = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                fade?.level?.let { edit.putInt(KEY_FADED_FROM, it) } ?: edit.remove(KEY_FADED_FROM)
+                edit.apply()
+            }, { ms, step -> main.postDelayed(step, ms) }).also { fade = it }
+            f.out(playing, stop)
+        }
+    }
+
+    /** The music plays again: no fade may stop it or keep it down. */
+    fun cancelFade() { main.post { fade?.cancel() } }
+
+    /** Ends a fade at once, with the player stopped and the level back. On the main thread. */
+    fun finishFade() { fade?.finish() }
+
     /** The music's own level: the one before the call while it is turned down, or muted for the phone. */
     fun musicIndex(audio: AudioManager): Int =
-        saved ?: (if (mutedForPhone) lastAudible(audio) else null) ?: audio.getStreamVolume(MUSIC)
+        saved ?: (if (mutedForPhone) lastAudible(audio) else null) ?: level(audio)
 
     /** Android keeps the level from before the mute, but not in the public SDK. */
     private fun lastAudible(audio: AudioManager): Int? = runCatching {
@@ -92,7 +134,7 @@ object CallVolume {
     fun setMusicIndex(ctx: Context, index: Int) {
         val audio = ctx.getSystemService(AudioManager::class.java) ?: return
         val i = index.coerceIn(0, audio.getStreamMaxVolume(MUSIC))
-        if (saved != null) { saved = i; remember(ctx, i, duckedTo) } else audio.setStreamVolume(MUSIC, i, 0)
+        if (saved != null) { saved = i; remember(ctx, i, duckedTo) } else setLevel(audio, i)
         syncVoice(ctx)
     }
 
@@ -135,14 +177,14 @@ object CallVolume {
         if (saved != null || !VoiceOutput.apart) return
         val audio = ctx.getSystemService(AudioManager::class.java) ?: return
         syncVoice(ctx)
-        val level = audio.getStreamVolume(MUSIC)
+        val level = level(audio)
         val to = duckedIndex(level)
         if (to == level) return
         saved = level
         duckedTo = to
         remember(ctx, level, to)
         selfChangeAt = SystemClock.elapsedRealtime()
-        audio.setStreamVolume(MUSIC, to, 0)
+        setLevel(audio, to)
         Log.i(TAG, "music down for the call")
     }
 
@@ -152,9 +194,9 @@ object CallVolume {
         saved = null
         remember(ctx, null, -1)
         val audio = ctx.getSystemService(AudioManager::class.java) ?: return
-        if (audio.getStreamVolume(MUSIC) == duckedTo) {
+        if (level(audio) == duckedTo) {
             selfChangeAt = SystemClock.elapsedRealtime()
-            audio.setStreamVolume(MUSIC, level, 0)
+            setLevel(audio, level)
         }
         duckedTo = -1
         syncVoice(ctx)

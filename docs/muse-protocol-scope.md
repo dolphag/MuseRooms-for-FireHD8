@@ -37,10 +37,25 @@ When the device set for the phone switch is an iPhone, MuseRooms receives its no
 - `phone.calls` returns calls newest first, with `total` for how many match: `time`, `minutes_ago`, `kind` (`answered`, `missed`, `outgoing` or `unknown`), `name` and `number` when known, `app` for a call in another app, and for a recent talk `talk_seconds` and `talked_on`. `kind`, `query` (a part of the name, or at least 4 digits of the number) and `limit` (20 by default, at most 100) are optional.
 - It joins the iPhone's own list, copied when it connects, with the calls the Echo Show kept. It asks the owner as `phone.notifications` does, with its own "Always allow".
 
+## Phone calls (`phone.call`)
+
+- `phone.call` calls `to` (required), a name or a phone number, through the iPhone. The device looks the name up itself and asks the owner on the screen every time; a yes said aloud counts too. The answer is `result: calling`, without the name or number found.
+- Errors: `declined`, `no_answer` (40 s), `not_found`, `ambiguous` (more than 8 numbers match), `unsupported` (emergency numbers), and `unavailable` when the device is not set up for calls, the iPhone is not connected, or the owner is on the phone.
+- `phone.hang_up` ends the call that goes on or is being made, or declines one that rings, without asking the owner. The answer is `result: ended` or `declined`. Errors: `not_found` (no call), `failed` (still there after 4 s) and `unavailable`.
+
 ## iPhone contacts (`phone.contacts`)
 
 - `phone.contacts` finds people in the iPhone's contacts by `query` (required): a part of the name or of its reading, or at least 4 digits of the number. It returns `count` and up to 10 `contacts` with `name`, `reading` when there is one, and `numbers` (`number` and `kind`: `mobile`, `home`, `work` or `other`).
 - It asks the owner as `phone.notifications` does, with its own "Always allow". It returns `unavailable` on a device without the contacts.
+
+## Call recordings (`phone.recording`)
+
+- `phone.recording` sends the recording of a phone call to the chat that is selected on the device. `call` (optional) is 1 for the latest call, up to 5. Each part of up to 8 minutes is one `POST /chat/stream` with a text item and a file item (`audio/ogg`, Opus). The answer has `result: sent`, `time`, `seconds` and `files`.
+- It asks the owner as `phone.notifications` does, with its own "Always allow". It returns `not_found` when no call is recorded, and `unavailable` on a device not set up for calls.
+- `phone.delete_recording` deletes a recording (`call`, 1 to 5) or all of them (`all`) on the device. The answer has `deleted` and `left`.
+- `phone.auto_record` sets whether every call is recorded (`on`, required). `true` waits up to 40 s for a press on the screen. Errors: `declined`, `no_answer`, `busy`.
+- The protocol has no way to delete a file that was sent to the chat. The message asks Muse to delete the recording after the work.
+- That the chat accepts such a file from a device, and that Muse can listen to it, is not verified yet (December 29, 2026).
 
 ## Volume and screen brightness
 

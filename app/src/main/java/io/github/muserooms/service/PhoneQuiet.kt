@@ -5,7 +5,7 @@ package io.github.muserooms.service
  * plays nothing as music, not even the ringtone the iPhone sends over Bluetooth audio.
  *
  * An answered call is a new notification a moment after the ring's one goes, so the music comes back
- * only when the phone has been free for [RELEASE_MS].
+ * only when the phone has been free for [RELEASE_MS]. Music that the call stopped plays on then.
  */
 internal class PhoneQuiet(
     private val speaker: Speaker,
@@ -15,10 +15,15 @@ internal class PhoneQuiet(
     interface Speaker {
         /** Whether the music is muted for the phone, kept over a restart. */
         var muted: Boolean
-        fun pauseMusic()
+        /** Stops the phone's music; true when it was playing. */
+        fun pauseMusic(): Boolean
+        /** Plays it on, unless someone here chose otherwise since [pauseMusic]. */
+        fun resumeMusic()
     }
 
     private var busy = false
+    /** The call stopped the music. */
+    private var stopped = false
     /** Raised by each change, so a release scheduled before it does nothing. */
     private var change = 0
 
@@ -32,11 +37,17 @@ internal class PhoneQuiet(
         busy = busyNow
         val mine = ++change
         if (!busyNow) {
-            later(RELEASE_MS) { if (mine == change) speaker.muted = false }
+            later(RELEASE_MS) { if (mine == change) release() }
         } else if (!speaker.muted) {
-            speaker.pauseMusic()
+            stopped = speaker.pauseMusic()
             speaker.muted = true
         }
+    }
+
+    private fun release() {
+        speaker.muted = false
+        if (stopped) speaker.resumeMusic()
+        stopped = false
     }
 
     companion object {

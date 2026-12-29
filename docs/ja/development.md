@@ -14,11 +14,11 @@ adb install -r -g app/build/outputs/apk/debug/app-debug.apk
 adb shell appops set io.github.muserooms SYSTEM_ALERT_WINDOW allow
 ```
 
-SDKをJitPackではなく手元のcloneからビルドするときは、`local.properties`に`museGadgetSdkDir=../muse-gadget-android`と書きます。詳しくは[sdk.md](sdk.md)を参照してください。
+SDKをJitPackから取得せず、ローカルのクローンからビルドするときは、`local.properties`に`museGadgetSdkDir=../muse-gadget-android`と書きます。詳しくは[sdk.md](sdk.md)を参照してください。
 
 自分でビルドしたAPKは、ビルドした人の鍵で署名されます。リリースのAPKとは署名が違うので、互いに上書きインストールできません。乗り換えるときは、[install.md](install.md)の「自分でビルドしたAPKから乗り換える」を参照してください。
 
-Metaの音（`res/raw/earcon_*.wav`）とMuseのロゴ（`res/drawable/ic_wave.png`、画面のマーク）は、リポジトリに入れています。アプリのアイコン（`res/drawable-nodpi/ic_launcher_foreground.webp`）は、Museが作ったJollyの画像から作ったもので、同じく一覧に載せています。これらはMeta Platforms, Inc.の著作物で、MITライセンスの対象ではありません（[third-party-notices.md](../third-party-notices.md)）。`app/src/debug/`は手元の設定だけで、リポジトリには入れません。
+Metaの音（`res/raw/earcon_*.wav`）とMuseのロゴ（`res/drawable/ic_wave.png`、画面のマーク）は、リポジトリに入れています。アプリのアイコン（`res/drawable-nodpi/ic_launcher_foreground.webp`）は、Museが作ったJollyの画像から作ったもので、同じく一覧に載せています。これらはMeta Platforms, Inc.の著作物で、MITライセンスの対象ではありません（[third-party-notices.md](../third-party-notices.md)）。`app/src/debug/`はローカルの設定だけで、リポジトリには入れません。
 
 ## フォルダ構成
 
@@ -27,8 +27,8 @@ Metaの音（`res/raw/earcon_*.wav`）とMuseのロゴ（`res/drawable/ic_wave.p
 | `app/src/main/java/io/github/muserooms/service/` | 常駐サービス。接続、通話、ウェイクワード、端末のコマンド |
 | `app/src/main/java/io/github/muserooms/ui/` | 画面。待機、部屋、ウィジェット、設定 |
 | `app/src/main/java/io/github/muserooms/screen/` | 端末の画面サイズから計算するサイズと位置。Museに作らせるもののサイズにも使います |
-| `app/src/main/java/io/github/muserooms/kiosk/` | キオスク（デバイスオーナーの方針） |
-| `app/src/main/java/io/github/muserooms/audio/` | 合図の音と、音声処理の部品 |
+| `app/src/main/java/io/github/muserooms/kiosk/` | キオスク（デバイスオーナーのポリシー） |
+| `app/src/main/java/io/github/muserooms/audio/` | 接続時と切断時などの効果音の再生 |
 | `gradle/libs.versions.toml` | 依存関係のバージョン。SDKは`museGadget` |
 | `.github/workflows/` | CI（`ci.yml`）とリリース（`release.yml`） |
 | `docs/ja/` | 日本語の文書 |
@@ -44,9 +44,9 @@ Metaの音（`res/raw/earcon_*.wav`）とMuseのロゴ（`res/drawable/ic_wave.p
 - 画面に出す文言は、コードに書かず、文字列のファイルに入れます。文は部品をつなげて作らず、プレースホルダーを使って1つの文字列にします。
 - プレースホルダーは番号付き（`%1$s`）で書き、`<xliff:g id="…" example="…">`で囲みます。翻訳する人が、何が入るかを確かめて語順を変えられます。
 - 数を数える文言には`<plurals>`を使い、その言語に必要な形を用意します。
-- 日付と語の並べ方は、Androidが言語ごとに持つ形式を使います。
+- 日付の書式と語の列挙は、Androidがロケールごとに用意している形式を使います。
 
-文言が足りない言語や、プレースホルダーが合わない文言があると、`lintDebug`が失敗します。CIでも実行します。デバッグビルドには、確認用の言語が2つあります。`ACTION_PREVIEW_LOCALE`で、`en-XA`（長い文字列）と`ar-XB`（右から左）を指定します。
+文言が足りない言語や、プレースホルダーが合わない文言があると、`lintDebug`が失敗します。CIでも実行します。デバッグビルドには、確認用の疑似ロケールが2つあります。`ACTION_PREVIEW_LOCALE`で、`en-XA`（長い文字列）と`ar-XB`（右から左）を指定します。
 
 ## Museとの接続
 
@@ -69,7 +69,7 @@ adb shell am broadcast -n io.github.muserooms/io.github.muserooms.service.AdminC
 | `ACTION_CHECK_UPDATE` | 新しいバージョンを今すぐ確かめる。`--ez install true`で、あれば入れる（入れるのはリリースビルドのみ） |
 | `ACTION_PREVIEW_UI --es mode <名前>` | 画面の見た目を見本の状態にする。`standby`、`clock`（時刻を固定）、`conversation`、`now_playing`、`speaking`、`thinking`、`warning`、`setup1`〜`setup4`など。`reset`で戻す |
 | `ACTION_PREVIEW_LOCALE --es locale en-US` | デバッグビルドだけ。アプリの表示言語を端末と別にして、アプリを再起動する。空の値で端末の言語に戻す |
-| `ACTION_MIC_TAP`、`ACTION_WAKE_TEST` | デバッグビルドだけ。ウェイクワードの検出器が聞いた直前8秒の音を書き出す。WAVを検出器に読ませて点数を返す |
+| `ACTION_MIC_TAP`、`ACTION_WAKE_TEST` | デバッグビルドだけ。ウェイクワードの検出器に入力した直前8秒の音声をWAVファイルに書き出す。WAVファイルを検出器に入力してスコアを返す |
 | `ACTION_BROWSER`、`ACTION_OPEN_MUSE` | ブラウザの操作を、Museを通さずに試す（`ACTION_BROWSER`はデバッグビルドだけ） |
 
 READMEのスクリーンショットは、`ACTION_PREVIEW_UI`の`clock`、`now_playing`、`conversation`と`ACTION_PREVIEW_LOCALE`を使って、見本の時刻と内容で撮っています。
@@ -80,12 +80,12 @@ READMEのスクリーンショットは、`ACTION_PREVIEW_UI`の`clock`、`now_p
 
 1. `app/build.gradle.kts`の`versionName`と、`CHANGELOG.md`の`## [X.Y.Z]`の節が、タグと合っているかを確かめます。
 2. テストを実行し、リリース用のAPKをビルドして、Secretsの鍵で署名します。
-3. GitHub Releaseを作り、APKと`SHA256SUMS`を付けます。説明文は`CHANGELOG.md`のその節です。
+3. GitHub Releaseを作り、APKと`SHA256SUMS`を付けます。説明文は、`whats-new.md`のそのバージョンの内容（英語と日本語）と、`CHANGELOG.md`のその節です。
 
 出す人がすること：
 
 1. `versionCode`を1つ上げ、`versionName`を新しいバージョンにします。
-2. `CHANGELOG.md`の`## [Unreleased]`の内容を、日付つきの`## [X.Y.Z] - YYYY-MM-DD`の節に移します。
+2. `docs/whats-new.md`の「Next version」と`docs/ja/whats-new.md`の「次のバージョン」を、`X.Y.Z - YYYY-MM-DD`に変えます。アプリの画面、Museの回答、リリースの説明に使われます。`CHANGELOG.md`の`## [Unreleased]`の内容を、日付つきの`## [X.Y.Z] - YYYY-MM-DD`の節に移します。
 3. コミットしてpushし、タグをpushします。
 
    ```sh
@@ -93,6 +93,6 @@ READMEのスクリーンショットは、`ACTION_PREVIEW_UI`の`clock`、`now_p
    git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin main vX.Y.Z
    ```
 
-署名の鍵は、リポジトリのSecretsの`RELEASE_KEYSTORE_BASE64`（鍵ファイルをbase64にしたもの）と`RELEASE_KEY_PASSWORD`に入れています。ビルドは、その鍵ファイルにある1つの鍵で署名します。鍵はリポジトリに入れません。鍵をなくすと、次のリリースを上書きインストールできなくなるので、管理する人が保管しておきます。アプリの自動アップデートも、署名の証明書が同じAPKしか入れません。鍵を変えると、配布済みの端末には自動で届かなくなります。
+署名の鍵は、リポジトリのSecretsの`RELEASE_KEYSTORE_BASE64`（キーストアをBase64でエンコードしたもの）と`RELEASE_KEY_PASSWORD`に入れています。ビルドは、そのキーストアにある1つの鍵で署名します。鍵はリポジトリに入れません。鍵をなくすと、次のリリースを上書きインストールできなくなるので、管理する人が保管しておきます。アプリの自動アップデートも、署名の証明書が同じAPKしか入れません。鍵を変えると、配布済みの端末には自動で届かなくなります。
 
 アプリが新しいバージョンを探すリポジトリは、`app/build.gradle.kts`の`UPDATE_REPOSITORY`（`muserooms/android`）です。フォークして自分で配るときは、ここを変えます。

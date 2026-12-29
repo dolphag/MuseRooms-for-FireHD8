@@ -30,6 +30,15 @@ class CallFacesTest {
     private fun ring(who: PhoneCaller? = hanako) = faces.phone(PhoneCalls(who))
 
     @Test
+    fun aNameThatComesDuringTheRingIsShown() {
+        val rings = idle.copy(ringing = true, number = "03-0000-0001")
+        line(rings)
+        assertEquals("", (shown.last() as CallFace.Ringing).caller.name)
+        line(rings.copy(name = "Hanako"))
+        assertEquals("Hanako", (shown.last() as CallFace.Ringing).caller.name)
+    }
+
+    @Test
     fun aCallFromRingToEnd() {
         line(idle)
         ring()
@@ -174,5 +183,42 @@ class CallFacesTest {
         ring()
         line(idle.copy(ringing = true, number = "03-0000-0000", name = "Taro"))
         assertEquals(CallFace.Ringing(hanako.copy(number = "03-0000-0000"), canAnswer = true), shown.last())
+    }
+
+    @Test
+    fun aCallMadeHereFromDiallingToEnd() {
+        val calling = idle.copy(dialing = true, placedHere = true, outgoing = true, number = "090-0000-0000", name = "Hanako")
+        val who = PhoneCaller("Hanako", number = "090-0000-0000")
+        line(idle)
+        line(calling)  // the sound comes a moment later
+        assertEquals(CallFace.Calling(who), shown.last())
+        line(calling.copy(soundHere = true))
+        now = 9_000
+        line(calling.copy(dialing = false, active = true, soundHere = true))
+        assertEquals(CallFace.Talking(who, 9_000, false), shown.last())
+        pass(5_000)
+        line(idle)
+        assertEquals(CallFace.Ended(who, 5_000), shown.last())
+        assertEquals(3, shown.size)
+    }
+
+    @Test
+    fun aCallNobodyPicksUp() {
+        line(idle)
+        line(idle.copy(dialing = true, placedHere = true, soundHere = true, number = "117"))
+        pass(20_000)
+        line(idle)
+        assertEquals(CallFace.Ended(PhoneCaller("", number = "117"), 0), shown.last())
+        pass(CallFaces.ENDED_MS)
+        assertNull(shown.last())
+    }
+
+    @Test
+    fun aCallMadeOnThePhoneItselfHasNoCard() {
+        line(idle)
+        line(idle.copy(dialing = true, number = "117"))
+        line(idle.copy(active = true, number = "117"))
+        line(idle)
+        assertEquals(0, shown.filterNotNull().size)
     }
 }

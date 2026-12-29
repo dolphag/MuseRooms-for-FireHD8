@@ -11,8 +11,25 @@ object OwnerAsk {
     /** The question on screen, which takes an answer said aloud; null when none shows. */
     @Volatile var voiceTarget: ((Answer) -> Unit)? = null
 
+    /** The question whether to make a phone call, which takes a yes or a no said aloud; null when none shows. */
+    @Volatile var callTarget: ((Boolean) -> Unit)? = null
+
+    /**
+     * A yes or a no to making a phone call, or null. Only when nothing else is said: the owner's own request
+     * ("田中さんに電話かけて") can reach here a moment late, and must not be taken for the yes.
+     */
+    internal fun callAnswer(said: String): Boolean? {
+        val t = said.filterNot { it.isWhitespace() || it in "、。,.!！?？「」" }.lowercase()
+        return if (t in CALL_YES) true else if (t in CALL_NO) false else null
+    }
+
     /** An answer said in the conversation while a question shows; true if it was one. */
     fun answerByVoice(said: String): Boolean {
+        callTarget?.let { target ->
+            val yes = callAnswer(said) ?: return false
+            android.os.Handler(android.os.Looper.getMainLooper()).post { target(yes) }
+            return true
+        }
         val target = voiceTarget ?: return false
         val answer = voiceAnswer(said) ?: return false
         android.os.Handler(android.os.Looper.getMainLooper()).post { target(answer) }
@@ -57,6 +74,10 @@ object OwnerAsk {
     private val NOT_NOW_WORDS = listOf("待って", "まって", "忙し", "いそがし", "ちょっと", "無理", "むり", "あとで", "後で", "今は",
         "今度", "また", "けど", "でも", "ない", "later", "wait", "busy", "but", "not")
 
+    private val CALL_YES = setOf("はい", "うん", "ええ", "お願い", "お願いします", "おねがい", "おねがいします", "発信", "発信して", "かけて", "かけてください",
+        "いいよ", "はいお願いします", "うんお願い", "はいかけて", "うんかけて", "ok", "okay", "オッケー", "yes", "yesplease", "sure", "callthem", "goahead")
+    private val CALL_NO = setOf("いいえ", "いや", "ううん", "だめ", "ダメ", "やめて", "やめる", "やっぱりやめて", "やっぱりいい", "キャンセル", "かけないで",
+        "no", "nothanks", "cancel", "don't", "stop")
     private val DENY_WORDS = listOf("拒否", "だめ", "ダメ", "駄目", "いいえ", "ううん", "いや", "嫌", "やめ", "しない",
         "読まないで", "見ないで", "断", "deny", "don't", "ノー", "のー", "結構")
     private val ALWAYS_WORDS = listOf("今後", "いつも", "常に", "ずっと", "次から", "これから", "always")

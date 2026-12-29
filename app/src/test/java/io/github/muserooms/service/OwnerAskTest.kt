@@ -48,4 +48,10 @@ class OwnerAskTest {
             assertFalse(no, OwnerAsk.clearYes(no))
         }
     }
+
+    @Test fun `only a bare yes makes a phone call`() {
+        for (yes in listOf("はい", "うん、お願い。", "かけて", "OK", "Yes, please")) assertEquals(yes, true, OwnerAsk.callAnswer(yes))
+        for (no in listOf("いいえ", "やっぱりやめて", "キャンセル", "No, thanks")) assertEquals(no, false, OwnerAsk.callAnswer(no))
+        for (other in listOf("花子さんに電話かけて", "花子に発信して", "はい、もしもし聞こえる？", "", "ちょっと待って")) assertEquals(other, null, OwnerAsk.callAnswer(other))
+    }
 }

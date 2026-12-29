@@ -9,8 +9,11 @@ sealed interface CallFace {
 
     /** [canAnswer]: the Echo Show can take the call; else it only says who is calling. */
     data class Ringing(override val caller: PhoneCaller, val canAnswer: Boolean) : CallFace
+    /** The owner calls someone through the Echo Show, who has not picked up yet. */
+    data class Calling(override val caller: PhoneCaller) : CallFace
     /** The owner talks through the Echo Show, since [since] on the clock. */
     data class Talking(override val caller: PhoneCaller, val since: Long, val muted: Boolean) : CallFace
+    /** [lastedMs]: 0 when nobody picked up. */
     data class Ended(override val caller: PhoneCaller, val lastedMs: Long) : CallFace
 }
 
@@ -67,16 +70,11 @@ internal class CallFaces(
             line.active && line.soundHere && start != null -> show(CallFace.Talking(caller, start, muted))
             // The sound leaves a moment before a call ends, and for good when it moves to the phone.
             line.active && before is CallFace.Talking -> after(LEAVE_MS) { show(null) }
-            before is CallFace.Talking -> {
-                show(CallFace.Ended(before.caller, clock() - before.since))
-                after(ENDED_MS) {
-                    face = null
-                    caller = NOBODY
-                    onChange(null)
-                    update()
-                }
-            }
+            before is CallFace.Talking -> end(before.caller, clock() - before.since)
             before is CallFace.Ended -> Unit
+            // A call made on the phone, with its sound there, is the phone's own business.
+            line.dialing && (line.soundHere || line.placedHere) -> show(CallFace.Calling(caller))
+            before is CallFace.Calling && !line.active && !line.dialing -> end(before.caller, 0)
             line.active -> show(null)
             ringing != null || line.ringing -> {
                 val rang = ringSince ?: clock().also { ringSince = it }
@@ -89,6 +87,17 @@ internal class CallFaces(
         if (!line.active) since = null
         if (ringing == null && !line.ringing) ringSince = null
         if (face == null && ringing == null && !line.active) caller = NOBODY
+    }
+
+    /** Tells for a moment that the call is over. */
+    private fun end(who: PhoneCaller, lastedMs: Long) {
+        show(CallFace.Ended(who, lastedMs))
+        after(ENDED_MS) {
+            face = null
+            caller = NOBODY
+            onChange(null)
+            update()
+        }
     }
 
     private fun show(next: CallFace?) {

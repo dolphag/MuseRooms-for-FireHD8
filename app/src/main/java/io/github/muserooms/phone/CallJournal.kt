@@ -62,7 +62,7 @@ internal class CallJournal(
         val c = call ?: if (busy) Call(time).also { call = it } else return
         if (now.ringing != null && c.talkedFrom == null) c.rang = true
         if (line.ringing) c.rangOnLine = true
-        if (line.active) c.outgoing = line.outgoing
+        if (line.active) c.outgoing = line.outgoing else if (line.dialing) c.outgoing = true
         if (c.number.isEmpty()) c.number = line.number
         if (now.talking && c.talkedFrom == null) c.talkedFrom = time
         if (now.talking || c.talking) c.talkedTo = time
@@ -102,7 +102,8 @@ internal class CallJournal(
         val from = c.talkedFrom
         val outcome = when {
             // Answered at once, a call may never be seen ringing.
-            from != null -> if (c.outgoing ?: !c.rang) CallRecord.Outcome.OUTGOING else CallRecord.Outcome.ANSWERED
+            // Nobody picked up a call the owner made: made all the same.
+            from != null || c.outgoing == true -> if (c.outgoing ?: !c.rang) CallRecord.Outcome.OUTGOING else CallRecord.Outcome.ANSWERED
             // Another app's call says nothing when it is answered.
             c.rangOnLine || c.notice?.app == Ancs.PHONE_APP -> CallRecord.Outcome.NOT_ANSWERED
             else -> CallRecord.Outcome.UNKNOWN

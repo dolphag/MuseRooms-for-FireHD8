@@ -152,4 +152,15 @@ class CallJournalTest {
         pass(CallJournal.GAP_MS)
         assertEquals(listOf(Outcome.NOT_ANSWERED), kept.map { it.outcome })
     }
+
+    @Test
+    fun aCallMadeHereThatNobodyPicksUp() {
+        val idle = HandsFreeState(connected = true)
+        line(idle)
+        line(idle.copy(dialing = true, placedHere = true, soundHere = true, number = number))
+        pass(20_000)
+        line(idle)
+        pass(CallJournal.GAP_MS)
+        assertEquals(listOf(CallRecord(1_000, null, number, Outcome.OUTGOING)), kept)
+    }
 }

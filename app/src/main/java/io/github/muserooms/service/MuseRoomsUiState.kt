@@ -78,6 +78,10 @@ data class MuseRoomsUiState(
     val phoneCalls: PhoneCalls = PhoneCalls(),
     /** The owner's "connect automatically" switch, and whether this install may do it (privileged). */
     val phoneAutoConnect: Boolean = false,
+    /** Phone calls taken here are recorded, for a summary by Muse. */
+    val recordCalls: Boolean = false,
+    /** The call that goes on now is being recorded. */
+    val callRecording: Boolean = false,
     val phoneCanReach: Boolean = false,
     /** Resting after idle time still hears the wake word; resting from the top button does not. */
     val restListens: Boolean = false,
@@ -91,6 +95,8 @@ data class MuseRoomsUiState(
      * quick action and the call closes.
      */
     val quickPending: Boolean = false,
+    /** The phone call waits while the owner talks to Muse. */
+    val phoneHeld: Boolean = false,
     val pinnedNotice: String = "",
     /** Muse's voice from `sound.speak` is playing: the room shows Muse talking. */
     val museSpeaking: Boolean = false,

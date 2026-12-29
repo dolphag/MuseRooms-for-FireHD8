@@ -31,6 +31,9 @@ internal object ContactSearch {
         }
     }
 
+    /** Whether two names are written alike, but for spaces, honorifics and kana. */
+    fun same(a: String, b: String): Boolean = plain(a).let { it.isNotEmpty() && it == plain(b) }
+
     /** Names by their numbers' [digits]. */
     fun names(all: List<ContactNumber>): Map<String, String> = all.associate { digits(it.number) to it.name }
 

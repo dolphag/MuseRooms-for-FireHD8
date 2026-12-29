@@ -18,7 +18,7 @@ On Android 11, when the app asks Android to make music quieter, it has no effect
 
 The button at the right end of the row of controls shows the coming tracks in place of the track information, with a fade. Press it again to go back. It lists the tracks after the current one, as many as fit on the card (4 tracks on the Echo Show 5). When the next track starts, the list moves up by one row. Press a track to play it. The app does not show this button when the device sends no playlist, or when the current track is not in the playlist. This is because an iPhone may send a playlist different from the one it is playing. After 1 minute without a touch, or when playback starts, the card goes back to the track information.
 
-When Muse plays music or changes the track, the app shows this card for 15 seconds and moves the room picture to the right, even if you moved the screen to the center or to the talk card side before. When you pause through Muse or with "Hey Muse, stop", the app puts the card away at once and moves the room picture back to the center. When you pause with the button on the card, the card stays.
+When Muse plays music or changes the track, the app shows this card for 15 seconds and moves the room picture to the right, even if you moved the screen to the center or to the talk card side before. When you pause through Muse or with "Hey Muse, stop", the app puts the card away at once and moves the room picture back to the center. When you pause with the button on the card, the card stays. However you pause, the sound fades out in about 0.4 seconds first; your volume setting stays as it was.
 
 2 minutes after a pause, the card moves back from the front. While the device stays connected, the card stays in the left stack, and you can show it by tapping the left side or dragging to the left. When the title is unknown, the card shows "Not playing". When the device disconnects, the card goes away at once. It does not show on the call screen.
 
@@ -38,7 +38,7 @@ Muse can control the device's playback with these commands. When no device is co
 
 Whether a device sends its play queue depends on the device. For a device that does not, `media.queue` returns that only the current track is known. Muse cannot start an app on the device, or search for and pick music.
 
-The app connects to the media service that the Bluetooth app publishes (`com.android.bluetooth/.avrcpcontroller.BluetoothMediaBrowserService`), reads the track information, and sends the controls. It does not need notification access.
+The app connects to the MediaBrowserService that the Bluetooth app exports (`com.android.bluetooth/.avrcpcontroller.BluetoothMediaBrowserService`), reads the track information, and sends the controls. It does not need notification access.
 
 When a track has played for a few seconds, an iPhone treats "previous track" as "play the current track from the start". When `media.previous` sees that the iPhone went back to the start of the current track, it sends "previous track" once more, to move to the previous track. To hear the current track from the start, use `media.restart`. If less than 3 seconds have passed since the start of the track, it does nothing and returns "already at the start". The previous track button on the standby card works like other players, and keeps the iPhone's behaviour.
 
@@ -50,12 +50,12 @@ On standby, say "Hey Muse" and then only a phrase such as "next song" or "stop".
 
 ## Volume display
 
-When you change the volume on the device, the Echo Show's volume changes too, and MuseRooms shows its volume display on the screen. At this point, Bluetooth on LineageOS 18.1 also shows Android's volume panel, so the two overlap. To stop Android's volume panel from showing, install the overlay that sets the SystemUI setting `enable_volume_ui` to false. The headphone volume warning still shows.
+When you change the volume on the device, the Echo Show's volume changes too, and MuseRooms shows its volume display on the screen. At this point, Bluetooth on LineageOS 18.1 also shows Android's volume panel, so the two overlap. To stop Android's volume panel from showing, install the overlay that sets the SystemUI resource `enable_volume_ui` to false. The headphone volume warning still shows.
 
 [muserooms/echo](https://github.com/muserooms/echo)'s `setup-kiosk.sh` (on Windows, `setup-kiosk.ps1`) installs it; see its [manual steps](https://github.com/muserooms/echo/blob/main/docs/manual.md) to do it by hand or undo it.
 
 ## Cover art
 
-By default, Bluetooth on LineageOS 18.1 does not receive cover art (AVRCP cover art). To receive it, install the overlay that sets the Bluetooth app's setting `avrcp_controller_enable_cover_art` to true. Whether cover art actually arrives also depends on whether the device sends it.
+By default, Bluetooth on LineageOS 18.1 does not receive cover art (AVRCP cover art). To receive it, install the overlay that sets the Bluetooth app's resource `avrcp_controller_enable_cover_art` to true. Whether cover art actually arrives also depends on whether the device sends it.
 
-[muserooms/echo](https://github.com/muserooms/echo)'s `setup-kiosk.sh` (on Windows, `setup-kiosk.ps1`) installs it and turns on the part that hands the pictures to apps; see its [manual steps](https://github.com/muserooms/echo/blob/main/docs/manual.md) to do it by hand or undo it.
+[muserooms/echo](https://github.com/muserooms/echo)'s `setup-kiosk.sh` (on Windows, `setup-kiosk.ps1`) installs it and enables the component that hands the pictures to apps; see its [manual steps](https://github.com/muserooms/echo/blob/main/docs/manual.md) to do it by hand or undo it.

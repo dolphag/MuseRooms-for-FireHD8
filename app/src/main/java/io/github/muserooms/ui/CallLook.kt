@@ -4,7 +4,7 @@ import io.github.muserooms.R
 import io.github.muserooms.phone.CallFace
 
 /** What the owner can do on the call card. */
-internal enum class CallAction { ANSWER, DECLINE, MUTE, HANG_UP, TO_PHONE }
+internal enum class CallAction { ANSWER, DECLINE, MUTE, RECORD, MUSE, BACK, HANG_UP, TO_PHONE }
 
 /** What the call card shows, whoever calls: the iPhone or Muse. */
 internal data class CallLook(
@@ -14,27 +14,39 @@ internal data class CallLook(
     val buttons: List<Button> = emptyList(),
     /** The card can be put away while it rings on elsewhere. */
     val closes: Boolean = false,
-    /** On a line of its own, under the name; empty when unknown or when it is the name. */
+    /** Shows in place of [sub] for a moment when the name is tapped; empty when unknown, or already on the card. */
     val number: String = "",
+    /** Small, in the top corners: what is seldom needed. */
+    val corners: Corners = Corners(),
 ) {
     enum class Icon { RINGING, TALKING, ENDED, MUSE }
-    enum class Tone { GREEN, RED, PLAIN, LIT }
-    data class Button(val action: CallAction, val icon: Int, val label: Int, val tone: Tone)
+    enum class Tone { GREEN, RED, PLAIN, LIT, RECORDING }
+    data class Corners(val start: Button? = null, val end: Button? = null)
+    /** Without an [icon] it has the Muse mark. */
+    data class Button(val action: CallAction, val icon: Int?, val label: Int, val tone: Tone)
 
     companion object {
         private val DECLINE = Button(CallAction.DECLINE, R.drawable.ic_hangup, R.string.cd_ring_decline, Tone.RED)
         private val ANSWER = Button(CallAction.ANSWER, R.drawable.ic_answer, R.string.cd_ring_accept, Tone.GREEN)
         private val HANG_UP = Button(CallAction.HANG_UP, R.drawable.ic_hangup, R.string.call_end, Tone.RED)
         private val TO_PHONE = Button(CallAction.TO_PHONE, R.drawable.ic_smartphone, R.string.call_to_phone, Tone.PLAIN)
+        private val MUSE = Button(CallAction.MUSE, null, R.string.call_muse, Tone.PLAIN)
+        private val BACK = Button(CallAction.BACK, R.drawable.ic_answer, R.string.call_back_to, Tone.GREEN)
         private fun mute(on: Boolean) =
             Button(CallAction.MUTE, if (on) R.drawable.ic_muted else R.drawable.ic_mic, R.string.call_mute, if (on) Tone.LIT else Tone.PLAIN)
+
+        private fun record(on: Boolean) =
+            Button(CallAction.RECORD, if (on) R.drawable.ic_record_on else R.drawable.ic_record, if (on) R.string.call_record_on else R.string.call_record, if (on) Tone.RECORDING else Tone.PLAIN)
 
         /** Muse calling the owner. Once answered the buttons go while the conversation connects. */
         fun muse(name: String, sub: String, answered: Boolean) =
             CallLook(Icon.MUSE, name, sub, if (answered) emptyList() else listOf(DECLINE, ANSWER))
 
-        /** The phone's call at [now] on its clock. [micOff]: the Echo Show's own mic switch is off. */
-        fun of(face: CallFace, now: Long, micOff: Boolean, text: (id: Int, args: Array<out Any>) -> String): CallLook {
+        /**
+         * The phone's call at [now] on its clock. [micOff]: the Echo Show's own mic switch is off.
+         * [held]: the call waits while the owner talks to Muse. [recording]: it is being recorded.
+         */
+        fun of(face: CallFace, now: Long, micOff: Boolean, held: Boolean = false, recording: Boolean = false, text: (id: Int, args: Array<out Any>) -> String): CallLook {
             fun say(id: Int, vararg args: Any) = text(id, args)
             val caller = face.caller
             // The phone's own words for a withheld or unavailable number come as the name.
@@ -44,20 +56,27 @@ internal data class CallLook(
                 is CallFace.Ringing -> {
                     val from = caller.detail
                     val sub = when {
+                        // Whether to answer can hang on the number.
+                        face.canAnswer && number.isNotEmpty() -> number
                         face.canAnswer -> if (from.isEmpty()) say(R.string.ring_here) else say(R.string.ring_here_from, from)
                         from.isEmpty() -> say(R.string.ring_on_iphone)
                         else -> say(R.string.ring_on_iphone_from, from)
                     }
                     CallLook(Icon.RINGING, name, sub,
-                        if (face.canAnswer) listOf(DECLINE, ANSWER) else emptyList(), closes = true, number = number)
+                        if (face.canAnswer) listOf(DECLINE, ANSWER) else emptyList(), closes = true)
                 }
-                is CallFace.Talking -> {
-                    val state = if (micOff) R.string.call_mic_off else if (face.muted) R.string.call_muted else R.string.call_talking
-                    CallLook(Icon.TALKING, name, say(state, length(now - face.since)),
-                        listOf(mute(face.muted), HANG_UP, TO_PHONE), number = number)
+                is CallFace.Talking -> if (held) {
+                    CallLook(Icon.TALKING, name, say(R.string.call_held), listOf(BACK, HANG_UP), number = number)
+                } else {
+                    val time = length(now - face.since)
+                    val sub = if (micOff) say(R.string.call_mic_off, time) else if (face.muted) say(R.string.call_muted, time) else time
+                    CallLook(Icon.TALKING, name, sub, listOf(mute(face.muted), MUSE, HANG_UP), number = number,
+                        corners = Corners(record(recording), TO_PHONE))
                 }
+                is CallFace.Calling ->
+                    CallLook(Icon.RINGING, name, say(R.string.call_calling), listOf(HANG_UP), number = number, corners = Corners(end = TO_PHONE))
                 is CallFace.Ended ->
-                    CallLook(Icon.ENDED, name, say(R.string.call_ended, length(face.lastedMs)), number = number)
+                    CallLook(Icon.ENDED, name, if (face.lastedMs == 0L) say(R.string.call_ended_unanswered) else say(R.string.call_ended, length(face.lastedMs)))
             }
         }
 

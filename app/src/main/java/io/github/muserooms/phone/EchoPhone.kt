@@ -13,8 +13,11 @@ internal class EchoPhone private constructor(
     mic: MicLoan,
     /** The call or [muted] changed. Comes from other threads. */
     private val onChange: (HandsFreeState, muted: Boolean) -> Unit,
+    openEar: () -> CallEar?,
+    recordsAll: () -> Boolean,
+    openTape: () -> CallTape?,
 ) {
-    private val voice = CallVoice(::CallAudioSocket, ::EchoSpeaker, { EchoMic(mic) }, ::noSound, { Log.i(TAG, it) })
+    private val voice = CallVoice(::CallAudioSocket, ::EchoSpeaker, { EchoMic(mic) }, ::noSound, { Log.i(TAG, it) }, openEar, recordsAll, openTape)
     val loudness = CallLoudness(context)
     val line = HandsFree(context, ::follow)
     @Volatile private var state = HandsFreeState()
@@ -27,6 +30,23 @@ internal class EchoPhone private constructor(
         set(on) {
             voice.muted = on
             onChange(state, on)
+        }
+
+    /** This call is recorded now; at its start as the owner set it for all calls. */
+    var recording: Boolean
+        get() = voice.running && voice.recording
+        set(on) {
+            Log.i(TAG, if (on) "recording" else "not recording")
+            voice.recording = on
+            onChange(state, voice.muted)
+        }
+
+    /** The call waits while the owner talks to Muse, see [CallVoice.held]. */
+    var held: Boolean
+        get() = voice.held
+        set(on) {
+            Log.i(TAG, if (on) "call held for Muse" else "call goes on")
+            voice.held = on
         }
 
     /** The call's sound without a call, to check the devices. The next change of a call ends it. */
@@ -42,7 +62,7 @@ internal class EchoPhone private constructor(
             }
         } else {
             voice.stop()
-            if (!now.ringing && !now.active) loudness.end()
+            if (!now.ringing && !now.dialing && !now.active) loudness.end()
         }
         onChange(now, voice.muted)
     }
@@ -53,10 +73,14 @@ internal class EchoPhone private constructor(
     companion object {
         private const val TAG = "MuseRoomsCall"
 
-        fun install(context: Context, mic: MicLoan, onChange: (HandsFreeState, muted: Boolean) -> Unit): EchoPhone? =
-            if (CallAudioSocket.installed()) EchoPhone(context, mic, onChange).also { it.line.start() } else null
+        fun install(context: Context, mic: MicLoan, openEar: () -> CallEar?, recordsAll: () -> Boolean, openTape: () -> CallTape?,
+            onChange: (HandsFreeState, muted: Boolean) -> Unit): EchoPhone? =
+            if (CallAudioSocket.installed()) EchoPhone(context, mic, onChange, openEar, recordsAll, openTape).also { it.line.start() } else null
 
-        /** The sound is here while it rings too (the phone sends its ringtone), but nobody talks before the answer. */
-        fun talksHere(state: HandsFreeState) = state.active && state.soundHere
+        /**
+         * The sound is here while a call comes in too (the phone sends its ringtone), but nobody talks before
+         * the answer. For a call the owner makes it is on from the start: the ringing at the other end is heard.
+         */
+        fun talksHere(state: HandsFreeState) = (state.active || state.dialing) && state.soundHere
     }
 }

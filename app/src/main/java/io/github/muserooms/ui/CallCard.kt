@@ -7,8 +7,11 @@ import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.Typeface
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
@@ -26,7 +29,8 @@ import io.github.muserooms.R
 
 /**
  * The card for a call, the iPhone's or Muse's: an icon, who it is, and round buttons with their names,
- * all centred. Clear, like the talk card: the window behind it is the activity's. Taps stop on it.
+ * all centred, and at times small ones in the top corners. A tap on
+ * the name shows the number for a moment. Clear, like the talk card: the window behind it is the activity's. Taps stop on it.
  * [show] fills it; coming and going is the activity's part.
  */
 @SuppressLint("ViewConstructor")
@@ -39,6 +43,7 @@ internal class CallCard(
     private val onAction: (CallAction) -> Unit,
 ) : FrameLayout(context) {
     private var look: CallLook? = null
+    private var photo: Bitmap? = null
     private val textW = w - 2 * MARGIN
     private var blockTop = 0
     // Two soft rings spread out from the icon in turn, like a phone ringing.
@@ -46,64 +51,109 @@ internal class CallCard(
     private val icon = ImageView(context).apply {
         background = circle(GREEN)
         scaleType = ImageView.ScaleType.FIT_CENTER
-        setPadding(ICON / 4, ICON / 4, ICON / 4, ICON / 4)
+        clipToOutline = true  // a photo is round too
     }
     private val name = line(NAME_SIZE).apply { typeface = Typeface.DEFAULT_BOLD }
-    private val number = line(NUMBER_SIZE)
-    private val sub = line(SUB_SIZE).apply { setTextColor(0xB3FFFFFF.toInt()) }
+    private val sub = line(SUB_SIZE).apply { setTextColor(0xA6FFFFFF.toInt()) }
     private val buttons = List(3) { RoundButton() }
     private val closeButton = close
+    private val startCorner = Corner(Gravity.START)
+    private val endCorner = Corner(Gravity.END)
+    /** The number is in place of the line under the name. */
+    private var peeking = false
+    private val endPeek = Runnable { peek(false) }
 
     init {
         isClickable = true
         (pulses + icon).forEach { put(it, (w - ICON) / 2, 0, ICON, ICON) }
         put(name, MARGIN, 0, textW, NAME_H)
-        put(number, MARGIN, 0, textW, NUMBER_H)
         put(sub, MARGIN, 0, textW, SUB_H)
         put(close, w - 16 - 48, 16, 48, 48)
+        listOf(name, sub).forEach { v -> v.setOnClickListener { peek(!peeking) } }
     }
 
-    fun show(next: CallLook) {
+    /** [face]: the photo of who it is, in place of the icon. */
+    fun show(next: CallLook, face: Bitmap? = null) {
         val before = look
-        if (next == before) return
+        if (next == before && face === photo) return
+        val newFace = face !== photo
         look = next
+        photo = face
         if (name.text != next.name) name.fit(next.name, NAME_SIZE)
-        if (number.text != next.number) number.fit(next.number, NUMBER_SIZE)
-        number.visibility = if (next.number.isEmpty()) GONE else VISIBLE
-        if (sub.text != next.sub) sub.text = next.sub
+        if (next.number != before?.number || next.name != before.name) peek(false) else showSub()
+        listOf(name, sub).forEach { it.isClickable = next.number.isNotEmpty() }
         closeButton.visibility = if (next.closes) VISIBLE else GONE
-        if (next.icon != before?.icon) showIcon(next.icon)
-        if (next.buttons != before?.buttons || next.number.isEmpty() != before.number.isEmpty())
-            arrange(next, before != null && isShown)
+        if (next.icon != before?.icon || next.name != before.name || newFace) showIcon(next)
+        if (next.corners != before?.corners) {
+            startCorner.show(next.corners.start)
+            endCorner.show(next.corners.end)
+        }
+        if (next.buttons != before?.buttons) arrange(next, before != null && isShown)
     }
 
-    private fun showIcon(kind: CallLook.Icon) {
-        val color = when (kind) {
-            CallLook.Icon.RINGING, CallLook.Icon.TALKING -> GREEN
-            CallLook.Icon.ENDED -> GREY
-            CallLook.Icon.MUSE -> BLUE
+    private fun peek(on: Boolean) {
+        removeCallbacks(endPeek)
+        peeking = on
+        if (on) postDelayed(endPeek, PEEK_MS)
+        showSub()
+    }
+
+    private fun showSub() {
+        val now = look ?: return
+        val text = if (peeking) now.number else now.sub
+        if (sub.text != text) sub.fit(text, SUB_SIZE)
+    }
+
+    /** Muse's mark, or the person: the photo, else the initials, else a figure. */
+    private fun showIcon(look: CallLook) {
+        val muse = look.icon == CallLook.Icon.MUSE
+        (pulses + icon).forEach { v ->
+            (v.background as GradientDrawable).apply { if (muse) setColor(BLUE) else colors = intArrayOf(PERSON_TOP, PERSON_BOTTOM) }
         }
-        (pulses + icon).forEach { (it.background as GradientDrawable).setColor(color) }
-        when (kind) {
-            CallLook.Icon.RINGING, CallLook.Icon.TALKING -> icon.setImageResource(R.drawable.ic_answer)
-            CallLook.Icon.ENDED -> icon.setImageResource(R.drawable.ic_hangup)
-            CallLook.Icon.MUSE -> icon.setImageBitmap(museMark)
+        val face = photo
+        val initials = Initials.of(look.name)
+        when {
+            muse -> icon.setImageBitmap(museMark)
+            face != null -> icon.setImageBitmap(face)
+            initials.isNotEmpty() -> icon.setImageBitmap(letters(initials))
+            else -> icon.setImageResource(R.drawable.ic_person)
         }
-        pulse(isShown && kind.rings)
+        icon.scaleType = if (muse) ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
+        val inset = if (muse) ICON / 4 else 0
+        icon.setPadding(inset, inset, inset, inset)
+        pulse(isShown && look.icon.rings)
+    }
+
+    private fun letters(text: String): Bitmap = Bitmap.createBitmap(ICON, ICON, Bitmap.Config.ARGB_8888).also { bitmap ->
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textAlign = Paint.Align.CENTER
+            textSize = if (text.length > 1) 42f else 50f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }
+        // Centred on what is drawn, as the letters differ in height.
+        val drawn = android.graphics.Rect().also { paint.getTextBounds(text, 0, text.length, it) }
+        Canvas(bitmap).drawText(text, ICON / 2f, ICON / 2f - drawn.exactCenterY(), paint)
+    }
+
+    /** A button gives a little under the finger. */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun press(button: View) = button.setOnTouchListener { v, e ->
+        val scale = if (e.actionMasked == MotionEvent.ACTION_DOWN) 0.92f else if (e.actionMasked == MotionEvent.ACTION_MOVE) return@setOnTouchListener false else 1f
+        if (v.isEnabled) v.animate().scaleX(scale).scaleY(scale).setDuration(120L).withEndAction(null).start()
+        false
     }
 
     /** Stacks what [look] has from the icon down to the buttons, centred as one block. */
     private fun arrange(look: CallLook, moving: Boolean) {
-        val hasNumber = look.number.isNotEmpty()
-        val nameTop = ICON + if (hasNumber) NAME_GAP_NUMBER else NAME_GAP
-        val numberTop = nameTop + NAME_H + NUMBER_GAP
-        val subTop = (if (hasNumber) numberTop + NUMBER_H else nameTop + NAME_H) + SUB_GAP
+        val nameTop = ICON + NAME_GAP
+        val subTop = nameTop + NAME_H + SUB_GAP
         val buttonsTop = subTop + SUB_H + BUTTONS_GAP
         val height = if (look.buttons.isEmpty()) subTop + SUB_H else buttonsTop + BUTTON + LABEL_GAP + LABEL_H
         val top = (h - height) / 2
         val moved = top - blockTop
         blockTop = top
-        val places = (pulses + icon).map { it to 0 } + listOf(name to nameTop, number to numberTop, sub to subTop)
+        val places = (pulses + icon).map { it to 0 } + listOf(name to nameTop, sub to subTop)
         places.forEach { (view, y) ->
             val to = (top + y).toFloat()
             view.animate().cancel()
@@ -145,23 +195,47 @@ internal class CallCard(
         }
     }
 
+    /** A small button in a top corner. All of the corner takes the finger, not only what shows. */
+    private inner class Corner(side: Int) {
+        private val view = line(LABEL_SIZE).apply {
+            compoundDrawablePadding = 6
+            visibility = GONE
+            press(this)
+        }
+
+        init {
+            addView(view, LayoutParams(LayoutParams.WRAP_CONTENT, CORNER_H + 2 * CORNER_EDGE, Gravity.TOP or side))
+        }
+
+        fun show(button: CallLook.Button?) {
+            view.visibility = if (button == null) GONE else VISIBLE
+            if (button == null) return
+            val recording = button.tone == CallLook.Tone.RECORDING
+            view.setText(button.label)
+            view.setTextColor(if (recording) Color.WHITE else QUIET)
+            view.isSelected = recording
+            view.background = if (!recording) null
+                else InsetDrawable(GradientDrawable().apply { cornerRadius = CORNER_H / 2f; setColor(REC_BACK) }, CORNER_EDGE)
+            // A background brings its own padding.
+            view.setPadding(CORNER_EDGE + CORNER_PAD, 0, CORNER_EDGE + CORNER_PAD, 0)
+            val picture = button.icon?.let { image(it, if (recording) RED else QUIET).apply { setBounds(0, 0, CORNER_ICON, CORNER_ICON) } }
+            view.setCompoundDrawables(picture, null, null, null)
+            view.setOnClickListener { onAction(button.action) }
+        }
+    }
+
     /** One place in the row of buttons: a round button with its name under it. */
-    @SuppressLint("ClickableViewAccessibility")
     private inner class RoundButton {
         private val round = View(context)
         private val label = line(LABEL_SIZE).apply {
-            setTextColor(0xD9FFFFFF.toInt())
+            setTextColor(QUIET)
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO  // the button says it
         }
 
         init {
             put(round, 0, 0, BUTTON, BUTTON)
             put(label, 0, 0, BUTTONS_APART - 4, LABEL_H)
-            round.setOnTouchListener { v, e ->
-                val scale = if (e.actionMasked == MotionEvent.ACTION_DOWN) 0.92f else if (e.actionMasked == MotionEvent.ACTION_MOVE) return@setOnTouchListener false else 1f
-                if (v.isEnabled) v.animate().scaleX(scale).scaleY(scale).setDuration(120L).withEndAction(null).start()
-                false
-            }
+            press(round)
         }
 
         /** Without a [button] it fades away, moving with the rest of the card ([moved]), or goes at once. */
@@ -182,11 +256,11 @@ internal class CallCard(
             round.background = circle(when (button.tone) {
                 CallLook.Tone.GREEN -> GREEN
                 CallLook.Tone.RED -> RED
-                CallLook.Tone.PLAIN -> PLAIN
+                CallLook.Tone.PLAIN, CallLook.Tone.RECORDING -> PLAIN
                 CallLook.Tone.LIT -> Color.WHITE
             })
             val inset = if (button.icon == R.drawable.ic_hangup) 14 else 18
-            round.foreground = InsetDrawable(image(button.icon, if (lit) DARK else Color.WHITE), inset)
+            round.foreground = InsetDrawable(button.icon?.let { image(it, if (lit) DARK else Color.WHITE) } ?: BitmapDrawable(resources, museMark), inset)
             val name = context.getString(button.label)
             round.contentDescription = name
             round.isSelected = lit
@@ -226,30 +300,33 @@ internal class CallCard(
         val GREEN = 0xFF34C759.toInt()
         val RED = 0xD9F2555A.toInt()
         val BLUE = 0xFF1A6EF0.toInt()
-        val GREY = 0x40FFFFFF
+        val PERSON_TOP = 0xFFA6AEC2.toInt()
+        val PERSON_BOTTOM = 0xFF747D94.toInt()
         val PLAIN = 0x2EFFFFFF
+        val QUIET = 0xBFFFFFFF.toInt()
+        val REC_BACK = 0x40F2555A
         val DARK = 0xFF2A2A30.toInt()
         const val MARGIN = 28
-        const val ICON = 96
-        const val NAME_GAP = 40
-        /** With a number the card is fuller. */
-        const val NAME_GAP_NUMBER = 26
-        const val NAME_SIZE = 36
-        const val NAME_H = 44
-        const val NUMBER_GAP = 6
-        const val NUMBER_SIZE = 26
-        const val NUMBER_H = 34
+        const val ICON = 104
+        const val NAME_GAP = 20
+        const val NAME_SIZE = 32
+        const val NAME_H = 40
         const val MIN_SIZE = 18
-        const val SUB_GAP = 10
-        const val SUB_SIZE = 18
+        const val SUB_GAP = 6
+        const val SUB_SIZE = 20
         const val SUB_H = 26
-        const val BUTTONS_GAP = 28
+        const val BUTTONS_GAP = 32
         const val BUTTON = 64
         /** From the middle of one button to the next. */
-        const val BUTTONS_APART = 136
+        const val BUTTONS_APART = 128
         const val LABEL_GAP = 8
-        const val LABEL_SIZE = 16
+        const val LABEL_SIZE = 15
         const val LABEL_H = 22
+        const val CORNER_EDGE = 16
+        const val CORNER_H = 36
+        const val CORNER_PAD = 10
+        const val CORNER_ICON = 18
+        const val PEEK_MS = 5_000L
         const val MOVE_MS = 260L
         const val PULSE_MS = 2_000L
         /** As far as the card's top edge. */

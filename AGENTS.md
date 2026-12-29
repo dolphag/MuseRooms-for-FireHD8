@@ -59,6 +59,12 @@ end event (`user_hangup`, `idle_timeout`, `end_word`, `quick_action`, `remote_st
   "アドバタイズ" for BLE advertising, not "広告"; 「フィンガープリント」 for a key or certificate fingerprint, not 「指紋」. Write 「リポジトリ」, 「フォーク」 and 「フォーク元」 (not repo, fork, 本家),
   use です・ます調, and put no half-width space between Japanese and English words or inline code
   (「BLEで」, 「`GadgetService`が」). Use the technical term a developer expects (接続, 再接続, 応答 …).
+- `docs/whats-new.md` and `docs/ja/whats-new.md` tell the people who use the app what changed, and are shown in the
+  app, to Muse and in the releases. Add a line under "Next version" / 「次のバージョン」 in both for a change they
+  notice: one plain sentence on what they can do or see now, without technical words, commands or causes. When Muse does it
+  with a command, name that in a comment at the end of the line in both (`<!-- phone.calls -->`): people do not see it,
+  Muse gets it with `muserooms.history`. What works only on an Echo Show set up to take calls is a comment as a whole
+  (`<!-- in development: text | phone.call -->`): only Muse gets it, and only there. It stays under "Next version" until it is finished. The rest goes only to `CHANGELOG.md`.
 - Keep the documents true to the code. A change that alters behaviour, a setting, a command, a
   script, a default or a version updates every document that describes it in the same commit:
   `README.md` and `docs/ja/README.md`, `docs/ja/user-guide.md`, `docs/ja/install.md`, `docs/ja/kiosk.md`,
@@ -104,7 +110,8 @@ end event (`user_hangup`, `idle_timeout`, `end_word`, `quick_action`, `remote_st
 - `.github/workflows/release.yml` runs on a `vX.Y.Z` tag: it checks that `versionName` and a
   `## [X.Y.Z]` section of CHANGELOG.md match the tag, builds the release APK signed with the key in
   the `RELEASE_KEYSTORE_BASE64` and `RELEASE_KEY_PASSWORD` secrets, and publishes a GitHub Release.
-  To release: raise `versionCode` and `versionName`, move Unreleased into a dated section, commit,
+  To release: raise `versionCode` and `versionName`, move Unreleased into a dated section, name the
+  next version in both `whats-new.md`, commit,
   then push the tag. The key is never committed.
 - Workflows name actions by major version only (`actions/checkout@v7`). The commit each one runs is
   pinned in `.github/workflows/actions.lock`. After changing any `uses:` line, run

@@ -54,6 +54,12 @@ internal object BluetoothMusic {
     /** BluetoothA2dpSink and BluetoothAvrcpController connection changes; both classes are hidden. */
     private const val ACTION_SINK_STATE = "android.bluetooth.a2dp-sink.profile.action.CONNECTION_STATE_CHANGED"
     private const val ACTION_AVRCP_STATE = "android.bluetooth.avrcp-controller.profile.action.CONNECTION_STATE_CHANGED"
+    /** The iPhone's sound stops up to seven seconds after it is told to, and MusicStream takes its time. */
+    private const val EXPECT_MS = 12_000L
+    /** The phone may only be late with its word. */
+    private const val RENEW_AFTER_MS = 3_000L
+    /** A track's end and the phone's word on the next one are this far apart at most. */
+    private const val PAST_END_MS = 5_000L
     private const val RETRY_MIN_MS = 2_000L
     private const val RETRY_MAX_MS = 60_000L
     /** Cover art is decoded down to about this size: the card shows it at well under 200 px. */
@@ -71,6 +77,32 @@ internal object BluetoothMusic {
     private var browser: MediaBrowser? = null
     @Volatile private var controller: MediaController? = null
     private val clock = PlayClock()
+    private val stream = MusicStream()
+    @Volatile private var sound: MusicSound? = null
+    private var link: MusicLink? = null
+    /** The phone says that it plays while no sound comes: its word is an old one. */
+    private var stuck = false
+    private var stuckAt = 0L
+    private val renew = Runnable { renewLink() }
+
+    fun renewLinkNow() { main.post { link?.renew { publish() } } }
+
+    /** Only in silence, which it does not break, and after a call, not during it. */
+    private fun renewLink() {
+        if (!stuck) return
+        if (CallVolume.mutedForPhone) { main.postDelayed(renew, RENEW_AFTER_MS); return }
+        link?.takeIf { it.ready && sound?.streaming == false }?.renew { publish() }
+    }
+
+    /** What was asked for here last, and when, until [doubt]. */
+    private var expected: Pair<String, Long>? = null
+    private val doubt = Runnable { expected = null; publish() }
+    /** When the phone last said something. While it plays, Android moves the state's own time on without it. */
+    private var saidAt = 0L
+    /** The sound has gone another way than the phone's last word, so its position is no longer known. */
+    private var astray = false
+    /** Looks again once the sound is sure. */
+    private val listen = Runnable { publish() }
     @Volatile private var sink: BluetoothProfile? = null
     private var retryMs = RETRY_MIN_MS
     private var loggedFailure = false
@@ -86,6 +118,8 @@ internal object BluetoothMusic {
             if (context != null) return@post
             context = app
             registerReceiver(app)
+            sound = MusicSound(app, main, ::publish)
+            link = MusicLink(app, main) { sink }
             ensureSink(app)
             connect()
         }
@@ -113,19 +147,22 @@ internal object BluetoothMusic {
                 return out.put("result", "shown").put("count", s.queue.size)
             }
         }
+        orders++
         val payload = JSONObject().put("source", "bluetooth").put("device", s.device)
         val controls = c.transportControls
         when (name) {
             "media.play" -> {
                 if (s.playback == "playing") return payload.put("result", "already in requested state")
+                CallVolume.cancelFade()
                 controls.play()
+                expect("playing")
             }
             "media.pause" -> {
                 if (s.playback == "paused") {
                     _voicePaused.value = true
                     return payload.put("result", "already in requested state")
                 }
-                controls.pause()
+                pause(c)
             }
             "media.next" -> {
                 controls.skipToNext()
@@ -205,8 +242,31 @@ internal object BluetoothMusic {
     /** The card's play/pause button. */
     fun togglePlay() {
         val c = controller ?: return
-        if (_state.value.playback == "playing") c.transportControls.pause()
-        else { _voicePaused.value = false; c.transportControls.play() }
+        orders++
+        if (_state.value.playback == "playing") pause(c)
+        else { _voicePaused.value = false; CallVolume.cancelFade(); c.transportControls.play(); expect("playing") }
+    }
+
+    private fun stop(c: MediaController) {
+        c.transportControls.pause()
+        expect("paused")
+    }
+
+    /** The phone takes seconds to do and to say it: until then the screen shows what was asked for. */
+    private fun expect(playback: String) {
+        main.post {
+            expected = playback to SystemClock.elapsedRealtime()
+            main.removeCallbacks(doubt)
+            main.postDelayed(doubt, EXPECT_MS)
+            publish()
+        }
+    }
+
+    /** Fades the music out, as a sudden silence startles. */
+    private fun pause(c: MediaController) {
+        val ctx = context ?: return stop(c)
+        // Its sound goes on after the screen says paused.
+        CallVolume.fadeOut(ctx, { sound?.streaming ?: (_state.value.playback == "playing") }) { stop(c) }
     }
 
     /**
@@ -217,8 +277,43 @@ internal object BluetoothMusic {
     private val _voicePaused = MutableStateFlow(false)
     val voicePaused: StateFlow<Boolean> = _voicePaused
 
-    fun next() { controller?.transportControls?.skipToNext() }
-    fun previous() { controller?.transportControls?.skipToPrevious() }
+    fun next() { orders++; controller?.transportControls?.skipToNext() }
+    fun previous() { orders++; controller?.transportControls?.skipToPrevious() }
+
+    /** Counts what the owner or Muse did with the music here, to see whether they did since. */
+    @Volatile var orders = 0
+        private set
+    /** When the music last stopped without a word from here (elapsedRealtime). */
+    @Volatile private var stoppedAt: Long? = null
+    private var ordersBefore = 0
+    /** Since when it plays (elapsedRealtime), or null. */
+    @Volatile private var playsSince: Long? = null
+
+    /** A phone call begins. True when the music played, also when the phone itself stopped it just now for the call. */
+    fun pauseForPhone(): Boolean {
+        val c = controller ?: return false
+        val s = _state.value
+        if (!s.active) return false
+        val now = SystemClock.elapsedRealtime()
+        if (s.playback == "playing") {
+            pause(c)
+            // What began only now is the ringtone, which the iPhone sends as music.
+            return playsSince?.let { now - it > BluetoothMusicModel.PLAYING_GAP_MS } == true
+        }
+        val at = stoppedAt ?: return false
+        return now - at < BluetoothMusicModel.PLAYING_GAP_MS
+    }
+
+    /** Said even if the phone seems to play already: its last word can be from before the call. */
+    fun resumeAfterPhone() {
+        if (!_state.value.active) return
+        CallVolume.cancelFade()
+        val play = {
+            controller?.transportControls?.play()
+            expect("playing")
+        }
+        main.post { val l = link; if (stuck && l != null) l.renew(play) else play() }
+    }
 
     /** When Muse last started or changed the music (elapsedRealtime); the screen shows the card then. */
     private val _queueAsked = MutableStateFlow(0L)
@@ -268,7 +363,11 @@ internal object BluetoothMusic {
     }
 
     private val sessionCallback = object : MediaController.Callback() {
-        override fun onPlaybackStateChanged(state: PlaybackState?) = publish()
+        override fun onPlaybackStateChanged(state: PlaybackState?) {
+            saidAt = SystemClock.elapsedRealtime()
+            astray = false
+            publish()
+        }
         override fun onMetadataChanged(metadata: MediaMetadata?) = publish()
         override fun onQueueChanged(queue: MutableList<MediaSession.QueueItem>?) = publish()
         override fun onQueueTitleChanged(title: CharSequence?) = publish()
@@ -425,34 +524,53 @@ internal object BluetoothMusic {
                 queueId = item.queueId,
             )
         }
-        val playback = BluetoothMusicModel.playbackName(ps?.state)
-        val phone = phoneDevice(playback)
+        val claimed = BluetoothMusicModel.playbackName(ps?.state)
+        val phone = phoneDevice(claimed)
         val time = ps?.takeIf { it.position >= 0L && it.state != PlaybackState.STATE_NONE }?.let {
             clock.report(it.position, it.lastPositionUpdateTime, it.playbackSpeed, it.state == PlaybackState.STATE_FAST_FORWARDING)
         }
+        val now = SystemClock.elapsedRealtime()
+        val speed = time?.speed?.takeIf { it != 0f } ?: 1f
+        val streaming = sound?.streaming
+        val known = stream.follow(claimed, saidAt, streaming, now)
+        val stuckNow = known == "paused" && claimed == "playing"
+        if (stuckNow && !stuck) { main.removeCallbacks(renew); main.postDelayed(renew, RENEW_AFTER_MS) }
+        // Playing on does not mend it; a new word does.
+        if (stuckNow || saidAt > stuckAt) stuck = stuckNow
+        if (stuckNow) stuckAt = now
+        val heard = expected?.takeIf { it.second > saidAt && c != null }?.first ?: known
+        if (heard != claimed) astray = true
+        val lengthMs = md?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.takeIf { it > 0L }
+        main.removeCallbacks(listen)
+        // The sound and the phone's word differ, and it is not sure yet which is right.
+        if (known == claimed && streaming != null && streaming != (claimed == "playing")) main.postDelayed(listen, MusicStream.SURE_MS + 50)
         fun text(vararg keys: String) = keys.firstNotNullOfOrNull { k -> md?.getString(k)?.takeIf { it.isNotBlank() } }
         val next = BluetoothMusicState(
             session = c != null,
             phoneConnected = phone.first,
             device = phone.second,
-            playback = playback,
+            playback = heard,
             title = text(MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
                 ?: md?.description?.title?.toString()?.takeIf { it.isNotBlank() },
             artist = text(MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_ALBUM_ARTIST, MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE),
             album = text(MediaMetadata.METADATA_KEY_ALBUM),
-            durationMs = md?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.takeIf { it > 0L },
-            positionMs = time?.positionMs,
+            durationMs = lengthMs,
+            // Unknown rather than wrong: a phone that went quiet would leave it at the end for good.
+            positionMs = time?.positionMs?.takeIf { !astray && (lengthMs == null || it <= lengthMs + PAST_END_MS) },
             positionAt = time?.at ?: 0L,
-            speed = time?.speed?.takeIf { it != 0f } ?: 1f,
+            speed = speed,
             hasArt = _art.value != null,
             queue = sessionQueue.ifEmpty { if (c != null) browseQueue else emptyList() },
             queueTitle = c?.queueTitle?.toString(),
             activeQueueId = ps?.activeQueueItemId?.takeIf { it != MediaSession.QueueItem.UNKNOWN_ID.toLong() },
         )
         val was = _state.value.playback
-        _state.update { BluetoothMusicModel.advance(it, next, SystemClock.elapsedRealtime()) }
+        _state.update { BluetoothMusicModel.advance(it, next, now) }
         // Played again (from the phone too): the card may come forward again.
         if (next.playback == "playing" && was != "playing") _voicePaused.value = false
+        if (was == "playing" && next.playback != "playing") stoppedAt = now.takeIf { orders == ordersBefore }
+        if (next.playback == "playing") ordersBefore = orders
+        playsSince = if (next.playback == "playing") playsSince ?: now else null
         loadArt(if (next.active) md else null)
     }
 
@@ -478,7 +596,7 @@ internal object BluetoothMusic {
         runCatching {
             adapter.getProfileProxy(ctx, object : BluetoothProfile.ServiceListener {
                 override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
-                    main.post { sink = proxy; publish() }
+                    main.post { sink = proxy; link?.recover(); publish() }
                 }
                 override fun onServiceDisconnected(profile: Int) {
                     main.post { sink = null; publish() }

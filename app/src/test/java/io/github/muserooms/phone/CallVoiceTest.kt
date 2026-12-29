@@ -47,6 +47,7 @@ class CallVoiceTest {
     fun theMicIsOpenOnlyInACall() {
         assertEquals(0, events.size)
         voice.start()
+        soon("the microphone opens") { "mic" in events }
         voice.stop()
         mic.room += block  // heard as the call ended: goes nowhere
         soon("the microphone closes") { "mic closed" in events }
@@ -79,6 +80,87 @@ class CallVoiceTest {
         voice.start()
         assertFalse(voice.muted)
         voice.stop()
+    }
+
+    @Test
+    fun aHeldCallCarriesNothingAndFreesTheMic() {
+        voice.start()
+        soon("the microphone opens") { "mic" in events }
+        voice.held = true
+        mic.room += ShortArray(320) { 5_000 }  // heard as the hold began
+        soon("the microphone closes") { "mic closed" in events }
+        pipe.caller += ShortArray(256) { 5_000 }
+        assertTrue("the caller is not heard", speaker.played.poll(5, TimeUnit.SECONDS)!!.all { it == 0.toShort() })
+        assertEquals(0, pipe.sent.size)
+        assertTrue(voice.running)
+        voice.held = false
+        soon("the microphone opens again") { events.count { it == "mic" } == 2 }
+        mic.room += block
+        soon("the room is sent again") { pipe.sent.isNotEmpty() }
+        voice.stop()
+    }
+
+    @Test
+    fun theEarHearsBothEndsButNotAHeldCaller() {
+        val heard = LinkedBlockingQueue<String>()
+        val ear = object : CallEar {
+            override fun room(samples: ShortArray) { heard += "room" }
+            override fun caller(samples: ShortArray) { heard += "caller" }
+            override fun close() { events += "ear closed" }
+        }
+        val call = CallVoice({ pipe }, { speaker }, { mic }, openEar = { ear })
+        call.start()
+        mic.room += block
+        assertEquals("room", heard.poll(5, TimeUnit.SECONDS))
+        pipe.caller += ShortArray(256)
+        assertEquals("caller", heard.poll(5, TimeUnit.SECONDS))
+        speaker.played.poll(5, TimeUnit.SECONDS)
+        call.held = true
+        mic.room += block
+        soon("the ear closes with the microphone") { "ear closed" in events }
+        heard.clear()
+        pipe.caller += ShortArray(256)
+        speaker.played.poll(5, TimeUnit.SECONDS)
+        assertTrue(heard.isEmpty())
+        call.stop()
+    }
+
+    @Test
+    fun theTapeHasTheCallAndNothingSaidWhileMutedOrHeld() {
+        val room = LinkedBlockingQueue<ShortArray>()
+        val caller = LinkedBlockingQueue<ShortArray>()
+        val tape = object : CallTape {
+            override fun room(samples: ShortArray) { room += samples }
+            override fun caller(samples: ShortArray) { caller += samples }
+            override fun close() { events += "tape closed" }
+            override val broken = false
+        }
+        val call = CallVoice({ pipe }, { speaker }, { mic }, recordsAll = { true }, openTape = { events += "tape opened"; tape })
+        call.start()
+        val loud = ShortArray(320) { i -> if (i % 2 == 0) 5_000 else -5_000 }
+        mic.room += loud
+        assertTrue(room.poll(5, TimeUnit.SECONDS)!!.any { it != 0.toShort() })
+        call.muted = true
+        mic.room += loud
+        assertTrue(room.poll(5, TimeUnit.SECONDS)!!.all { it == 0.toShort() })
+        pipe.caller += ShortArray(256)
+        assertEquals(256, caller.poll(5, TimeUnit.SECONDS)?.size)
+        speaker.played.poll(5, TimeUnit.SECONDS)
+        call.recording = false
+        pipe.caller += ShortArray(256)
+        speaker.played.poll(5, TimeUnit.SECONDS)
+        assertTrue(caller.isEmpty())
+        call.recording = true
+        pipe.caller += ShortArray(256)
+        assertEquals("on again, into the same tape", 256, caller.poll(5, TimeUnit.SECONDS)?.size)
+        assertEquals(1, events.count { it == "tape opened" })
+        speaker.played.poll(5, TimeUnit.SECONDS)
+        call.held = true
+        pipe.caller += ShortArray(256)
+        speaker.played.poll(5, TimeUnit.SECONDS)
+        assertTrue(caller.isEmpty())
+        call.stop()
+        soon("the tape closes with the call") { "tape closed" in events }
     }
 
     @Test

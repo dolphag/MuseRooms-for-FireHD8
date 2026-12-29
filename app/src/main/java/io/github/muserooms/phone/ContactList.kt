@@ -12,11 +12,15 @@ import org.json.JSONObject
 internal class ContactList(private val context: Context) {
     val allowed: Boolean get() = context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
 
-    fun findJson(query: String, max: Int): JSONObject {
+    fun find(query: String): List<Contact> {
         val all = read()
         if (all.isEmpty()) throw CommandFailure("unavailable", "No contacts are here now: the iPhone is not connected, or " +
             "Sync Contacts is off for the Echo Show in its Bluetooth settings.")
-        val found = ContactSearch.find(all, query)
+        return ContactSearch.find(all, query)
+    }
+
+    fun findJson(query: String, max: Int): JSONObject {
+        val found = find(query)
         return JSONObject().put("count", found.size).put("contacts", JSONArray().apply {
             found.take(max).forEach { c ->
                 put(JSONObject().put("name", c.name).apply { if (c.reading.isNotEmpty()) put("reading", c.reading) }

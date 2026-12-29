@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.media.AudioManager
 import android.util.Log
-import org.json.JSONObject
 
 /** The Echo Show's music stream and the phone's player, for [PhoneQuiet]. */
 internal class PhoneQuietSpeaker(context: Context, private val prefs: SharedPreferences) : PhoneQuiet.Speaker {
@@ -13,6 +12,8 @@ internal class PhoneQuietSpeaker(context: Context, private val prefs: SharedPref
     override var muted: Boolean
         get() = prefs.getBoolean(KEY, false)
         set(on) {
+            // A fade that is under way would unmute the music again when its level comes back.
+            if (on) CallVolume.finishFade()
             prefs.edit().putBoolean(KEY, on).apply()
             CallVolume.mutedForPhone = on
             Log.i(TAG, if (on) "phone busy; music off" else "phone free; music back")
@@ -22,8 +23,18 @@ internal class PhoneQuietSpeaker(context: Context, private val prefs: SharedPref
             }
         }
 
-    override fun pauseMusic() {
-        if (BluetoothMusic.state.value.playback == "playing") runCatching { BluetoothMusic.execute("media.pause", JSONObject()) }
+    private var orders = 0
+
+    override fun pauseMusic(): Boolean {
+        val playing = BluetoothMusic.pauseForPhone()
+        orders = BluetoothMusic.orders
+        return playing
+    }
+
+    override fun resumeMusic() {
+        val untouched = orders == BluetoothMusic.orders
+        Log.i(TAG, if (untouched) "the music plays on" else "the music was changed in the call; left as it is")
+        if (untouched) BluetoothMusic.resumeAfterPhone()
     }
 
     private companion object {

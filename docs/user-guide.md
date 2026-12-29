@@ -64,7 +64,7 @@ The standby screen has three positions. Swipe sideways or tap beside Muse to mov
 | Center | Muse only |
 | Right | The talk card. It shows the end of the last conversation. |
 
-After one minute with no use, the screen goes back to its usual position. If there is no use for the time set in "Auto sleep" in the settings, the screen sleeps.
+After one minute with no use, the screen goes back to its usual position. If there is no use for the time set in "Auto sleep" in the settings, the screen sleeps. In this case it still listens for "Hey Muse" while it sleeps.
 
 Tap the Muse mark at the top left to open the settings. When "the device you set" is not connected, the app asks for the passcode. You set the passcode under "Passcode" in "System" in the settings. Until you set it, anyone can open the settings, so set it first ([security.md](security.md)).
 
@@ -101,7 +101,7 @@ For details, see [widgets.md](widgets.md).
 When you play music from a phone or tablet to the Echo Show over Bluetooth, a now-playing card shows on the standby screen. When playback starts or the track changes, the card shows at the front on the left for 15 seconds. After that, the room picture goes back to the center, and the track name and artist show in the strip at the bottom of the screen. Tap the strip to show the card again.
 
 - Use the previous, play/pause and next buttons.
-- The button at the top right of the card switches to the playlist. Press a track to play it.
+- The button at the right end of the controls on the card switches to the playlist. Press a track to play it.
 - You can also ask Muse, for example "Play the next track", "What's this song?" or "Show the playlist".
 
 For details, see [bluetooth-music.md](bluetooth-music.md).
@@ -118,9 +118,9 @@ When the device you set is an iPhone, the Echo Show shows who is calling in the 
 
 ## Other things you can ask Muse
 
-- "Tell me when it's ready": Muse can speak in the room even when you are not talking with it. It makes the voice with its own speech and plays it on the Echo Show with `sound.speak` (up to 30 seconds), to tell you something, for example that a video or a widget you asked for is done. While it speaks, Muse talks in its room (the `speak` loop) and music from your phone goes down. It does not open a conversation: to answer, say "Hey Muse". When Muse wants to talk it over, it calls you instead.
+- "Tell me when it's ready": Muse can speak in the room even when you are not talking with it. It records its own voice and plays it on the Echo Show (up to 30 seconds), to tell you something, for example that a video or a widget you asked for is done. While it speaks, Muse talks in its room and music from your phone goes down. It does not open a conversation: to answer, say "Hey Muse". When Muse wants to talk it over, it calls you instead.
 - "Turn the volume down", "Make the screen brighter": changes the volume and brightness.
-- "Show me Spaces", "Open YouTube", "Open the browser": opens the in-app browser (WebView) full screen. If no site is named, it opens muse.ai. Tap the address field in the top bar to enter an address or words to search (if it is not an address, it searches Google). Muse can also read the open page, press links and buttons, type in search fields, scroll and go back to the previous page (for example, "Hey Muse, summarize this page" or "Open the top article"). What Muse does shows on the screen as it happens. While Muse is in control, a blue frame shows around the page and you cannot touch the page. To use it yourself, press "Take over" in the bar or press the back key. During that time Muse cannot control the page (it can still read it). To hand it back, press "Let Muse do it". If Muse does nothing for 45 seconds, you get control again. The device's keyboard has only Latin letters, so to search in Japanese, ask Muse, for example "Hey Muse, search for the weather in Tokyo". The button on the left goes back to the previous page. The full-screen button on videos also works. To close it, ask Muse to "close it" or press the close button at the top right.
+- "Show me Spaces", "Open YouTube", "Open the browser": opens the in-app browser full screen. If no site is named, it opens muse.ai. Tap the address field in the top bar to enter an address or words to search (if it is not an address, it searches Google). Muse can also read the open page, press links and buttons, type in search fields, scroll and go back to the previous page (for example, "Hey Muse, summarize this page" or "Open the top article"). What Muse does shows on the screen as it happens. While Muse is in control, a blue frame shows around the page and you cannot touch the page. To use it yourself, press "Take over" in the bar or press the back key. During that time Muse cannot control the page (it can still read it). To hand it back, press "Let Muse do it". If Muse does nothing for 45 seconds, you get control again. The device's keyboard has only Latin letters, so to search in Japanese, ask Muse, for example "Hey Muse, search for the weather in Tokyo". The button on the left goes back to the previous page. The full-screen button on videos also works. To close it, ask Muse to "close it" or press the close button at the top right.
 
 ## Troubleshooting
 

@@ -20,6 +20,8 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.util.Locale
+import java.util.TimeZone
 
 /** The notices on screen, newest first, and what the owner chose about them. Pure; [PhoneNotices] holds one. */
 internal class NoticeShelf(private val max: Int = 2) {
@@ -350,7 +352,7 @@ internal object PhoneNotices {
 
     /**
      * The app's icon, asked of Apple's App Store lookup by its bundle id once and kept on the device.
-     * Only the bundle id leaves the Echo Show; Apple's own apps are found there too.
+     * Only the bundle id and the country leave the Echo Show; Apple's own apps are found there too.
      */
     private fun loadIcon(id: String) {
         if (id.isEmpty() || id in _icons.value) return
@@ -358,10 +360,14 @@ internal object PhoneNotices {
         scope.launch {
             val dir = File(ctx.filesDir, ICON_DIR).apply { mkdirs() }
             val file = File(dir, "${id.replace(Regex("[^A-Za-z0-9._-]"), "_")}.png")
-            val miss = File(dir, "${file.name}.miss")
+            val stores = AppStores.near(Locale.getDefault(), TimeZone.getDefault().id)
+            // Names the stores that were asked: others may have the app.
+            val miss = File(dir, "${file.name}.${stores.joinToString("-")}.miss")
             val bitmap = if (file.exists()) BitmapFactory.decodeFile(file.path) else {
                 if (miss.exists() && System.currentTimeMillis() - miss.lastModified() < ICON_RETRY_MS) return@launch
-                val fetched = runCatching { fetchIcon(id) }.onFailure { Log.i(TAG, "no icon: ${it.javaClass.simpleName}") }.getOrNull()
+                val fetched = runCatching { stores.firstNotNullOfOrNull { fetchIcon(id, it) } }.onFailure { Log.i(TAG, "no icon: ${it.javaClass.simpleName}") }.getOrNull()
+                // From before the stores were named.
+                File(dir, "${file.name}.miss").delete()
                 if (fetched == null) { miss.writeText(""); return@launch }
                 miss.delete()
                 file.writeBytes(fetched)
@@ -371,8 +377,8 @@ internal object PhoneNotices {
         }
     }
 
-    private fun fetchIcon(id: String): ByteArray? {
-        val lookup = "https://itunes.apple.com/lookup?bundleId=" + URLEncoder.encode(id, "UTF-8")
+    private fun fetchIcon(id: String, store: String): ByteArray? {
+        val lookup = "https://itunes.apple.com/lookup?bundleId=" + URLEncoder.encode(id, "UTF-8") + "&country=$store"
         val json = JSONObject(String(get(lookup, 256 * 1024), Charsets.UTF_8))
         val result = json.optJSONArray("results")?.optJSONObject(0) ?: return null
         val art = result.optString("artworkUrl100").ifEmpty { result.optString("artworkUrl60") }

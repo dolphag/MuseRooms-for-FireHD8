@@ -47,6 +47,7 @@ Android 11以降がもう動いていて、アプリだけを入れたいとき�
 | 文書 | 内容 |
 | --- | --- |
 | [install.md](install.md) | APKのインストール、ペアリング、アップデート |
+| [whats-new.md](whats-new.md) | 使う人に向けた、バージョンごとの更新内容 |
 | [user-guide.md](user-guide.md) | 話しかけ方、部屋、ウィジェット、音楽、設定 |
 | [rooms.md](rooms.md) | Museに部屋を作ってもらう流れ、例の画像、動画 |
 | [kiosk.md](kiosk.md) | キオスクのときのアプリの動きと、止め方 |
