@@ -918,6 +918,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         uiScope.launch {
             BluetoothMusic.putAway.collect { at ->
                 if (at == 0L) return@collect
+                if (npFromCall) npFrontUntil = 0L
                 if (callEngaged) { callWidget.removeCallbacks(musicCardAway); musicCardAway.run() }
                 else if (widgetShown?.name == NOW_PLAYING_NAME) { stackPick = null; npQueueShown = false; centreLook = true; lastInteractionMs = at }
                 updateWidget()
@@ -992,10 +993,13 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 npQueueShown = false
                 // A look the owner chose earlier (centre, the talk card) gives way to the card,
                 // and so does a left widget shown by name before: the music was asked for last.
-                if (!callEngaged) {
-                    bringNowPlaying(BluetoothMusic.askedMs ?: BluetoothMusicModel.CARD_FRONT_MS)
+                val askedMs = BluetoothMusic.askedMs
+                // Asked for by name in a conversation, it stays for its time also when that ends first.
+                if (!callEngaged || askedMs != null) {
+                    bringNowPlaying(askedMs ?: BluetoothMusicModel.CARD_FRONT_MS)
+                    npFromCall = callEngaged
                     val shown = WidgetControls.shown.value
-                    if (shown != null && WidgetControls.widgets.value.firstOrNull { it.name == shown.name }?.right != true) WidgetControls.hideShown()
+                    if (shown != null && (askedMs != null || WidgetControls.widgets.value.firstOrNull { it.name == shown.name }?.right != true)) WidgetControls.hideShown()
                 }
                 // Another request while the card shows keeps it up a while longer.
                 if (callEngaged) showPlayerInCall()
@@ -1824,6 +1828,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private var npTitleAt = 0L
     /** Until when the music card stays at the front by itself (elapsedRealtime). */
     private var npFrontUntil = 0L
+    /** The card's time was given in a conversation: it does not wait for the end of it. */
+    private var npFromCall = false
 
     /**
      * The iPhone sends its ringtone as Bluetooth music: from a ring until music starts again after
@@ -1851,6 +1857,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     /** The music card to the front for [ms], over a look chosen earlier. */
     private fun bringNowPlaying(ms: Long = BluetoothMusicModel.CARD_FRONT_MS) {
         npFrontUntil = SystemClock.elapsedRealtime() + ms
+        npFromCall = false
         centreLook = false; sideLook = null; stackPick = null
         if (talkLook) setTalkLook(false)
         rootFrame.removeCallbacks(npAway)
@@ -1862,6 +1869,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         val now = SystemClock.elapsedRealtime()
         // Not while a call is on: "Hey Muse, 次の曲" near the end would send the card away and bring it back.
         if (MuseRoomsRuntime.state.value.callPhase != CallPhase.IDLE) {
+            if (npFromCall && callEngaged) return
             npFrontUntil = now + NP_CALL_WAIT_MS + 50
             rootFrame.removeCallbacks(npAway)
             rootFrame.postDelayed(npAway, NP_CALL_WAIT_MS)
@@ -3239,6 +3247,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             setOnClickListener {
                 val w = callWidgetShown ?: return@setOnClickListener
                 callWidgetDismissed = w.name
+                if (w.name == NOW_PLAYING_NAME && npFromCall) npFrontUntil = 0L
                 if (WidgetControls.shown.value?.name == w.name) WidgetControls.hideShown()
                 updateCallWidget(true)
             }
@@ -4176,6 +4185,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             builtIn(QuickActions.widgetKey(w.name), getString(R.string.quick_say_widget, word ?: w.name),
                 getString(R.string.quick_widget_detail, w.name))
         }
+        builtIn(QuickActions.widgetKey(WidgetControls.PLAYER), getString(R.string.quick_say_widget, getString(R.string.quick_player)),
+            getString(R.string.quick_widget_detail, getString(R.string.quick_player)))
         builtIn(QuickActions.WIDGET_ANY, getString(R.string.quick_say_widget_any), getString(R.string.quick_widget_any_detail))
         builtIn(QuickActions.WIDGET_HIDE, getString(R.string.quick_say_widget_hide), getString(R.string.quick_widget_hide_detail))
 
@@ -4316,7 +4327,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         "display.brightness_down" -> getString(R.string.quick_step_darker)
         "audio.set_volume" -> getString(R.string.quick_step_volume, step.params.optInt("percent"))
         "display.set_brightness" -> getString(R.string.quick_step_brightness, step.params.optInt("percent"))
-        "widget.show" -> getString(R.string.quick_step_widget, step.params.optString("name"))
+        "widget.show" -> getString(R.string.quick_step_widget,
+            step.params.optString("name").let { if (it == WidgetControls.PLAYER) getString(R.string.quick_player) else it })
         "widget.hide" -> getString(R.string.quick_step_widget_hide)
         else -> step.command
     }

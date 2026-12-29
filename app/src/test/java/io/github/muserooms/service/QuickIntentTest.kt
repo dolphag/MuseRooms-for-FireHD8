@@ -34,6 +34,15 @@ class QuickIntentTest {
         assertEquals(Act.HIDE, act("天気予報消して")?.act)
     }
 
+    @Test fun theMusicPlayer() {
+        for (said in listOf("音楽プレイヤー表示して", "音楽プレーヤーを出して", "音楽のウィジェット表示して", "プレイヤー見せて", "Show the music player", "Show me the music widget")) {
+            assertEquals(said, QuickIntent.Intent(Act.SHOW, WidgetControls.PLAYER), act(said))
+        }
+        for (said in listOf("音楽プレイヤーを閉じて", "音楽のウィジェット消して", "Close the player")) assertEquals(said, Act.HIDE, act(said)?.act)
+        for (said in listOf("音楽プレイヤーって何", "DVDプレイヤーを表示して", "音楽を消して")) assertNull(said, act(said))
+        assertEquals(Act.PLAY, act("play music")?.act)
+    }
+
     @Test fun talkIsNotAQuickAction() {
         for (said in listOf("次の予定", "天気を教えて", "次の曲は何？", "音楽について話そう", "名前を表示して", "What's the weather?",
                 "前に言ったこと覚えてる", "出かけてくる", "カレンダーを表示して", "")) {

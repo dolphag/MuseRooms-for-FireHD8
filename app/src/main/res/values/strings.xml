@@ -354,6 +354,7 @@
     <string name="quick_say_pause">Stop</string>
     <string name="quick_say_restart">From the start</string>
     <string name="quick_say_widget">Show <xliff:g id="widget" example="weather">%1$s</xliff:g></string>
+    <string name="quick_player">the music player</string>
     <string name="quick_say_widget_any">Show the widget</string>
     <string name="quick_widget_any_detail">Shows the newest widget for one minute.</string>
     <string name="quick_say_widget_hide">Close the widget</string>

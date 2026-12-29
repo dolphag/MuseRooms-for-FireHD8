@@ -45,6 +45,7 @@ Muse gives the names when it saves the widget (`words` of `widget.save`, for exa
 | --- | --- |
 | show the weather forecast, show me the weather (天気予報を表示して, 天気見せて) | Show a widget whose name contains `weather` |
 | show the news (ニュースを表示して) | Show a widget whose name contains `news` |
+| show the music player, show the music widget (音楽プレイヤー表示して, 音楽のウィジェット表示して) | Show the player of the phone's music on the left, while a phone is connected |
 | show the widget (ウィジェット表示して) | Show the widget saved most recently |
 | close the widget, close the weather forecast (ウィジェット閉じて, 天気予報を閉じて) | Close the widget on the screen |
 

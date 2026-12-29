@@ -175,6 +175,9 @@ object QuickActions {
         val command = intent.act.command
         return when (intent.act) {
             QuickIntent.Act.SHOW -> {
+                // The built-in player, unless a saved widget has its name: only with music to play.
+                if (intent.widget == WidgetControls.PLAYER && widgets.none { it.name == WidgetControls.PLAYER } &&
+                    !(musicActive && builtInOn(widgetKey(WidgetControls.PLAYER)))) return null
                 val name = intent.widget ?: widgets.lastOrNull()?.name?.takeIf { anyOn } ?: return null
                 Match.Steps(command, listOf(Step(command, JSONObject().put("name", name))))
             }
@@ -203,7 +206,7 @@ object QuickActions {
                 "Register on your own when the owner asks for the same simple thing a second time, then tell them in one line: 次からは「Hey Muse、おやすみ」でできるよ.",
             required = mapOf(
                 "phrase" to Parameter(JsonType.STRING, "What the owner says after Hey Muse, e.g. おやすみ (up to $MAX_PHRASE characters)."),
-                "steps" to Parameter(JsonType.ARRAY, "Up to $MAX_STEPS objects {\"command\": name, \"params\": {...}}, e.g. [{\"command\":\"media.pause\"},{\"command\":\"display.set_brightness\",\"params\":{\"percent\":10}}]. widget.show takes name and seconds (default $WIDGET_SECONDS); audio.volume_up/down and display.brightness_up/down step from where it is (small: true for a little)."),
+                "steps" to Parameter(JsonType.ARRAY, "Up to $MAX_STEPS objects {\"command\": name, \"params\": {...}}, e.g. [{\"command\":\"media.pause\"},{\"command\":\"display.set_brightness\",\"params\":{\"percent\":10}}]. widget.show takes name (${WidgetControls.PLAYER}: the music player) and seconds (default $WIDGET_SECONDS); audio.volume_up/down and display.brightness_up/down step from where it is (small: true for a little)."),
             ),
         ) { params ->
             guard()
@@ -216,7 +219,7 @@ object QuickActions {
                 val command = s.optString("command").trim()
                 if (command !in allowed) throw CommandFailure("invalid_params", "$command is not allowed; use one of ${allowed.joinToString()}")
                 val p = s.optJSONObject("params") ?: JSONObject()
-                if (command == "widget.show" && WidgetControls.widgets.value.none { it.name == p.optString("name") }) {
+                if (command == "widget.show" && p.optString("name") != WidgetControls.PLAYER && WidgetControls.widgets.value.none { it.name == p.optString("name") }) {
                     throw CommandFailure("not_found", "No widget named ${p.optString("name")}")
                 }
                 if ((command == "audio.set_volume" || command == "display.set_brightness") && p.optInt("percent", -1) !in 0..100) {

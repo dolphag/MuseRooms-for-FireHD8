@@ -36,6 +36,7 @@ internal object QuickIntent {
 
     private const val MUSIC = "#music"
     private const val WIDGET = "#widget"
+    private const val PLAYER = "#player"
 
     /** Words that name an act, as they arrive normalised (no ー, lower case). */
     private val acts: Map<String, Act> = buildMap {
@@ -64,6 +65,10 @@ internal object QuickIntent {
 
     private val widgetWords = listOf("ウィジェット", "ウイジェット", "ヴィジェット", "ウィジット", "widget", "widgets")
         .map { EndWords.normalise(it) }
+
+    /** The built-in music player; 音楽のウィジェット means it too. */
+    private val playerWords = listOf("音楽プレイヤー", "音楽プレーヤー", "ミュージックプレイヤー", "ミュージックプレーヤー", "プレイヤー", "プレーヤー",
+        "music player", "player", "now playing").map { EndWords.normalise(it) }
 
     /** Words that carry nothing here: particles, politeness, softeners, articles. */
     private val fillers = listOf(
@@ -110,6 +115,7 @@ internal object QuickIntent {
         volumeWords.forEach { tokens[it] = VOLUME }
         lightWords.forEach { tokens[it] = LIGHT }
         widgetWords.forEach { tokens[it] = WIDGET }
+        playerWords.forEach { tokens[it] = PLAYER }
         widgets.forEach { w ->
             w.words.forEach { tokens[EndWords.normalise(it)] = "w:${w.name}" }
             tokens[w.name.replace("-", "").replace("_", "")] = "w:${w.name}"
@@ -162,14 +168,16 @@ internal object QuickIntent {
         if ("topic" in found) return null // a topic no saved widget is about
         val music = MUSIC in found
         val widget = WIDGET in found
+        val player = PLAYER in found || (music && widget)
         return when (act) {
             Act.SHOW -> when {
+                player -> if (named.isEmpty()) Intent(Act.SHOW, WidgetControls.PLAYER) else null
                 music -> null
                 named.size == 1 -> Intent(Act.SHOW, named.single())
                 named.isEmpty() && widget -> Intent(Act.SHOW, null)
                 else -> null
             }
-            Act.HIDE -> if (music || named.size > 1) null else Intent(Act.HIDE)
+            Act.HIDE -> if ((music && !player) || named.size > 1) null else Intent(Act.HIDE)
             // 次 alone or 次の曲 are music; 次 with a widget's name is not.
             else -> if (named.isNotEmpty() || widget) null else Intent(act)
         }

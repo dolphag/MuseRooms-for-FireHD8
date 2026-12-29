@@ -6,6 +6,16 @@ What changed in MuseRooms, for the people who use it. The same list is under "Wh
 
 ## Next version
 
+<!-- in development: You can take the iPhone's calls on the Echo Show: answer or decline, mute, end the call, or move it to the iPhone. -->
+<!-- in development: In a call you can say "Hey Muse". The call is on hold while you talk to Muse, and the other person cannot operate Muse. "Hey Muse, hang up" ends the call. | phone.hang_up -->
+<!-- in development: You can ask Muse to call someone. The screen asks before every call. Emergency numbers cannot be called. | phone.call -->
+<!-- in development: You can ask Muse, by voice or in the chat, to end a call or decline one that rings. | phone.hang_up -->
+<!-- in development: You can ask Muse about the iPhone's contacts. They are sent to Muse only if you allow it. | phone.contacts -->
+<!-- in development: Calls on the Echo Show can be recorded, and Muse can summarise them. Press "Record" on the call card, or turn on automatic recording in the settings, and after the call say "Summarise the call I just had". | phone.recording, phone.delete_recording, phone.auto_record -->
+<!-- in development: The call card shows the photo of the person, from the iPhone's contacts. -->
+
+## 0.3.4 - 2026-12-29
+
 - The settings have "What's new", to look up what changed at any time. <!-- muserooms.history -->
 - The names and messages in the settings are clearer.
 - Music fades out quickly when you stop it, instead of cutting off. <!-- media.pause -->
@@ -15,19 +25,12 @@ What changed in MuseRooms, for the people who use it. The same list is under "Wh
 - The history of your iPhone's notifications and calls is now encrypted on the device.
 - In the text of a conversation, what you said no longer slips above Muse's earlier reply.
 - While you talk to Muse, what it writes in the same chat shows in the conversation, without a second notification.
+- "Hey Muse, show the music player" shows the player on the left of the home screen. <!-- widget.show -->
 - You can ask Muse to show the music player while you talk, and use its buttons there. <!-- widget.show -->
 - Music played at another speed, such as 2x, shows the pause button and the right position.
 - When the phone rings while the screen is dimmed, the screen lights up and shows who is calling.
 - You can ask Muse about your calls. They are sent to Muse only if you allow it. <!-- phone.calls -->
 - On a phone or tablet, Muse's voice comes from the loudspeaker.
-
-<!-- in development: You can take the iPhone's calls on the Echo Show: answer or decline, mute, end the call, or move it to the iPhone. -->
-<!-- in development: In a call you can say "Hey Muse". The call is on hold while you talk to Muse, and the other person cannot operate Muse. "Hey Muse, hang up" ends the call. | phone.hang_up -->
-<!-- in development: You can ask Muse to call someone. The screen asks before every call. Emergency numbers cannot be called. | phone.call -->
-<!-- in development: You can ask Muse, by voice or in the chat, to end a call or decline one that rings. | phone.hang_up -->
-<!-- in development: You can ask Muse about the iPhone's contacts. They are sent to Muse only if you allow it. | phone.contacts -->
-<!-- in development: Calls on the Echo Show can be recorded, and Muse can summarise them. Press "Record" on the call card, or turn on automatic recording in the settings, and after the call say "Summarise the call I just had". | phone.recording, phone.delete_recording, phone.auto_record -->
-<!-- in development: The call card shows the photo of the person, from the iPhone's contacts. -->
 
 ## 0.3.3 - 2026-12-28
 

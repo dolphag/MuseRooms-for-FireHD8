@@ -2005,9 +2005,10 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
         when (step.command) {
             "widget.show" -> {
                 val seconds = step.params.optInt("seconds", QuickActions.WIDGET_SECONDS).coerceIn(5, 12 * 60 * 60)
-                WidgetControls.showFor(step.params.optString("name"), seconds)
+                val name = step.params.optString("name")
+                if (!WidgetControls.showFor(name, seconds) && name == WidgetControls.PLAYER) BluetoothMusic.showPlayer(seconds * 1000L)
             }
-            "widget.hide" -> WidgetControls.hideShown()
+            "widget.hide" -> { WidgetControls.hideShown(); BluetoothMusic.hidePlayer() }
             "audio.volume_up", "audio.volume_down" -> {
                 val audio = appContext?.getSystemService(android.media.AudioManager::class.java) ?: return
                 val stream = android.media.AudioManager.STREAM_MUSIC

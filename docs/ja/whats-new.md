@@ -6,6 +6,16 @@ MuseRoomsを使う人に向けた、更新内容のまとめです。同じ内�
 
 ## 次のバージョン
 
+<!-- in development: iPhoneにかかってきた電話に、Echo Showで出られます。応答、拒否、消音、終話、iPhoneへの切り替えができます。 -->
+<!-- in development: 通話中も「Hey Muse」と話しかけられます。Museと話している間、通話は保留になります。通話の相手はMuseを操作できません。「Hey Muse、電話切って」で通話を終えます。 | phone.hang_up -->
+<!-- in development: Museに頼んで電話をかけられます。かける前に、毎回画面で確認します。緊急通報の番号にはかけられません。 | phone.call -->
+<!-- in development: 声やチャットでMuseに頼んで、通話を終えたり、かかってきた電話を拒否したりできます。 | phone.hang_up -->
+<!-- in development: iPhoneの連絡先をMuseに聞けます。許可した場合のみ、Museに送信されます。 | phone.contacts -->
+<!-- in development: Echo Showでの通話を録音し、Museに要約を頼めます。通話カードの「録音」を押すか、設定で自動録音をオンにして、通話のあとに「さっきの電話、要約して」と言ってください。 | phone.recording, phone.delete_recording, phone.auto_record -->
+<!-- in development: 電話の相手の写真を、通話カードに表示します。iPhoneの連絡先に設定した写真を使います。 -->
+
+## 0.3.4 - 2026-12-29
+
 - 設定に「更新履歴」が付きました。新しくなった点をいつでも確認できます。 <!-- muserooms.history -->
 - 設定の項目名と案内を、分かりやすい言葉にそろえました。
 - 音楽を止めるとき、音が急に切れず、すっと小さくなって止まります。 <!-- media.pause -->
@@ -15,19 +25,12 @@ MuseRoomsを使う人に向けた、更新内容のまとめです。同じ内�
 - iPhoneの通知と着信の記録を、暗号化して保存するようになりました。
 - 会話の文字表示で、自分の話した内容が前の返事より上に入ることがなくなりました。
 - Museと話している間に同じチャットに届いたメッセージを、会話の中に表示します。同じ内容の通知は重ねて出ません。
+- 「Hey Muse、音楽プレイヤー表示して」と言うと、待機画面の左側にプレイヤーを表示します。 <!-- widget.show -->
 - Museと話している間も、「音楽プレイヤーを出して」と頼むとプレイヤーを表示します。再生や曲送りのボタンも使えます。 <!-- widget.show -->
 - 音楽を2倍速などで再生しているときも、一時停止ボタンと再生位置を正しく表示します。
 - 画面が暗いときに電話がかかってくると、画面が明るくなって相手を表示します。
 - 電話の履歴をMuseに聞けるようになりました。許可した場合のみ、Museに送信されます。 <!-- phone.calls -->
 - スマホやタブレットでは、Museの声がスピーカーから聞こえます。
-
-<!-- in development: iPhoneにかかってきた電話に、Echo Showで出られます。応答、拒否、消音、終話、iPhoneへの切り替えができます。 -->
-<!-- in development: 通話中も「Hey Muse」と話しかけられます。Museと話している間、通話は保留になります。通話の相手はMuseを操作できません。「Hey Muse、電話切って」で通話を終えます。 | phone.hang_up -->
-<!-- in development: Museに頼んで電話をかけられます。かける前に、毎回画面で確認します。緊急通報の番号にはかけられません。 | phone.call -->
-<!-- in development: 声やチャットでMuseに頼んで、通話を終えたり、かかってきた電話を拒否したりできます。 | phone.hang_up -->
-<!-- in development: iPhoneの連絡先をMuseに聞けます。許可した場合のみ、Museに送信されます。 | phone.contacts -->
-<!-- in development: Echo Showでの通話を録音し、Museに要約を頼めます。通話カードの「録音」を押すか、設定で自動録音をオンにして、通話のあとに「さっきの電話、要約して」と言ってください。 | phone.recording, phone.delete_recording, phone.auto_record -->
-<!-- in development: 電話の相手の写真を、通話カードに表示します。iPhoneの連絡先に設定した写真を使います。 -->
 
 ## 0.3.3 - 2026-12-28
 
