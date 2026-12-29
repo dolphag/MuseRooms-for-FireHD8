@@ -118,6 +118,19 @@
     <string name="call_record">Record</string>
     <string name="call_record_on">Recording</string>
     <string name="settings_row_record_calls">Record calls automatically</string>
+    <string name="voice_title">Voice recording</string>
+    <string name="voice_phrase">“<xliff:g id="phrase" example="Hey Muse">%1$s</xliff:g>”</string>
+    <string name="voice_near">Say it again and again in your usual voice, in front of the Echo Show</string>
+    <string name="voice_across">Now say it the same way from about 2 meters away</string>
+    <string name="voice_varied">Say the words on the screen in your usual voice</string>
+    <string name="voice_heard_next">Recorded. Say the next one</string>
+    <string name="voice_count"><xliff:g id="done" example="3">%1$d</xliff:g> / <xliff:g id="needed" example="20">%2$d</xliff:g></string>
+    <string name="voice_say_it">Speak to record</string>
+    <string name="voice_heard">Recorded. Say it again</string>
+    <string name="voice_short">That was too short. Say it again</string>
+    <string name="voice_long">That was too long. Turn down other sounds</string>
+    <string name="voice_too_loud">That was too loud. Move back a little</string>
+    <string name="voice_done">Recording complete</string>
     <string name="dialog_record_calls_title">Record calls automatically?</string>
     <string name="dialog_record_calls_lead">The last 5 recordings are kept on the Echo Show for 24 hours. They are sent to Muse only when you ask it to work with one, such as for a summary.\n\nThe other person is not told automatically. Tell them that you record the call.</string>
     <string name="dialog_record_calls_on">Turn on</string>
@@ -194,8 +207,10 @@
     <string name="settings_row_call_mode">Call mode</string>
     <string name="settings_mode_voice">Voice</string>
     <string name="settings_mode_video">Video</string>
-    <string name="settings_row_wake">Start conversations with “Hey Muse”</string>
-    <string name="settings_row_sensitivity">“Hey Muse” sensitivity</string>
+    <string name="settings_row_wake">Start conversations with “<xliff:g id="phrase" example="Hey Muse">%1$s</xliff:g>”</string>
+    <string name="settings_row_wake_word">Wake word</string>
+    <string name="settings_wake_quoted">“<xliff:g id="phrase" example="Hey Muse">%1$s</xliff:g>”</string>
+    <string name="settings_row_sensitivity">“<xliff:g id="phrase" example="Hey Muse">%1$s</xliff:g>” sensitivity</string>
     <string name="settings_sensitivity_low">Low</string>
     <string name="settings_sensitivity_default">Normal</string>
     <string name="settings_sensitivity_high">High</string>

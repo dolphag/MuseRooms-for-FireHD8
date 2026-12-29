@@ -18,7 +18,8 @@ import io.github.muserooms.muse.audio.AndroidMic24kCapture
 import io.github.muserooms.muse.protocol.VoiceCall
 import io.github.muserooms.muse.wakeword.PreRollFrameBuffer
 import io.github.muserooms.muse.wakeword.WakeWordBacklogException
-import io.github.muserooms.muse.wakeword.WakeWordDetector
+import io.github.muserooms.voice.WakeEar
+import io.github.muserooms.voice.WakeOpening
 import java.util.concurrent.atomic.AtomicLong
 
 /** Each detector reset also invalidates any detection still waiting to start a call. */
@@ -57,7 +58,11 @@ internal class AudioCaptureLoop(
     private val onWake: (Long) -> Unit,
     /** Each frame handed to a call, so the call input can read it at once. */
     private val onFrame: () -> Unit,
+    /** Each frame while no call is on and the microphone is not muted. */
+    private val onRoom: (ByteArray) -> Unit,
     private val onOverflow: () -> Unit,
+    /** Only the wake word was said: the place for the start sound. */
+    private val onWakeAlone: () -> Unit,
 ) {
     private var audioLoopJob: Job? = null
     @Volatile private var captureRate: Int? = null
@@ -84,17 +89,12 @@ internal class AudioCaptureLoop(
             else -> null
         }
 
+        /** Over soon by themselves: the detector already hears along, so it is ready when they are. */
+        private val SHORT_BLOCKS = setOf("call_closing", "after_hangup")
+        private const val FRAME_MS = VoiceCall.FRAME_SAMPLES / 24
+
         /** RMS of 16-bit little-endian PCM, for the once-a-minute mic log. */
-        fun rms(pcm: ByteArray): Int {
-            val n = pcm.size / 2
-            if (n == 0) return 0
-            var sum = 0.0
-            for (i in 0 until n) {
-                val v = ((pcm[2 * i + 1].toInt() shl 8) or (pcm[2 * i].toInt() and 0xFF)).toShort().toDouble()
-                sum += v * v
-            }
-            return kotlin.math.sqrt(sum / n).toInt()
-        }
+        fun rms(pcm: ByteArray): Int = WakeOpening.level(pcm).toInt()
     }
 
     fun restartAudioLoop() {
@@ -123,10 +123,10 @@ internal class AudioCaptureLoop(
                     continue
                 }
                 var record: AndroidMic24kCapture? = null
-                var detector: WakeWordDetector? = null
+                var detector: WakeEar? = null
                 try {
                     val sensitivity = _state.value.wakeSensitivity
-                    detector = WakeWordDetector(sensitivity)
+                    detector = WakeWords.open(sensitivity)
                     val rate = captureRate ?: AndroidMic24kCapture.captureRateFor(AndroidMic24kCapture.nativeInputRate()).also {
                         // Open the microphone at the rate it really runs at, so Android does not resample
                         // it by linear interpolation, which costs the wake word detector part of its score.
@@ -142,6 +142,8 @@ internal class AudioCaptureLoop(
                     var lastBlock: String? = "starting"
                     var scoreAt = 0L
                     var nearMiss = 0f
+                    val recent = ArrayDeque<ByteArray>()
+                    var opening: WakeOpening? = null
 
                     while (isActive && _state.value.hasMicPermission && !loan.wanted) {
                         val generation = wakeCalls.generation
@@ -156,7 +158,7 @@ internal class AudioCaptureLoop(
                         if (nowElapsed - micLogAt > 60_000L) {
                             micLogAt = nowElapsed
                             Log.i(TAG, "Mic level rms=${rms(pcmBytes)} silent=$silent gate=$gate " +
-                                "wake best=${"%.2f".format(maxOf(nearMiss, detector.takePeakScore()))} ($sensitivity)")
+                                "wake best=${"%.2f".format(maxOf(nearMiss, detector.takePeakScore()))} ($sensitivity, ${if (WakeWords.state.value.useOwn) "own" else "hey_muse"})")
                             nearMiss = 0f
                         }
                         // Only a long press really switches the mic. A short press while muted turns the
@@ -168,13 +170,24 @@ internal class AudioCaptureLoop(
                         val callActive = isCallActive()
                         if (callActive) {
                             try {
-                                preRollBuffer.pushFrame(pcmBytes, nowElapsed)
+                                when (val answer = opening?.hear(pcmBytes)) {
+                                    null -> preRollBuffer.pushFrame(pcmBytes, nowElapsed)
+                                    WakeOpening.Answer.Wait -> Unit
+                                    WakeOpening.Answer.Silent -> { opening = null; onWakeAlone() }
+                                    is WakeOpening.Answer.Speaking -> {
+                                        opening = null
+                                        Log.i(TAG, "Speech goes on after the wake word (${answer.frames.size * FRAME_MS} ms kept)")
+                                        answer.frames.forEach { preRollBuffer.pushFrame(it, nowElapsed) }
+                                    }
+                                }
                                 onFrame()
                             } catch (_: WakeWordBacklogException) {
                                 onOverflow()
                                 continue
                             }
-                        }
+                        } else opening = null
+
+                        if (!callActive && !hwMuted) onRoom(pcmBytes)
 
                         if (detectorGeneration != generation) {
                             detector.reset()
@@ -190,14 +203,20 @@ internal class AudioCaptureLoop(
                             lastBlock = block
                         }
 
-                        var woke = false
                         if (shouldDetect) {
+                            recent.addLast(pcmBytes)
+                            if (recent.size > WakeOpening.BEFORE_MS / FRAME_MS) recent.removeFirst()
+                        } else recent.clear()
+
+                        var woke = false
+                        if (shouldDetect || block in SHORT_BLOCKS) {
                             val readTotal = pcmBytes.size / 2
                             ByteBuffer.wrap(pcmBytes).order(ByteOrder.LITTLE_ENDIAN)
                                 .asShortBuffer().get(frameShorts, 0, readTotal)
                             if (io.github.muserooms.BuildConfig.DEBUG) MicTap.push(pcmBytes)
                             woke = detector.feed(frameShorts, readTotal)
-                            if (!woke && nowElapsed - scoreAt > 1_500L) {
+                            if (woke && !shouldDetect) { woke = false; detector.reset() }
+                            if (!woke && shouldDetect && nowElapsed - scoreAt > 1_500L) {
                                 // Near misses go to the log, so a wake word that is heard but not
                                 // taken can be told from one that never reaches the detector.
                                 scoreAt = nowElapsed
@@ -223,7 +242,9 @@ internal class AudioCaptureLoop(
                         if (woke) nearMiss = 0f
                         if (woke && !isCallActive()) {
                             detector.reset()
+                            val before = recent.toList()
                             onWake(generation)
+                            if (isCallActive()) opening = WakeOpening(before, FRAME_MS)
                         }
                     }
                     if (loan.wanted) {

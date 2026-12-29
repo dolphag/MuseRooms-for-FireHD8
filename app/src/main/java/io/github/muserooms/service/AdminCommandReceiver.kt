@@ -129,6 +129,40 @@ class AdminCommandReceiver : BroadcastReceiver() {
                 resultData = "OK: $bytes bytes"
                 resultCode = 0
             }
+            "io.github.muserooms.ACTION_WAKE_WORD" -> {
+                // --es op status|install|own|hey_muse|delete; install reads files/wake.mrwake, put there with adb, and deletes it.
+                val pending = goAsync()
+                CoroutineScope(Dispatchers.IO).launch {
+                    val answer = runCatching {
+                        when (intent.getStringExtra("op") ?: "status") {
+                            "status" -> "OK: ${WakeWords.state.value}"
+                            "install" -> {
+                                val file = File(context.filesDir, "wake.mrwake")
+                                try { "OK: ${WakeWords.install(file.readBytes())}" } finally { file.delete() }
+                            }
+                            "own" -> if (MuseRoomsRuntime.useOwnWakeWord(true)) "OK" else "ERROR: no learned word"
+                            "hey_muse" -> { MuseRoomsRuntime.useOwnWakeWord(false); "OK" }
+                            "delete" -> { MuseRoomsRuntime.deleteOwnWakeWord(); "OK" }
+                            else -> "ERROR: unknown op"
+                        }
+                    }.getOrElse { "ERROR: ${it.message}" }
+                    pending.resultCode = if (answer.startsWith("OK")) 0 else 1
+                    pending.resultData = answer
+                    pending.finish()
+                }
+            }
+            "io.github.muserooms.ACTION_VOICE" -> {
+                val pending = goAsync()
+                CoroutineScope(Dispatchers.IO).launch {
+                    val answer = runCatching {
+                        VoiceRecorder.command(context, intent.getStringExtra("op") ?: "list", intent.getStringExtra("who") ?: "owner",
+                            intent.getStringExtra("phrase") ?: "", intent.getIntExtra("count", 20))
+                    }.getOrElse { "ERROR: ${it.message}" }
+                    pending.resultCode = if (answer.startsWith("OK")) 0 else 1
+                    pending.resultData = answer
+                    pending.finish()
+                }
+            }
             "io.github.muserooms.ACTION_BROWSER" -> {
                 // Debug builds only: Muse's browser actions from adb, to check them without Muse.
                 // --es op read|click|type|scroll|back, --ei id N, --es text T, --ez submit true, --es direction down

@@ -9,9 +9,10 @@ import android.os.SystemClock
  */
 internal object QuickMusic {
     /** "Hey Muse, play music" with the wake word in the words: what follows it. Normalised, so ミューズ reads ミュズ. */
-    internal fun stripWake(t: String): String {
+    internal fun stripWake(t: String, own: String? = WakeWords.state.value.own): String {
+        own?.let(EndWords::normalise)?.takeIf { it.isNotEmpty() && t.startsWith(it) }?.let { return t.removePrefix(it) }
         var s = t
-        for (p in listOf("hey", "ヘイ", "へい")) if (s.startsWith(p)) { s = s.removePrefix(p); break }
+        for (p in listOf("hey", "ヘイ", "へい", "ねえ", "ネエ", "ねぇ", "ねー", "ね")) if (s.startsWith(p)) { s = s.removePrefix(p); break }
         for (p in listOf("muse", "ミュズ", "みゅず")) if (s.startsWith(p)) return s.removePrefix(p)
         return t
     }

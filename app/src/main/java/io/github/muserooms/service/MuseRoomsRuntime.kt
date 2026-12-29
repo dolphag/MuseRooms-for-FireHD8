@@ -470,6 +470,7 @@ object MuseRoomsRuntime {
             when {
                 closingHolds() -> "call_closing"
                 pendingEndCalls.paused -> "end_unconfirmed"
+                VoiceRecorder.enrollment.active -> "voice_recording"
                 else -> null
             }
         },
@@ -481,15 +482,23 @@ object MuseRoomsRuntime {
             }
         },
         { frameReady.trySend(Unit) },
-    ) {
-        hangupCall("input_overflow")
-        _state.update {
-            it.copy(
-                errorSeverity = ErrorSeverity.NETWORK_WARNING,
-                errorMessage = s(R.string.error_input_overflow, "Recording buffer limit exceeded while waiting for call connection"),
-            )
-        }
-    }
+        VoiceRecorder.enrollment::hear,
+        onWakeAlone = {
+            preRollBuffer.muteUntil(SystemClock.elapsedRealtime() + startSoundMs())
+            EarconPlayer.playWakeChime()
+        },
+        onOverflow = {
+            hangupCall("input_overflow")
+            _state.update {
+                it.copy(
+                    errorSeverity = ErrorSeverity.NETWORK_WARNING,
+                    errorMessage = s(R.string.error_input_overflow, "Recording buffer limit exceeded while waiting for call connection"),
+                )
+            }
+        },
+    )
+
+    private fun startSoundMs() = maxOf(WAKE_CHIME_MUTE_MS, EarconPlayer.wakeChimeDurationMs() + 70L)
 
     private fun updateBusy(): Boolean = isCallActive || _state.value.callPhase != CallPhase.IDLE
 
@@ -551,6 +560,8 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
         PhoneNotices.forgetOwner()
         CallSummary.recordings(ctx).clear()
         setRecordCalls(false)
+        VoiceRecorder.enrollment.end()
+        deleteOwnWakeWord()
         _state.update { it.copy(pinnedNotice = "") }
         // The muse.ai panel's sign-in belongs to the owner too. CookieManager wants the main thread.
         android.os.Handler(android.os.Looper.getMainLooper()).post {
@@ -626,6 +637,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
                     ownerData = listOf(
                         File(ctx.filesDir, "room"), File(ctx.filesDir, "widgets"), File(ctx.filesDir, "notices.json"),
                         File(ctx.filesDir, PhoneNotices.LOG_FILE), File(ctx.filesDir, PhoneNotices.PLAIN_LOG_FILE),
+                        File(ctx.filesDir, VoiceRecorder.FOLDER), File(ctx.filesDir, WakeWords.FILE),
                     ),
                     // The SDK token and the device's tokens stay encrypted on disk, with a key kept in Android Keystore.
                     sealer = AndroidKeystoreSealer(SecretKeyMove.ALIAS),
@@ -636,6 +648,8 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
         refreshStateFromDisk()
         callPrefs()?.getInt("silence_length", 1)?.let { v -> _state.update { it.copy(silenceLength = v) } }
         SceneSize.load(ctx)
+        VoiceRecorder.initialize(ctx)
+        WakeWords.initialize(ctx)
         val sensitivity = savedSensitivity(callPrefs()?.getString("wake_sensitivity", null))
         _state.update { it.copy(wakeSensitivity = sensitivity) }
         if (phoneWatcher == null) {
@@ -1042,6 +1056,15 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
         }
     }
 
+    /** Opens the card that records someone saying the wake word; false while anything else has the microphone. */
+    internal fun recordVoice(person: String, phrases: List<String>, count: Int): Boolean {
+        val s = _state.value
+        if (isCallActive || s.phoneCalls.busy || !s.hasMicPermission || s.effectiveStage != ScreenStage.STANDBY) return false
+        if (!Regex("[a-z0-9]{1,20}").matches(person)) return false
+        if (s.resting) setResting(false)
+        return VoiceRecorder.enrollment.begin(person, phrases, count)
+    }
+
     /** The iPhone's notifications tell of its calls. */
     internal fun onPhoneCalls(calls: PhoneCalls) = onNoticedCalls(calls)
 
@@ -1050,6 +1073,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
         if (calls == _state.value.phoneCalls) return
         _state.update { it.copy(phoneCalls = calls) }
         PhoneNotices.setRinging(calls.ringing != null)
+        if (calls.busy) VoiceRecorder.enrollment.end()
         phoneQuiet?.follow(calls.busy)
         // The phone call is the owner's: Muse stops, and the room's microphone stops sending. Not when the
         // call is held for this conversation, unless another one rings.
@@ -1144,6 +1168,20 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
         if (_state.value.wakeSensitivity == next) return
         callPrefs()?.edit()?.putString("wake_sensitivity", next.name)?.apply()
         _state.update { it.copy(wakeSensitivity = next) }
+        capture.restartAudioLoop()
+    }
+
+    /** The owner chose what wakes Muse; false when their own word is not there. */
+    internal fun useOwnWakeWord(own: Boolean): Boolean {
+        if (WakeWords.state.value.useOwn == own) return true
+        if (!WakeWords.use(own)) return false
+        capture.restartAudioLoop()
+        return true
+    }
+
+    /** Deletes the learned word; "Hey Muse" listens again. */
+    internal fun deleteOwnWakeWord() {
+        WakeWords.delete()
         capture.restartAudioLoop()
     }
 
@@ -1534,8 +1572,8 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
                 includePreRoll = false,
                 // The connect sound of Muse's own apps plays at once, by the wake word or a tap;
                 // the microphone waits it out so the sound is not sent as speech.
-                muteUntilElapsedMs = SystemClock.elapsedRealtime() +
-                    maxOf(WAKE_CHIME_MUTE_MS, EarconPlayer.wakeChimeDurationMs() + 70L),
+                // After the wake word the sound waits for a pause instead (see WakeOpening).
+                muteUntilElapsedMs = if (wakeGeneration != null) 0L else SystemClock.elapsedRealtime() + startSoundMs(),
             )
             wakeCalls.reset()
             activeCallGen = callGen
@@ -1555,7 +1593,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
         val byWake = wakeGeneration != null
         val callStartedAt = SystemClock.elapsedRealtime()
         wakeDisplayAndBringToFront()
-        EarconPlayer.playWakeChime()
+        if (!byWake) EarconPlayer.playWakeChime()
 
         _state.update { s ->
             if (isCallGenActive(callGen)) {

@@ -22,7 +22,7 @@ There are three ways to start a conversation:
 - Tap Muse on the screen
 - Tap the talk card on the right (the card that shows the last conversation)
 
-After "Hey Muse", and when you start with a tap, the connect sound of Muse's own apps plays right away (about half a second). Start talking after it: the microphone waits until it ends.
+You can go on speaking right after "Hey Muse": "Hey Muse, what's the weather today?" If you say only "Hey Muse" and wait, the connect sound of Muse's own apps plays a moment later. When you start with a tap, it plays right away. While it plays (about half a second) the microphone does not listen, so start talking after it.
 
 If you say only a set phrase after "Hey Muse", such as "next track" or "show the weather forecast", the app does just that without opening a conversation. For details, see [quick-actions.md](quick-actions.md).
 

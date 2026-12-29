@@ -4,6 +4,11 @@
 
 What changed in MuseRooms, for the people who use it. The same list is under "What's new" in "System" in the settings, and you can ask Muse "What's new?" or "What came with 0.3.0?". Developers find every change in [CHANGELOG.md](../CHANGELOG.md).
 
+## Next version
+
+- You can go on speaking right after "Hey Muse", without waiting for the sound: "Hey Muse, what's the weather today?"
+<!-- in development: A wake word of the owner's own that reacts to their voice only. It cannot be set up from the settings or by Muse yet. -->
+
 ## 0.3.5 - 2026-12-29
 
 - The last conversation, on the card beside Muse, can be scrolled back. A tap on it still starts a conversation.

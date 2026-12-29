@@ -120,6 +120,9 @@ object EarconPlayer {
         if (connectClip == null) playPcmAsync(readyChimePcm)
     }
 
+    /** One short note: something was taken, go on. */
+    fun playStepChime() = playPcmAsync(readyChimePcm, volume = 0.6f)
+
     fun playEndChime() {
         val clip = disconnectClip
         if (clip != null) playPcmAsync(clip.pcm, clip.sampleRate, CLIP_VOLUME) else playPcmAsync(endChimePcm)

@@ -88,6 +88,8 @@ import io.github.muserooms.service.MuseReadGate
 import io.github.muserooms.service.CallSummary
 import io.github.muserooms.service.MuseReads
 import io.github.muserooms.service.RecordAsk
+import io.github.muserooms.service.VoiceRecorder
+import io.github.muserooms.service.WakeWords
 import io.github.muserooms.service.OwnerAsk
 import io.github.muserooms.service.PhoneNotices
 import io.github.muserooms.service.MuseRoomsService
@@ -107,6 +109,7 @@ import io.github.muserooms.service.ScreenStage
 import io.github.muserooms.muse.protocol.AvatarAssets
 import io.github.muserooms.muse.protocol.GadgetStateStore
 import io.github.muserooms.muse.wakeword.WakeSensitivity
+import io.github.muserooms.voice.VoiceEnrollment
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -637,6 +640,7 @@ class MainActivity : Activity() {
     private var settingsDevicePage = 0
     private var chatDialog: AlertDialog? = null
     private lateinit var modeButtons: List<TextView>
+    private var renderWakeWord: (WakeWords.State) -> Unit = {}
     private lateinit var sensitivityButtons: Map<WakeSensitivity, TextView>
 
     private var userScrolledUp = false
@@ -888,6 +892,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         uiScope.launch { PhoneNotices.icons.collect { renderNotices() } }
         uiScope.launch { MuseReadGate.question.collect { askMuseReads(it) } }
         uiScope.launch { CallOut.question.collect { askCallOut(it) } }
+        uiScope.launch { WakeWords.state.collect { renderWakeWord(it) } }
+        uiScope.launch { VoiceRecorder.enrollment.session.collect { voiceCard.follow(it) } }
         uiScope.launch { RecordAsk.question.collect { q -> if (q != null) askRecordCalls() else recordCallsDialog?.dismiss() } }
         // A newer version found: the standby pill says so, and the settings row follows.
         uiScope.launch {
@@ -3627,8 +3633,21 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
 
         section(getString(R.string.settings_section_talk), R.drawable.ic_mic)
         wakeSwitch = museSwitch(getString(R.string.cd_wake_listening)) { MuseRoomsRuntime.setWakeWordEnabled(it) }
-        row(getString(R.string.settings_row_wake)).addView(wakeSwitch, 90, 60)
-        val sensitivity = row(getString(R.string.settings_row_sensitivity))
+        val wakeRow = row(getString(R.string.settings_row_wake, WakeWords.HEY_MUSE)).apply { addView(wakeSwitch, 90, 60) }
+        // Only once a word was learned from the owner's voice.
+        val wordRow = row(getString(R.string.settings_row_wake_word))
+        val heyMuse = wordRow.option(getString(R.string.settings_wake_quoted, WakeWords.HEY_MUSE)) { MuseRoomsRuntime.useOwnWakeWord(false) }
+        val ownWord = wordRow.option("") { MuseRoomsRuntime.useOwnWakeWord(true) }
+        val sensitivity = row(getString(R.string.settings_row_sensitivity, WakeWords.HEY_MUSE))
+        renderWakeWord = { words ->
+            wordRow.visibility = if (words.own == null) View.GONE else View.VISIBLE
+            ownWord.text = getString(R.string.settings_wake_quoted, words.own ?: "")
+            heyMuse.selectOption(!words.useOwn)
+            ownWord.selectOption(words.useOwn)
+            (wakeRow.getChildAt(0) as TextView).text = getString(R.string.settings_row_wake, words.phrase)
+            (sensitivity.getChildAt(0) as TextView).text = getString(R.string.settings_row_sensitivity, words.phrase)
+        }
+        renderWakeWord(WakeWords.state.value)
         sensitivityButtons = mapOf(
             WakeSensitivity.LOW to getString(R.string.settings_sensitivity_low),
             WakeSensitivity.DEFAULT to getString(R.string.settings_sensitivity_default),
@@ -4436,6 +4455,54 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         card.buttons(card.button(getString(R.string.cd_close), true) { card.dialog.dismiss() }, centre = chevron, top = 10)
         card.show(cancelable = true)
     }
+
+    /** Leads someone through saying the wake word a number of times. */
+    private inner class VoiceCard {
+        private var card: MuseCard? = null
+        private lateinit var phrase: TextView
+        private lateinit var lead: TextView
+        private lateinit var count: TextView
+        private lateinit var hint: TextView
+
+        fun follow(session: VoiceEnrollment.Session?) {
+            if (session == null) { card?.dialog?.dismiss(); return }
+            lastInteractionMs = SystemClock.elapsedRealtime()
+            if (card == null) open()
+            phrase.text = getString(R.string.voice_phrase, session.phrase)
+            lead.text = getString(if (session.varied) R.string.voice_varied else if (session.place == VoiceEnrollment.Place.NEAR) R.string.voice_near else R.string.voice_across)
+            count.text = getString(R.string.voice_count, session.done, session.needed)
+            hint.text = getString(if (session.finished) R.string.voice_done else when (session.hint) {
+                VoiceEnrollment.Hint.SAY_IT -> R.string.voice_say_it
+                VoiceEnrollment.Hint.HEARD -> if (session.varied) R.string.voice_heard_next else R.string.voice_heard
+                VoiceEnrollment.Hint.SHORT -> R.string.voice_short
+                VoiceEnrollment.Hint.LONG -> R.string.voice_long
+                VoiceEnrollment.Hint.TOO_LOUD -> R.string.voice_too_loud
+            })
+            val good = session.finished || session.hint == VoiceEnrollment.Hint.HEARD
+            hint.setTextColor(if (good) mint else 0xD9FFFFFF.toInt())
+            if (session.finished) uiScope.launch { delay(2_500); if (VoiceRecorder.enrollment.session.value == session) VoiceRecorder.enrollment.end() }
+        }
+
+        private fun open() {
+            val c = MuseCard(680)
+            card = c
+            c.text(getString(R.string.voice_title), 22, 0xB3FFFFFF.toInt(), bold = true)
+            phrase = c.text("", 34, bold = true, top = 14)
+            lead = c.text("", 20, 0xD9FFFFFF.toInt(), top = 10)
+            val row = LinearLayout(this@MainActivity).apply { gravity = Gravity.CENTER_VERTICAL }
+            count = label("", c.s(26), true)
+            hint = label("", c.s(20)).apply { gravity = Gravity.START }
+            row.addView(count, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+            row.addView(hint, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = c.s(20) })
+            c.body.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = c.s(20) })
+            c.buttons(c.button(getString(R.string.dialog_cancel), false) { c.dialog.dismiss() })
+            // However the card goes, the recording ends with it.
+            c.dialog.setOnDismissListener { card = null; VoiceRecorder.enrollment.end() }
+            c.show(cancelable = false)
+        }
+    }
+
+    private val voiceCard = VoiceCard()
 
     private var recordCallsDialog: android.app.Dialog? = null
 
@@ -5410,14 +5477,16 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         }
     }
 
+    /** Marks a settings button as the chosen one of its row, or not. */
+    private fun TextView.selectOption(selected: Boolean) {
+        if (tag == selected) return
+        tag = selected
+        isSelected = selected
+        setTextColor(Color.WHITE)
+        background = if (selected) roundedBg(MUSE_BLUE, 24f) else roundedBg(0x12FFFFFF, 24f, 0x2BFFFFFF, 1)
+    }
+
     private fun renderSettings(st: MuseRoomsUiState) {
-        fun TextView.selectOption(selected: Boolean) {
-            if (tag == selected) return
-            tag = selected
-            isSelected = selected
-            setTextColor(Color.WHITE)
-            background = if (selected) roundedBg(MUSE_BLUE, 24f) else roundedBg(0x12FFFFFF, 24f, 0x2BFFFFFF, 1)
-        }
         val selectedChat = st.chats?.selected
         chatButton.text = when (selectedChat) {
             null -> getString(R.string.settings_chat_load_error)

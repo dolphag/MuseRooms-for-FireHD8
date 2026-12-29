@@ -31,6 +31,8 @@ Meta's sounds (`res/raw/earcon_*.wav`) and the Muse logo (`res/drawable/ic_wave.
 | `app/src/main/java/io/github/muserooms/screen/` | Sizes and positions computed from the device's screen size. Also used for the sizes of things Muse makes |
 | `app/src/main/java/io/github/muserooms/kiosk/` | The kiosk (device owner policies) |
 | `app/src/main/java/io/github/muserooms/audio/` | Plays the sound effects, such as the connect and disconnect sounds |
+| `app/src/main/java/io/github/muserooms/voice/` | The owner's own wake word (in development): recording it, recognizing it, and what follows a wake word |
+| `tools/wakeword/` | Trains that wake word from the owner's recordings (Python) |
 | `gradle/libs.versions.toml` | Dependency versions. The SDK is `museGadget` |
 | `.github/workflows/` | CI (`ci.yml`) and releases (`release.yml`) |
 | `docs/ja/` | Japanese documents |

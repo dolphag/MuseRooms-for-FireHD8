@@ -256,7 +256,8 @@ object AppUpdater {
         throw IOException("too many redirects")
     }
 
-    private fun get(url: String, max: Int): ByteArray {
+    /** What [url] answers over https, up to [max] bytes. */
+    internal fun get(url: String, max: Int): ByteArray {
         val c = open(url)
         try {
             c.inputStream.use { input ->

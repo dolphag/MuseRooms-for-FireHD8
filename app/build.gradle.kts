@@ -87,9 +87,23 @@ android {
         }
     }
 
+    packaging {
+        jniLibs {
+            // Of LiteRT only the interpreter (libLiteRt.so) is used, not its newer Kotlin API; and no Muse library exists for x86.
+            // Compressed: the download is much smaller, and the device takes out only the ones it runs.
+            useLegacyPackaging = true
+            excludes += listOf("lib/*/liblitert_jni.so", "lib/x86_64/**")
+        }
+    }
+
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
+}
+
+// LiteRT's Kotlin API is made with a newer Kotlin than this app's. Only its Java classes are used here.
+kotlin {
+    compilerOptions { freeCompilerArgs.add("-Xskip-metadata-version-check") }
 }
 
 /** Puts the what's-new pages of the documents into the app, one for each language. */
@@ -130,6 +144,8 @@ dependencies {
     implementation(libs.androidx.webkit)
     implementation(libs.muse.gadget.mediartc)
     implementation(libs.muse.gadget.wakeword)
+    // Runs the speech model behind the owner's own wake word.
+    implementation(libs.litert)
 
     testImplementation(libs.junit)
     testImplementation(libs.json)

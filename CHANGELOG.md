@@ -8,6 +8,18 @@ All notable changes to this fork are recorded here. The format follows
 
 ## [Unreleased]
 
+- In development: a wake word of the owner's own that listens to their voice only. `tools/wakeword` trains it from
+  recordings of the owner, with everyone else saying the word as wrong. The app records them with a card that leads through
+  it, runs the result (`OwnVoiceDetector`, about half of one core on an Echo Show 5) in place of "Hey Muse", and has a
+  settings row to choose once a word is there. Recordings and the word are encrypted and go with the pairing. For now adb
+  does the rest: `ACTION_VOICE` (`--es op record|cancel|list|delete|export|clear_export`) and `ACTION_WAKE_WORD`
+  (`--es op status|install|own|hey_muse|delete`). In a phone call "Hey Muse" stays the word.
+  The speech model it runs on is fetched and checked when a word is added; it is not in the app.
+- Words said right after the wake word reach Muse ("Hey Muse, play music" in one breath). The start sound cut off about the
+  first 0.6 seconds; it now plays only when nothing follows the wake word (`WakeOpening`).
+- The wake word is heard about a second sooner after a conversation.
+- LiteRT (TensorFlow Lite) is a new dependency, for that model. Native libraries are compressed in the APK.
+
 ## [0.3.5] - 2026-12-29
 
 - The card with the last conversation scrolls, so all that is kept of it can be read back. Touching it to scroll
