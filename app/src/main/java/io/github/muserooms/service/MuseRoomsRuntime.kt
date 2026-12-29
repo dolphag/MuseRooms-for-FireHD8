@@ -169,7 +169,8 @@ object MuseRoomsRuntime {
         if (file.isEmpty() || file.toByteArray().size > 255 || ".." in file.split('/') || file.any { it.code < 32 || it == '\\' }) {
             throw CommandFailure("bad_params", "Give the MP3's path on this VM, e.g. workspace/hello.mp3")
         }
-        if (isCallActive || MuseVoice.playing || runtimeSoundPlayer.state == SoundPlayer.State.BUSY) {
+        if (isCallActive) throw CommandFailure("busy", "A conversation is open, so no voice can play. Write the message in the chat of that conversation: the owner sees it there at once. Or wait until it ends")
+        if (MuseVoice.playing || runtimeSoundPlayer.state == SoundPlayer.State.BUSY) {
             throw CommandFailure("busy", "Wait until the current sound or conversation ends")
         }
         if (isMediaMuted()) throw CommandFailure("muted", "Sound is muted on the Echo Show")

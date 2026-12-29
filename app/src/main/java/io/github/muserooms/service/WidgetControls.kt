@@ -65,6 +65,8 @@ object WidgetControls {
     /** Whether a call is on; set by the runtime. A widget shown in a call is brief by default. */
     @Volatile var inCall: () -> Boolean = { false }
     const val CALL_SECONDS = 30
+    /** The phone's music player, drawn by the app: shown like a widget, but not saved. */
+    const val PLAYER = "music_player"
     const val MAX_SECONDS = 600
 
     /** Hides the widget shown by widget.show, e.g. when the owner taps it away. */
@@ -250,6 +252,8 @@ object WidgetControls {
 
     /** Shows a saved widget from an adb broadcast, for checking the screen without Muse. */
     fun showLocally(name: String, minutes: Int): String {
+        if (name == PLAYER) return if (minutes <= 0) { BluetoothMusic.hidePlayer(); "OK: hidden" }
+            else if (BluetoothMusic.showPlayer()) "OK: showing $name" else "ERROR: no phone is connected for music"
         if (_widgets.value.none { it.name == name }) return "ERROR: no widget named $name"
         if (minutes <= 0) { _shown.value = null; return "OK: hidden" }
         _shown.value = Shown(name, System.currentTimeMillis() + minutes * 60_000L)
@@ -318,7 +322,7 @@ object WidgetControls {
         },
         Command(
             name = "widget.show",
-            description = "Show a saved widget on the Echo Show screen now, for a while, over any scheduled one. In a call it shows beside the conversation and closes after `seconds` (default $CALL_SECONDS); the owner can also tap it away.",
+            description = "Show a saved widget, or $PLAYER (the built-in player of the phone's music), on the Echo Show screen now, for a while, over any scheduled one. In a call it shows beside the conversation and closes after `seconds` (default $CALL_SECONDS); the owner can also tap it away.",
             required = mapOf("name" to Parameter(JsonType.STRING, "Widget name.")),
             optional = mapOf(
                 "seconds" to Parameter(JsonType.INTEGER, "How long, 5 to $MAX_SECONDS seconds. Default in a call: $CALL_SECONDS."),
@@ -327,23 +331,26 @@ object WidgetControls {
         ) { params ->
             guard()
             val name = checkName(params.optString("name", ""))
-            if (_widgets.value.none { it.name == name }) throw CommandFailure("not_found", "No widget named $name")
+            val player = name == PLAYER && _widgets.value.none { it.name == name }
+            if (!player && _widgets.value.none { it.name == name }) throw CommandFailure("not_found", "No widget named $name")
             val seconds = when {
                 params.has("seconds") -> params.optInt("seconds", CALL_SECONDS).coerceIn(5, MAX_SECONDS)
                 inCall() && !params.has("minutes") -> CALL_SECONDS
                 else -> params.optInt("minutes", 10).coerceIn(1, MAX_MINUTES) * 60
             }
-            _shown.value = Shown(name, System.currentTimeMillis() + seconds * 1000L)
+            if (!player) _shown.value = Shown(name, System.currentTimeMillis() + seconds * 1000L)
+            else if (!BluetoothMusic.showPlayer(seconds * 1000L)) throw CommandFailure("not_connected", "No phone is connected for music, so there is no player to show.")
             ran("widget.show")
             JSONObject().put("showing", name).put("seconds", seconds)
         },
         Command(
             name = "widget.hide",
-            description = "Hide the widget shown by widget.show. Scheduled widgets still show in their windows.",
+            description = "Hide the widget shown by widget.show, $PLAYER too. Scheduled widgets still show in their windows.",
         ) {
             guard()
             val was = _shown.value != null
             _shown.value = null
+            BluetoothMusic.hidePlayer()
             ran("widget.hide")
             JSONObject().put("hidden", was)
         },
@@ -357,7 +364,7 @@ object WidgetControls {
                 JSONObject().put("name", it.name).put("kind", if (it.bundle) "zip" else if (it.html) "html" else "image").put("side", if (it.right) "right" else "left").put("size", if (it.full) "full" else "card")
                     .put("from", it.from?.toString() ?: JSONObject.NULL).put("to", it.to?.toString() ?: JSONObject.NULL)
                     .put("hosts", it.hosts.report()).put("words", JSONArray(it.words))
-            })).put("showing", current(System.currentTimeMillis(), now)?.name ?: JSONObject.NULL)
+            })).put("built_in", JSONArray(if (BluetoothMusic.state.value.active) listOf(PLAYER) else emptyList<String>())).put("showing", current(System.currentTimeMillis(), now)?.name ?: JSONObject.NULL)
         },
         Command(
             name = "widget.words",

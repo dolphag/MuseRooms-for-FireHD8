@@ -908,6 +908,16 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                     centreLook = false
                     if (talkLook) setTalkLook(false)
                 }
+                // Asked for last: it takes the player's place.
+                if (shown != null) musicAskedInCall = false
+                updateWidget()
+            }
+        }
+        uiScope.launch {
+            BluetoothMusic.putAway.collect { at ->
+                if (at == 0L) return@collect
+                if (callEngaged) { callWidget.removeCallbacks(musicCardAway); musicCardAway.run() }
+                else if (widgetShown?.name == NOW_PLAYING_NAME) { stackPick = null; npQueueShown = false; centreLook = true; lastInteractionMs = at }
                 updateWidget()
             }
         }
@@ -945,9 +955,13 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         uiScope.launch {
             // "プレイリストを開いて": the card comes forward on its list page.
             BluetoothMusic.queueAsked.collect { at ->
-                if (at == 0L || callEngaged) return@collect
-                bringNowPlaying()
-                lastInteractionMs = SystemClock.elapsedRealtime()
+                if (at == 0L) return@collect
+                musicHold.release()
+                if (callEngaged) showPlayerInCall()
+                else {
+                    bringNowPlaying()
+                    lastInteractionMs = SystemClock.elapsedRealtime()
+                }
                 npQueueShown = true
                 bindNowPlaying()
                 updateWidget()
@@ -977,14 +991,13 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 // A look the owner chose earlier (centre, the talk card) gives way to the card,
                 // and so does a left widget shown by name before: the music was asked for last.
                 if (!callEngaged) {
-                    bringNowPlaying()
+                    bringNowPlaying(BluetoothMusic.askedMs ?: BluetoothMusicModel.CARD_FRONT_MS)
                     val shown = WidgetControls.shown.value
                     if (shown != null && WidgetControls.widgets.value.firstOrNull { it.name == shown.name }?.right != true) WidgetControls.hideShown()
                 }
                 // Another request while the card shows keeps it up a while longer.
-                if (callEngaged) { musicAskedInCall = true; callWidgetDismissed = null; scheduleMusicCardAway() }
+                if (callEngaged) showPlayerInCall()
                 updateWidget()
-                updateCallWidget(callEngaged && MuseRoomsRuntime.state.value.let { it.effectiveStage == ScreenStage.CALL && !it.videoCallEnabled })
             }
         }
         uiScope.launch {
@@ -1833,13 +1846,13 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         return listOfNotNull(title, s.artist?.trim()?.takeIf { it.isNotEmpty() }).joinToString("  ·  ")
     }
 
-    /** The music card to the front for [BluetoothMusicModel.CARD_FRONT_MS], over a look chosen earlier. */
-    private fun bringNowPlaying() {
-        npFrontUntil = SystemClock.elapsedRealtime() + BluetoothMusicModel.CARD_FRONT_MS
+    /** The music card to the front for [ms], over a look chosen earlier. */
+    private fun bringNowPlaying(ms: Long = BluetoothMusicModel.CARD_FRONT_MS) {
+        npFrontUntil = SystemClock.elapsedRealtime() + ms
         centreLook = false; sideLook = null; stackPick = null
         if (talkLook) setTalkLook(false)
         rootFrame.removeCallbacks(npAway)
-        rootFrame.postDelayed(npAway, BluetoothMusicModel.CARD_FRONT_MS + 50)
+        rootFrame.postDelayed(npAway, ms + 50)
     }
 
     /** Its time is up: back to the centre, unless the owner is still using the card. */
@@ -2987,13 +3000,24 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private var musicAskedInCall = false
     private val musicCardAway = Runnable {
         musicAskedInCall = false
-        updateCallWidget(callEngaged && MuseRoomsRuntime.state.value.let { it.effectiveStage == ScreenStage.CALL && !it.videoCallEnabled })
+        refreshCallWidget()
     }
 
-    /** The music card in a call is a brief look: it slides away after [CALL_MUSIC_CARD_MS]. */
+    private fun refreshCallWidget() =
+        updateCallWidget(callEngaged && MuseRoomsRuntime.state.value.let { it.effectiveStage == ScreenStage.CALL && !it.videoCallEnabled })
+
+    /** The player was asked for in a conversation: beside it, also when it had been tapped away. */
+    private fun showPlayerInCall() {
+        musicAskedInCall = true
+        callWidgetDismissed = null
+        scheduleMusicCardAway()
+        refreshCallWidget()
+    }
+
+    /** The music card in a call is a brief look: it slides away after [CALL_MUSIC_CARD_MS], or the time Muse gave. */
     private fun scheduleMusicCardAway() {
         callWidget.removeCallbacks(musicCardAway)
-        callWidget.postDelayed(musicCardAway, CALL_MUSIC_CARD_MS)
+        callWidget.postDelayed(musicCardAway, BluetoothMusic.askedMs ?: CALL_MUSIC_CARD_MS)
     }
 
     /** A widget in a call slides in from the left edge and slides back out to it; [travel] is how far. */
@@ -3034,9 +3058,10 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         if (!inCall) { callWidgetDismissed = null; musicAskedInCall = false }
         // In a call only what Muse shows there (widget.show, or a widget it saves during the call),
         // not the scheduled ones or the memo: those belong to the home screen. The music card shows
-        // once Muse plays or changes the music in the call.
+        // once Muse plays or changes the music in the call, or shows the player. Its time to be at the
+        // front of the home screen does not count here.
         val shown = WidgetControls.shown.value?.takeIf { System.currentTimeMillis() < it.until }
-        val music = if (inCall && musicAskedInCall) nowPlayingWidget() else null
+        val music = if (inCall && musicAskedInCall && !musicHidden()) nowPlayingWidget(front = false) else null
         val due = (music ?: if (!inCall || shown == null) null else WidgetControls.widgets.value.firstOrNull { it.name == shown.name })
             ?.takeIf { it.name != callWidgetDismissed }
         val same = due?.name == callWidgetShown?.name && due?.stamp == callWidgetShown?.stamp

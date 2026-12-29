@@ -77,12 +77,12 @@ Replace data.json in a widget saved from a zip, without sending the zip again (J
 - required name: Name of a widget saved from a zip.
 - required path: JSON file path on this VM, e.g. workspace/widgets/news-data.json.
 ## widget.show
-Show a saved widget on the Echo Show screen now, for a while, over any scheduled one. In a call it shows beside the conversation and closes after `seconds` (default 30); the owner can also tap it away.
+Show a saved widget, or music_player (the built-in player of the phone's music), on the Echo Show screen now, for a while, over any scheduled one. In a call it shows beside the conversation and closes after `seconds` (default 30); the owner can also tap it away.
 - required name: Widget name.
 - optional seconds: How long, 5 to 600 seconds. Default in a call: 30.
 - optional minutes: How long on the home screen, 1 to 720 minutes; default 10. Ignored when seconds is given.
 ## widget.hide
-Hide the widget shown by widget.show. Scheduled widgets still show in their windows.
+Hide the widget shown by widget.show, music_player too. Scheduled widgets still show in their windows.
 ## widget.list
 List the saved widgets with their daily windows, and the one shown now.
 ## widget.words

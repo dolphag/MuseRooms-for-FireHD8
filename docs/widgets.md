@@ -101,7 +101,7 @@ Short notes that Muse sends with `display.card` show in the same card as widgets
 
 ## When widgets show
 
-When Muse adds a daily time window (`from`, `to`) to `widget.save`, the widget shows during that time. With `widget.show`, Muse can show a widget right now for a while. You can also show a widget by voice, for example "Hey Muse, show the weather forecast". For this, Muse gives the widget names to call it by (`words`) when it saves it. To add them later, Muse uses `widget.words` ([quick-actions.md](quick-actions.md)). If you want the content made again at a fixed time every day, use [notices](notices.md).
+When Muse adds a daily time window (`from`, `to`) to `widget.save`, the widget shows during that time. With `widget.show`, Muse can show a widget right now for a while. You can also show a widget by voice, for example "Hey Muse, show the weather forecast". For this, Muse gives the widget names to call it by (`words`) when it saves it. To add them later, Muse uses `widget.words` ([quick-actions.md](quick-actions.md)). If you want the content made again at a fixed time every day, use [notices](notices.md). The player of the phone's music is built in: `widget.show` with the name `music_player` shows it, in a conversation too.
 
 ## Stack
 

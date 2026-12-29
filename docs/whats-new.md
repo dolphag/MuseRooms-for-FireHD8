@@ -15,6 +15,7 @@ What changed in MuseRooms, for the people who use it. The same list is under "Wh
 - The history of your iPhone's notifications and calls is now encrypted on the device.
 - In the text of a conversation, what you said no longer slips above Muse's earlier reply.
 - While you talk to Muse, what it writes in the same chat shows in the conversation, without a second notification.
+- You can ask Muse to show the music player while you talk. <!-- widget.show -->
 - Music played at another speed, such as 2x, shows the pause button and the right position.
 - When the phone rings while the screen is dimmed, the screen lights up and shows who is calling.
 - You can ask Muse about your calls. They are sent to Muse only if you allow it. <!-- phone.calls -->

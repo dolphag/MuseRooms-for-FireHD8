@@ -152,7 +152,11 @@ internal object BluetoothMusic {
         val controls = c.transportControls
         when (name) {
             "media.play" -> {
-                if (s.playback == "playing") return payload.put("result", "already in requested state")
+                if (s.playback == "playing") {
+                    // Asked for all the same: the screen shows it.
+                    showPlayer()
+                    return payload.put("result", "already in requested state")
+                }
                 CallVolume.cancelFade()
                 controls.play()
                 expect("playing")
@@ -196,8 +200,7 @@ internal object BluetoothMusic {
             }
             else -> return null
         }
-        if (name != "media.pause") _asked.value = SystemClock.elapsedRealtime()
-        _voicePaused.value = name == "media.pause"
+        if (name == "media.pause") _voicePaused.value = true else showPlayer()
         // A track change: wait a moment for the phone to report the new track, so Muse can name its
         // title and artist (the queue often holds titles only). Off the main thread, as all callers are.
         if (name == "media.next" || name == "media.previous" || name == "media.play_item") {
@@ -238,6 +241,24 @@ internal object BluetoothMusic {
         }
         return null
     }
+
+    /** Shows the player for [ms] (its usual time when null), in a conversation too. False when no phone's music is there. */
+    fun showPlayer(ms: Long? = null): Boolean {
+        if (!_state.value.active) return false
+        askedMs = ms
+        _voicePaused.value = false
+        _asked.value = SystemClock.elapsedRealtime()
+        return true
+    }
+
+    /** Puts the player away. */
+    fun hidePlayer() { _putAway.value = SystemClock.elapsedRealtime() }
+
+    /** How long the player that was asked for last stays, or null for its usual time. */
+    @Volatile var askedMs: Long? = null
+        private set
+    private val _putAway = MutableStateFlow(0L)
+    val putAway: StateFlow<Long> = _putAway
 
     /** The card's play/pause button. */
     fun togglePlay() {

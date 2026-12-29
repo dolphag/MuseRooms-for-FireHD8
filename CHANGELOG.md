@@ -41,6 +41,10 @@ All notable changes to this fork are recorded here. The format follows
 - During a conversation MuseRooms follows its chat (`/chat/subscribe`, over the control link) and puts what Muse writes there
   into the captions, unless Muse said the same. The Muse app's notification of a message that is in the captions gets no card;
   it stays in the history.
+- The music player shows in a conversation. It counted as due only for its few seconds at the front of the home screen, which
+  a conversation never started. `widget.show` and `widget.hide` take `music_player`, `widget.list` names it (`built_in`), and
+  `media.play` shows it also when the music plays already. `media.show_queue` works in a conversation too.
+- `sound.speak` during a conversation tells Muse to write the message in its chat instead, where it shows at once.
 - The talk card shows one line, "Tap to talk to" and the avatar's name, instead of two.
 - App icons on notifications are looked up in the App Store of the owner's country too (language, then time zone). Apps
   sold only there had no icon.
