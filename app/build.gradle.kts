@@ -53,7 +53,29 @@ android {
         }
     }
 
+    // Android's own app language setting (Android 13 and later) lists the languages in res/values-*.
+    androidResources {
+        generateLocaleConfig = true
+    }
+
+    // Every language stays in the app, whatever the device is set to.
+    bundle {
+        language { enableSplit = false }
+    }
+
+    // A text that is missing in a language, or written in the code, fails the build's lint.
+    lint {
+        error += listOf(
+            "MissingTranslation", "ExtraTranslation", "HardcodedText", "PluralsCandidate", "MissingQuantity",
+            "ImpliedQuantity", "StringFormatInvalid", "StringFormatMatches", "StringFormatCount",
+        )
+    }
+
     buildTypes {
+        debug {
+            // en-XA (longer, accented text) and ar-XB (right to left), to find texts that do not fit.
+            isPseudoLocalesEnabled = true
+        }
         release {
             if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true

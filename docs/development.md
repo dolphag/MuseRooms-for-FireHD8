@@ -37,7 +37,20 @@ Meta's sounds (`res/raw/earcon_*.wav`) and the Muse logo (`res/drawable/ic_wave.
 
 The device side (the kiosk setup script, the system overlays, and the scripts for a system app, WebView and the SDK token) is in [muserooms/echo](https://github.com/muserooms/echo).
 
-The app's display language follows the device's language. The default is English. The Japanese strings are in `res/values-ja/`.
+## Languages
+
+The app's display language follows the device's language. English (`res/values/strings.xml`) is the default, shown for every language without a translation. Japanese is in `res/values-ja/strings.xml`.
+
+To add a language, copy `res/values/strings.xml` to `res/values-<language>/strings.xml`, leave out the entries marked `translatable="false"`, and translate the rest. The app language setting in Android 13 and later picks the new language up by itself.
+
+- Keep every text on the screen in the string files, not in the code. Build a sentence as one string with placeholders, not by joining parts.
+- Write placeholders with their number (`%1$s`) inside `<xliff:g id="…" example="…">`, so translators see what goes there and can change the order.
+- Use `<plurals>` for a text that counts something, with the quantities the language needs.
+- Take dates and lists of words from Android's own formats for the language.
+
+`lintDebug` fails when a language lacks a text or its placeholders do not match, and CI runs it. Debug builds also have two test languages, shown with `ACTION_PREVIEW_LOCALE`: `en-XA` (longer text) and `ar-XB` (right to left).
+
+## Connection to Muse
 
 `GadgetService` in [muserooms/muse-gadget-android](https://github.com/muserooms/muse-gadget-android) handles the connection to Muse. It is a fork that can be used on its own, matching the official SDK's behaviour and names. Where it differs from the official SDK is in [muse-sdk-gaps.md](muse-sdk-gaps.md), and the changes from the upstream repository are in [fork-changes.md](fork-changes.md).
 

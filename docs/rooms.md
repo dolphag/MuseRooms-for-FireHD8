@@ -90,7 +90,7 @@ Every video starts and ends on the same pose as the usual loop, so the screen do
 
 Generating videos uses a lot of your Muse quota (tokens). As a rough guide, you can make a round of 6 videos about twice a week. Remakes use the same quota, so settle what you want before you ask.
 
-In the settings, "Room video generation size" set to "Half (scaled up)" makes Muse generate videos at half the width and height, and the device shows them at twice the size. The picture is a little rougher, but it uses less quota. The default is "Full". The new size applies to videos made after you change it.
+In the settings, "Room video size" set to "½ (scaled up)" makes Muse generate videos at half the width and height, and the device shows them at twice the size. The picture is a little rougher, but it uses less quota. The default is "Full". The new size applies to videos made after you change it.
 
 ## Fix shifts by remaking the video
 

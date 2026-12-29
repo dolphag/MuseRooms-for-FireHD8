@@ -61,4 +61,20 @@ class QuickIntentTest {
         }
         for (said in listOf("プレイリストを閉じて", "プレイリストについて教えて", "プレイリスト")) assertNull(said, act(said))
     }
+
+    /** What the phrase list on the screen says also works (quick_also_* in both languages). */
+    @Test
+    fun `the phrases the screen suggests are understood`() {
+        val said = mapOf(
+            "次" to Act.NEXT, "スキップ" to Act.NEXT, "next" to Act.NEXT, "skip" to Act.NEXT,
+            "前" to Act.PREVIOUS, "ひとつ前" to Act.PREVIOUS, "previous" to Act.PREVIOUS,
+            "再生" to Act.PLAY, "音楽かけて" to Act.PLAY, "play" to Act.PLAY, "resume" to Act.PLAY,
+            "一時停止" to Act.PAUSE, "ストップ" to Act.PAUSE, "pause" to Act.PAUSE, "頭から" to Act.RESTART,
+            "キューを見せて" to Act.QUEUE, "show the queue" to Act.QUEUE,
+            "音量ちょっと下げて" to Act.VOLUME_DOWN, "うるさい" to Act.VOLUME_DOWN,
+            "volume up a little" to Act.VOLUME_UP, "too loud" to Act.VOLUME_DOWN,
+            "画面をちょっと明るく" to Act.BRIGHTER, "screen a little darker" to Act.DARKER,
+        )
+        said.forEach { (words, act) -> assertEquals(words, act, QuickIntent.parse(words, emptyList(), emptyMap())?.act) }
+    }
 }

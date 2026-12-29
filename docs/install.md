@@ -50,7 +50,7 @@ When you finish, the standby screen appears. Say "Hey Muse" or tap the screen to
 
 The app checks GitHub Releases for a new version 3 minutes after it starts and then every 6 hours. When there is one, the standby screen shows "New version vX.Y.Z" at the bottom. Tap it to open the settings.
 
-In the settings, "Update" under "This device" shows the current version and its date, or the new version and its date. "Check" checks now, and "Update" installs the new version. The app starts again when it is done. It never installs during a conversation; it waits for the conversation to end. You can also ask Muse "is there an update?" or "update the app" (`muserooms.update`).
+In the settings, "Update" under "System" shows the current version and its date, or the new version and its date. "Check" checks now, and "Update" installs the new version. The app starts again when it is done. It never installs during a conversation; it waits for the conversation to end. You can also ask Muse "is there an update?" or "update the app" (`muserooms.update`).
 
 After an update, the app tells Muse once in the Echo Show's own chat (the one notices use) that MuseRooms was updated, and asks it to read the room's guides again. Muse then answers about the room's features from the new version. The message holds only the version numbers.
 

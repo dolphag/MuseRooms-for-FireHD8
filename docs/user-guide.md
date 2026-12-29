@@ -26,7 +26,7 @@ After "Hey Muse", and when you start with a tap, the connect sound of Muse's own
 
 If you say only a set phrase after "Hey Muse", such as "next track" or "show the weather forecast", the app does just that without opening a conversation. For details, see [quick-actions.md](quick-actions.md).
 
-To end a conversation, say only a word such as "bye" or "that's all", or press the red phone button. If you stay silent, it ends on its own after a while. The silence is counted from when Muse finishes speaking. You can choose how long it waits with "Hang up after silence" in the settings: Short, Standard or Long.
+To end a conversation, say only a word such as "bye" or "that's all", or press the red phone button. If you stay silent, it ends on its own after a while. The silence is counted from when Muse finishes speaking. You can choose how long it waits with "End after silence" in the settings: Short, Standard or Long.
 
 With "Call mode" in the settings, you can choose to talk with voice only or to use video too.
 
@@ -66,7 +66,7 @@ The standby screen has three positions. Swipe sideways or tap beside Muse to mov
 
 After one minute with no use, the screen goes back to its usual position. If there is no use for the time set in "Auto sleep" in the settings, the screen sleeps.
 
-Tap the Muse mark at the top left to open the settings. When "the device you set" is not connected, the app asks for the passcode. You set the passcode under "Passcode" in "This device" in the settings. Until you set it, anyone can open the settings, so set it first ([security.md](security.md)).
+Tap the Muse mark at the top left to open the settings. When "the device you set" is not connected, the app asks for the passcode. You set the passcode under "Passcode" in "System" in the settings. Until you set it, anyone can open the settings, so set it first ([security.md](security.md)).
 
 ## The avatar's room (videos)
 
@@ -110,7 +110,7 @@ For details, see [bluetooth-music.md](bluetooth-music.md).
 
 If you turn on this switch in the settings, you can start a conversation only while the phone or tablet you set is connected over Bluetooth. If you take the device with you when you go out, nobody can talk to the Echo Show left at home.
 
-If you try to start a conversation while the device is away, the edge of the screen flashes red once, and "The device you set is not connected" shows on the standby screen. For details, see [phone-gate.md](phone-gate.md).
+If you try to start a conversation while the device is away, the edge of the screen flashes red once, and "The selected device is not connected" shows on the standby screen. For details, see [phone-gate.md](phone-gate.md).
 
 ## iPhone calls and notifications
 
@@ -126,7 +126,7 @@ When the device you set is an iPhone, the Echo Show shows who is calling in the 
 
 | What shows | Meaning and what to do |
 | --- | --- |
-| "The device you set is not connected" | Check the Bluetooth of the device you set. |
+| "The selected device is not connected" | Check the Bluetooth of the device you set. |
 | "Can't reach Muse (tap to reconnect)" | The connection to Muse is lost. It reconnects on its own when Wi-Fi comes back. Tap to try to reconnect right away. |
 | The Muse mark at the top left is gray, with light running across it | Connecting to Muse. You cannot start a conversation until it turns blue; if you try, the edge of the screen flashes red and it tries to connect again at once. |
 | The Muse mark at the top left is gray and still | No Wi-Fi. It connects on its own when Wi-Fi comes back. |

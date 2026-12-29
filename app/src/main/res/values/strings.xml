@@ -1,25 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- A button that opens a list. -->
+    <string name="dropdown_label" translatable="false">%1$s\u0020\u0020▾</string>
     <string name="app_name" translatable="false">MuseRooms</string>
-    <string name="notif_channel_name">MuseRooms Resident Service</string>
-    <string name="notif_channel_desc">Maintains Hey Muse wake-word listening and Muse connection</string>
-    <string name="notif_content_text">Muse smart display standing by</string>
+    <string name="notif_channel_name">MuseRooms service</string>
+    <string name="notif_channel_desc">Listens for “Hey Muse” and stays connected to Muse</string>
+    <string name="notif_content_text">Muse is on standby</string>
 
     <string name="chat_side_label">Side chat</string>
     <string name="chat_main">Main</string>
     <string name="chat_main_full">Main Chat</string>
     <string name="chat_first_message">This chat will be used for MuseRooms conversations.</string>
     <string name="chat_temporary">Temporary</string>
-    <string name="chat_error_unknown">That chat destination is not registered on this device.</string>
+    <string name="chat_error_unknown">This chat is not registered on this device.</string>
     <string name="chat_error_invalid_name">Enter a name other than Main (1–32 characters).</string>
-    <string name="chat_error_duplicate">A chat destination with that name already exists.</string>
+    <string name="chat_error_duplicate">A chat with that name already exists.</string>
     <string name="chat_error_vm_changed">The connected Muse has changed.</string>
     <string name="chat_error_unpaired">Pairing has changed.</string>
     <string name="chat_error_disconnected">Connect to Muse and try again.</string>
-    <string name="chat_error_invalid_chats">Could not load chat destination settings.</string>
-    <string name="chat_error_busy">A chat destination change is already in progress.</string>
-    <string name="chat_error_create_unconfirmed">Could not confirm creation. Please check in Muse.</string>
-    <string name="chat_error_storage">Could not save the chat destination on this device.</string>
+    <string name="chat_error_invalid_chats">Could not load the chat settings.</string>
+    <string name="chat_error_busy">The chat is already being changed.</string>
+    <string name="chat_error_create_unconfirmed">Could not confirm that the chat was created. Check in Muse.</string>
+    <string name="chat_error_storage">Could not save the chat on this device.</string>
     <string name="chat_error_confirmation_required">Confirmation is required before creating a chat.</string>
 
     <string name="perm_expired">Canceled because the time limit expired</string>
@@ -29,7 +31,7 @@
     <string name="perm_failed">Could not complete the action. Please try again</string>
     <string name="perm_already_playing">Already playing</string>
     <string name="perm_already_paused">Already paused</string>
-    <string name="perm_brightness_set">Screen brightness set to %1$d%%</string>
+    <string name="perm_brightness_set">Screen brightness set to <xliff:g id="percent" example="50">%1$d</xliff:g>%%</string>
     <string name="perm_no_track_info">No track title or artist information</string>
     <string name="perm_play_sent">Requested playback</string>
     <string name="perm_pause_sent">Requested pause</string>
@@ -41,25 +43,25 @@
     <string name="token_not_set">Not set</string>
     <string name="status_unpaired">Unpaired</string>
     <string name="status_token_changed">The SDK token changed. Pair again.</string>
-    <string name="status_connected">%1$s connected</string>
-    <string name="status_waiting_connection">%1$s waiting to connect</string>
-    <string name="status_reconnecting">%1$s reconnecting…</string>
+    <string name="status_connected"><xliff:g id="name" example="Muse">%1$s</xliff:g> connected</string>
+    <string name="status_waiting_connection"><xliff:g id="name" example="Muse">%1$s</xliff:g> waiting to connect</string>
+    <string name="status_reconnecting"><xliff:g id="name" example="Muse">%1$s</xliff:g> reconnecting…</string>
     <string name="status_wifi_disconnected">Wi-Fi disconnected</string>
     <string name="status_waiting_auth_refresh">Waiting to refresh auth</string>
     <string name="status_waiting_vm">Waiting for VM</string>
     <string name="ble_starting">Starting BLE advertising…</string>
-    <string name="ble_start_error">BLE start error: %1$s</string>
-    <string name="error_end_call_pending">Could not confirm call end; wake-word listening is paused</string>
+    <string name="ble_start_error">BLE start error: <xliff:g id="reason" example="2">%1$s</xliff:g></string>
+    <string name="error_end_call_pending">Could not confirm that the call ended. Listening for “Hey Muse” is paused</string>
     <string name="error_mic_permission">Microphone permission is not granted</string>
     <string name="error_cannot_load_chats">Cannot start call because chat destinations could not be loaded</string>
     <string name="error_token_refresh_failed">Could not refresh token. Please try again shortly.</string>
-    <string name="error_fetch_vms_failed">Could not fetch Muse VMs (HTTP %1$s)</string>
+    <string name="error_fetch_vms_failed">Could not fetch Muse VMs (HTTP <xliff:g id="status" example="500">%1$s</xliff:g>)</string>
     <string name="error_connection_failed_short">connection failed</string>
     <string name="error_wifi_disconnected">Wi-Fi is disconnected</string>
-    <string name="error_vm_id_unresolved">Could not resolve target Muse VM ID</string>
+    <string name="error_vm_id_unresolved">Could not get the VM ID of your Muse</string>
     <string name="error_vm_connect_timeout">Timed out connecting to Muse VM. Please try again shortly.</string>
     <string name="error_call_timeout">Call processing timed out</string>
-    <string name="error_call_failed">Call error: %1$s</string>
+    <string name="error_call_failed">Call error: <xliff:g id="reason" example="timeout">%1$s</xliff:g></string>
     <string name="error_disconnected_short">disconnected</string>
     <string name="error_token_refresh_temp">Temporary token refresh failure. Retrying.</string>
     <string name="error_remote_unpaired">Unpaired from Muse</string>
@@ -67,54 +69,53 @@
     <string name="error_input_overflow">Recording buffer limit exceeded while waiting for call connection</string>
     <string name="preview_transcript">Good morning. It\'s sunny today with a high of 14°C. You have a design review scheduled at 10:00 AM. Are there any notes or items you\'d like to prepare?</string>
 
-    <string name="standby_date_pattern">EEE, MMM d</string>
     <string name="cd_settings">Settings</string>
     <string name="cd_back_to_standby">Back to standby</string>
     <string name="browser_address_hint">Search or type an address</string>
     <string name="cd_back">Back</string>
     <string name="browser_hand_to_muse">Let Muse do it</string>
     <string name="browser_take_over">Take over</string>
-    <string name="browser_muse_working">Muse is working · %1$s</string>
+    <string name="browser_muse_working">Muse is working · <xliff:g id="site" example="example.com">%1$s</xliff:g></string>
     <string name="cd_close">Close</string>
-    <string name="cd_wake_listening">Hey Muse voice standby</string>
-    <string name="cd_mic_off">Mic OFF</string>
-    <string name="cd_mic_on">Mic ON</string>
+    <string name="cd_wake_listening">Listening for “Hey Muse”</string>
+    <string name="cd_mic_off">Microphone off</string>
+    <string name="cd_mic_on">Microphone on</string>
 
     <string name="suspended_title">Muse is suspended</string>
     <string name="suspended_hint">Open Muse on another device to resume</string>
 
-    <string name="standby_action_repair">Start re-pairing</string>
+    <string name="standby_action_repair">Pair again</string>
     <string name="standby_avatar_loading">Getting Muse ready…</string>
-    <string name="standby_room_hint">Ask Muse to \"make a room in MuseRooms\".</string>
+    <string name="standby_room_hint">Ask Muse to “make a room in MuseRooms”.</string>
     <string name="standby_action_tap_to_talk">Tap to talk</string>
 
     <string name="call_jump_latest">↓ Latest</string>
     <string name="call_hangup">End</string>
-    <string name="call_mode_video_live">Video call  •  LIVE</string>
+    <string name="call_mode_video_live">Video call · LIVE</string>
     <string name="call_mode_video">Video call</string>
-    <string name="call_phase_countdown">Ending in %1$ds — speak to continue</string>
+    <string name="call_phase_countdown">Ending in <xliff:g id="seconds" example="5">%1$d</xliff:g>s. Speak to continue</string>
 
     <string name="settings_title">Settings</string>
-    <string name="settings_row_chat">Chat destination</string>
-    <string name="settings_row_phone">Device</string>
+    <string name="settings_row_chat">Chat</string>
+    <string name="settings_row_phone">Linked device</string>
     <string name="settings_phone_none">Not set</string>
-    <string name="settings_phone_connected">%1$s (connected)</string>
-    <string name="settings_phone_away">%1$s (not connected)</string>
-    <string name="settings_row_phone_auto">Connect automatically</string>
-    <string name="settings_phone_auto_unavailable">Turning this on needs MuseRooms installed as a system app (see github.com/muserooms/echo).</string>
-    <string name="settings_row_phone_required">Talk only while the device you set is connected</string>
-    <string name="dialog_phone_title">Talk only while this device is connected over Bluetooth</string>
-    <string name="dialog_phone_empty">Pair a device in the Bluetooth settings and it shows here.</string>
+    <string name="settings_phone_connected"><xliff:g id="device" example="iPhone">%1$s</xliff:g> (connected)</string>
+    <string name="settings_phone_away"><xliff:g id="device" example="iPhone">%1$s</xliff:g> (not connected)</string>
+    <string name="settings_row_phone_auto">Auto-connect</string>
+    <string name="settings_phone_auto_unavailable">Available only when MuseRooms is installed as a system app</string>
+    <string name="settings_row_phone_required">Allow conversations only while connected</string>
+    <string name="dialog_phone_title">Select a device</string>
+    <string name="dialog_phone_empty">Devices you pair in Bluetooth settings appear here.</string>
     <string name="dialog_phone_bluetooth_settings">Bluetooth settings</string>
-    <string name="standby_phone_away">The device you set is not connected</string>
+    <string name="standby_phone_away">The selected device is not connected</string>
     <string name="ring_on_iphone">Incoming call on iPhone</string>
-    <string name="ring_on_iphone_from">Incoming call on iPhone · %s</string>
+    <string name="ring_on_iphone_from">Incoming call on iPhone · <xliff:g id="caller" example="John Smith">%1$s</xliff:g></string>
     <string name="ring_here">Incoming call</string>
-    <string name="ring_here_from">Incoming call · %s</string>
-    <string name="call_talking">On the phone · %s</string>
-    <string name="call_muted">Muted · %s</string>
-    <string name="call_mic_off">The mic is off · %s</string>
-    <string name="call_ended">Call ended · %s</string>
+    <string name="ring_here_from">Incoming call · <xliff:g id="caller" example="John Smith">%1$s</xliff:g></string>
+    <string name="call_talking">On the phone · <xliff:g id="duration" example="1:23">%1$s</xliff:g></string>
+    <string name="call_muted">Muted · <xliff:g id="duration" example="1:23">%1$s</xliff:g></string>
+    <string name="call_mic_off">The mic is off · <xliff:g id="duration" example="1:23">%1$s</xliff:g></string>
+    <string name="call_ended">Call ended · <xliff:g id="duration" example="1:23">%1$s</xliff:g></string>
     <string name="call_unknown">Unknown number</string>
     <string name="call_mute">Mute</string>
     <string name="call_end">End</string>
@@ -122,7 +123,7 @@
     <string name="notice_now">now</string>
     <string name="settings_row_phone_notices">iPhone notifications</string>
     <string name="dialog_phone_notices_all">Show notifications</string>
-    <string name="dialog_owner_ask_voice">You can also say "Allow", "Always allow" or "Deny".</string>
+    <string name="dialog_owner_ask_voice">You can also say “Allow once”, “Always allow” or “Deny”.</string>
     <string name="dialog_owner_ask_deny">Deny</string>
     <string name="dialog_owner_ask_once">Allow once</string>
     <string name="dialog_owner_ask_always">Always allow</string>
@@ -136,7 +137,10 @@
     <string name="dialog_muse_access_undo">Revoke</string>
     <string name="dialog_muse_access_heading_kept">Saved on this device</string>
     <string name="dialog_muse_access_kept">Notification and call history</string>
-    <string name="dialog_muse_access_kept_count">%d items (saved for 7 days)</string>
+    <plurals name="dialog_muse_access_kept_count">
+        <item quantity="one"><xliff:g id="count" example="12">%1$d</xliff:g> item (saved for 7 days)</item>
+        <item quantity="other"><xliff:g id="count" example="12">%1$d</xliff:g> items (saved for 7 days)</item>
+    </plurals>
     <string name="dialog_muse_access_forget">Delete</string>
     <string name="dialog_muse_access_forget_confirm">Tap again to delete</string>
     <string name="dialog_muse_access_forgotten">Deleted</string>
@@ -145,7 +149,7 @@
     <string name="dialog_muse_calls_title">Muse wants to access your call history</string>
     <string name="dialog_muse_calls_lead">The names, phone numbers and times of your calls will be sent to Muse.</string>
     <string name="dialog_muse_contacts_title">Muse wants to access your contacts</string>
-    <string name="dialog_muse_contacts_lead">Names and phone numbers matching "%1$s" will be sent to Muse.</string>
+    <string name="dialog_muse_contacts_lead">Names and phone numbers matching “<xliff:g id="name" example="Smith">%1$s</xliff:g>” will be sent to Muse.</string>
     <string name="dialog_phone_notices_none_yet">No notifications yet. Apps appear here after they send one.</string>
     <string name="dialog_phone_notices_heading_show">Display</string>
     <string name="dialog_phone_notices_heading_apps">Apps</string>
@@ -154,71 +158,75 @@
     <string name="settings_row_call_mode">Call mode</string>
     <string name="settings_mode_voice">Voice</string>
     <string name="settings_mode_video">Video</string>
-    <string name="settings_row_wake">Start a conversation with \"Hey Muse\"</string>
-    <string name="settings_row_sensitivity">Voice response sensitivity</string>
+    <string name="settings_row_wake">Start conversations with “Hey Muse”</string>
+    <string name="settings_row_sensitivity">“Hey Muse” sensitivity</string>
     <string name="settings_sensitivity_low">Low</string>
     <string name="settings_sensitivity_default">Normal</string>
     <string name="settings_sensitivity_high">High</string>
     <string name="settings_row_pairing">Bluetooth pairing</string>
-    <string name="settings_action_repair">Re-pair</string>
+    <string name="settings_action_repair">Pair again</string>
     <string name="settings_row_token">SDK token</string>
     <string name="settings_row_auto_update">Automatic updates</string>
     <string name="settings_row_update">Update</string>
-    <string name="settings_update_latest">Up to date: %1$s</string>
-    <string name="settings_version_day">v%1$s (%2$s)</string>
-    <string name="settings_update_available">%1$s is available</string>
+    <string name="settings_update_latest">Up to date: <xliff:g id="version" example="v1.0.0">%1$s</xliff:g></string>
+    <string name="settings_version_day">v<xliff:g id="version" example="1.0.0">%1$s</xliff:g> (<xliff:g id="date" example="Dec 28, 2026">%2$s</xliff:g>)</string>
+    <string name="settings_update_available"><xliff:g id="version" example="v1.0.0">%1$s</xliff:g> is available</string>
     <string name="settings_update_checking">Checking…</string>
     <string name="settings_action_update">Update</string>
     <string name="settings_action_check">Check</string>
-    <string name="settings_update_cannot">This build cannot update itself</string>
-    <string name="settings_update_started">Updating to v%1$s. The app restarts when it is done</string>
-    <string name="settings_update_none">This is the latest version</string>
+    <string name="settings_update_cannot">This build does not support updates</string>
+    <string name="settings_update_started">Updating to v<xliff:g id="version" example="1.0.0">%1$s</xliff:g>. The app restarts when finished</string>
+    <string name="settings_update_none">You have the latest version</string>
     <string name="settings_update_failed">Could not check for updates</string>
-    <string name="settings_auto_update_at">%1$d:00</string>
+    <string name="settings_auto_update_at"><xliff:g id="hour" example="3">%1$d</xliff:g>:00</string>
     <string name="settings_auto_update_daily">Daily</string>
     <string name="settings_auto_update_off">Off</string>
-    <string name="dialog_auto_update_title">Install updates by themselves at</string>
-    <string name="standby_update_available">New version v%1$s</string>
+    <string name="dialog_auto_update_title">Automatic update time</string>
+    <string name="standby_update_available">New version: v<xliff:g id="version" example="1.0.0">%1$s</xliff:g></string>
     <string name="settings_row_pin">Passcode</string>
     <string name="settings_pin_set">Set</string>
-    <string name="settings_pin_unset">Not set: anyone can open these settings</string>
+    <string name="settings_pin_unset">Not set (anyone can open the settings)</string>
     <string name="settings_action_pin_set">Set</string>
     <string name="settings_action_pin_clear">Remove</string>
-    <string name="dialog_pin_title">Enter the passcode</string>
-    <string name="dialog_pin_lead">The settings need the passcode while the device you set is not connected.</string>
-    <string name="dialog_pin_wrong">That passcode is wrong.</string>
-    <string name="dialog_pin_wait">Too many tries. Wait %1$d seconds.</string>
-    <string name="dialog_pin_new_title">Set a passcode</string>
+    <string name="dialog_pin_title">Enter passcode</string>
+    <string name="dialog_pin_lead">A passcode is required because the selected device is not connected.</string>
+    <string name="dialog_pin_wrong">Incorrect passcode.</string>
+    <plurals name="dialog_pin_wait">
+        <item quantity="one">Too many attempts. Try again in <xliff:g id="seconds" example="30">%1$d</xliff:g> second.</item>
+        <item quantity="other">Too many attempts. Try again in <xliff:g id="seconds" example="30">%1$d</xliff:g> seconds.</item>
+    </plurals>
+    <string name="dialog_pin_new_title">Set passcode</string>
     <string name="dialog_pin_new_lead">Enter 4 to 8 digits.</string>
-    <string name="dialog_pin_again_lead">Enter the same digits again.</string>
-    <string name="dialog_pin_length">Use 4 to 8 digits.</string>
-    <string name="dialog_pin_mismatch">They differ. Start again.</string>
+    <string name="dialog_pin_again_lead">Enter the passcode again to confirm.</string>
+    <string name="dialog_pin_length">Enter 4 to 8 digits.</string>
+    <string name="dialog_pin_mismatch">The passcodes do not match. Start again.</string>
     <string name="settings_action_change">Change</string>
     <string name="settings_action_system_settings">Android settings</string>
     <string name="settings_row_auto_dim">Auto sleep</string>
-    <string name="settings_minutes">%1$d min</string>
+    <string name="settings_minutes"><xliff:g id="minutes" example="5">%1$d</xliff:g> min</string>
     <string name="settings_chat_load_error">Load error</string>
     <string name="settings_token_registered">Registered</string>
     <string name="settings_token_unregistered">Not registered</string>
-    <string name="settings_pair_disconnected">Disconnected</string>
+    <string name="settings_pair_status"><xliff:g id="device" example="MuseRooms">%1$s</xliff:g> · <xliff:g id="status" example="Not connected">%2$s</xliff:g></string>
+    <string name="settings_pair_disconnected">Not connected</string>
 
-    <string name="dialog_chat_picker_title">Chat destination from next call</string>
+    <string name="dialog_chat_picker_title">Chat for the next conversation</string>
     <string name="dialog_chat_new_button">+ New</string>
     <string name="dialog_cancel">Cancel</string>
-    <string name="dialog_new_chat_hint">Local name on this device (e.g. Living Room)</string>
+    <string name="dialog_new_chat_hint">Name on this device (e.g. Living Room)</string>
     <string name="dialog_new_chat_title">Create side chat</string>
-    <string name="dialog_new_chat_message">This message will be sent to the new chat:\n\"%1$s\"</string>
-    <string name="dialog_new_chat_confirm">Create &amp; Switch</string>
+    <string name="dialog_new_chat_message">This message will be sent to the new chat:\n“<xliff:g id="message" example="Hello">%1$s</xliff:g>”</string>
+    <string name="dialog_new_chat_confirm">Create and switch</string>
     <string name="dialog_token_counter_initial">0 / 48 chars (starts with mgst_)</string>
-    <string name="dialog_token_counter_valid">%1$d / 48 chars ✓ Valid format</string>
-    <string name="dialog_token_counter_progress">%1$d / 48 chars</string>
-    <string name="dialog_token_title">Enter Muse Gadget SDK token</string>
+    <string name="dialog_token_counter_valid"><xliff:g id="count" example="48">%1$d</xliff:g> / 48 chars ✓ Valid format</string>
+    <string name="dialog_token_counter_progress"><xliff:g id="count" example="12">%1$d</xliff:g> / 48 chars</string>
+    <string name="dialog_token_title">Enter SDK token</string>
     <string name="dialog_save">Save</string>
     <string name="dialog_token_error_title">Invalid token format</string>
     <string name="dialog_token_error_fallback">Invalid token</string>
-    <string name="dialog_retry_input">Re-enter</string>
+    <string name="dialog_retry_input">Enter again</string>
     <string name="widget_howto_title">Widgets</string>
-    <string name="widget_howto_lead">Ask Muse, and it shows here.</string>
+    <string name="widget_howto_lead">Ask Muse for a widget and it appears here.</string>
     <string name="widget_howto_example1">“Make a weather widget”</string>
     <string name="widget_howto_example2">“Show the news every morning”</string>
     <string name="talk_card_empty">Talk to Muse.</string>
@@ -226,18 +234,18 @@
     <string name="mic_hint_press">Hold to turn the mic on</string>
     <string name="standby_no_wifi">No Wi-Fi connection</string>
     <string name="standby_no_link">Can\'t reach Muse (tap to reconnect)</string>
-    <string name="settings_section_talk">Talking</string>
+    <string name="settings_section_talk">Conversation</string>
     <string name="settings_section_screen">Screen</string>
-    <string name="settings_section_quick">Voice commands</string>
+    <string name="settings_section_quick">Voice control</string>
     <string name="settings_section_phone">Phone</string>
-    <string name="settings_section_muse">Muse</string>
-    <string name="settings_section_device">This device</string>
+    <string name="settings_section_muse">Connection</string>
+    <string name="settings_section_device">System</string>
     <string name="settings_auto_sleep_off">Off</string>
     <string name="settings_action_open">Open</string>
-    <string name="settings_row_scene_size">Room video generation size</string>
+    <string name="settings_row_scene_size">Room video size</string>
     <string name="settings_scene_full">Full</string>
-    <string name="settings_scene_half">Half (scaled up)</string>
-    <string name="settings_row_silence">Hang up after silence</string>
+    <string name="settings_scene_half">½ (scaled up)</string>
+    <string name="settings_row_silence">End after silence</string>
     <string name="settings_silence_short">Short</string>
     <string name="settings_silence_standard">Standard</string>
     <string name="settings_silence_long">Long</string>
@@ -246,62 +254,62 @@
     <string name="np_next">Next track</string>
     <string name="np_previous">Previous track</string>
     <string name="np_queue">Up next</string>
-    <string name="np_queue_end">Nothing plays after this track.</string>
-    <string name="np_queue_empty">This device does not share its playlist.</string>
+    <string name="np_queue_end">No more tracks to play.</string>
+    <string name="np_queue_empty">The playlist is not available from the connected device.</string>
     <string name="settings_row_widget_hosts">Widget network access</string>
     <string name="dialog_widget_hosts_title">Allow network access for this widget?</string>
-    <string name="dialog_widget_hosts_lead">The widget “%1$s” wants to connect to these sites.</string>
-    <string name="dialog_widget_hosts_note">Only this widget can reach them. "Allow once" lasts until Muse makes this widget again. You can change this later in Settings › Widget network access.</string>
-    <string name="dialog_widget_hosts_none">No widget has asked for network access.</string>
-    <string name="dialog_widget_hosts_list_lead">Turn a site on to let that widget reach it. Each widget is set on its own.</string>
-    <string name="setup_step_of">Step %1$d of %2$d</string>
+    <string name="dialog_widget_hosts_lead">The widget “<xliff:g id="widget" example="weather">%1$s</xliff:g>” wants to connect to:</string>
+    <string name="dialog_widget_hosts_note">Only this widget can connect to them. “Allow once” lasts until Muse makes this widget again. You can change this in Settings › Widget network access.</string>
+    <string name="dialog_widget_hosts_none">No widgets need network access.</string>
+    <string name="dialog_widget_hosts_list_lead">Widgets can connect only to sites you turn on. Each widget is set separately.</string>
+    <string name="setup_step_of">Step <xliff:g id="step" example="1">%1$d</xliff:g> of <xliff:g id="total" example="4">%2$d</xliff:g></string>
     <string name="setup_next">Next</string>
     <string name="setup_back">Back</string>
     <string name="setup_later">Later</string>
     <string name="setup_token_title">Register the SDK token</string>
-    <string name="setup_token_lead">Enter the token you made under SDK tokens on gadgets.muse.ai (48 characters starting with mgst_).</string>
-    <string name="setup_token_done">✓ Registered (%1$s)</string>
+    <string name="setup_token_lead">Enter the token created under SDK tokens on gadgets.muse.ai (48 characters starting with mgst_).</string>
+    <string name="setup_token_done">✓ Registered (<xliff:g id="token" example="mgst_…">%1$s</xliff:g>)</string>
     <string name="setup_token_enter">Enter on screen</string>
     <string name="setup_token_again">Enter again</string>
-    <string name="setup_token_help_title">From a computer</string>
-    <string name="setup_token_help">Connect over USB and run the one-line command in the setup guide at:\ngithub.com/muserooms/echo</string>
-    <string name="setup_pair_title">Connect the Muse app</string>
-    <string name="setup_pair_lead">Press Start, then add this device in the Muse app on your phone.</string>
-    <string name="setup_pair_repair">The saved pairing could not be read. Connecting again replaces it.</string>
-    <string name="setup_pair_open">Waiting for the phone (%1$d:%2$02d left)</string>
+    <string name="setup_token_help_title">Register from a computer</string>
+    <string name="setup_token_help">Connect over USB and run the command in the setup guide:\ngithub.com/muserooms/echo</string>
+    <string name="setup_pair_title">Connect to the Muse app</string>
+    <string name="setup_pair_lead">Tap Start, then add this device in the Muse app on your phone.</string>
+    <string name="setup_pair_repair">The saved pairing could not be loaded. Pairing again replaces it.</string>
+    <string name="setup_pair_open">Waiting to pair (<xliff:g id="minutes" example="1">%1$d</xliff:g>:<xliff:g id="seconds" example="30">%2$02d</xliff:g>)</string>
     <string name="setup_pair_start">Start</string>
     <string name="setup_pair_stop">Stop</string>
-    <string name="setup_pair_help_title">In the Muse app</string>
-    <string name="setup_pair_help">1. Settings → Devices → Developer mode: turn on Allow community devices.\n2. Add Device, and pick %1$s.\n3. Check the Wi-Fi and go on.</string>
-    <string name="setup_pin_title">Choose a passcode</string>
-    <string name="setup_pin_lead">4 to 8 digits to open the settings. It is asked while the device you set is not connected.</string>
-    <string name="setup_pin_done">✓ The passcode is set.</string>
-    <string name="setup_pin_set">Choose a passcode</string>
+    <string name="setup_pair_help_title">In the Muse app on your phone</string>
+    <string name="setup_pair_help">1. In Settings → Devices → Developer mode, turn on Allow community devices.\n2. Tap Add Device and select <xliff:g id="device" example="MuseRooms">%1$s</xliff:g>.\n3. Check the Wi-Fi network and continue.</string>
+    <string name="setup_pin_title">Set a passcode</string>
+    <string name="setup_pin_lead">A 4 to 8 digit code to open the settings. It is required while the selected device is not connected.</string>
+    <string name="setup_pin_done">✓ Passcode set.</string>
+    <string name="setup_pin_set">Set passcode</string>
     <string name="setup_pin_again">Change</string>
-    <string name="setup_pin_help_title">To change or reset it</string>
-    <string name="setup_pin_help">Change it under Passcode in the settings. If you forget it, remove it from a computer over ADB.</string>
+    <string name="setup_pin_help_title">Change or reset the passcode</string>
+    <string name="setup_pin_help">Change it in Settings › Passcode. If you forget it, reset it from a computer over ADB.</string>
     <string name="setup_done_header">All set</string>
-    <string name="setup_done_title">Connected to %1$s</string>
-    <string name="setup_done_lead">You can talk now.</string>
+    <string name="setup_done_title">Connected to <xliff:g id="name" example="Muse">%1$s</xliff:g></string>
+    <string name="setup_done_lead">You can start talking to Muse.</string>
     <string name="setup_done_start">Start</string>
     <string name="setup_done_help_title">How to use</string>
-    <string name="setup_done_help">• Say "Hey Muse" to start talking.\n• Say "bye bye" to end.\n• Tap the Muse mark at the top left for the settings.</string>
-    <string name="setup_new_header">New in this version</string>
-    <string name="setup_done_update_title">That is all that is new</string>
+    <string name="setup_done_help">• Say “Hey Muse” to start a conversation.\n• Say “bye bye” to end it.\n• Tap the Muse mark at the top left to open the settings.</string>
+    <string name="setup_new_header">New settings</string>
+    <string name="setup_done_update_title">New settings complete</string>
     <string name="settings_row_quick">Quick actions</string>
     <string name="settings_row_quick_list">Phrases</string>
-    <string name="settings_action_show">Show</string>
+    <string name="settings_action_show">View</string>
     <string name="action_remove">Remove</string>
-    <string name="dialog_quick_lead">Say one right after \"Hey Muse\". One switched off starts a conversation.</string>
-    <string name="dialog_quick_none">None yet. Ask Muse, for example \"When I say good night, pause the music and dim the screen\", and it shows here.</string>
+    <string name="dialog_quick_lead">Say a phrase after “Hey Muse”. Phrases you turn off start a conversation instead.</string>
+    <string name="dialog_quick_none">No phrases yet. Ask Muse, for example, “When I say good night, pause the music and dim the screen”, and the phrase appears here.</string>
     <string name="quick_step_play">Play music</string>
     <string name="quick_step_pause">Pause music</string>
     <string name="quick_step_next">Next track</string>
     <string name="quick_step_previous">Previous track</string>
-    <string name="quick_step_restart">Track from the start</string>
-    <string name="quick_step_volume">Volume %1$d%%</string>
-    <string name="quick_step_brightness">Brightness %1$d%%</string>
-    <string name="quick_step_widget">Show %1$s</string>
+    <string name="quick_step_restart">Play track from the start</string>
+    <string name="quick_step_volume">Volume <xliff:g id="percent" example="50">%1$d</xliff:g>%%</string>
+    <string name="quick_step_brightness">Brightness <xliff:g id="percent" example="50">%1$d</xliff:g>%%</string>
+    <string name="quick_step_widget">Show <xliff:g id="widget" example="weather">%1$s</xliff:g></string>
     <string name="quick_step_widget_hide">Close the widget</string>
     <string name="dialog_quick_registered">Registered with Muse</string>
     <string name="quick_say_next">Next song</string>
@@ -309,37 +317,37 @@
     <string name="quick_say_play">Play music</string>
     <string name="quick_say_pause">Stop</string>
     <string name="quick_say_restart">From the start</string>
-    <string name="quick_say_widget">Show %1$s</string>
+    <string name="quick_say_widget">Show <xliff:g id="widget" example="weather">%1$s</xliff:g></string>
     <string name="quick_say_widget_any">Show the widget</string>
-    <string name="quick_widget_any_detail">Shows the newest widget for a minute</string>
+    <string name="quick_widget_any_detail">Shows the newest widget for one minute.</string>
     <string name="quick_say_widget_hide">Close the widget</string>
-    <string name="quick_also_next">Goes to the next track. Also \"next\", \"skip\"</string>
-    <string name="quick_also_previous">Goes back a track. Also \"previous\"</string>
-    <string name="quick_also_play">Plays. Also \"play\", \"resume\"</string>
-    <string name="quick_also_pause">Pauses. Also \"pause\"</string>
-    <string name="quick_also_restart">Plays this track from the start</string>
+    <string name="quick_also_next">Skips to the next track. Also “next” or “skip”.</string>
+    <string name="quick_also_previous">Returns to the previous track. Also “previous”.</string>
+    <string name="quick_also_play">Plays music. Also “play” or “resume”.</string>
+    <string name="quick_also_pause">Pauses music. Also “pause”.</string>
+    <string name="quick_also_restart">Plays the current track from the start.</string>
     <string name="quick_say_queue">Open the playlist</string>
-    <string name="quick_also_queue">Opens the list page of the music card. Also "show the queue"</string>
+    <string name="quick_also_queue">Opens the playlist on the music card. Also “show the queue”.</string>
     <string name="dialog_quick_device">Volume and screen</string>
     <string name="quick_say_volume">Volume up / down</string>
-    <string name="quick_also_volume">A step at a time; "a little" for a smaller step. Also "louder", "too loud"</string>
+    <string name="quick_also_volume">Adjusts the volume. Also “volume up a little” or “too loud”.</string>
     <string name="quick_say_brightness">Screen brighter / darker</string>
-    <string name="quick_also_brightness">A step at a time; "a little" for a smaller step</string>
+    <string name="quick_also_brightness">Adjusts the brightness. Add “a little” for a smaller step.</string>
     <string name="quick_step_volume_up">Volume up</string>
     <string name="quick_step_volume_down">Volume down</string>
     <string name="quick_step_brighter">Screen brighter</string>
     <string name="quick_step_darker">Screen darker</string>
-    <string name="settings_row_quick_hint">Say \"Hey Muse, next song\" and it just happens</string>
+    <string name="settings_row_quick_hint">Control things with a phrase, such as “Hey Muse, next song”</string>
     <string name="dialog_quick_title">Quick action phrases</string>
-    <string name="dialog_quick_music">Music (while the phone plays)</string>
+    <string name="dialog_quick_music">Music (while your phone is playing)</string>
     <string name="dialog_quick_widgets">Widgets</string>
-    <string name="quick_widget_detail">Shows %1$s for a minute</string>
-    <string name="quick_widget_hide_detail">Closes the widget on screen</string>
+    <string name="quick_widget_detail">Shows <xliff:g id="widget" example="weather">%1$s</xliff:g> for one minute.</string>
+    <string name="quick_widget_hide_detail">Closes the widget on screen.</string>
     <string name="ring_muse_name">Muse</string>
     <string name="ring_muse">Muse is calling</string>
-    <string name="ring_muse_about">Muse is calling · %1$s</string>
-    <string name="ring_muse_listening">Listening for your answer</string>
-    <string name="ring_muse_connecting">Connecting</string>
+    <string name="ring_muse_about">Muse is calling · <xliff:g id="subject" example="Dinner">%1$s</xliff:g></string>
+    <string name="ring_muse_listening">Waiting for your answer</string>
+    <string name="ring_muse_connecting">Connecting…</string>
     <string name="cd_ring_accept">Answer</string>
     <string name="cd_ring_decline">Decline</string>
 </resources>

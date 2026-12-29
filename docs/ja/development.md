@@ -35,7 +35,20 @@ Metaの音（`res/raw/earcon_*.wav`）とMuseのロゴ（`res/drawable/ic_wave.p
 
 端末側のもの（キオスクの設定のスクリプト、システムのオーバーレイ、システムアプリ・WebView・SDKトークンのスクリプト）は、[muserooms/echo](https://github.com/muserooms/echo)にあります。
 
-アプリの表示言語は端末の言語に従います。標準は英語で、日本語の文字列は`res/values-ja/`にあります。
+## 表示言語
+
+アプリの表示言語は端末の言語に従います。標準は英語（`res/values/strings.xml`）で、翻訳のない言語の端末では英語で表示します。日本語は`res/values-ja/strings.xml`にあります。
+
+言語を追加するときは、`res/values/strings.xml`を`res/values-<言語>/strings.xml`にコピーし、`translatable="false"`の付いた項目を除いて翻訳します。Android 13以降の「アプリの言語」の設定には、追加した言語が自動で表示されます。
+
+- 画面に出す文言は、コードに書かず、文字列のファイルに入れます。文は部品をつなげて作らず、プレースホルダーを使って1つの文字列にします。
+- プレースホルダーは番号付き（`%1$s`）で書き、`<xliff:g id="…" example="…">`で囲みます。翻訳する人が、何が入るかを確かめて語順を変えられます。
+- 数を数える文言には`<plurals>`を使い、その言語に必要な形を用意します。
+- 日付と語の並べ方は、Androidが言語ごとに持つ形式を使います。
+
+文言が足りない言語や、プレースホルダーが合わない文言があると、`lintDebug`が失敗します。CIでも実行します。デバッグビルドには、確認用の言語が2つあります。`ACTION_PREVIEW_LOCALE`で、`en-XA`（長い文字列）と`ar-XB`（右から左）を指定します。
+
+## Museとの接続
 
 Museとの接続は、[muserooms/muse-gadget-android](https://github.com/muserooms/muse-gadget-android)の`GadgetService`が担当します。公式のSDKの動作と名前に合わせた、単体で使えるフォークです。公式のSDKと違うところは[muse-sdk-gaps.md](muse-sdk-gaps.md)、フォーク元からの変更は[fork-changes.md](fork-changes.md)にあります。
 

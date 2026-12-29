@@ -576,7 +576,11 @@ class MainActivity : Activity() {
         }
     }
     private lateinit var clockTextView: TextView
-    private val dateFormat by lazy { DateTimeFormatter.ofPattern(getString(R.string.standby_date_pattern), Locale.getDefault()) }
+    /** Month, day and weekday, in the order and words of the device's language. */
+    private val dateFormat by lazy {
+        val locale = resources.configuration.locales[0]
+        DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, "MMMdEEEE"), locale)
+    }
     private lateinit var dateTextView: TextView
 
     private lateinit var callHeaderText: TextView
@@ -3715,8 +3719,10 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             when (val res = ownerPin.check(pin)) {
                 io.github.muserooms.service.OwnerPin.Result.Ok -> { action(); null }
                 io.github.muserooms.service.OwnerPin.Result.Wrong -> getString(R.string.dialog_pin_wrong)
-                is io.github.muserooms.service.OwnerPin.Result.Wait ->
-                    getString(R.string.dialog_pin_wait, ((res.ms + 999) / 1000).toInt())
+                is io.github.muserooms.service.OwnerPin.Result.Wait -> {
+                    val seconds = ((res.ms + 999) / 1000).toInt()
+                    resources.getQuantityString(R.plurals.dialog_pin_wait, seconds, seconds)
+                }
             }
         }
         return false
@@ -4030,7 +4036,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 // Laid out again from the start, so the card fits what is left.
                 setOnClickListener { QuickActions.remove(a.phrase); card.dialog.dismiss(); showQuickActions() }
             }
-            entry(a.phrase, a.steps.joinToString("・") { quickStepName(it) }, remove, card.s(90))
+            entry(a.phrase, android.icu.text.ListFormatter.getInstance(resources.configuration.locales[0]).format(a.steps.map { quickStepName(it) }), remove, card.s(90))
         }
 
         val chevron = ImageView(this).apply { setImageResource(R.drawable.ic_chevron_down) }
@@ -4291,12 +4297,12 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 forget.text = getString(R.string.dialog_muse_access_forgotten)
                 forget.isEnabled = false
                 forget.alpha = 0.4f
-                count.text = getString(R.string.dialog_muse_access_kept_count, 0)
+                count.text = resources.getQuantityString(R.plurals.dialog_muse_access_kept_count, 0, 0)
             }
         }
         if (kept == 0) { forget.isEnabled = false; forget.alpha = 0.4f }
         count = cl.entry(getString(R.string.dialog_muse_access_kept),
-            getString(R.string.dialog_muse_access_kept_count, kept), forget, WRAP_CONTENT)!!
+            resources.getQuantityString(R.plurals.dialog_muse_access_kept_count, kept, kept), forget, WRAP_CONTENT)!!
 
         val chevron = ImageView(this).apply { setImageResource(R.drawable.ic_chevron_down) }
         card.body.addView(scrollWithHints(cl.list, card, chevron), LinearLayout.LayoutParams(MATCH_PARENT, card.s(314)).apply { topMargin = card.s(4) })
@@ -4332,6 +4338,9 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             .showChatDialog()
     }
 
+    /** [text] on a button that opens a list. */
+    private fun dropdown(text: String): String = getString(R.string.dropdown_label, text)
+
     private fun updateNotice(): String =
         AppUpdater.available.value?.let { getString(R.string.standby_update_available, it.version) } ?: ""
 
@@ -4363,8 +4372,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         updateButton.isEnabled = usable
         updateButton.alpha = if (usable) 1f else 0.45f
         val on = u.autoOn.value
-        autoRepeatButton.text = getString(if (on) R.string.settings_auto_update_daily else R.string.settings_auto_update_off) + "  ▾"
-        autoUpdateButton.text = getString(R.string.settings_auto_update_at, u.autoHour.value) + "  ▾"
+        autoRepeatButton.text = dropdown(getString(if (on) R.string.settings_auto_update_daily else R.string.settings_auto_update_off))
+        autoUpdateButton.text = dropdown(getString(R.string.settings_auto_update_at, u.autoHour.value))
         // A build that cannot install by itself (built here, or not the device owner) offers neither;
         // the hour matters only while it is on.
         val can = u.canUpdate()
@@ -5183,15 +5192,15 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         val selectedChat = st.chats?.selected
         chatButton.text = when (selectedChat) {
             null -> getString(R.string.settings_chat_load_error)
-            ChatTargets.MAIN -> getString(R.string.chat_main) + "  ▾"
-            else -> selectedChat + "  ▾"
+            ChatTargets.MAIN -> dropdown(getString(R.string.chat_main))
+            else -> dropdown(selectedChat)
         }
         chatButton.isEnabled = st.isPaired && st.chats != null
-        phoneButton.text = when {
+        phoneButton.text = dropdown(when {
             st.phoneName.isEmpty() -> getString(R.string.settings_phone_none)
             st.phoneConnected -> getString(R.string.settings_phone_connected, st.phoneName)
             else -> getString(R.string.settings_phone_away, st.phoneName)
-        } + "  ▾"
+        })
         wakeSwitch.isChecked = st.wakeWordEnabled
         phoneRequiredSwitch.isChecked = st.phoneRequired
         phoneAutoSwitch.isChecked = st.phoneAutoConnect
@@ -5211,7 +5220,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         pinButton.text = getString(if (pinSet) R.string.settings_action_change else R.string.settings_action_pin_set)
         pinClearButton.visibility = if (pinSet) View.VISIBLE else View.GONE
         tokenStatus.text = if (st.hasSdkToken) getString(R.string.settings_token_registered) else getString(R.string.settings_token_unregistered)
-        pairStatus.text = st.bleName + " • " + if (st.isPaired) st.linkStatusText else getString(R.string.settings_pair_disconnected)
+        pairStatus.text = getString(R.string.settings_pair_status, st.bleName,
+            if (st.isPaired) st.linkStatusText else getString(R.string.settings_pair_disconnected))
     }
 
     private fun stillCacheKey(assets: AvatarAssets): String? {

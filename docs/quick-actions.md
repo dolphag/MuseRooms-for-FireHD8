@@ -14,7 +14,7 @@ The app uses Muse's transcript to hear what you said. So it takes a few seconds 
 
 When the app cannot read what you said, it leaves it to Muse. If the first words look like a short request (no question or talk words, and up to 30 characters), the app waits 3.5 seconds without opening the conversation screen. If Muse runs one music, volume, brightness or widget action during that time, the app ends the conversation. If Muse starts to speak, or you keep talking, it becomes a normal conversation.
 
-"Quick actions" under "Voice commands" in the settings turns the whole feature on and off. It is on at first. Under it, "Show" on the "Phrases" row lists the phrases you can use, in the groups "Music (while the phone plays)", "Volume and screen", "Widgets" and "Registered with Muse". You can turn off the built-in phrases one by one. A phrase you turn off becomes a normal conversation. You can delete phrases registered with Muse there.
+"Quick actions" under "Voice control" in the settings turns the whole feature on and off. It is on at first. Under it, "View" on the "Phrases" row lists the phrases you can use, in the groups "Music (while your phone is playing)", "Volume and screen", "Widgets" and "Registered with Muse". You can turn off the built-in phrases one by one. A phrase you turn off becomes a normal conversation. You can delete phrases registered with Muse there.
 
 ## Built-in phrases
 
@@ -56,7 +56,7 @@ To show, say "show", "open" or "display" (「表示して」「見せて」「�
 
 | Examples | Action |
 | --- | --- |
-| volume up, louder, turn the volume up (音量上げて, ボリューム大きくして) | Raise the volume by one step of 5 |
+| volume up, turn the volume up (音量上げて, ボリューム大きくして) | Raise the volume by one step of 5 |
 | volume down, quieter, too loud, turn the volume down (音量下げて, 音を小さく, うるさい) | Lower the volume by one step of 5 |
 | screen brighter, brightness up (画面を明るくして, 明るさを上げて) | Raise the screen brightness by 25% |
 | screen darker, dim the screen, brightness down (画面を暗くして, 明るさを下げて) | Lower the screen brightness by 25% |

@@ -562,8 +562,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
         synchronized(this) {
             if (appContext == null) {
                 // A debug build may show another language for screenshots (ACTION_PREVIEW_LOCALE).
-                PreviewLocale.wrap(ctx)
-                appContext = ctx
+                appContext = PreviewLocale.wrap(ctx)
                 // Before anything tells Muse about the screen: the briefs and guides use its size.
                 readScreenGeometry(ctx)
                 EarconPlayer.loadClips(ctx)

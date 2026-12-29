@@ -34,6 +34,10 @@ All notable changes to this fork are recorded here. The format follows
 - Touching the room while the call card is up no longer opens the talk card behind it, to show when the call ends.
 - On a phone, or another device with an earpiece, Muse's voice comes from the loudspeaker. It came from the
   earpiece. It follows the media volume there.
+- The labels and messages use the standard wording of an app, in English and Japanese.
+  The phrase list no longer suggests "louder" by itself, which did not work without "volume".
+- Dates, plurals and lists follow the language of the device, and Android 13 and later offers the app's languages
+  in its settings. The build fails when a language lacks a text.
 - The standby screen no longer shows the chat's name at the top right.
 - The music card shows the pause button, and pauses, while the phone plays at another speed such as 2x. It showed
   the play button when the phone reported that as fast forward. The time and the bar follow

@@ -8,16 +8,16 @@ It is off by default. When it is off, you can talk at any time, as before.
 
 ## How to set it up
 
-1. In the settings, turn on "Talk only while the device you set is connected". If you have not set a device yet, a screen to choose one opens.
+1. In the settings, turn on "Allow conversations only while connected". If you have not set a device yet, a screen to choose one opens.
 2. If your device is not in the list, press "Bluetooth settings". On the screen that opens, press "Pair new device". The Echo Show is visible to your device only while this screen is open.
 3. In your device's Bluetooth settings, choose the Echo Show ("Echo Show 5-…") and pair. Check that both screens show the same number, then press "Pair" on both.
-4. Go back to MuseRooms's settings, tap the "Device" row, and choose the device you paired.
+4. Go back to MuseRooms's settings, tap the "Linked device" row, and choose the device you paired.
 
-The "Device" row shows the name of the device you set and whether it is connected now. If you turn the switch off, the device you set stays. Turn it on again and you can use it without choosing again.
+The "Linked device" row shows the name of the device you set and whether it is connected now. If you turn the switch off, the device you set stays. Turn it on again and you can use it without choosing again.
 
 ## How it behaves
 
-While the switch is on and the device is not connected, a conversation does not start, whether you say "Hey Muse" or tap the screen. The standby screen shows "The device you set is not connected". If you try to start a conversation, the edge of the screen flashes red once and fades after about a second and a half. If the Echo Show's Bluetooth is off, the app treats the device as not connected.
+While the switch is on and the device is not connected, a conversation does not start, whether you say "Hey Muse" or tap the screen. The standby screen shows "The selected device is not connected". If you try to start a conversation, the edge of the screen flashes red once and fades after about a second and a half. If the Echo Show's Bluetooth is off, the app treats the device as not connected.
 
 If the device goes away during a conversation, the conversation ends. The log records `call phone_away`. When the device connects again, you can talk right away.
 
@@ -80,9 +80,9 @@ On an Echo Show that has the iPhone's contacts, the iPhone's own list of calls c
 
 On an Echo Show that has the iPhone's contacts (see [Incoming calls](#incoming-calls)), you can ask Muse things like "what is Tanaka's number?" or "whose number is this?". The screen asks you first, and shows what Muse is looking for: "Deny", "Allow once" or "Always allow". Voice and the PIN work as for the history. Muse gets only the names and numbers that match, up to 10 people, and cannot get the whole list. "Always allow" holds for the notifications, the call history and the contacts each by itself. To go back to being asked, press "Revoke" on "Contacts" in "Muse access".
 
-## Connect automatically
+## Auto-connect
 
-If you turn on "Connect automatically" in the settings, the Echo Show tries to connect to the device you set every 30 seconds while it is not connected. This is because an iPhone sometimes does not connect to the Echo Show on its own when you turn Bluetooth back on or come back home. It is off by default.
+If you turn on "Auto-connect" in the settings, the Echo Show tries to connect to the device you set every 30 seconds while it is not connected. This is because an iPhone sometimes does not connect to the Echo Show on its own when you turn Bluetooth back on or come back home. It is off by default.
 
 The Echo Show asks for music (A2DP), and for phone calls (HFP) where they are turned on. It does not ask for the phone's Bluetooth tethering (PAN): that connection would take over from Wi-Fi and use the phone's mobile data.
 
