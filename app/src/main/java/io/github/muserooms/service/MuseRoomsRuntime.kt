@@ -308,6 +308,12 @@ object MuseRoomsRuntime {
         openMuseConversation()
     }
 
+    /** What Muse said and wrote in the conversation that is open now. */
+    internal fun conversationLines(): List<String> = _state.value.let { st ->
+        if (st.callPhase == CallPhase.IDLE) emptyList() else st.transcriptText.split("\n\n").filter { it.isNotBlank() && !it.startsWith(USER_LINE) }
+    }
+    internal val conversationOpen: Boolean get() = _state.value.callPhase != CallPhase.IDLE
+
     /** The decline button on Muse's call. */
     fun declineMuseCall() {
         if (!_state.value.museCalling || museAnswer != null) return
@@ -1775,9 +1781,17 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
                         if (!isCallGenActive(callGen)) return
                         currentCall = call
                     }
+                    val thread = CallThread(
+                        session = { activeControlLink.get()?.takeIf { it.ownerKey == ownerKey && it.session.vmId == session.vmId }?.session },
+                        speaking = { _state.value.callPhase == CallPhase.SPEAKING },
+                    ) { m ->
+                        (isCallGenActive(callGen) && !_state.value.museCalling && events.onMessage(m)).also { if (it) PhoneNotices.dropShownInConversation() }
+                    }
+                    val following = scope.launch { thread.follow(destination) }
                     val reason = try {
                         call.run(pcmSource, VoiceLevel.Tap(createdTrack))
                     } finally {
+                        following.cancel()
                         admissionSent = call.admissionSent
                     }
                     CallDiagnostics.record("call", reason)

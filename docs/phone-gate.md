@@ -61,6 +61,8 @@ While the iPhone rings, and during the call whether you answered it or made it:
 
 A notification shows as a card over the clock, with the app's icon, the title and the first line of the message. Up to two cards show at a time, the newest at the bottom. Each card goes away after 8 seconds, or when you swipe it up.
 
+While you talk to Muse, a message that Muse writes in the same chat shows in the conversation, and the Muse app's notification of it gets no card. A message in another chat shows as a card, about 6 seconds after it arrives.
+
 In the settings, "iPhone notifications" under "Phone" turns off all notifications, or the ones from each app. The apps appear in the list once they have sent a notification.
 
 ### History and Muse

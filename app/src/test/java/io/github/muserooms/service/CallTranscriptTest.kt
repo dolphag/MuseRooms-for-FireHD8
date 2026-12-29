@@ -59,4 +59,14 @@ class CallTranscriptTest {
         reply("b", "y".repeat(2600))
         assertEquals(true, transcript.hasUserLine)
     }
+
+    @Test fun aWrittenMessageStandsInItsPlaceUnlessItIsSpoken() {
+        user("hello")
+        reply("a", "hi, how are you today")
+        assertEquals(null, transcript.addMessage("m1", "Hi, how are you today?"))
+        assertEquals(lines("me:hello", "hi, how are you today", "your parcel has arrived"), transcript.addMessage("m2", "your parcel has arrived"))
+        assertEquals(null, transcript.addMessage("m2", "your parcel has arrived"))
+        // Muse then reads it out: one line is enough.
+        assertEquals(lines("me:hello", "hi, how are you today", "Your parcel has arrived."), reply("b", "Your parcel has arrived."))
+    }
 }

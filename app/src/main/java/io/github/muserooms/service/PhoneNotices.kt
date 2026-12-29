@@ -170,6 +170,10 @@ internal object PhoneNotices {
     private val log = NoticeLog()
     /** Its messages and callers are the owner's: encrypted, as the device's storage is not. */
     @Volatile private var logFile: SealedFile? = null
+    /** The Muse app on the iPhone. */
+    private const val MUSE_APP = "com.facebook.hatch"
+    /** Longer than [CallThread] takes to show a message. */
+    private const val CONVERSATION_WAIT_MS = 6_000L
     const val LOG_FILE = "phone_notices.sealed"
     /** From before it was encrypted. */
     const val PLAIN_LOG_FILE = "phone_notices.json"
@@ -286,6 +290,25 @@ internal object PhoneNotices {
         if (!_enabled.value || _apps.value.any { it.id == n.app && !it.on }) return
         keep(NoticeLog.Entry(System.currentTimeMillis(), false, n.app, n.appName, n.title, n.body.ifEmpty { n.message },
             n.subtitle, n.date, n.category))
+        if (n.app == MUSE_APP && MuseRoomsRuntime.conversationOpen) {
+            // The conversation may show the same message itself in a moment.
+            waiting += n.uid
+            main.postDelayed({ if (waiting.remove(n.uid) && !inConversation(n)) show(n) }, CONVERSATION_WAIT_MS)
+        } else show(n)
+    }
+
+    /** Muse's notifications that wait for the conversation to show the same. */
+    private val waiting = HashSet<Int>()
+
+    private fun inConversation(n: PhoneNotice) = n.app == MUSE_APP &&
+        SameWords.covered(n.body.ifEmpty { n.message }, MuseRoomsRuntime.conversationLines())
+
+    /** The conversation shows a new message: its card goes. */
+    fun dropShownInConversation() {
+        main.post { shelf.shown.filter(::inConversation).forEach { remove(it.uid) } }
+    }
+
+    private fun show(n: PhoneNotice) {
         if (ringing) return
         Log.i(TAG, "notice shown")
         shelf.add(n)
@@ -312,6 +335,7 @@ internal object PhoneNotices {
 
     /** The phone cleared it, its time ran out, or the owner swiped it away. */
     fun remove(uid: Int) {
+        waiting.remove(uid)
         arrived.remove(uid)
         timers.remove(uid)?.let(main::removeCallbacks)
         if (shelf.remove(uid)) publish()
@@ -323,6 +347,7 @@ internal object PhoneNotices {
             timers.values.forEach(main::removeCallbacks)
             timers.clear()
             arrived.clear()
+            waiting.clear()
             shelf.clear()
             publish()
         }

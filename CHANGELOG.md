@@ -38,6 +38,9 @@ All notable changes to this fork are recorded here. The format follows
   kept in plain text by an older version is encrypted when the app starts.
 - In a conversation's captions the user's words stand where they were said. They were put above any reply that had begun
   less than 8 seconds before, also when they were an answer to it. Their place is now kept when Muse takes them in.
+- During a conversation MuseRooms follows its chat (`/chat/subscribe`, over the control link) and puts what Muse writes there
+  into the captions, unless Muse said the same. The Muse app's notification of a message that is in the captions gets no card;
+  it stays in the history.
 - The talk card shows one line, "Tap to talk to" and the avatar's name, instead of two.
 - App icons on notifications are looked up in the App Store of the owner's country too (language, then time zone). Apps
   sold only there had no icon.

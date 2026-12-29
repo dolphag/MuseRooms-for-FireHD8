@@ -6,7 +6,8 @@ In `settings.gradle.kts`, the app declares a JitPack repository restricted to th
 ## Scope
 
 - MuseRooms uses the public API of `muse-gadget-android` for communication and authentication (Noise XX, Protobuf, BLE Community Pairing v5, VM selection, Device API, Link, and crash report submission), voice and video calls (24 kHz PCM, Opus, ICE-lite STUN, SRTP/SRTCP, and MediaCodec H.264 decoding), avatar sync, sound effect playback (`sound.play`), and wake-word inference.
-- Extracting chat message text, general-purpose remote device control, Wi-Fi configuration, and firmware for other models are out of scope. MuseRooms exposes `muserooms.health` (including `sdk_version`, which returns the `muse-gadget-android` tag in use), `display.card`, `sound.play`, `device.guide`, and the device control commands below. `device.health` was renamed to `muserooms.health` because `device.*` is a prefix reserved by the SDK.
+- Reading the chat's messages is limited to a conversation: while one is open, the app subscribes to its chat (`/chat/subscribe`, over the control link) and shows what Muse writes there in the captions. It does not keep or log the text, and it does not read older messages.
+- General-purpose remote device control, Wi-Fi configuration, and firmware for other models are out of scope. MuseRooms exposes `muserooms.health` (including `sdk_version`, which returns the `muse-gadget-android` tag in use), `display.card`, `sound.play`, `device.guide`, and the device control commands below. `device.health` was renamed to `muserooms.health` because `device.*` is a prefix reserved by the SDK.
 - `SavedPairing` requires the `pairing_id` field. Old-format `pairing.json` files without `pairing_id` are not loaded, so re-pairing is required after updating.
 
 ## Playing sound effects and notification sounds (`sound.play`)
