@@ -160,4 +160,19 @@ class CallFacesTest {
     fun theLogHoldsNoNumber() {
         assertEquals(false, "03" in idle.copy(number = "03-0000-0000").toString())
     }
+
+    @Test
+    fun aCallMadeFromThePhoneTakesItsNameFromTheContacts() {
+        line(idle)
+        line(talking.copy(outgoing = true, number = "03-0000-0000", name = "Taro"))
+        assertEquals(CallFace.Talking(PhoneCaller("Taro", number = "03-0000-0000"), 1_000, false), shown.last())
+    }
+
+    @Test
+    fun theNotificationsNameStaysOverTheContacts() {
+        line(idle)
+        ring()
+        line(idle.copy(ringing = true, number = "03-0000-0000", name = "Taro"))
+        assertEquals(CallFace.Ringing(hanako.copy(number = "03-0000-0000"), canAnswer = true), shown.last())
+    }
 }

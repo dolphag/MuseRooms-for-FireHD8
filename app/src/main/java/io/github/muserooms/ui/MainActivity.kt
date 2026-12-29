@@ -2,6 +2,7 @@ package io.github.muserooms.ui
 
 import android.Manifest
 import io.github.muserooms.phone.CallFace
+import io.github.muserooms.phone.ContactList
 import io.github.muserooms.R
 import io.github.muserooms.screen.ScreenGeometry
 import io.github.muserooms.screen.readScreenGeometry
@@ -80,6 +81,8 @@ import io.github.muserooms.service.MuseBusy
 import io.github.muserooms.service.CommandPermissions
 import io.github.muserooms.service.MuseRoomsRuntime
 import io.github.muserooms.service.PhoneNotice
+import io.github.muserooms.service.MuseReadGate
+import io.github.muserooms.service.MuseReads
 import io.github.muserooms.service.OwnerAsk
 import io.github.muserooms.service.PhoneNotices
 import io.github.muserooms.service.MuseRoomsService
@@ -871,7 +874,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         uiScope.launch { WidgetControls.widgets.collect { updateWidget(); askWidgetHosts() } }
         uiScope.launch { PhoneNotices.shown.collect { wakeForNotices(it); renderNotices() } }
         uiScope.launch { PhoneNotices.icons.collect { renderNotices() } }
-        uiScope.launch { PhoneNotices.museAsk.collect { askMuseReads(it != null) } }
+        uiScope.launch { MuseReadGate.question.collect { askMuseReads(it) } }
         // A newer version found: the standby pill says so, and the settings row follows.
         uiScope.launch {
             kotlinx.coroutines.flow.combine(AppUpdater.available, AppUpdater.working, AppUpdater.autoHour, AppUpdater.autoOn) { _, _, _, _ -> }
@@ -3609,6 +3612,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         row(getString(R.string.settings_row_phone_required)).addView(phoneRequiredSwitch, 90, 60)
         // Which of the iPhone's apps may show their notifications here.
         row(getString(R.string.settings_row_phone_notices)).option(getString(R.string.settings_action_change)) { showPhoneNotices() }
+        // What of the iPhone Muse may see: its notifications, calls and contacts.
+        row(getString(R.string.settings_row_muse_access)).option(getString(R.string.settings_action_change)) { showMuseAccess() }
 
         section(getString(R.string.settings_section_screen), R.drawable.ic_screen)
         row(getString(R.string.settings_row_widget_hosts)).option(getString(R.string.settings_action_change)) { showWidgetHosts() }
@@ -3883,15 +3888,20 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private var museReadsDialog: android.app.Dialog? = null
 
     /**
-     * Muse wants to read the iPhone's notices: the owner says yes this time, yes for good, or no,
-     * here or by voice ([PhoneNotices.answerByVoice]). The card goes when the question does.
+     * Muse wants to read the iPhone's notices, calls or contacts: the owner says yes this time, yes for good, or no,
+     * here or by voice ([OwnerAsk.answerByVoice]). The card goes when the question does.
      */
-    private fun askMuseReads(asking: Boolean) {
-        if (!asking) { museReadsDialog?.dismiss(); museReadsDialog = null; return }
+    private fun askMuseReads(question: MuseReadGate.Question?) {
+        if (question == null) { museReadsDialog?.dismiss(); museReadsDialog = null; return }
         if (museReadsDialog?.isShowing == true) return
         lateinit var dialog: android.app.Dialog
-        dialog = ownerQuestion(getString(R.string.dialog_muse_reads_title), getString(R.string.dialog_muse_reads_lead),
-            onDismiss = { if (museReadsDialog === dialog) museReadsDialog = null; askWidgetHosts() }) { PhoneNotices.answerMuse(it) }
+        val (title, lead) = when (question.what) {
+            MuseReads.NOTICES -> getString(R.string.dialog_muse_reads_title) to getString(R.string.dialog_muse_reads_lead)
+            MuseReads.CALLS -> getString(R.string.dialog_muse_calls_title) to getString(R.string.dialog_muse_calls_lead)
+            MuseReads.CONTACTS -> getString(R.string.dialog_muse_contacts_title) to getString(R.string.dialog_muse_contacts_lead, question.detail)
+        }
+        dialog = ownerQuestion(title, lead,
+            onDismiss = { if (museReadsDialog === dialog) museReadsDialog = null; askWidgetHosts() }) { MuseReadGate.answer(it) }
         museReadsDialog = dialog
     }
 
@@ -4206,42 +4216,6 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         allSwitch.isChecked = PhoneNotices.enabled.value
         entry(getString(R.string.dialog_phone_notices_all), "", allSwitch, card.s(90))
 
-        // Muse may read what came: kept on the device for a week, sent to Muse only when it asks.
-        heading(getString(R.string.dialog_phone_notices_heading_muse))
-        // Muse asks each time, on screen or by voice; "for good" can be taken back here.
-        val always = PhoneNotices.museReads.value
-        val reset = if (always) cl.pill(getString(R.string.dialog_phone_notices_muse_reset)) else View(this)
-        val readsState = entry(getString(R.string.dialog_phone_notices_muse),
-            getString(if (always) R.string.dialog_phone_notices_muse_always else R.string.dialog_phone_notices_muse_ask),
-            reset, if (always) card.s(110) else 0)
-        reset.setOnClickListener {
-            PhoneNotices.setMuseReads(false)
-            readsState?.text = getString(R.string.dialog_phone_notices_muse_ask)
-            reset.visibility = View.INVISIBLE
-        }
-        note(getString(R.string.dialog_phone_notices_muse_hint))
-        // Clearing asks twice, in place: the button itself turns into the question.
-        val kept = PhoneNotices.logSize()
-        var asked = false
-        lateinit var count: TextView
-        val forget = cl.pill(getString(R.string.dialog_phone_notices_forget)).apply { setPadding(card.s(18), 0, card.s(18), 0) }
-        forget.setOnClickListener {
-            lastInteractionMs = SystemClock.elapsedRealtime()
-            if (!asked) {
-                asked = true
-                forget.text = getString(R.string.dialog_phone_notices_forget_confirm)
-            } else {
-                PhoneNotices.forgetLog()
-                forget.text = getString(R.string.dialog_phone_notices_forgotten)
-                forget.isEnabled = false
-                forget.alpha = 0.4f
-                count.text = getString(R.string.dialog_phone_notices_history_count, 0)
-            }
-        }
-        if (kept == 0) { forget.isEnabled = false; forget.alpha = 0.4f }
-        count = entry(getString(R.string.dialog_phone_notices_history),
-            getString(R.string.dialog_phone_notices_history_count, kept), forget, WRAP_CONTENT)!!
-
         heading(getString(R.string.dialog_phone_notices_heading_apps))
         if (apps.isEmpty()) {
             // The hint about sharing only until the iPhone has shared once.
@@ -4274,6 +4248,58 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
 
         val chevron = ImageView(this).apply { setImageResource(R.drawable.ic_chevron_down) }
         card.body.addView(scrollWithHints(list, card, chevron), LinearLayout.LayoutParams(MATCH_PARENT, card.s(314)).apply { topMargin = card.s(4) })
+        card.buttons(card.button(getString(R.string.cd_close), true) { card.dialog.dismiss() }, centre = chevron, top = 10)
+        card.show(cancelable = true)
+    }
+
+    /** What of the iPhone Muse may see: each asked about when Muse wants it; "from now on" can be taken back here. */
+    private fun showMuseAccess() {
+        val card = MuseCard(680)
+        card.body.setPadding(card.s(36), card.s(22), card.s(36), card.s(20))
+        card.text(getString(R.string.settings_row_muse_access), 24, bold = true)
+        val cl = CardList(card)
+        cl.note(getString(R.string.dialog_muse_access_lead))
+        fun access(what: MuseReads, title: Int) {
+            val always = what in MuseReadGate.always.value
+            val undo = if (always) cl.pill(getString(R.string.dialog_muse_access_undo)) else View(this)
+            val state = cl.entry(getString(title), getString(if (always) R.string.dialog_muse_access_always else R.string.dialog_muse_access_ask),
+                undo, if (always) card.s(110) else 0)
+            undo.setOnClickListener {
+                MuseReadGate.setAlways(what, false)
+                state?.text = getString(R.string.dialog_muse_access_ask)
+                undo.visibility = View.INVISIBLE
+            }
+        }
+        access(MuseReads.NOTICES, R.string.dialog_muse_access_notices)
+        access(MuseReads.CALLS, R.string.dialog_muse_access_calls)
+        // Only an Echo Show set up to take the phone's calls has its contacts.
+        if (ContactList(this).allowed) access(MuseReads.CONTACTS, R.string.dialog_muse_access_contacts)
+
+        cl.heading(getString(R.string.dialog_muse_access_heading_kept))
+        // Clearing asks twice, in place: the button itself turns into the question.
+        val kept = PhoneNotices.logSize()
+        var asked = false
+        lateinit var count: TextView
+        val forget = cl.pill(getString(R.string.dialog_muse_access_forget)).apply { setPadding(card.s(18), 0, card.s(18), 0) }
+        forget.setOnClickListener {
+            lastInteractionMs = SystemClock.elapsedRealtime()
+            if (!asked) {
+                asked = true
+                forget.text = getString(R.string.dialog_muse_access_forget_confirm)
+            } else {
+                PhoneNotices.forgetLog()
+                forget.text = getString(R.string.dialog_muse_access_forgotten)
+                forget.isEnabled = false
+                forget.alpha = 0.4f
+                count.text = getString(R.string.dialog_muse_access_kept_count, 0)
+            }
+        }
+        if (kept == 0) { forget.isEnabled = false; forget.alpha = 0.4f }
+        count = cl.entry(getString(R.string.dialog_muse_access_kept),
+            getString(R.string.dialog_muse_access_kept_count, kept), forget, WRAP_CONTENT)!!
+
+        val chevron = ImageView(this).apply { setImageResource(R.drawable.ic_chevron_down) }
+        card.body.addView(scrollWithHints(cl.list, card, chevron), LinearLayout.LayoutParams(MATCH_PARENT, card.s(314)).apply { topMargin = card.s(4) })
         card.buttons(card.button(getString(R.string.cd_close), true) { card.dialog.dismiss() }, centre = chevron, top = 10)
         card.show(cancelable = true)
     }

@@ -497,7 +497,7 @@ A smart display running MuseRooms v${io.github.muserooms.BuildConfig.VERSION_NAM
 
 - This device is your room in MuseRooms (called ルーム, 部屋 or MuseRooms).
 - Supports hands-free realtime voice conversations and live captions on screen.
-- MuseRooms can start realtime voice and video calls in side chats. The first text message creates the chat. MuseRooms then targets it by thread ID when starting a call. Users do not need to supply IDs. Never speak IDs.
+- MuseRooms can start realtime voice and video calls in side chats. The first text message creates the chat. MuseRooms then targets it by thread ID when starting a call. Never speak IDs.
 - When asked to use a side chat for calls, check `chat.list` for local names. For an existing name use `chat.switch`. To return to main, switch to Main. Use `chat.current` to distinguish the active call from the next one.
 - For a new side chat, ask for any missing local name and whether to use it for future calls. Explain that creation sends "$firstMsg" to the new chat and ask permission. If declined, stop. Only after explicit consent call `chat.create` with confirmed=true and select=true for a requested switch (select=false for creation only).
 - E.g. "Use a side chat called Living Room from next time": select Living Room for future calls; if missing, create it as above. Report success only from the result. Never retry a failed creation automatically.
@@ -506,7 +506,7 @@ A smart display running MuseRooms v${io.github.muserooms.BuildConfig.VERSION_NAM
 - `display.card`: pin or clear a short note on the clock screen.
 - `sound.play`: play an MP3 on this VM (up to 512 KiB, 30 s). `sound.speak`: the same for your TTS voice, to speak to the owner outside a call.
 - `audio.set_volume` (media) and `display.set_brightness` (system) take an integer percent, 0-100.
-- The Echo Show is also a Bluetooth speaker for the owner's phone. While the phone is connected, `media.play`, `media.pause`, `media.next`, `media.previous`, `media.restart` (this track from the start) and `media.now_playing` act on the music it plays (source "bluetooth"), and a now-playing card with these buttons shows on the home screen. `media.queue` lists its play queue; `media.play_item` plays one item. Some phones share no queue. Without a phone, the commands act on the active Android media player. Use pause for stop requests. These commands cannot launch a player or pick music on the phone. For a music request, run the command first and say nothing before it; then answer in one short line: 了解, then the artist and title the result gives, like 了解、浜崎あゆみの「Dearest」だよ. No narration of the step.
+- The Echo Show is also a Bluetooth speaker for the owner's phone. While the phone is connected, `media.play`, `media.pause`, `media.next`, `media.previous`, `media.restart` (this track from the start) and `media.now_playing` act on the music it plays (source "bluetooth"), and a now-playing card shows on the home screen. `media.queue` lists its play queue; `media.play_item` plays one item. Without a phone, the commands act on the active Android media player. Use pause for stop requests. These commands cannot launch a player or pick music on the phone. For a music request, run the command first and say nothing before it; then answer in one short line: 了解, then the artist and title the result gives, like 了解、浜崎あゆみの「Dearest」だよ.
 - Quick actions: "Hey Muse" and then only a set phrase runs on the device and closes the call without you: music controls, showing a widget by its words (天気予報を表示して; give widget.save `words`, or widget.words for a widget without them), and phrases registered with `quick.add` (e.g. おやすみ → media.pause + display.set_brightness). When the owner asks for the same simple thing a second time, register it yourself and say so in one line.
 - If a command says settings opened for a permission, explain the access and ask the user to allow it and return to MuseRooms. If it says a request is waiting, wait. Do not repeat the command or claim success. The device retries once on return and displays the result locally.
 
@@ -515,7 +515,8 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
 - scene: your home on the standby screen, a video scene with clips (`display.set_scene`, `scene.*`).
 - widgets: small panels beside you on the screen (`widget.*`).
 - notices: a widget made fresh at the same time each day, like morning news (`notice.*`).
-- browser: web pages and muse.ai full screen on request, which you can read and use (`display.open_browser`, `browser.*`)."""
+- browser: web pages and muse.ai full screen on request, which you can read and use (`display.open_browser`, `browser.*`).
+- phone: the owner's iPhone calls, notifications and contacts, if they allow it (`phone.*`)."""
 
     /** The detailed guides behind the index in [deviceGuide], read with muserooms.guide. */
     private val FEATURE_GUIDES: Map<String, () -> String> = mapOf(
@@ -523,6 +524,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
         "widgets" to { WidgetControls.guide() },
         "notices" to { NoticeControls.GUIDE },
         "browser" to { SpaceControls.GUIDE + BrowserControls.GUIDE },
+        "phone" to { PhoneCommands.GUIDE },
     )
 
     /** Reloads the owner's things after the store wiped them, and drops the pinned notes. */
@@ -2622,8 +2624,8 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
             },
             Command(
                 name = "muserooms.guide",
-                description = "Read the detailed guide for one Echo Show feature: scene, widgets, notices or browser.",
-                required = mapOf("topic" to Parameter(JsonType.STRING, "scene, widgets, notices or browser.")),
+                description = "Read the detailed guide for one Echo Show feature: scene, widgets, notices, browser or phone.",
+                required = mapOf("topic" to Parameter(JsonType.STRING, "scene, widgets, notices, browser or phone.")),
             ) { params ->
                 val topic = params.optString("topic", "").trim().lowercase()
                 val text = FEATURE_GUIDES[topic]?.invoke() ?: throw CommandFailure("invalid_params", "topic is one of ${FEATURE_GUIDES.keys.joinToString()}")
@@ -2692,43 +2694,14 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
         ) + chatCommands(session, ownerKey) + RoomControls.commands(session, guard = stillPaired) +
             WidgetControls.commands(session, ran = ::museRanQuick, guard = stillPaired) +
             NoticeControls.commands(guard = stillPaired) + SpaceControls.commands(stillPaired) +
-            BrowserControls.commands(stillPaired) + QuickActions.commands(stillPaired) + phoneNoticeCommands(stillPaired) +
+            BrowserControls.commands(stillPaired) + QuickActions.commands(stillPaired) +
+            PhoneCommands.commands(stillPaired) { appContext } +
             MediaControls.descriptions.map { (name, description) ->
             Command(name = name, description = description, required = MediaControls.required[name].orEmpty()) { params ->
                 invokeGuarded(name, params)
             }
         }
     }
-
-    /** Muse reads the iPhone's recent notifications and calls, once the owner says yes (each time, or for good). */
-    private fun phoneNoticeCommands(guard: () -> Unit): List<Command> = listOf(
-        Command(
-            name = "phone.notifications",
-            description = "List the owner's iPhone notifications and phone calls of the last week that the Echo Show " +
-                "kept, newest first: time, minutes_ago, kind (notification or call), app, category, title (sender or caller), " +
-                "subtitle and message. A call also has number (not when it was withheld or unavailable), outcome (answered; not_answered: missed or declined; " +
-                "outgoing: the owner called; unknown), and after talking talk_seconds and talked_on (echo_show or iphone). " +
-                "Use it for 通知きてた？, 誰から電話あった？, 出られなかった電話ある？ or LINE何て？. Read out only what was asked, " +
-                "briefly, and a number only when asked for it. " +
-                "Unless the owner allowed it for good, the Echo Show first asks them on screen, and they answer there or " +
-                "by voice (許可, 今後も許可 or 拒否); the call waits up to 40 s for it. Do not call it again while it waits.",
-            optional = mapOf(
-                "limit" to Parameter(JsonType.INTEGER, "How many, newest first; default 20, at most 200."),
-                "kind" to Parameter(JsonType.STRING, "call or notification for only those; default both."),
-            ),
-            timeoutMs = 50_000L,
-        ) { params ->
-            guard()
-            val limit = (params.opt("limit") as? Number)?.toInt()?.coerceIn(1, 200) ?: 20
-            val calls = when (params.optString("kind", "").trim().lowercase()) {
-                "" -> null
-                "call" -> true
-                "notification" -> false
-                else -> throw CommandFailure("invalid_params", "kind is call or notification")
-            }
-            PhoneNotices.listForMuse(limit, calls)
-        },
-    )
 
     internal suspend fun dispatchDeviceCommand(name: String, params: JSONObject, ownerKey: String): JSONObject {
         MuseBusy.mark()

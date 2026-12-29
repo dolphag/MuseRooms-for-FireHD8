@@ -20,9 +20,17 @@ All notable changes to this fork are recorded here. The format follows
   that is not released. There the card still only tells who is calling. The sound of a call
   is carried at 16 kHz, so voices are clearer, and waits less in the app. The call has the microphone to itself, in
   the device's own setting for calls. A howl between two phones in one room is taken out.
+- The card of a call made from the iPhone names the other end, from the iPhone's contacts, on an Echo Show set up to
+  take calls. Muse can look someone up in them (`phone.contacts`) when
+  you allow it, once or from now on, and gets only the people who match.
+- Muse can read the iPhone's calls, made, answered and missed (`phone.calls`), when you allow it, once or from now on.
+  An Echo Show set up to take calls has the iPhone's own list, up to 100 of each; others have the last 7 days.
+- The settings have "Muse access" under "Phone": the iPhone's notifications, the call history and the contacts, each
+  with what you allowed. `phone.notifications` no longer includes calls, nor other apps' notifications of a call; they are in `phone.calls`, asked about by itself.
+- Muse has a guide to the iPhone's notifications, calls and contacts (`muserooms.guide`, topic phone).
 - The call history that Muse can read, once you allow it, now has one entry for each call: whether you answered,
   how long you talked, and the number where the hands-free connection gives it. It had one entry for the ring and
-  one for the talk, and did not say what came of the call. Muse can ask for only the calls.
+  one for the talk, and did not say what came of the call.
 - Touching the room while the call card is up no longer opens the talk card behind it, to show when the call ends.
 - On a phone, or another device with an earpiece, Muse's voice comes from the loudspeaker. It came from the
   earpiece. It follows the media volume there.

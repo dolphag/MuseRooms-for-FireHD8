@@ -29,8 +29,18 @@ None of these commands take arguments. If there is no active session, they retur
 
 When the device set for the phone switch is an iPhone, MuseRooms receives its notifications and calls over ANCS and keeps a history on the device (7 days, up to 500).
 
-- `phone.notifications` returns the newest entries first: the time, minutes ago, whether it is a call or a notification, the app's name and bundle ID, the ANCS category, the title, the subtitle and the message. For a call it adds `outcome` (`answered`, `not_answered`, `outgoing` or `unknown`), `number` when known, and after talking `talk_seconds` and `talked_on` (`echo_show` or `iphone`). `limit` (optional, 20 by default, at most 200) sets how many, and `kind` (`call` or `notification`) picks only those.
+- `phone.notifications` returns the newest entries first: the time, minutes ago, the app's name and bundle ID, the ANCS category, the title, the subtitle and the message. `limit` (optional, 20 by default, at most 200) sets how many. Calls are left out, also those of other apps, told by the category or by words such as "missed call"; they are in `phone.calls`.
 - Unless the owner allowed it from now on, the Echo Show first asks them on screen ("Deny", "Allow once" or "Always allow"; they can also answer by voice) and waits up to 40 seconds. It returns `declined` or `no_answer` when it gets no yes.
+
+## iPhone calls (`phone.calls`)
+
+- `phone.calls` returns calls newest first, with `total` for how many match: `time`, `minutes_ago`, `kind` (`answered`, `missed`, `outgoing` or `unknown`), `name` and `number` when known, `app` for a call in another app, and for a recent talk `talk_seconds` and `talked_on`. `kind`, `query` (a part of the name, or at least 4 digits of the number) and `limit` (20 by default, at most 100) are optional.
+- It joins the iPhone's own list, copied when it connects, with the calls the Echo Show kept. It asks the owner as `phone.notifications` does, with its own "Always allow".
+
+## iPhone contacts (`phone.contacts`)
+
+- `phone.contacts` finds people in the iPhone's contacts by `query` (required): a part of the name or of its reading, or at least 4 digits of the number. It returns `count` and up to 10 `contacts` with `name`, `reading` when there is one, and `numbers` (`number` and `kind`: `mobile`, `home`, `work` or `other`).
+- It asks the owner as `phone.notifications` does, with its own "Always allow". It returns `unavailable` on a device without the contacts.
 
 ## Volume and screen brightness
 

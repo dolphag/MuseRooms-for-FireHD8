@@ -243,6 +243,7 @@ class AdminCommandReceiver : BroadcastReceiver() {
             }
             "io.github.muserooms.ACTION_TEST_MUSE_READS" -> {
                 // Screen check of Muse asking to read the notices, as phone.notifications does;
+                // --es query NAME asks for the contacts instead, as phone.contacts does, --ez calls true for the calls;
                 // --es answer once|always|deny answers the question showing (this one or a widget's), as words said aloud do.
                 val answer = when (intent.getStringExtra("answer")) {
                     "once" -> OwnerAsk.Answer.ONCE
@@ -253,8 +254,10 @@ class AdminCommandReceiver : BroadcastReceiver() {
                 when {
                     answer != null -> OwnerAsk.voiceTarget?.let { t -> android.os.Handler(android.os.Looper.getMainLooper()).post { t(answer) } }
                     else -> kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-                        val r = runCatching { PhoneNotices.listForMuse(1) }
-                        android.util.Log.i("MuseRooms", "Test Muse reads: " + (r.exceptionOrNull()?.message ?: "allowed"))
+                        val query = intent.getStringExtra("query")
+                        val r = runCatching { if (intent.getBooleanExtra("calls", false)) PhoneCommands.calls(context, null, query.orEmpty(), 100)
+                            else if (query != null) PhoneCommands.contacts(context, query) else PhoneNotices.listForMuse(1) }
+                        android.util.Log.i("MuseRooms", "Test Muse reads: " + (r.exceptionOrNull()?.message ?: "allowed, ${r.getOrNull()?.let { it.optInt("count", it.optInt("total")) }} found"))
                     }
                 }
                 resultCode = 0

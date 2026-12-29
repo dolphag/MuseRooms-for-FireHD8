@@ -74,6 +74,8 @@ class DeviceControlsTest {
                 "audio.set_volume",
                 "display.set_brightness",
                 "phone.notifications",
+                "phone.contacts",
+                "phone.calls",
                 "media.play",
                 "media.pause",
                 "media.next",

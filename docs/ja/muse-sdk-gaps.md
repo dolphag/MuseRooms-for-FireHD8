@@ -220,7 +220,7 @@ Skillsの仕様では、Wi-Fiのガジェットは`device.skills`に応答する
 
 | 機能 | 内容 |
 | --- | --- |
-| 約35個の独自コマンド | `display.*`、`scene.*`、`widget.*`、`notice.*`、`media.*`、`chat.*`、`sound.play`、`audio.set_volume`、`muserooms.guide`、`muserooms.health`など。予約された名前は使っていません。登録のメッセージは256 KBの上限に収まっています。 |
+| 約35個の独自コマンド | `display.*`、`scene.*`、`widget.*`、`notice.*`、`phone.*`、`media.*`、`chat.*`、`sound.play`、`audio.set_volume`、`muserooms.guide`、`muserooms.health`など。予約された名前は使っていません。登録のメッセージは256 KBの上限に収まっています。 |
 | 端末の説明 | `device.guide`は約2.8 KBで、4096バイトの上限に収まっています。詳しい説明は`muserooms.guide`でトピックごとに返す、2段階の構成にしています。 |
 | 終わりの言葉で会話を閉じる | 利用者の発話の文字起こしを見て、さよならの言葉で通話を切ります。公式は、Museからの終了（`session_control`のstop）に任せています。聞き間違いで切れることがあります。 |
 | クイックアクション | 起動語のあとの最初の言葉が「次の曲」「天気予報を表示して」や登録した言葉だけなら、アプリが操作して通話を切ります。公式にはありません。 |

@@ -112,8 +112,9 @@ adb shell am broadcast -n io.github.muserooms/io.github.muserooms.service.AdminC
 
 When the device you set is an iPhone with "Share System Notifications" on, the app receives the iPhone's notifications and calls over Bluetooth LE ([phone-gate.md](phone-gate.md#iphone-calls-and-notifications)).
 
-- The app keeps a history of them on the device: the app, the title, the subtitle, the message (up to 500 bytes) and the time, and for a call also its number (when known), whether it was answered and how long it was, for 7 days and up to 500. "Clear" in the settings ("Phone" > "iPhone notifications") deletes it, and so does unpairing from Muse.
-- The history goes to Muse only when Muse asks for it (`phone.notifications`) and you allow it, on the screen or by voice, that time or from now on. Muse then has what it read, as with anything else said in a conversation.
+- The app keeps a history of them on the device: the app, the title, the subtitle, the message (up to 500 bytes) and the time, and for a call also its number (when known), whether it was answered and how long it was, for 7 days and up to 500. "Delete" in the settings ("Phone" > "Muse access") deletes it, and so does unpairing from Muse.
+- The notifications go to Muse only when Muse asks for them (`phone.notifications`) and you allow it, on the screen or by voice, that time or from now on. Muse then has what it read, as with anything else said in a conversation.
+- On an Echo Show set up to take calls, with "Sync Contacts" on in the iPhone, Android also copies the iPhone's contacts and its list of recent calls to the device. Muse can look someone up in the contacts (`phone.contacts`) only when you allow it, and gets only the people who match what it looks for, up to 10. It gets the calls (`phone.calls`), with names and numbers, only when you allow that. The notifications, the calls and the contacts are each asked about separately.
 - The notifications show on the screen to anyone in the room. Turn off the apps whose notifications should not show, or all of them.
 - For the app icons, only the bundle ID goes to Apple. The titles and messages do not leave the device, except to Muse as above.
 

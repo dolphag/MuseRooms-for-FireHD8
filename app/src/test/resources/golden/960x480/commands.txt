@@ -5,8 +5,8 @@ Play an MP3 from this VM, up to 512 KiB and 30 seconds.
 Tell the owner something in the room, with no conversation after: play an MP3 of your voice made with your TTS, up to 512 KiB and 30 seconds. You are shown talking while it plays. To talk with them, use muserooms.call; for music and other sounds, sound.play.
 - required path: MP3 path on the VM, e.g. workspace/chime.mp3
 ## muserooms.guide
-Read the detailed guide for one Echo Show feature: scene, widgets, notices or browser.
-- required topic: scene, widgets, notices or browser.
+Read the detailed guide for one Echo Show feature: scene, widgets, notices, browser or phone.
+- required topic: scene, widgets, notices, browser or phone.
 ## muserooms.health
 Report muse-gadget-android sdk_version, uptime, JVM memory usage, and Hey Muse wake-word status on Echo Show 5.
 ## muserooms.update
@@ -134,9 +134,16 @@ List the registered quick actions and whether quick actions are on (the owner sw
 Remove a registered quick action by its phrase.
 - required phrase: The phrase as registered.
 ## phone.notifications
-List the owner's iPhone notifications and phone calls of the last week that the Echo Show kept, newest first: time, minutes_ago, kind (notification or call), app, category, title (sender or caller), subtitle and message. A call also has number (not when it was withheld or unavailable), outcome (answered; not_answered: missed or declined; outgoing: the owner called; unknown), and after talking talk_seconds and talked_on (echo_show or iphone). Use it for 通知きてた？, 誰から電話あった？, 出られなかった電話ある？ or LINE何て？. Read out only what was asked, briefly, and a number only when asked for it. Unless the owner allowed it for good, the Echo Show first asks them on screen, and they answer there or by voice (許可, 今後も許可 or 拒否); the call waits up to 40 s for it. Do not call it again while it waits.
+List the owner's iPhone notifications of the last week that the Echo Show kept, newest first: time, minutes_ago, app, category, title (often the sender), subtitle and message. Calls are left out: for 着信, 電話あった？ and the like use phone.calls, not this. Use it for 通知きてた？ or LINE何て？. Read out only what was asked, briefly. Unless the owner allowed it for good, the Echo Show first asks them on screen, and they answer there or by voice (許可, 今後も許可 or 拒否); the call waits up to 40 s for it. Do not call it again while it waits.
 - optional limit: How many, newest first; default 20, at most 200.
-- optional kind: call or notification for only those; default both.
+## phone.calls
+List the calls made and received on the owner's iPhone, newest first: time, minutes_ago, kind (answered, missed, outgoing or unknown), name and number when known, app for a call in another app, and for a recent talk talk_seconds and talked_on (echo_show or iphone). total is how many match. Use it for 誰から電話あった？, 出られなかった電話ある？ or 田中さんと最後に話したのいつ？. Read out only what was asked, briefly, and a number only when asked for it. Unless the owner allowed it for good, the Echo Show first asks them on screen, and they answer there or by voice (許可, 今後も許可 or 拒否); the call waits up to 40 s for it. Do not call it again while it waits.
+- optional kind: answered, missed or outgoing for only those; default all.
+- optional query: Only calls with this person: a part of the name, or at least 4 digits of the number.
+- optional limit: How many, newest first; default 20, at most 100.
+## phone.contacts
+Look someone up in the owner's iPhone contacts: up to 10 with name, reading and numbers (number, kind), and count, how many match. Use it for 田中さんの番号教えて or この番号だれ？. It finds only what matches query, and cannot list all contacts, change them or make a call. Read a number out only when asked for it. Unless the owner allowed it for good, the Echo Show first asks them on screen, and they answer there or by voice (許可, 今後も許可 or 拒否); the call waits up to 40 s for it. Do not call it again while it waits.
+- required query: A part of the name or of its reading (kana), or at least 4 digits of the number. If a name in kanji finds nobody, try its reading.
 ## media.play
 Play or resume music: the phone's over Bluetooth while one is connected, else the active Android media player.
 ## media.pause

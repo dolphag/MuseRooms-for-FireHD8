@@ -6,9 +6,8 @@ import android.graphics.BitmapFactory
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
-import io.github.muserooms.muse.protocol.CommandFailure
 import io.github.muserooms.phone.CallRecord
-import kotlinx.coroutines.CompletableDeferred
+import io.github.muserooms.phone.PastCall
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -16,7 +15,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -52,7 +50,10 @@ internal class NoticeLog(private val max: Int = 500, private val keepMs: Long = 
         val number: String = "",
         /** What came of a call ([CallRecord.Outcome], in lower case); empty for one kept by an older version. */
         val outcome: String = "", val here: Boolean = false, val talkSeconds: Long = 0,
-    )
+    ) {
+        /** Tells of a call: the phone's own, or one in another app, which comes as an ordinary notification. */
+        val ofCall: Boolean get() = call || CallNotice.isOne(app, category, title, subtitle, message)
+    }
 
     var entries: List<Entry> = emptyList()
         private set
@@ -64,6 +65,12 @@ internal class NoticeLog(private val max: Int = 500, private val keepMs: Long = 
     private fun prune(list: List<Entry>, now: Long) = list.filter { now - it.at < keepMs }.takeLast(max)
 
     fun clear() { entries = emptyList() }
+
+    /** The calls. Another app's call can come both as a call and as a notification: once is enough. */
+    fun calls(): List<Entry> {
+        val known = entries.filter { it.call }
+        return entries.filter { e -> e.call || e.ofCall && known.none { it.app == e.app && (it.title == e.title || !CallNotice.byKind(e.app, e.category)) && kotlin.math.abs(it.at - e.at) < 90_000L } }
+    }
 
     fun toJson(): String = org.json.JSONArray().apply {
         entries.forEach { e ->
@@ -94,30 +101,23 @@ internal class NoticeLog(private val max: Int = 500, private val keepMs: Long = 
         else -> "other"
     }
 
-    private fun JSONObject.putCall(e: Entry) {
-        if (e.number.isNotEmpty()) put("number", e.number)
-        put("outcome", e.outcome.ifEmpty { "unknown" })
-        if (e.talkSeconds > 0) put("talk_seconds", e.talkSeconds).put("talked_on", if (e.here) "echo_show" else "iphone")
-    }
-
-    /** The answer to phone.notifications: newest first, at most [limit], local times; [calls] picks only calls or only the rest. */
-    fun listJson(limit: Int, zone: java.time.ZoneId, now: Long, calls: Boolean? = null): JSONObject {
+    /** The answer to phone.notifications: the notifications, newest first, at most [limit], local times. Calls are in phone.calls. */
+    fun listJson(limit: Int, zone: java.time.ZoneId, now: Long): JSONObject {
         val fmt = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
         val items = org.json.JSONArray()
-        entries.asReversed().filter { calls == null || it.call == calls }.take(limit).forEach { e ->
+        entries.asReversed().filter { !it.ofCall }.take(limit).forEach { e ->
             items.put(JSONObject()
                 .put("time", java.time.Instant.ofEpochMilli(e.at).atZone(zone).format(fmt))
                 .put("minutes_ago", ((now - e.at) / 60_000L).coerceAtLeast(0))
-                .put("kind", if (e.call) "call" else "notification")
                 .put("app", e.appName.ifEmpty { e.app })
                 .put("bundle_id", e.app)
                 .put("category", categoryName(e.category))
                 .put("title", e.title)
                 .put("subtitle", e.subtitle)
-                .put("message", e.message)
-                .apply { if (e.call) putCall(e) })
+                .put("message", e.message))
         }
         return JSONObject().put("count", items.length()).put("items", items)
+            .put("note", "Calls are left out. For anything about calls use phone.calls; do not answer it from here or from memory.")
     }
 }
 
@@ -164,9 +164,6 @@ internal object PhoneNotices {
     private val _enabled = MutableStateFlow(true)
     val enabled: StateFlow<Boolean> = _enabled
 
-    /** Whether Muse may read the notifications kept on the device (off by default: they go to Muse's servers). */
-    private val _museReads = MutableStateFlow(false)
-    val museReads: StateFlow<Boolean> = _museReads
     private val log = NoticeLog()
     private const val LOG_FILE = "phone_notices.json"
 
@@ -179,7 +176,7 @@ internal object PhoneNotices {
         context = ctx.applicationContext
         val p = prefs() ?: return
         _enabled.value = p.getBoolean("enabled", true)
-        _museReads.value = p.getBoolean("muse_reads", false)
+        MuseReadGate.load(p)
         _apps.value = readApps()
         val text = runCatching { logFile(ctx).readFully().toString(Charsets.UTF_8) }.getOrNull()
         if (text != null) synchronized(log) { log.load(text, System.currentTimeMillis()) }
@@ -218,32 +215,6 @@ internal object PhoneNotices {
         if (!on) clear()
     }
 
-    /** The owner's switch for Muse reading them; what is kept stays on the device either way. */
-    private val _museAsk = MutableStateFlow<CompletableDeferred<OwnerAsk.Answer>?>(null)
-    /** Muse is waiting to read the notices: the screen asks the owner, who answers with [answerMuse]. */
-    val museAsk: StateFlow<CompletableDeferred<OwnerAsk.Answer>?> = _museAsk
-    private const val ASK_WAIT_MS = 40_000L
-
-    fun answerMuse(answer: OwnerAsk.Answer) {
-        _museAsk.value?.complete(answer)
-    }
-
-    /** Waits for the owner's answer on the screen or by voice; null when nobody answers. */
-    private suspend fun askOwner(): OwnerAsk.Answer? {
-        val ask = CompletableDeferred<OwnerAsk.Answer>()
-        if (!_museAsk.compareAndSet(null, ask)) throw CommandFailure("busy", "The owner is already being asked. Wait for that answer.")
-        return try {
-            withTimeoutOrNull(ASK_WAIT_MS) { ask.await() }
-        } finally {
-            _museAsk.compareAndSet(ask, null)
-        }
-    }
-
-    fun setMuseReads(on: Boolean) {
-        prefs()?.edit()?.putBoolean("muse_reads", on)?.apply()
-        _museReads.value = on
-    }
-
     /** How many are kept now. */
     fun logSize(): Int = synchronized(log) { log.prune(System.currentTimeMillis()); log.entries.size }
 
@@ -256,7 +227,7 @@ internal object PhoneNotices {
     /** A new owner: nothing of the last one's is kept, and Muse may not read until they allow it. */
     fun forgetOwner() {
         forgetLog()
-        setMuseReads(false)
+        MuseReadGate.forgetOwner()
     }
 
     /** A call that is over, with all the phone said about it, for the log. */
@@ -272,18 +243,21 @@ internal object PhoneNotices {
         save()
     }
 
+    /** The calls kept on the device, for the call history. */
+    internal fun calls(): List<PastCall> = synchronized(log) { log.prune(System.currentTimeMillis()); log.calls() }.map { e ->
+        PastCall(e.at, when (e.outcome) {
+            "answered" -> PastCall.Kind.ANSWERED
+            "not_answered" -> PastCall.Kind.MISSED
+            "outgoing" -> PastCall.Kind.OUTGOING
+            else -> PastCall.Kind.UNKNOWN
+        }, e.number, e.title.ifEmpty { e.message }, if (e.app.isEmpty() || e.app == Ancs.PHONE_APP) "" else e.appName.ifEmpty { e.app }, e.talkSeconds, e.here)
+    }
+
     /** The answer to Muse's phone.notifications. */
-    suspend fun listForMuse(limit: Int, calls: Boolean? = null): JSONObject {
-        if (!_museReads.value) when (askOwner()) {
-            OwnerAsk.Answer.ALWAYS -> setMuseReads(true)
-            OwnerAsk.Answer.ONCE -> Unit
-            OwnerAsk.Answer.DENY -> throw CommandFailure("declined",
-                "The owner said no to reading the iPhone's notifications this time. Do not ask again unless they ask you to.")
-            null -> throw CommandFailure("no_answer",
-                "The owner did not answer the question on the Echo Show. Tell them it is waiting for their answer, then try again only if they want.")
-        }
+    suspend fun listForMuse(limit: Int): JSONObject {
+        MuseReadGate.pass(MuseReads.NOTICES)
         val now = System.currentTimeMillis()
-        return synchronized(log) { log.prune(now); log.listJson(limit, java.time.ZoneId.systemDefault(), now, calls) }
+        return synchronized(log) { log.prune(now); log.listJson(limit, java.time.ZoneId.systemDefault(), now) }
     }
 
     /** The owner's switch for one app. */

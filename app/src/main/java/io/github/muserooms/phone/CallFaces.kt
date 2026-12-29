@@ -60,6 +60,8 @@ internal class CallFaces(
         // A second call while talking does not take over the name.
         if (!line.active && before !is CallFace.Talking) ringing?.let { caller = it }
         if (line.number.isNotEmpty() && (before !is CallFace.Talking || caller.number.isEmpty())) caller = caller.copy(number = line.number)
+        // The phone's own notification knows best; it does not come for a call made from the phone.
+        if (caller.name.isEmpty() && caller.number == line.number) caller = caller.copy(name = line.name)
         val start = since
         when {
             line.active && line.soundHere && start != null -> show(CallFace.Talking(caller, start, muted))

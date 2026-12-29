@@ -26,6 +26,8 @@ internal data class HandsFreeState(
     val outgoing: Boolean = false,
     /** The other end's number, as written for reading; empty when withheld or unavailable. */
     val number: String = "",
+    /** The name the phone's contacts have for [number]; for the screen only. */
+    val name: String = "",
 ) {
     /** For the log, which must not hold anyone's number. */
     override fun toString() =
@@ -40,6 +42,7 @@ internal data class HandsFreeState(
 @SuppressLint("MissingPermission")
 internal class HandsFree(private val context: Context, private val onChange: (HandsFreeState) -> Unit) {
     private val worker by lazy { Handler(HandlerThread("hands-free").apply { start() }.looper) }
+    private val book by lazy { PhoneBook(context, worker) }
     private var client: BluetoothProfile? = null
     private var state = HandsFreeState()
 
@@ -52,6 +55,7 @@ internal class HandsFree(private val context: Context, private val onChange: (Ha
             override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) { worker.post { client = proxy; look() } }
             override fun onServiceDisconnected(profile: Int) { worker.post { client = null; look() } }
         }, HEADSET_CLIENT)
+        book.start()
     }
 
     fun answer() = ask("answer") { hf, phone ->
@@ -86,11 +90,13 @@ internal class HandsFree(private val context: Context, private val onChange: (Ha
         val next = runCatching {
             val hf = client
             val phone = hf?.connectedDevices?.firstOrNull()
+            book.follow(phone)
             if (hf == null || phone == null) HandsFreeState() else {
                 val calls = calls(hf, phone).associateBy(::stateOf)
+                val number = (calls[ACTIVE] ?: calls[INCOMING])?.let(::numberOf).orEmpty()
                 HandsFreeState(true, INCOMING in calls, ACTIVE in calls, hf.tell("getAudioState", phone) == AUDIO_CONNECTED,
                     calls[ACTIVE]?.let { it.javaClass.getMethod("isOutgoing").invoke(it) } == true,
-                    (calls[ACTIVE] ?: calls[INCOMING])?.let(::numberOf).orEmpty())
+                    number, if (number == state.number && state.name.isNotEmpty()) state.name else book.nameOf(number))
             }
         }.getOrElse { Log.w(TAG, "cannot read the call: ${reason(it)}"); HandsFreeState() }
         if (next == state) return

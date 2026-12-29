@@ -222,7 +222,7 @@ These are features that MuseRooms added and the official design does not have. T
 
 | Feature | Description |
 | --- | --- |
-| About 35 own commands | `display.*`, `scene.*`, `widget.*`, `notice.*`, `media.*`, `chat.*`, `sound.play`, `audio.set_volume`, `muserooms.guide`, `muserooms.health` and others. They use no reserved names. The registration message fits within the 256 KB limit. |
+| About 35 own commands | `display.*`, `scene.*`, `widget.*`, `notice.*`, `phone.*`, `media.*`, `chat.*`, `sound.play`, `audio.set_volume`, `muserooms.guide`, `muserooms.health` and others. They use no reserved names. The registration message fits within the 256 KB limit. |
 | Device guide | `device.guide` is about 2.8 KB and fits within the 4096-byte limit. It uses two levels: detailed guides are returned per topic by `muserooms.guide`. |
 | Ending a conversation with end words | The app reads the transcript of the user's speech and ends the call on a goodbye phrase. The official design leaves ending to Muse (`session_control` stop). A misheard word can end the call. |
 | Quick actions | When the first words after the wake word are only 「次の曲」 ("next song"), 「天気予報を表示して」 ("show the weather forecast") or a registered phrase, the app performs the action and ends the call. The official design does not have this. |
