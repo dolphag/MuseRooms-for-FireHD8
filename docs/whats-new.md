@@ -6,6 +6,7 @@ What changed in MuseRooms, for the people who use it. The same list is under "Wh
 
 ## Next version
 
+- The last conversation, on the card beside Muse, can be scrolled back. A tap on it still starts a conversation.
 <!-- in development: You can take the iPhone's calls on the Echo Show: answer or decline, mute, end the call, or move it to the iPhone. -->
 <!-- in development: In a call you can say "Hey Muse". The call is on hold while you talk to Muse, and the other person cannot operate Muse. "Hey Muse, hang up" ends the call. | phone.hang_up -->
 <!-- in development: You can ask Muse to call someone. The screen asks before every call. Emergency numbers cannot be called. | phone.call -->

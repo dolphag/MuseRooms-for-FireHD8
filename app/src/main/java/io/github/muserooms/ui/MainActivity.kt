@@ -1724,13 +1724,13 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 if (st.effectiveStage == ScreenStage.STANDBY && st.hardwareMicMuted) flashMicHint()
             }
         }
-        talkText = label("", 22).apply {
-            gravity = Gravity.BOTTOM or Gravity.START
+        talkText = LastTalkView(context, label("", 22).apply {
             setLineSpacing(0f, 1.25f)
-            ellipsize = TextUtils.TruncateAt.START
             setTextColor(Color.WHITE)
-        }
-        talkCard.addView(talkText, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT).apply { setMargins(24, 24, 24, 76) })
+            setPadding(0, 24, 0, 0)
+        }, CAPTION_FADE_PX) { talkCard.performClick() }
+        // From the card's top edge, so old lines fade out inside it.
+        talkCard.addView(talkText, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT).apply { setMargins(24, 0, 24, 76) })
         talkHint = label("", 19, true).apply {
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
@@ -2284,14 +2284,14 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     /** The last conversation's captions, kept in memory only, for the talk card. */
     private var lastTalk = ""
     private lateinit var talkCard: FrameLayout
-    private lateinit var talkText: TextView
+    private lateinit var talkText: LastTalkView
     private lateinit var talkHint: TextView
 
     private fun setTalkLook(on: Boolean) {
         if (talkLook == on) return
         talkLook = on
         if (on) {
-            talkText.text = emphasiseLatest(lastTalk)
+            talkText.show(emphasiseLatest(lastTalk))
             talkHint.text = getString(R.string.talk_card_hint, MuseRoomsRuntime.state.value.museName.ifBlank { getString(R.string.ring_muse_name) })
             // Alone it stands in the middle, else under the last conversation.
             val alone = lastTalk.isBlank()
@@ -3380,6 +3380,10 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 setTextColor(0xFFFFFFFF.toInt())
                 setShadowLayer(12f, 0f, 1f, 0x40000000)
                 gravity = Gravity.START
+            }
+            // Words that came before the card was laid out: the follower had stopped at the old end.
+            captionTextView.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+                if (bottom - top != oldBottom - oldTop && !userScrolledUp) glideToLatest()
             }
             addView(captionTextView, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
             isVerticalFadingEdgeEnabled = true
@@ -5208,6 +5212,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             room.centred && !talkLook -> getString(R.string.standby_room_hint)
             phoneAway -> getString(R.string.standby_phone_away)
             !hasAvatar -> getString(R.string.standby_action_tap_to_talk)
+            // These two would lie over the talk card's hint; they come back when it goes.
+            talkLook -> ""
             // The track playing comes first; a newer version waits behind it.
             else -> nowPlayingNotice().ifEmpty { updateNotice() }
         }
@@ -5307,7 +5313,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         stageVisualizer.visibility = if (visualize) View.VISIBLE else View.GONE
         if (visualize) stageVisualizer.updateState(st.callPhase, MuseRoomsRuntime.state.value.micRms)
         val transcript = st.transcriptText
-        if (transcript.isNotBlank()) lastTalk = transcript.takeLast(1500)
+        if (transcript.isNotBlank()) lastTalk = transcript
         if (transcript != lastRenderedTranscript) {
             lastRenderedTranscript = transcript
             captionTextView.text = emphasiseLatest(transcript)

@@ -116,6 +116,8 @@ If you try to start a conversation while the device is away, the edge of the scr
 
 When the device you set is an iPhone, the Echo Show shows who is calling in the conversation window while it rings, and its notifications over the clock. While it rings, a conversation with Muse waits and the music stops. A dimmed screen lights up while it rings. Turn on "Share System Notifications" for the Echo Show in the iPhone's Bluetooth settings. In the settings, "iPhone notifications" under "Phone" turns notifications off for each app. "Muse access" below it shows what you allowed Muse for the iPhone's notifications, the call history and the contacts, and takes it back. For details, see [phone-gate.md](phone-gate.md#iphone-calls-and-notifications).
 
+An Echo Show 5 (1st generation) can also take the iPhone's calls itself, once it is set up for that. See [Take the iPhone's calls on the Echo Show](https://github.com/muserooms/echo/blob/main/docs/calls.md).
+
 ## Other things you can ask Muse
 
 - "Tell me when it's ready": Muse can speak in the room even when you are not talking with it. It records its own voice and plays it on the Echo Show (up to 30 seconds), to tell you something, for example that a video or a widget you asked for is done. While it speaks, Muse talks in its room and music from your phone goes down. It does not open a conversation: to answer, say "Hey Muse". When Muse wants to talk it over, it calls you instead.

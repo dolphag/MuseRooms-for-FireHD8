@@ -8,6 +8,11 @@ All notable changes to this fork are recorded here. The format follows
 
 ## [Unreleased]
 
+- The card with the last conversation scrolls, so all that is kept of it can be read back. Touching it to scroll
+  started a new conversation. A tap still does.
+- The line with the track playing no longer lies over that card.
+- A conversation that opens with a long text goes on to its newest line. It could stay at the first one.
+
 ## [0.3.4] - 2026-12-29
 
 - A ringing iPhone wakes the screen from rest. The card with the caller was there, but hidden on the dimmed
