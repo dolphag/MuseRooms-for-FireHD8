@@ -36,6 +36,8 @@
     <!-- The Bluetooth app's media browser service: the phone's music when it plays through the Echo Show. -->
     <queries>
         <package android:name="com.android.bluetooth" />
+        <!-- HD8: カードに音楽アプリの名前を出すため -->
+        <package android:name="com.spotify.music" />
     </queries>
 
     <application

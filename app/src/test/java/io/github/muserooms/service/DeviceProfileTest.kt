@@ -40,7 +40,7 @@ class DeviceProfileTest {
         assertTrue(adapted != base)
         assertTrue("${adapted.toByteArray().size}", adapted.toByteArray().size + 1 <= DeviceProfile.MAX_GUIDE_BYTES)
         // 収まらないときは、元の文面のまま使う。
-        val full = base + "x".repeat(DeviceProfile.MAX_GUIDE_BYTES - base.toByteArray().size)
+        val full = base + "x".repeat(DeviceProfile.MAX_GUIDE_BYTES + 100 - base.toByteArray().size)
         assertEquals(full, p.adaptGuide(full))
         assertEquals(base, DeviceProfile.ECHO_SHOW_5.adaptGuide(base))
     }

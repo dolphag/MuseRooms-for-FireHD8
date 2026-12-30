@@ -9,7 +9,7 @@ import java.io.File
 
 /**
  * フォーク元を取り込んだとき、このフォークの改修が消えていないことを確かめる。
- * 失敗したら docs/ja/upstream-sync.md の一覧を見て、呼び出しを元のファイルへ入れ直す。
+ * 失敗したら hd8/upstream-sync.md の一覧を見て、呼び出しを元のファイルへ入れ直す。
  */
 class Hd8HooksTest {
     /** 呼び出し側だけを見る。hd8 パッケージと DeviceProfile 自身の中の一致は数えない。 */
@@ -27,6 +27,10 @@ class Hd8HooksTest {
         "CallTrouble.failed(callGen, e)", "CallTrouble.ended(callGen, _state.value)", "CallTrouble.preview(mode)",
         "CallTroubleView.attach(rootFrame)")
 
+    @Test fun tabletMusicIsWired() = assertHas(source,
+        "tablet ?: phone", "TabletMusic.start(app)", "TabletMusic.metadata", "TabletMusic.label(it)", "TabletMusic.checkQueue(c)",
+        "if (tab != null) null else sound?.streaming", "BluetoothMusic.tag(it)", "TabletMusic.refresh()")
+
     @Test fun thirtyTwoActions() {
         assertEquals(32, Hd8Limits.MAX_ACTIONS)
         assertHas(source, "existing.size >= io.github.muserooms.hd8.Hd8Limits.MAX_ACTIONS")
@@ -39,7 +43,7 @@ class Hd8HooksTest {
     @Test fun theGuideNamesThisDevice() {
         val p = DeviceProfile.of("onyx", "Fire HD 8 (10th Generation)", "Amazon", "KFONWI", "11")
         val guide = p.adaptGuide(MuseRoomsRuntime.buildDeviceDescription("test").guide!!)
-        assertHas(guide, "# Fire HD 8 (10th Generation)", "on Android 11 with", "touchscreen, mic, speaker", "(aka \"Echo Show\") is your room")
+        assertHas(guide, "# Fire HD 8 (10th Generation)", "on Android 11 with", "touchscreen, mic, speaker", "(aka \"Echo Show\") is your room", "the tablet's music app", "pick music by name")
     }
 
     @Test fun theCoverStandsInTheMiddleOfATallCard() {

@@ -32,6 +32,9 @@ internal data class DeviceProfile(
             .replaceFirst("on LineageOS 18.1 with", "on $os with")
             .replaceFirst("two mics, a speaker", hardware)
             .replaceFirst("- This device is your room", "- This device$guideNote is your room")
+            .replaceFirst("Without a phone, the commands act on the active Android media player.",
+                "Without a phone, they act on the tablet's music app.")
+            .replaceFirst("cannot launch a player or pick music on the phone.", "cannot launch a player or pick music by name.")
         return if (adapted.toByteArray().size <= MAX_GUIDE_BYTES) adapted else guide
     }
 

@@ -39,7 +39,7 @@ internal class DeviceCommandHandler(
                     return JSONObject().put("result", "already done on the device")
                 }
                 // The phone's music over Bluetooth first; it needs no notification access.
-                BluetoothMusic.execute(name, params)?.let { return it }
+                BluetoothMusic.execute(name, params)?.let { return BluetoothMusic.tag(it) } // HD8
                 val ctx = appContext() ?: throw CommandFailure("unavailable", "The device is not ready yet. Try again shortly.")
                 if (!MediaControls.hasAccess(ctx)) {
                     if (name in MediaControls.queueCommands || name == "media.show_queue") {

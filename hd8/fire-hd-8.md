@@ -14,6 +14,7 @@
 | ホームアプリの候補になるのは、キオスクを有効にしたときだけです。ふつうのタブレットとして使うとき、ホームボタンで選択画面が出ません | `AndroidManifest.xml`、`kiosk/Kiosk.kt` |
 | 会話が失敗したときや返事がないときに、理由を画面に出します。利用上限に達したと分かるときは、そう知らせます | `hd8/CallTrouble.kt`、`hd8/CallTroubleView.kt` |
 | 保存できるアクション（動画）を16本から32本に増やします | `hd8/Hd8Limits.kt` |
+| 端末に入れた音楽アプリの曲を、再生中カードに出し、カードとMuseから操作します | `hd8/TabletMusic.kt` |
 | 新しいバージョンの確認先を、このフォークにします | `app/build.gradle.kts` |
 
 画面全体の拡大（1280×800で約1.33倍）は、フォーク元にある仕組みをそのまま使っています。
@@ -43,6 +44,24 @@ adb shell dumpsys activity service io.github.muserooms/.service.MuseRoomsService
 ```powershell
 adb shell am broadcast -n io.github.muserooms/io.github.muserooms.service.AdminCommandReceiver -a io.github.muserooms.ACTION_PREVIEW_UI --es mode hd8-limit
 ```
+
+## 端末の音楽アプリを操作する
+
+端末に入れた音楽アプリの曲を、スマートフォンの音楽と同じ再生中カードに出します。Spotify（9.2.10）で、曲名、アーティスト、ジャケットの表示と、カードのボタンでの再生、一時停止、次の曲を確かめました。
+
+1. 端末に音楽アプリを入れ、ログインして1曲再生します。
+2. 端末の「設定」で「通知へのアクセス」を開き、MuseRoomsを許可します。パソコンからは次のコマンドで許可できます。
+
+   ```powershell
+   adb shell cmd notification allow_listener io.github.muserooms/io.github.muserooms.service.MediaAccessService
+   ```
+
+Androidでは、ほかのアプリの再生を操作するためにこの許可が必要です。許可すると、MuseRoomsは端末に届く通知も読める立場になりますが、通知の中身を読む処理はありません。
+
+- 端末を再起動したあとなど、音楽アプリが動いていないときは操作できません。先に音楽アプリを開いてください。
+- スマートフォンがBluetoothでつながっているときは、端末の音楽アプリが鳴っている間だけ、そのアプリを操作します。
+- 曲名を指定した再生には対応していません。Spotifyが、ほかのアプリからの検索再生（`playFromSearch`）に応じないためです。
+- Spotifyでは、カードの一覧から曲を選んで再生することはできません。
 
 ## アクションの上限
 

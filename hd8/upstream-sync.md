@@ -46,9 +46,10 @@ git merge --ff-only sync/vX.Y.Z
 | --- | --- |
 | `service/MuseRoomsRuntime.kt` | `CallTrouble`の呼び出し5か所、`DeviceProfile`の読み込みと端末情報 |
 | `ui/MainActivity.kt` | `CallTroubleView`の追加、マイクの案内、`Hd8Layout.artY` |
+| `service/BluetoothMusic.kt`、`service/DeviceCommandHandler.kt`、`service/MediaControls.kt` | `TabletMusic`の呼び出し |
 | `service/RoomControls.kt` | アクションの上限 |
 | `screen/ScreenGeometry.kt` | ウィジェットの高さ |
-| `kiosk/Kiosk.kt`、`AndroidManifest.xml` | `HomeAlias`、`sensorLandscape` |
+| `kiosk/Kiosk.kt`、`AndroidManifest.xml` | `HomeAlias`、`sensorLandscape`、Spotifyの`<queries>` |
 | `app/build.gradle.kts` | `UPDATE_REPOSITORY` |
 | `.gitattributes` | 照合用テキストの改行 |
 | `ScreenGeometryTest.kt`、`ScreenTextGoldenTest.kt` | ウィジェットの高さの期待値 |

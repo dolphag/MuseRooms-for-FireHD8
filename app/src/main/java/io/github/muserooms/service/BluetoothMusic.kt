@@ -1,5 +1,6 @@
 package io.github.muserooms.service
 
+import io.github.muserooms.hd8.TabletMusic
 import io.github.muserooms.muse.protocol.CommandFailure
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
@@ -75,7 +76,10 @@ internal object BluetoothMusic {
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var context: Context? = null
     private var browser: MediaBrowser? = null
-    @Volatile private var controller: MediaController? = null
+    @Volatile private var phone: MediaController? = null // HD8
+    private val tablet get() = TabletMusic.active(phoneHere()) // HD8
+    private val controller get() = tablet ?: phone // HD8
+    private fun phoneHere() = runCatching { sink?.connectedDevices?.isNotEmpty() }.getOrNull() == true // HD8
     private val clock = PlayClock()
     private val stream = MusicStream()
     @Volatile private var sound: MusicSound? = null
@@ -112,6 +116,8 @@ internal object BluetoothMusic {
     /** The art now shown or being loaded: a bitmap from the metadata, or the URI it is read from. */
     private var artKey: Any? = null
 
+    fun tag(result: JSONObject) = TabletMusic.tag(result, phoneHere()) // HD8
+
     fun start(ctx: Context) {
         val app = ctx.applicationContext
         main.post {
@@ -122,6 +128,7 @@ internal object BluetoothMusic {
             link = MusicLink(app, main) { sink }
             ensureSink(app)
             connect()
+            TabletMusic.start(app) { saidAt = SystemClock.elapsedRealtime(); astray = false; publish() } // HD8
         }
     }
 
@@ -191,6 +198,7 @@ internal object BluetoothMusic {
             }
             "media.play_item" -> {
                 val (index, entry) = BluetoothMusicModel.pickEntry(s.queue, params)
+                TabletMusic.checkQueue(c) // HD8
                 when {
                     entry.queueId != null -> controls.skipToQueueItem(entry.queueId)
                     entry.mediaId != null -> controls.playFromMediaId(entry.mediaId, null)
@@ -362,7 +370,7 @@ internal object BluetoothMusic {
                 Log.w(TAG, "no session from the Bluetooth media service: ${e.javaClass.simpleName}")
                 drop(); retryLater(); return
             }
-            controller = c
+            phone = c // HD8
             c.registerCallback(sessionCallback, main)
             retryMs = RETRY_MIN_MS
             loggedFailure = false
@@ -431,8 +439,8 @@ internal object BluetoothMusic {
     }
 
     private fun drop() {
-        controller?.unregisterCallback(sessionCallback)
-        controller = null
+        phone?.unregisterCallback(sessionCallback) // HD8
+        phone = null // HD8
         browser?.let { b -> runCatching { b.disconnect() } }
         browser = null
         subscribed.clear()
@@ -533,8 +541,9 @@ internal object BluetoothMusic {
 
     private fun publish() {
         if (previewing) return
-        val c = controller
-        val md = c?.metadata
+        val tab = tablet // HD8
+        val c = tab ?: phone // HD8
+        val md = if (tab != null) TabletMusic.metadata else c?.metadata // HD8
         val ps = c?.playbackState
         val sessionQueue = c?.queue.orEmpty().map { item ->
             QueueEntry(
@@ -544,13 +553,13 @@ internal object BluetoothMusic {
             )
         }
         val claimed = BluetoothMusicModel.playbackName(ps?.state)
-        val phone = phoneDevice(claimed)
+        val from = tab?.let { true to TabletMusic.label(it) } ?: phoneDevice(claimed) // HD8
         val time = ps?.takeIf { it.position >= 0L && it.state != PlaybackState.STATE_NONE }?.let {
             clock.report(it.position, it.lastPositionUpdateTime, it.playbackSpeed, it.state == PlaybackState.STATE_FAST_FORWARDING)
         }
         val now = SystemClock.elapsedRealtime()
         val speed = time?.speed?.takeIf { it != 0f } ?: 1f
-        val streaming = sound?.streaming
+        val streaming = if (tab != null) null else sound?.streaming // HD8
         val known = stream.follow(claimed, saidAt, streaming, now)
         val stuckNow = known == "paused" && claimed == "playing"
         if (stuckNow && !stuck) { main.removeCallbacks(renew); main.postDelayed(renew, RENEW_AFTER_MS) }
@@ -566,8 +575,8 @@ internal object BluetoothMusic {
         fun text(vararg keys: String) = keys.firstNotNullOfOrNull { k -> md?.getString(k)?.takeIf { it.isNotBlank() } }
         val next = BluetoothMusicState(
             session = c != null,
-            phoneConnected = phone.first,
-            device = phone.second,
+            phoneConnected = from.first, // HD8
+            device = from.second, // HD8
             playback = heard,
             title = text(MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
                 ?: md?.description?.title?.toString()?.takeIf { it.isNotBlank() },
@@ -579,7 +588,7 @@ internal object BluetoothMusic {
             positionAt = time?.at ?: 0L,
             speed = speed,
             hasArt = _art.value != null,
-            queue = sessionQueue.ifEmpty { if (c != null) browseQueue else emptyList() },
+            queue = sessionQueue.ifEmpty { if (c != null && tab == null) browseQueue else emptyList() },
             queueTitle = c?.queueTitle?.toString(),
             activeQueueId = ps?.activeQueueItemId?.takeIf { it != MediaSession.QueueItem.UNKNOWN_ID.toLong() },
         )

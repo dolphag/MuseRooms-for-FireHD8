@@ -13,7 +13,9 @@ import io.github.muserooms.muse.protocol.Parameter
 import org.json.JSONObject
 
 // Android grants session access to enabled notification listeners. No notification callbacks are needed.
-class MediaAccessService : NotificationListenerService()
+class MediaAccessService : NotificationListenerService() {
+    override fun onListenerConnected() = io.github.muserooms.hd8.TabletMusic.refresh() // HD8
+}
 
 internal object MediaControls {
     val descriptions = mapOf(
