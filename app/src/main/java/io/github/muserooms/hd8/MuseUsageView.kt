@@ -21,8 +21,8 @@ import kotlinx.coroutines.launch
 /** 待機画面のロゴの真下に出す、[MuseUsage] の小さなドーナツグラフ。 */
 internal class MuseUsageView(context: Context) : View(context) {
     private val geo = ScreenGeometry.current
-    private val stroke = geo.pxF(5f)
-    private val disc = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x8C141822.toInt() }
+    private val stroke = geo.pxF(2.5f)
+    private val disc = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x59141822.toInt() }
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = stroke
@@ -31,7 +31,7 @@ internal class MuseUsageView(context: Context) : View(context) {
     private val words = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
         textAlign = Paint.Align.CENTER
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
     }
     private var percent = 0
     private var job: Job? = null
@@ -69,15 +69,15 @@ internal class MuseUsageView(context: Context) : View(context) {
         canvas.drawCircle(c, c, r, ring)
         ring.color = colorOf(percent)
         if (percent > 0) canvas.drawArc(c - r, c - r, c + r, c + r, -90f, percent * 3.6f, false, ring)
-        words.textSize = geo.pxF(if (percent == 100) 11f else 13f)
+        words.textSize = geo.pxF(if (percent == 100) 9f else 10f)
         canvas.drawText("$percent%", c, c - (words.ascent() + words.descent()) / 2f, words)
     }
 
     companion object {
         private const val CHECK_MS = 60_000L
-        /** 縦いっぱいのウィジェットの上端に触れない大きさ。 */
-        const val SIZE = 44
-        const val TOP = ScreenGeometry.WIDGET_FULL_TOP - SIZE
+        /** ロゴより目立たない大きさ。縦いっぱいのウィジェットの上端にも触れない。 */
+        const val SIZE = 32
+        const val TOP = 78
 
         private val home = MutableStateFlow(false)
 
