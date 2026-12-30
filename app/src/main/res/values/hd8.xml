@@ -9,4 +9,11 @@
     <string name="hd8_call_not_connected">Could not connect to Muse.\nPlease try again shortly.</string>
     <string name="hd8_call_lost">The connection to Muse was lost.\nPlease talk to Muse again.</string>
     <string name="hd8_usage">%1$d%% of your Muse usage limit used</string>
+    <string name="hd8_told_update">%1$s: MuseRooms has been updated to v%2$s.</string>
+    <string name="hd8_told_update_from">%1$s: MuseRooms has been updated from v%3$s to v%2$s.</string>
+    <string name="hd8_told_changes">What this fork changed: %1$s</string>
+    <string name="hd8_told_history">See what the original app changed with muserooms.history (since: %1$s).</string>
+    <string name="hd8_told_guides">Read each guide again with muserooms.guide, and answer about the room\'s features from them, not from memory.</string>
+    <string name="hd8_told_automatic">This is an automatic message from %1$s; no reply in this chat is needed.</string>
+    <string name="hd8_told_notice">%1$s: scheduled notice \"%2$s\"\n%3$s\nMake it now and save it with widget.save: name \"%2$s\", side %4$s, size %5$s, from %6$s, to %7$s. If it is already a zip widget that reads data.json, just send new data with widget.save_data. Keep it short and readable from 2 m.\nThis is an automatic request; no reply in this chat is needed.</string>
 </resources>

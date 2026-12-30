@@ -18,6 +18,9 @@ internal data class DeviceProfile(
     val hardware: String,
     val isEchoShow: Boolean,
 ) {
+    /** アプリ名を付けない、この端末の名前。 */
+    val name: String get() = displayName.removeSuffix(SUFFIX)
+
     /** コマンドの説明や各ガイドは「Echo Show」と書いているので、この端末のことだと Muse に伝える。 */
     val guideNote: String get() = if (isEchoShow) "" else " (aka \"Echo Show\")"
 

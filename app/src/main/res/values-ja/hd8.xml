@@ -9,4 +9,11 @@
     <string name="hd8_call_not_connected">Museにつながりませんでした。\nしばらくしてから、もう一度話しかけてください。</string>
     <string name="hd8_call_lost">Museとの接続が切れました。\nもう一度話しかけてください。</string>
     <string name="hd8_usage">Museの使用率は%1$d%%です</string>
+    <string name="hd8_told_update">%1$sのMuseRoomsをv%2$sに更新しました。</string>
+    <string name="hd8_told_update_from">%1$sのMuseRoomsをv%3$sからv%2$sに更新しました。</string>
+    <string name="hd8_told_changes">このフォークの変更点：%1$s</string>
+    <string name="hd8_told_history">フォーク元の変更点は、muserooms.history（since: %1$s）で確認してください。</string>
+    <string name="hd8_told_guides">muserooms.guideで各ガイドを読み直し、部屋の機能については、記憶ではなくガイドの内容をもとに答えてください。</string>
+    <string name="hd8_told_automatic">これは%1$sからの自動メッセージです。このチャットへの返信は不要です。</string>
+    <string name="hd8_told_notice">%1$sからの定時のお願い「%2$s」\n%3$s\n今すぐ作り、widget.saveで保存してください：name \"%2$s\"、side %4$s、size %5$s、from %6$s、to %7$s。data.jsonを読むzipウィジェットがすでにあれば、widget.save_dataで新しいデータだけを送ってください。短く、2m離れても読めるようにしてください。\nこれは自動のお願いです。このチャットへの返信は不要です。</string>
 </resources>

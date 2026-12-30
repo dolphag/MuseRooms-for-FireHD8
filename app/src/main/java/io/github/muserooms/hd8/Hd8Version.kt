@@ -15,6 +15,9 @@ internal object Hd8Version {
         return AppUpdater.parseVersion(m.groupValues[1])?.plus(m.groupValues[2].toInt())
     }
 
+    /** もとにしたフォーク元のバージョン。更新履歴（muserooms.history）はフォーク元の番号で書かれている。 */
+    fun base(v: String): String = v.substringBefore("-hd8-")
+
     /** どちらもこのフォークのバージョンなら、[candidate] のほうが新しいか。違えば null で、フォーク元の比べ方に任せる。 */
     fun isNewer(candidate: String, current: String): Boolean? {
         val a = parse(candidate) ?: return null

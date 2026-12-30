@@ -36,6 +36,9 @@ class Hd8HooksTest {
     @Test fun museUsageIsWired() = assertHas(source, "MuseUsage.commands(stillPaired", "MuseUsage.forget(ctx)",
         "MuseUsage.preview(mode, appContext)", "MuseUsageView.atHome(shown", "MuseUsageView.attach(rootFrame)")
 
+    @Test fun museMessagesAreWired() = assertHas(source, "MuseMessages.startOwnChat(ctx)", "MuseMessages.update(ctx, before, now) ?:",
+        "MuseMessages.notice(appContext, n) ?:", "Hd8Version.base(params.optString(\"version\")", "Hd8Version.base(params.optString(\"since\")")
+
     @Test fun thirtyTwoActions() {
         assertEquals(32, Hd8Limits.MAX_ACTIONS)
         assertHas(source, "existing.size >= io.github.muserooms.hd8.Hd8Limits.MAX_ACTIONS")

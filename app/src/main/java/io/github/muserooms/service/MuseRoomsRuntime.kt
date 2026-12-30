@@ -2335,7 +2335,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
         }
         val chat = NoticeControls.chat()
         try {
-            link.session.sendChat(NoticeControls.message(n), sessionId = chat)
+            link.session.sendChat(io.github.muserooms.hd8.MuseMessages.notice(appContext, n) ?: NoticeControls.message(n), sessionId = chat) // HD8
             Log.i(TAG, "Notice ${n.name} sent")
         } catch (e: CancellationException) {
             throw e
@@ -2503,7 +2503,8 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
         if (before == null && !updated) return
         scope.launch {
             try {
-                session.sendChat(updateMessage(before, now), sessionId = NoticeControls.chat())
+                io.github.muserooms.hd8.MuseMessages.startOwnChat(ctx) // HD8
+                session.sendChat(io.github.muserooms.hd8.MuseMessages.update(ctx, before, now) ?: updateMessage(before, now), sessionId = NoticeControls.chat()) // HD8
                 Log.i(TAG, "Told Muse about the update to $now")
             } catch (e: CancellationException) {
                 throw e
@@ -2850,7 +2851,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
                 ),
             ) { params ->
                 val ctx = appContext ?: throw CommandFailure("unavailable", "The device is not ready yet. Try again shortly.")
-                WhatsNew.json(WhatsNew.read(ctx), io.github.muserooms.BuildConfig.VERSION_NAME, params.optString("version").trim(), params.optString("since").trim(), takesCalls = echoPhone != null)
+                WhatsNew.json(WhatsNew.read(ctx), io.github.muserooms.BuildConfig.VERSION_NAME, io.github.muserooms.hd8.Hd8Version.base(params.optString("version").trim()), io.github.muserooms.hd8.Hd8Version.base(params.optString("since").trim()), takesCalls = echoPhone != null) // HD8
             },
             Command(
                 name = "display.card",
