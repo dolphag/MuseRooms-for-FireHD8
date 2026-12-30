@@ -15,7 +15,7 @@
 | 会話が失敗したときや返事がないときに、理由を画面に出します。利用上限に達したと分かるときは、そう知らせます | `hd8/CallTrouble.kt`、`hd8/CallTroubleView.kt` |
 | 保存できるアクション（動画）を16本から32本に増やします | `hd8/Hd8Limits.kt` |
 | 端末に入れた音楽アプリの曲を、再生中カードに出し、カードとMuseから操作します | `hd8/TabletMusic.kt` |
-| 待機画面のロゴの下に、Museの使用率を円グラフで出します | `hd8/MuseUsage.kt`、`hd8/MuseUsageView.kt` |
+| 待機画面のロゴの下に、Museの使用量を円グラフで出します | `hd8/MuseUsage.kt`、`hd8/MuseUsageView.kt` |
 | 新しいバージョンの確認先を、このフォークにします | `app/build.gradle.kts` |
 
 画面全体の拡大（1280×800で約1.33倍）は、フォーク元にある仕組みをそのまま使っています。
@@ -46,11 +46,11 @@ adb shell dumpsys activity service io.github.muserooms/.service.MuseRoomsService
 adb shell am broadcast -n io.github.muserooms/io.github.muserooms.service.AdminCommandReceiver -a io.github.muserooms.ACTION_PREVIEW_UI --es mode hd8-limit
 ```
 
-## Museの使用率
+## Museの使用量
 
-待機画面のロゴの下に、使用率を小さな円グラフで出します。80%で黄、95%で赤に変わります。会話中と設定画面では出ません。
+待機画面のロゴの下に、使用量を小さな円グラフで出します。80%で黄、95%で赤に変わります。会話中と設定画面では出ません。
 
-使用率をアプリから取得する公式の手段はありません。そのため、Museが`display.set_usage`で送った値を表示します。次の文をMuseに渡すと、定期的に送るように頼めます。
+使用量をアプリから取得する公式の手段はありません。そのため、Museが`display.set_usage`で送った値を表示します。次の文をMuseに渡すと、定期的に送るように頼めます。
 
 ```text
 Fire HD 8のMuseRoomsに、使用量専用の命令 display.set_usage ができました。
@@ -75,7 +75,7 @@ adb shell am broadcast -n io.github.muserooms/.service.AdminCommandReceiver -a i
 
 ## 端末の音楽アプリを操作する
 
-端末に入れた音楽アプリの曲を、スマートフォンの音楽と同じ再生中カードに出します。Spotify（9.2.10）で、曲名、アーティスト、ジャケットの表示と、カードのボタンでの再生、一時停止、次の曲を確かめました。
+端末に入れた音楽アプリの曲情報を、再生中カードに出します。Spotify（9.2.10）で、曲名、アーティスト、ジャケットの表示と、カードのボタンでの再生、一時停止、次の曲を確かめました。
 
 1. 端末に音楽アプリを入れ、ログインして1曲再生します。確認した端末では、Google PlayストアからSpotifyを入れました。LineageOSだけではストアが入らないので、[Googleアプリのパッケージ](../.github/README.md#動作を確認した環境)も入れておきます。
 2. 端末の「設定」で「通知へのアクセス」を開き、MuseRoomsを許可します。パソコンからは次のコマンドで許可できます。
