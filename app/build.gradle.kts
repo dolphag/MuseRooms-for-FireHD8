@@ -21,10 +21,10 @@ android {
         targetSdk = 34
         versionCode = 15
         versionName = "0.5.0"
-        // HD8: このフォークのリリースの回数を足す（0.5.0-hd8.1、1501）。上の2行はフォーク元のままにする。
+        // HD8: このフォークのリリースの回数を足す（0.5.0-hd8-1、1501）。上の2行はフォーク元のままにする。
         val hd8Release = rootProject.file("hd8/release.txt").readText().trim().toInt()
         versionCode = versionCode!! * 100 + hd8Release
-        versionName = "$versionName-hd8.$hd8Release"
+        versionName = "$versionName-hd8-$hd8Release"
         buildConfigField("String", "MUSE_GADGET_SDK_VERSION", "\"$museGadgetSdkVersion\"")
         // Where the app looks for new versions (GitHub Releases).
         buildConfigField("String", "UPDATE_REPOSITORY", "\"dolphag/muserooms-hd8\"")

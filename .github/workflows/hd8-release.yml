@@ -1,11 +1,11 @@
 name: HD8 Release
 
-# v0.5.0-hd8.1 のようなタグをpushすると、署名済みのAPKを作り、GitHub Releaseで公開する。
+# v0.5.0-hd8-1 のようなタグをpushすると、署名済みのAPKを作り、GitHub Releaseで公開する。
 # 説明文は hd8/CHANGELOG.md の、そのバージョンの節。
 # 手動で実行したときは、公開せずに作れることだけを確かめる。鍵がなければ未署名になる。
 on:
   push:
-    tags: ['v*-hd8.*']
+    tags: ['v*-hd8-*']
   workflow_dispatch:
 
 permissions:
@@ -27,7 +27,7 @@ jobs:
       - name: Check the version and the changelog
         run: |
           base=$(sed -n 's/^ *versionName = "\([0-9.]*\)"$/\1/p' app/build.gradle.kts)
-          v="$base-hd8.$(tr -d '[:space:]' < hd8/release.txt)"
+          v="$base-hd8-$(tr -d '[:space:]' < hd8/release.txt)"
           echo "VERSION=$v" >> "$GITHUB_ENV"
           echo "version: $v"
           if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$v" ]; then echo "The tag is $GITHUB_REF_NAME, but the version is v$v"; exit 1; fi

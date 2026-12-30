@@ -3,11 +3,11 @@ package io.github.muserooms.hd8
 import io.github.muserooms.service.AppUpdater
 
 /**
- * このフォークのバージョン。「0.5.0-hd8.2」は、フォーク元の 0.5.0 をもとにした 2 回目のリリース。
+ * このフォークのバージョン。「0.5.0-hd8-2」は、フォーク元の 0.5.0 をもとにした 2 回目のリリース。
  * フォーク元と同じ番号にすると、取り込んだときにタグがぶつかるので分けている。
  */
 internal object Hd8Version {
-    private val FORM = Regex("""(\d+\.\d+\.\d+)-hd8\.([1-9]\d{0,3})""")
+    private val FORM = Regex("""(\d+\.\d+\.\d+)-hd8-([1-9]\d{0,3})""")
 
     /** 比べるための数の並び。このフォークの形でなければ null。 */
     fun parse(v: String): List<Int>? {
