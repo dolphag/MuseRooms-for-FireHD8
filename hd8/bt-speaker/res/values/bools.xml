@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 受ける側をオン -->
+    <bool name="profile_supported_a2dp_sink">true</bool>
+    <bool name="profile_supported_avrcp_controller">true</bool>
+    <bool name="avrcp_controller_enable_cover_art">true</bool>
+    <!-- スマートフォンで再生を始めたときに、端末側の操作なしで音を出す -->
+    <bool name="a2dp_sink_automatically_request_audio_focus">true</bool>
+    <!-- 送る側はオフ。オンにすると、スマートフォンと逆向き（この端末が送る側）につながり、音楽を受けられない -->
+    <bool name="profile_supported_a2dp">false</bool>
+    <!-- 送る側の AVRCP は残す。オフにすると、音楽がつながった直後に Bluetooth が落ちる
+         （libbluetooth の bta_av_open_rc が、受けるときも AvrcpService を呼ぶため） -->
+    <bool name="profile_supported_avrcp_target">true</bool>
+    <!-- 電話の親機としても名乗らない。Echo Show 5 用の LineageOS と同じ組み合わせ -->
+    <bool name="profile_supported_hs_hfp">false</bool>
+</resources>

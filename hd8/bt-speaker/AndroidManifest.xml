@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bluetooth を「音楽を受ける側」に切り替える静的オーバーレイ。/system/product/overlay に置く -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="io.github.muserooms.hd8.overlay.btspeaker">
+    <!-- targetSdkVersion 30 では application がないと読み込まれない -->
+    <application android:hasCode="false" />
+    <overlay android:targetPackage="com.android.bluetooth" android:isStatic="true" android:priority="900" />
+</manifest>
