@@ -49,7 +49,7 @@ adb shell am broadcast -n io.github.muserooms/io.github.muserooms.service.AdminC
 
 端末に入れた音楽アプリの曲を、スマートフォンの音楽と同じ再生中カードに出します。Spotify（9.2.10）で、曲名、アーティスト、ジャケットの表示と、カードのボタンでの再生、一時停止、次の曲を確かめました。
 
-1. 端末に音楽アプリを入れ、ログインして1曲再生します。
+1. 端末に音楽アプリを入れ、ログインして1曲再生します。確認した端末では、Google PlayストアからSpotifyを入れました。LineageOSだけではストアが入らないので、[Googleアプリのパッケージ](../.github/README.md#動作を確認した環境)も入れておきます。
 2. 端末の「設定」で「通知へのアクセス」を開き、MuseRoomsを許可します。パソコンからは次のコマンドで許可できます。
 
    ```powershell

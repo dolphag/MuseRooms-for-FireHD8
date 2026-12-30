@@ -14,7 +14,7 @@ Amazon Fire HD 8（第10世代）を、[Muse](https://muse.ai/)のスマート�
 
 ### 端末に入れたSpotifyを操作する
 
-Fire HD 8にSpotifyを入れると、待機画面の再生中カードに曲名、アーティスト、ジャケットが出ます。カードのボタンやMuseから、再生、一時停止、曲送りができます。使う前に、[「通知へのアクセス」の許可](../hd8/fire-hd-8.md#端末の音楽アプリを操作する)が必要です。MuseがSpotifyと連携していれば、「Spotifyで〇〇を再生して」と曲名でも頼めます。曲が始まると会話を閉じ、カードを出します。
+Fire HD 8にSpotifyを[Google Playストアから入れる](#動作を確認した環境)と、待機画面の再生中カードに曲名、アーティスト、ジャケットが出ます。カードのボタンやMuseから、再生、一時停止、曲送りができます。使う前に、[「通知へのアクセス」の許可](../hd8/fire-hd-8.md#端末の音楽アプリを操作する)が必要です。MuseがSpotifyと連携していれば、「Spotifyで〇〇を再生して」と曲名でも頼めます。曲が始まると会話を閉じ、カードを出します。
 
 ### スマートフォンのBluetoothスピーカーにする
 
@@ -48,8 +48,12 @@ Fire HD 8にSpotifyを入れると、待機画面の再生中カードに曲名�
 | --- | --- |
 | 端末 | Fire HD 8 第10世代（`onyx`、1280×800） |
 | OS | LineageOS 18.1（Android 11） |
+| 追加で入れたもの | Google Playストアを含むGoogleアプリのパッケージ（ARM64、Android 11用） |
+| 音楽アプリ | Spotify 9.2.10（Google Playストアから） |
 
 Android 11以降が必要なので、Fire OSのままでは動きません。LineageOSの入れ方は、このリポジトリでは扱いません。
+
+**LineageOSだけでは、Google Playストアは入りません。** Spotifyなどをストアから入れるときは、Googleアプリのパッケージも必要です。LineageOSの公式サイトの[Google apps](https://wiki.lineageos.org/gapps/)に、入手先と注意点があります。LineageOSを入れたあと、最初に起動する前に入れます。MuseRooms自体は、Google Playがなくても使えます。
 
 次の動作は、Fire HD 8ではまだ確かめていません。
 
