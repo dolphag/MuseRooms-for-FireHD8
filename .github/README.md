@@ -12,7 +12,13 @@ Amazon Fire HD 8（第10世代）を、[Muse](https://muse.ai/)のスマート�
 
 待機画面では、Museと一緒に作った部屋にアバターがいます。画面をタップするか「Hey Muse」と言うと、字幕付きで会話できます。ウィジェット、iPhoneの通知の表示など、機能はフォーク元のv0.5.0をもとにしています。iPhoneの電話をこの端末で受ける機能は、Echo Show 5専用の設定が必要なので使えません。
 
-スマートフォンの音楽は、[Bluetoothスピーカーにする設定](../hd8/bt-speaker.md)をすると鳴らせます。ただし、曲名や再生中カードは使えません。
+### スマートフォンのBluetoothスピーカーにする
+
+もとのLineageOSでは、スマートフォンの音楽の出力先にFire HD 8を選べません。[別の設定](../hd8/bt-speaker.md)をすると選べるようになり、iPhoneの音楽が鳴ることを確かめました。端末のシステム領域を書き換えるので、必要な人だけ行ってください。
+
+- つなげるスマートフォンは、同時に1台だけです。
+- 曲名、ジャケット、再生中カードは出ません。Fire HD 8やMuseから、一時停止や曲送りもできません。
+- 設定をしている間は、Fire HD 8の音をBluetoothのヘッドホンへ流せません。
 
 詳しくは[フォーク元の説明](../docs/ja/README.md)と[使い方](../docs/ja/user-guide.md)を参照してください。
 
@@ -45,6 +51,7 @@ Android 11以降が必要なので、Fire OSのままでは動きません。Lin
 - 「Hey Muse」での呼びかけ
 - 画面を逆の横向きに回したときの表示
 - キオスク
+- Bluetoothスピーカーの設定を元に戻すスクリプト
 
 ## インストール
 
@@ -99,7 +106,7 @@ Android 11以降が必要なので、Fire OSのままでは動きません。Lin
 | [変更履歴](../hd8/CHANGELOG.md) | このフォークの変更（フォーク元の変更は[CHANGELOG.md](../CHANGELOG.md)） |
 | [フォーク元の更新を取り込む](../hd8/upstream-sync.md) | 取り込みの手順と、改修の置き場所 |
 
-「Fire HD 8で使う」以外は、フォーク元の文書を引き継いだものです。「Echo Show」と書かれているところは、Fire HD 8に読み替えてください。英語の説明は[フォーク元のREADME](https://github.com/muserooms/android#readme)にあります。
+`hd8/`にある文書は、このフォークのものです。それ以外はフォーク元の文書を引き継いだもので、「Echo Show」と書かれているところは、Fire HD 8に読み替えてください。英語の説明は[フォーク元のREADME](https://github.com/muserooms/android#readme)にあります。
 
 ## フォークの系譜
 

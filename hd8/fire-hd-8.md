@@ -69,4 +69,4 @@ adb install -r -g app\build\outputs\apk\debug\app-debug.apk
 
 ## Windowsでのテスト
 
-`SecretKeyMoveTest`の3件と`WidgetMetaTest`の2件は、Windowsでは失敗します。Windowsの`File.renameTo`が、すでにあるファイルを置き換えられないためです。フォーク元のコードでも同じように失敗します。
+`SecretKeyMoveTest`の3件、`WidgetMetaTest`の2件、`SpeechModelFileTest`の1件は、Windowsでは失敗します。Windowsの`File.renameTo`が、すでにあるファイルを置き換えられないためです。フォーク元のコードでも同じように失敗します。
