@@ -48,7 +48,7 @@ Fire HD 8にSpotifyを[Google Playストアから入れる](#動作を確認し�
 | --- | --- |
 | 端末 | Fire HD 8 第10世代（`onyx`、1280×800） |
 | OS | LineageOS 18.1（Android 11） |
-| 追加で入れたもの | Google Playストアを含むGoogleアプリのパッケージ（ARM64、Android 11用） |
+| 追加で入れたもの | MindTheGapps（`MindTheGapps-11.0.0-arm64-20230922_081122.zip`）。Google Playストアを含むGoogleアプリのパッケージ |
 | 音楽アプリ | Spotify 9.2.10（Google Playストアから） |
 
 Android 11以降が必要なので、Fire OSのままでは動きません。LineageOSの入れ方は、このリポジトリでは扱いません。
