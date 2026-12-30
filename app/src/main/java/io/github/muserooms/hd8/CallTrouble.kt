@@ -77,6 +77,9 @@ internal object CallTrouble {
         }
     }
 
+    /** この通話で最後に話しかけた時刻。まだなら 0。 */
+    @Synchronized fun saidAt(call: Long): Long = if (record.call == call) record.saidAt else 0L
+
     /** 通話が例外なしで終わった。 */
     @Synchronized fun finished(call: Long, session: RealtimeCall) {
         val r = recordOf(call)

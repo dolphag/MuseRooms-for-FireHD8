@@ -39,7 +39,8 @@ internal object TabletMusic {
     /** 今の曲。読むたびに画像が作り直されないよう、変わったときだけ読む。 */
     @Volatile var metadata: MediaMetadata? = null
         private set
-    @Volatile private var playing = false
+    @Volatile var playing = false
+        private set
 
     /** [changed] は、曲や再生状態が変わるたびにメインスレッドで呼ばれる。 */
     fun start(ctx: Context, changed: () -> Unit) {

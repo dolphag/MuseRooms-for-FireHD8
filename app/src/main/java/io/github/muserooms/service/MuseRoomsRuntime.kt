@@ -627,9 +627,11 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
                     }
                 }
                 // Music started during the call (Muse played it, or the phone did) goes down too.
+                io.github.muserooms.hd8.MusicInCall.start(scope, { _state.value }) { hangupCall("quick_action", expectedCall = it) } // HD8
                 scope.launch {
                     BluetoothMusic.state.collect { m ->
                         val inCall = _state.value.callPhase != CallPhase.IDLE
+                        io.github.muserooms.hd8.MusicInCall.follow(m, if (inCall) activeCallGen else 0L) // HD8
                         if (inCall && m.active && m.playback == "playing" && !CallVolume.ducked) CallVolume.duck(ctx)
                     }
                 }
