@@ -6,6 +6,7 @@ import io.github.muserooms.service.BluetoothMusic
 import io.github.muserooms.service.BluetoothMusicModel
 import io.github.muserooms.service.BluetoothMusicState
 import io.github.muserooms.service.CallPhase
+import io.github.muserooms.service.DeviceProfile
 import io.github.muserooms.service.MuseRoomsUiState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -49,6 +50,27 @@ internal object MusicInCall {
         closing = scope?.launch { finish(call, now) }
     }
 
+    /**
+     * Muse が操作の返事を話している途中なら、話し終わるまで待つ。会話を閉じてよければ true。
+     * フォーク元は操作と同時に閉じるので、声が途中で切れる。Echo Show の動きは変えない。
+     */
+    suspend fun afterSpeech(call: Long): Boolean {
+        if (DeviceProfile.current.isEchoShow) return true
+        val startedAt = SystemClock.elapsedRealtime()
+        var spokeAt = 0L
+        while (true) {
+            val now = SystemClock.elapsedRealtime()
+            val phase = state().callPhase
+            if (phase == CallPhase.IDLE) return false
+            if (phase == CallPhase.SPEAKING) spokeAt = now
+            when (SpeechEnd.next(now - startedAt, spokeAt.takeIf { it > 0L }?.let { now - it }, CallTrouble.saidAt(call) > startedAt + LATE_WORDS_MS)) {
+                SpeechEnd.CLOSE -> return true
+                SpeechEnd.KEEP -> return false
+                SpeechEnd.WAIT -> delay(100L)
+            }
+        }
+    }
+
     private suspend fun finish(call: Long, startedAt: Long) {
         BluetoothMusic.showPlayer()
         var quietSince = SystemClock.elapsedRealtime()
@@ -66,6 +88,27 @@ internal object MusicInCall {
         }
         close(call)
         BluetoothMusic.showPlayer(BluetoothMusicModel.CARD_FRONT_MS)
+    }
+}
+
+/** 操作のあと、Muse の声を待つか、会話を閉じるか、続けるか。 */
+internal enum class SpeechEnd {
+    WAIT, CLOSE, KEEP;
+
+    companion object {
+        /** この間に話し始めなければ、返事はないとみなす。 */
+        const val START_MS = 600L
+        /** 声の切れ目を、話の終わりと間違えない長さ。 */
+        const val QUIET_MS = 1_000L
+        const val MOST_MS = 20_000L
+
+        /** [waited] は操作からの時間、[quiet] は最後の声からの時間（まだ話していなければ null）。[saidMore] は次の話しかけ。 */
+        fun next(waited: Long, quiet: Long?, saidMore: Boolean): SpeechEnd = when {
+            saidMore -> KEEP
+            waited >= MOST_MS -> CLOSE
+            quiet == null -> if (waited >= START_MS) CLOSE else WAIT
+            else -> if (quiet >= QUIET_MS) CLOSE else WAIT
+        }
     }
 }
 

@@ -2035,6 +2035,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
      * conversation goes on.
      */
     private fun quickAction(said: String, callStartedAt: Long, callGen: Long, ownerKey: String): Boolean {
+        if (QuickActions.enabled.value && io.github.muserooms.hd8.MusicApp.openIfAsked(said, appContext) { scope.launch { hangupCall("quick_action", expectedCall = callGen) } }) return true // HD8
         val widgets = WidgetControls.widgets.value.sortedBy { it.stamp }.map { QuickActions.WidgetRef(it.name, it.words) }
         val match = QuickActions.match(said, BluetoothMusic.state.value.active, widgets) as? QuickActions.Match.Steps
         // Debug builds only: how the first words arrived, to see why one did not match. Never in a release.
@@ -2088,7 +2089,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
         quickCandidateGen = 0L
         Log.i(TAG, "Quick action by Muse: $name")
         CallDiagnostics.record("call", "quick_action")
-        scope.launch { hangupCall("quick_action", expectedCall = gen) }
+        scope.launch { if (io.github.muserooms.hd8.MusicInCall.afterSpeech(gen)) hangupCall("quick_action", expectedCall = gen) } // HD8
     }
 
     private fun runQuickStep(step: QuickActions.Step, ownerKey: String) {
