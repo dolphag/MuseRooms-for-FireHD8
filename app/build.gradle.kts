@@ -27,7 +27,7 @@ android {
         versionName = "$versionName-hd8-$hd8Release"
         buildConfigField("String", "MUSE_GADGET_SDK_VERSION", "\"$museGadgetSdkVersion\"")
         // Where the app looks for new versions (GitHub Releases).
-        buildConfigField("String", "UPDATE_REPOSITORY", "\"dolphag/MuseRooms\"")
+        buildConfigField("String", "UPDATE_REPOSITORY", "\"dolphag/MuseRooms-for-FireHD8\"")
         buildConfigField("String", "BUILD_DATE", "\"$commitDate\"")
     }
 

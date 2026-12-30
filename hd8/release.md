@@ -1,6 +1,6 @@
 # リリースを出す
 
-タグをpushすると、GitHub Actions（`.github/workflows/hd8-release.yml`）が署名済みのAPKを作り、[GitHub Releases](https://github.com/dolphag/MuseRooms/releases)で公開します。
+タグをpushすると、GitHub Actions（`.github/workflows/hd8-release.yml`）が署名済みのAPKを作り、[GitHub Releases](https://github.com/dolphag/MuseRooms-for-FireHD8/releases)で公開します。
 
 ## バージョンの付け方
 

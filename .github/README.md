@@ -62,7 +62,7 @@ Android 11以降が必要なので、Fire OSのままでは動きません。Lin
 
 ## インストール
 
-[Releases](https://github.com/dolphag/MuseRooms/releases/latest)にある、署名済みのAPKを使います。パソコンに[Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools)（`adb`）を入れ、端末のUSBデバッグをオンにしておきます。
+[Releases](https://github.com/dolphag/MuseRooms-for-FireHD8/releases/latest)にある、署名済みのAPKを使います。パソコンに[Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools)（`adb`）を入れ、端末のUSBデバッグをオンにしておきます。
 
 1. `muserooms-vX.Y.Z-hd8-N.apk`をダウンロードします。
 2. 端末をUSBでつなぎ、ダウンロードしたフォルダで、インストールして起動します。
@@ -92,8 +92,8 @@ APKの署名の証明書（SHA-256）は次のとおりです。Android SDKの`a
 1. ソースコードを取得します。
 
    ```powershell
-   git clone -b hd8 https://github.com/dolphag/MuseRooms.git
-   cd MuseRooms
+   git clone -b hd8 https://github.com/dolphag/MuseRooms-for-FireHD8.git
+   cd MuseRooms-for-FireHD8
    ```
 
 2. ビルドします。

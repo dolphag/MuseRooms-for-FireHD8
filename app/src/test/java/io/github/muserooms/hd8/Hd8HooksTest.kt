@@ -57,7 +57,7 @@ class Hd8HooksTest {
     @Test fun screenAndHomeSettings() {
         assertHas(File("src/main/AndroidManifest.xml").readText(), "sensorLandscape", ".ui.HomeAlias")
         assertHas(source, "HOME_ALIAS", "designH - WIDGET_FULL_TOP", "designH - WIDGET_CARD_TOP")
-        assertHas(File("build.gradle.kts").readText(), "dolphag/MuseRooms", "hd8/release.txt")
+        assertHas(File("build.gradle.kts").readText(), "dolphag/MuseRooms-for-FireHD8", "hd8/release.txt")
         assertHas(source, "Hd8Version.parse(it)", "Hd8Version.isNewer(candidate, current)")
         assertHas(File("../.github/workflows/release.yml").readText(), "github.repository == 'muserooms/android'")
     }
