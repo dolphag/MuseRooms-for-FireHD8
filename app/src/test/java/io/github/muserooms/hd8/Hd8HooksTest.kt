@@ -30,7 +30,8 @@ class Hd8HooksTest {
     @Test fun tabletMusicIsWired() = assertHas(source,
         "tablet ?: phone", "TabletMusic.start(app)", "TabletMusic.metadata", "TabletMusic.label(it)", "TabletMusic.checkQueue(c)",
         "if (tab != null) null else sound?.streaming", "BluetoothMusic.tag(it)", "TabletMusic.refresh()",
-        "MusicInCall.start(scope", "MusicInCall.follow(m")
+        "MusicInCall.start(scope", "MusicInCall.follow(m",
+        "TabletMusic.playAsked(c)", "MusicApp.commands(", "MusicApp.OPEN, // HD8")
 
     @Test fun thirtyTwoActions() {
         assertEquals(32, Hd8Limits.MAX_ACTIONS)

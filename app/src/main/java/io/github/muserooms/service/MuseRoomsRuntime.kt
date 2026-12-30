@@ -386,6 +386,7 @@ object MuseRoomsRuntime {
     private val museQuickCommands = setOf(
         "media.play", "media.pause", "media.next", "media.previous", "media.restart", "media.play_item",
         "media.show_queue", "audio.set_volume", "display.set_brightness", "widget.show", "widget.hide", "phone.hang_up",
+        io.github.muserooms.hd8.MusicApp.OPEN, // HD8
     )
     @Volatile
     private var activeCallOwnerKey: String = ""
@@ -2889,6 +2890,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
             WidgetControls.commands(session, ran = ::museRanQuick, guard = stillPaired) +
             NoticeControls.commands(guard = stillPaired) + SpaceControls.commands(stillPaired) +
             BrowserControls.commands(stillPaired) + QuickActions.commands(stillPaired) +
+            io.github.muserooms.hd8.MusicApp.commands({ stillPaired(); museRanQuick(io.github.muserooms.hd8.MusicApp.OPEN) }, { appContext }) + // HD8
             PhoneCommands.commands(stillPaired, { appContext }) { sendRecording(session, it) } +
             RecordingCommands.commands(stillPaired, { appContext }) +
             WakeWordCommands.commands(stillPaired, { appContext }) { path ->

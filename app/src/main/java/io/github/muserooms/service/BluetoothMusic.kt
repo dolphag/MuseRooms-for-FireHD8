@@ -165,6 +165,7 @@ internal object BluetoothMusic {
                     return payload.put("result", "already in requested state")
                 }
                 CallVolume.cancelFade()
+                TabletMusic.playAsked(c) // HD8
                 controls.play()
                 expect("playing")
             }

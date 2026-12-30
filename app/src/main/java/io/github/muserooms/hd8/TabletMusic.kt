@@ -9,10 +9,13 @@ import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import io.github.muserooms.muse.protocol.CommandFailure
+import io.github.muserooms.service.BluetoothMusic
 import io.github.muserooms.service.DeviceProfile
 import io.github.muserooms.service.MediaAccessService
+import io.github.muserooms.service.MuseRoomsRuntime
 import org.json.JSONObject
 
 /**
@@ -98,7 +101,24 @@ internal object TabletMusic {
         }
         current = next
         playing = isPlaying(next?.playbackState?.state)
+        keepPlaying(next)
         onChange()
+    }
+
+    private val guard = PlayGuard()
+
+    /** 声で「再生して」と頼まれて、[c] に再生を伝えた。 */
+    fun playAsked(c: MediaController) {
+        if (c.sessionToken == current?.sessionToken) guard.asked(BluetoothMusic.orders, SystemClock.elapsedRealtime())
+    }
+
+    private fun keepPlaying(c: MediaController?) {
+        val paused = c?.playbackState?.state == PlaybackState.STATE_PAUSED
+        if (!guard.see(playing, paused, BluetoothMusic.orders, SystemClock.elapsedRealtime())) return
+        // 電話のために止まったのなら、そのままにする。
+        if (MuseRoomsRuntime.state.value.phoneCalls.busy) return
+        Log.i(TAG, "stopped from outside right after play: playing again")
+        c?.transportControls?.play()
     }
 
     /** 今、カードと Muse が操作する音楽アプリ。スマートフォンを操作するときは null。 */

@@ -8,7 +8,7 @@
 | --- | --- |
 | ウィジェットを画面の高さに合わせて伸ばします。1280×800の画面では、カードが448×400、フルが448×480（CSSピクセル）です。960×480では元の大きさのままです | `screen/ScreenGeometry.kt` |
 | 再生中カードの絵を、余った高さの中央に置きます | `hd8/Hd8Layout.kt` |
-| 左右どちらの横向きでも、画面が正しい向きに回ります。縦向きには対応していません | `AndroidManifest.xml` |
+| 左右どちらの横向きでも、画面が正しい向きに回ります。縦向きには対応していません。LineageOSを入れた直後は「画面の自動回転」がオフなので、Androidの設定でオンにします | `AndroidManifest.xml` |
 | Museに伝える端末名、型番、Androidのバージョンを、端末から取得します。表示名には「(MuseRooms)」を付けるので、同じ端末のecho-museと見分けられます。Echo Show 5では元のままです | `service/DeviceProfile.kt` |
 | 本体上部のマイクボタンを指す案内を、ボタンのない機種では「マイクの音が届いていません」に変えます | `ui/MainActivity.kt` |
 | ホームアプリの候補になるのは、キオスクを有効にしたときだけです。ふつうのタブレットとして使うとき、ホームボタンで選択画面が出ません | `AndroidManifest.xml`、`kiosk/Kiosk.kt` |
@@ -61,6 +61,8 @@ Androidでは、ほかのアプリの再生を操作するためにこの許可�
 - 端末を再起動したあとなど、音楽アプリが動いていないときは操作できません。先に音楽アプリを開いてください。
 - スマートフォンがBluetoothでつながっているときは、端末の音楽アプリが鳴っている間だけ、そのアプリを操作します。
 - 「Spotifyで〇〇を再生して」と頼むと、MuseがSpotifyと連携して再生します。曲が始まると、Museが話し終わってから会話を閉じ、再生中カードを出します。続けて話しかけたときは、会話をそのままにします（`hd8/MusicInCall.kt`）。
+- 「Spotifyを開いて」と頼むと、Spotifyの画面を開きます。「Hey Muse」と呼ぶと、MuseRoomsの画面に戻ります（`hd8/MusicApp.kt`）。
+- 「再生して」と頼んだ直後の8秒以内に、MuseRoomsの外から曲が止められたときは、1回だけ再生し直します（`hd8/PlayGuard.kt`）。同じ言葉を聞いたMuseが、Spotifyとの連携から遅れて操作するためと見ています。
 - MuseRooms自身は、曲名を指定して再生できません。Spotifyが、ほかのアプリからの検索再生（`playFromSearch`）に応じないためです。
 - Spotifyでは、カードの一覧から曲を選んで再生することはできません。
 
@@ -90,3 +92,13 @@ adb install -r -g app\build\outputs\apk\debug\app-debug.apk
 ## Windowsでのテスト
 
 `SecretKeyMoveTest`の3件、`WidgetMetaTest`の2件、`SpeechModelFileTest`の1件は、Windowsでは失敗します。Windowsの`File.renameTo`が、すでにあるファイルを置き換えられないためです。フォーク元のコードでも同じように失敗します。
+
+## キオスク
+
+[キオスク](../docs/ja/kiosk.md)は、Fire HD 8ではまだ試していません。設定する前に、次の点を確かめてください。
+
+- 端末にGoogleなどのアカウントがあると設定できません。先にアカウントを端末から外します。
+- 画面がMuseRoomsとAndroidの設定に固定されるので、Spotifyなど、ほかのアプリの画面は開けません。
+- 止めるにはADBが必要です。画面の操作では止められません。
+
+ふつうのタブレットとしても使うときは、キオスクにしないことを勧めます。
