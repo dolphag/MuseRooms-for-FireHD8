@@ -45,7 +45,7 @@ internal object MuseVoice {
         val mine = turn.get()
         val p = MediaPlayer()
         try {
-            p.setAudioAttributes(AudioAttributes.Builder().setUsage(CallVolume.VOICE_USAGE)
+            p.setAudioAttributes(AudioAttributes.Builder().setUsage(VoiceOutput.usage)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
             p.setDataSource(Clip(mp3))
             suspendCancellableCoroutine<Unit> { cont ->
@@ -61,6 +61,7 @@ internal object MuseVoice {
             runCatching { p.release() }
             return@withContext 0
         }
+        LoudVoice.clipVolume().let { p.setVolume(it, it) }
         player = p
         p.setOnCompletionListener { finish(p, onEnd) }
         p.setOnErrorListener { _, _, _ -> finish(p, onEnd); true }

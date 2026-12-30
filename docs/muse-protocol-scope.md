@@ -6,7 +6,8 @@ In `settings.gradle.kts`, the app declares a JitPack repository restricted to th
 ## Scope
 
 - MuseRooms uses the public API of `muse-gadget-android` for communication and authentication (Noise XX, Protobuf, BLE Community Pairing v5, VM selection, Device API, Link, and crash report submission), voice and video calls (24 kHz PCM, Opus, ICE-lite STUN, SRTP/SRTCP, and MediaCodec H.264 decoding), avatar sync, sound effect playback (`sound.play`), and wake-word inference.
-- Extracting chat message text, general-purpose remote device control, Wi-Fi configuration, and firmware for other models are out of scope. MuseRooms exposes `muserooms.health` (including `sdk_version`, which returns the `muse-gadget-android` tag in use), `display.card`, `sound.play`, `device.guide`, and the device control commands below. `device.health` was renamed to `muserooms.health` because `device.*` is a prefix reserved by the SDK.
+- Reading the chat's messages is limited to a conversation: while one is open, the app subscribes to its chat (`/chat/subscribe`, over the control link) and shows what Muse writes there in the captions. It does not keep or log the text, and it does not read older messages.
+- General-purpose remote device control, Wi-Fi configuration, and firmware for other models are out of scope. MuseRooms exposes `muserooms.health` (including `sdk_version`, which returns the `muse-gadget-android` tag in use), `display.card`, `sound.play`, `device.guide`, and the device control commands below. `device.health` was renamed to `muserooms.health` because `device.*` is a prefix reserved by the SDK.
 - `SavedPairing` requires the `pairing_id` field. Old-format `pairing.json` files without `pairing_id` are not loaded, so re-pairing is required after updating.
 
 ## Playing sound effects and notification sounds (`sound.play`)
@@ -29,8 +30,33 @@ None of these commands take arguments. If there is no active session, they retur
 
 When the device set for the phone switch is an iPhone, MuseRooms receives its notifications and calls over ANCS and keeps a history on the device (7 days, up to 500).
 
-- `phone.notifications` returns the newest entries first: the time, minutes ago, whether it is a call or a notification, the app's name and bundle ID, the ANCS category, the title, the subtitle and the message. `limit` (optional, 20 by default, at most 200) sets how many.
+- `phone.notifications` returns the newest entries first: the time, minutes ago, the app's name and bundle ID, the ANCS category, the title, the subtitle and the message. `limit` (optional, 20 by default, at most 200) sets how many. Calls are left out, also those of other apps, told by the category or by words such as "missed call"; they are in `phone.calls`.
 - Unless the owner allowed it from now on, the Echo Show first asks them on screen ("Deny", "Allow once" or "Always allow"; they can also answer by voice) and waits up to 40 seconds. It returns `declined` or `no_answer` when it gets no yes.
+
+## iPhone calls (`phone.calls`)
+
+- `phone.calls` returns calls newest first, with `total` for how many match: `time`, `minutes_ago`, `kind` (`answered`, `missed`, `outgoing` or `unknown`), `name` and `number` when known, `app` for a call in another app, and for a recent talk `talk_seconds` and `talked_on`. `kind`, `query` (a part of the name, or at least 4 digits of the number) and `limit` (20 by default, at most 100) are optional.
+- It joins the iPhone's own list, copied when it connects, with the calls the Echo Show kept. It asks the owner as `phone.notifications` does, with its own "Always allow".
+
+## Phone calls (`phone.call`)
+
+- `phone.call` calls `to` (required), a name or a phone number, through the iPhone. The device looks the name up itself. With one match it shows the call card and asks the owner every time; a yes said aloud counts too. The answer is `result: calling`, without the name or number found. With several matches nobody is called: once the owner allows access to the contacts, the answer is `result: choose` with `people` (`name`, `number`, `kind`), and Muse calls it again with the number of the one the owner means.
+- Errors: `declined`, `no_answer` (40 s), `not_found`, `ambiguous` (more than 8 numbers match), `unsupported` (emergency numbers), and `unavailable` when the device is not set up for calls, the iPhone is not connected, or the owner is on the phone.
+- `phone.hang_up` ends the call that goes on or is being made, or declines one that rings, without asking the owner. The answer is `result: ended` or `declined`. Errors: `not_found` (no call), `failed` (still there after 4 s) and `unavailable`.
+
+## iPhone contacts (`phone.contacts`)
+
+- `phone.contacts` finds people in the iPhone's contacts by `query` (required): a part of the name or of its reading, or at least 4 digits of the number. It returns `count` and up to 10 `contacts` with `name`, `reading` when there is one, and `numbers` (`number` and `kind`: `mobile`, `home`, `work` or `other`).
+- It asks the owner as `phone.notifications` does, with its own "Always allow". It returns `unavailable` on a device without the contacts.
+
+## Call recordings (`phone.recording`)
+
+- `phone.recording` sends the recording of a phone call to the chat that is selected on the device. `call` (optional) is 1 for the latest call, up to 5. Each part of up to 8 minutes is one `POST /chat/stream` with a text item and a file item (`audio/ogg`, Opus). The answer has `result: sent`, `time`, `seconds` and `files`.
+- It asks the owner as `phone.notifications` does, with its own "Always allow". It returns `not_found` when no call is recorded, and `unavailable` on a device not set up for calls.
+- `phone.delete_recording` deletes a recording (`call`, 1 to 5) or all of them (`all`) on the device. The answer has `deleted` and `left`.
+- `phone.auto_record` sets whether every call is recorded (`on`, required). `true` waits up to 40 s for a press on the screen. Errors: `declined`, `no_answer`, `busy`.
+- The protocol has no way to delete a file that was sent to the chat. The message asks Muse to delete the recording after the work.
+- That the chat accepts such a file from a device, and that Muse can listen to it, is not verified yet (December 29, 2026).
 
 ## Volume and screen brightness
 

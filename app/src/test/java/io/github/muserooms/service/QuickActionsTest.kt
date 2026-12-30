@@ -31,6 +31,12 @@ class QuickActionsTest {
         assertNull(QuickActions.widgetMatch(EndWords.normalise("天気予報を表示して"), widgets.filter { it.name != "weather-week" }))
     }
 
+    @Test fun showsThePlayerWhileAPhoneIsConnected() {
+        val m = QuickActions.match("音楽プレイヤー表示して", musicActive = true, widgets = widgets) as? QuickActions.Match.Steps
+        assertEquals(WidgetControls.PLAYER, m?.steps?.single()?.params?.optString("name"))
+        assertNull(QuickActions.match("音楽プレイヤー表示して", musicActive = false, widgets = widgets))
+    }
+
     @Test fun closesTheWidget() {
         assertEquals("widget.hide", widgetStep("ウィジェット閉じて")?.command)
         assertEquals("widget.hide", widgetStep("天気予報を閉じて")?.command)

@@ -3,6 +3,7 @@ package io.github.muserooms.service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import io.github.muserooms.voice.WakeWish
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -129,6 +130,45 @@ class AdminCommandReceiver : BroadcastReceiver() {
                 resultData = "OK: $bytes bytes"
                 resultCode = 0
             }
+            "io.github.muserooms.ACTION_WAKE_WORD" -> {
+                // --es op status|install|own|hey_muse|delete; install reads files/wake.mrwake, put there with adb, and deletes it.
+                // setup --es phrase X --es reading Y starts what wakeword.record does; ask --es what send|use --es phrase X only shows the question.
+                val pending = goAsync()
+                CoroutineScope(Dispatchers.IO).launch {
+                    val answer = runCatching {
+                        when (intent.getStringExtra("op") ?: "status") {
+                            "status" -> "OK: ${WakeWords.state.value}"
+                            "install" -> {
+                                val file = File(context.filesDir, "wake.mrwake")
+                                try { "OK: ${WakeWords.install(file.readBytes())}" } finally { file.delete() }
+                            }
+                            "own" -> if (MuseRoomsRuntime.useOwnWakeWord(true)) "OK" else "ERROR: no learned word"
+                            "hey_muse" -> { MuseRoomsRuntime.useOwnWakeWord(false); "OK" }
+                            "setup" -> "OK: " + WakeWordSetup.record(context.applicationContext,
+                                WakeWish.of(intent.getStringExtra("phrase") ?: "", intent.getStringExtra("reading") ?: ""))
+                            "ask" -> "OK: " + WakeAsk.ask(if (intent.getStringExtra("what") == "use") WakeAsk.What.USE else WakeAsk.What.SEND,
+                                intent.getStringExtra("phrase") ?: "", 8_000L)
+                            "delete" -> { MuseRoomsRuntime.deleteOwnWakeWord(); "OK" }
+                            else -> "ERROR: unknown op"
+                        }
+                    }.getOrElse { "ERROR: ${it.message}" }
+                    pending.resultCode = if (answer.startsWith("OK")) 0 else 1
+                    pending.resultData = answer
+                    pending.finish()
+                }
+            }
+            "io.github.muserooms.ACTION_VOICE" -> {
+                val pending = goAsync()
+                CoroutineScope(Dispatchers.IO).launch {
+                    val answer = runCatching {
+                        VoiceRecorder.command(context, intent.getStringExtra("op") ?: "list", intent.getStringExtra("who") ?: "owner",
+                            intent.getStringExtra("phrase") ?: "", intent.getIntExtra("count", 20))
+                    }.getOrElse { "ERROR: ${it.message}" }
+                    pending.resultCode = if (answer.startsWith("OK")) 0 else 1
+                    pending.resultData = answer
+                    pending.finish()
+                }
+            }
             "io.github.muserooms.ACTION_BROWSER" -> {
                 // Debug builds only: Muse's browser actions from adb, to check them without Muse.
                 // --es op read|click|type|scroll|back, --ei id N, --es text T, --ez submit true, --es direction down
@@ -197,10 +237,49 @@ class AdminCommandReceiver : BroadcastReceiver() {
                 resultCode = 0
                 resultData = "OK: preview=$mode"
             }
+            "io.github.muserooms.ACTION_PHONE" -> {
+                // The set phone's call from a computer: --es op answer|decline|hang_up|to_phone|here|mute|unmute.
+                // renew_music connects the phone's music anew.
+                // sound_on and sound_off run the call's sound without a call.
+                val phone = MuseRoomsRuntime.echoPhone
+                val known = phone != null && when (intent.getStringExtra("op")) {
+                    "answer" -> { phone.line.answer(); true }
+                    "decline" -> { phone.line.decline(); true }
+                    "hang_up" -> { phone.line.hangUp(); true }
+                    "renew_music" -> { BluetoothMusic.renewLinkNow(); true }
+                    // The question with a made-up person; calls nobody.
+                    "call_sample" -> {
+                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { CallOut.sample(PreviewSamples.of(context.resources.configuration.locales[0])) }
+                        true
+                    }
+                    // --es to NAME or number: as phone.call does, with the question to the owner.
+                    "call" -> {
+                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                            val r = runCatching { CallOut.call(context, intent.getStringExtra("to").orEmpty()) }
+                            android.util.Log.i("MuseRooms", "Test call out: " + (r.exceptionOrNull()?.message ?: "calling"))
+                        }
+                        true
+                    }
+                    "to_phone" -> { phone.line.moveToPhone(); true }
+                    "here" -> { phone.line.moveHere(); true }
+                    "sound_on" -> { phone.testSound(true); true }
+                    "sound_off" -> { phone.testSound(false); true }
+                    "mute" -> { phone.muted = true; true }
+                    "unmute" -> { phone.muted = false; true }
+                    else -> false
+                }
+                resultCode = if (known) 0 else 1
+                resultData = when { phone == null -> "ERROR: no callaudio"; known -> "OK"; else -> "ERROR: op" }
+            }
             "io.github.muserooms.ACTION_TEST_INCOMING_CALL" -> {
-                // Screen check without a phone call: --es caller <name> [--es detail <area>] rings, --es op stop ends it.
-                MuseRoomsRuntime.onIncomingCall(if (intent.getStringExtra("op") == "stop") null else intent.getStringExtra("caller").orEmpty(),
-                    intent.getStringExtra("detail").orEmpty())
+                // Screen check without a phone call: --es caller <name> [--es detail <area>] [--es number <n>] rings, --es op talk
+                // answers it, --es op stop ends it.
+                MuseRoomsRuntime.onPhoneCalls(when (intent.getStringExtra("op")) {
+                    "stop" -> PhoneCalls()
+                    "talk" -> PhoneCalls(talking = true)
+                    else -> PhoneCalls(PhoneCaller(intent.getStringExtra("caller").orEmpty(), intent.getStringExtra("detail").orEmpty(),
+                        intent.getStringExtra("number").orEmpty()))
+                })
                 resultCode = 0
                 resultData = "OK: incoming call"
             }
@@ -213,12 +292,13 @@ class AdminCommandReceiver : BroadcastReceiver() {
                     intent.getStringExtra("title").orEmpty(),
                     Ancs.firstLine(intent.getStringExtra("message").orEmpty()),
                 )
-                android.os.Handler(android.os.Looper.getMainLooper()).post { PhoneNotices.add(n) }
+                android.os.Handler(android.os.Looper.getMainLooper()).post { PhoneNotices.sample(n) }
                 resultCode = 0
                 resultData = "OK: notice"
             }
             "io.github.muserooms.ACTION_TEST_MUSE_READS" -> {
                 // Screen check of Muse asking to read the notices, as phone.notifications does;
+                // --es query NAME asks for the contacts instead, as phone.contacts does, --ez calls true for the calls;
                 // --es answer once|always|deny answers the question showing (this one or a widget's), as words said aloud do.
                 val answer = when (intent.getStringExtra("answer")) {
                     "once" -> OwnerAsk.Answer.ONCE
@@ -229,8 +309,10 @@ class AdminCommandReceiver : BroadcastReceiver() {
                 when {
                     answer != null -> OwnerAsk.voiceTarget?.let { t -> android.os.Handler(android.os.Looper.getMainLooper()).post { t(answer) } }
                     else -> kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-                        val r = runCatching { PhoneNotices.listForMuse(1) }
-                        android.util.Log.i("MuseRooms", "Test Muse reads: " + (r.exceptionOrNull()?.message ?: "allowed"))
+                        val query = intent.getStringExtra("query")
+                        val r = runCatching { if (intent.getBooleanExtra("calls", false)) PhoneCommands.calls(context, null, query.orEmpty(), 100)
+                            else if (query != null) PhoneCommands.contacts(context, query) else PhoneNotices.listForMuse(1) }
+                        android.util.Log.i("MuseRooms", "Test Muse reads: " + (r.exceptionOrNull()?.message ?: "allowed, ${r.getOrNull()?.let { it.optInt("count", it.optInt("total")) }} found"))
                     }
                 }
                 resultCode = 0

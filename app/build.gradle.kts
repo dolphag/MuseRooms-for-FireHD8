@@ -19,8 +19,8 @@ android {
         applicationId = "io.github.muserooms"
         minSdk = 30
         targetSdk = 34
-        versionCode = 10
-        versionName = "0.3.3"
+        versionCode = 15
+        versionName = "0.5.0"
         buildConfigField("String", "MUSE_GADGET_SDK_VERSION", "\"$museGadgetSdkVersion\"")
         // Where the app looks for new versions (GitHub Releases).
         buildConfigField("String", "UPDATE_REPOSITORY", "\"dolphag/muserooms-hd8\"")
@@ -53,7 +53,29 @@ android {
         }
     }
 
+    // Android's own app language setting (Android 13 and later) lists the languages in res/values-*.
+    androidResources {
+        generateLocaleConfig = true
+    }
+
+    // Every language stays in the app, whatever the device is set to.
+    bundle {
+        language { enableSplit = false }
+    }
+
+    // A text that is missing in a language, or written in the code, fails the build's lint.
+    lint {
+        error += listOf(
+            "MissingTranslation", "ExtraTranslation", "HardcodedText", "PluralsCandidate", "MissingQuantity",
+            "ImpliedQuantity", "StringFormatInvalid", "StringFormatMatches", "StringFormatCount",
+        )
+    }
+
     buildTypes {
+        debug {
+            // en-XA (longer, accented text) and ar-XB (right to left), to find texts that do not fit.
+            isPseudoLocalesEnabled = true
+        }
         release {
             if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
@@ -65,8 +87,63 @@ android {
         }
     }
 
+    packaging {
+        jniLibs {
+            // Of LiteRT only the interpreter (libLiteRt.so) is used, not its newer Kotlin API; and no Muse library exists for x86.
+            // Compressed: the download is much smaller, and the device takes out only the ones it runs.
+            useLegacyPackaging = true
+            excludes += listOf("lib/*/liblitert_jni.so", "lib/x86_64/**")
+        }
+    }
+
     testOptions {
         unitTests.isReturnDefaultValues = true
+    }
+}
+
+// LiteRT's Kotlin API is made with a newer Kotlin than this app's. Only its Java classes are used here.
+kotlin {
+    compilerOptions { freeCompilerArgs.add("-Xskip-metadata-version-check") }
+}
+
+/** Puts the what's-new pages of the documents into the app, one for each language. */
+abstract class WhatsNewResources : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val english: RegularFileProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val japanese: RegularFileProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val simplifiedChinese: RegularFileProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val traditionalChinese: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun run() {
+        mapOf("raw" to english, "raw-ja" to japanese, "raw-zh-rCN" to simplifiedChinese, "raw-zh-rTW" to traditionalChinese).forEach { (folder, page) ->
+            page.get().asFile.copyTo(output.file("$folder/whats_new.md").get().asFile, overwrite = true)
+        }
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val task = tasks.register<WhatsNewResources>("whatsNew${variant.name.replaceFirstChar(Char::uppercase)}") {
+            english.set(rootProject.file("docs/whats-new.md"))
+            japanese.set(rootProject.file("docs/ja/whats-new.md"))
+            simplifiedChinese.set(rootProject.file("docs/zh-CN/whats-new.md"))
+            traditionalChinese.set(rootProject.file("docs/zh-TW/whats-new.md"))
+        }
+        variant.sources.res?.addGeneratedSourceDirectory(task, WhatsNewResources::output)
     }
 }
 
@@ -77,6 +154,8 @@ dependencies {
     implementation(libs.androidx.webkit)
     implementation(libs.muse.gadget.mediartc)
     implementation(libs.muse.gadget.wakeword)
+    // Runs the speech model behind the owner's own wake word.
+    implementation(libs.litert)
 
     testImplementation(libs.junit)
     testImplementation(libs.json)

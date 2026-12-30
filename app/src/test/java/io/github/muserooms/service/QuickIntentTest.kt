@@ -34,6 +34,15 @@ class QuickIntentTest {
         assertEquals(Act.HIDE, act("天気予報消して")?.act)
     }
 
+    @Test fun theMusicPlayer() {
+        for (said in listOf("音楽プレイヤー表示して", "音楽プレーヤーを出して", "音楽のウィジェット表示して", "プレイヤー見せて", "Show the music player", "Show me the music widget")) {
+            assertEquals(said, QuickIntent.Intent(Act.SHOW, WidgetControls.PLAYER), act(said))
+        }
+        for (said in listOf("音楽プレイヤーを閉じて", "音楽のウィジェット消して", "Close the player")) assertEquals(said, Act.HIDE, act(said)?.act)
+        for (said in listOf("音楽プレイヤーって何", "DVDプレイヤーを表示して", "音楽を消して")) assertNull(said, act(said))
+        assertEquals(Act.PLAY, act("play music")?.act)
+    }
+
     @Test fun talkIsNotAQuickAction() {
         for (said in listOf("次の予定", "天気を教えて", "次の曲は何？", "音楽について話そう", "名前を表示して", "What's the weather?",
                 "前に言ったこと覚えてる", "出かけてくる", "カレンダーを表示して", "")) {
@@ -60,5 +69,37 @@ class QuickIntentTest {
             assertEquals(said, Act.QUEUE, act(said)?.act)
         }
         for (said in listOf("プレイリストを閉じて", "プレイリストについて教えて", "プレイリスト")) assertNull(said, act(said))
+    }
+
+    /** What the phrase list on the screen says also works (quick_also_* in both languages). */
+    @Test
+    fun `the phrases the screen suggests are understood`() {
+        val said = mapOf(
+            "次" to Act.NEXT, "スキップ" to Act.NEXT, "next" to Act.NEXT, "skip" to Act.NEXT,
+            "前" to Act.PREVIOUS, "ひとつ前" to Act.PREVIOUS, "previous" to Act.PREVIOUS,
+            "再生" to Act.PLAY, "音楽かけて" to Act.PLAY, "play" to Act.PLAY, "resume" to Act.PLAY,
+            "一時停止" to Act.PAUSE, "ストップ" to Act.PAUSE, "pause" to Act.PAUSE, "頭から" to Act.RESTART,
+            "キューを見せて" to Act.QUEUE, "show the queue" to Act.QUEUE,
+            "音量ちょっと下げて" to Act.VOLUME_DOWN, "うるさい" to Act.VOLUME_DOWN,
+            "volume up a little" to Act.VOLUME_UP, "too loud" to Act.VOLUME_DOWN,
+            "画面をちょっと明るく" to Act.BRIGHTER, "screen a little darker" to Act.DARKER,
+        )
+        said.forEach { (words, act) -> assertEquals(words, act, QuickIntent.parse(words, emptyList(), emptyMap())?.act) }
+    }
+
+    /** Every phrase the Chinese screens name, and some more. */
+    @Test fun chinese() {
+        val cases = mapOf(
+            "下一首" to Act.NEXT, "切歌" to Act.NEXT, "下一曲" to Act.NEXT, "上一首" to Act.PREVIOUS, "上一曲" to Act.PREVIOUS,
+            "播放音乐" to Act.PLAY, "播放音樂" to Act.PLAY, "播放" to Act.PLAY, "继续播放" to Act.PLAY, "繼續播放" to Act.PLAY,
+            "暂停" to Act.PAUSE, "暫停" to Act.PAUSE, "停止播放" to Act.PAUSE, "暂停音乐" to Act.PAUSE, "从头播放" to Act.RESTART, "從頭播放" to Act.RESTART,
+            "打开播放列表" to Act.QUEUE, "打開播放清單" to Act.QUEUE, "显示播放列表" to Act.QUEUE, "顯示播放清單" to Act.QUEUE,
+            "调高音量" to Act.VOLUME_UP, "調低音量" to Act.VOLUME_DOWN, "音量调高一点" to Act.VOLUME_UP, "太吵了" to Act.VOLUME_DOWN, "把音量調低" to Act.VOLUME_DOWN,
+            "调亮屏幕" to Act.BRIGHTER, "調暗螢幕" to Act.DARKER, "显示小组件" to Act.SHOW, "關閉小工具" to Act.HIDE, "关闭小组件" to Act.HIDE,
+        )
+        for ((said, want) in cases) assertEquals(said, want, QuickIntent.parse(said, emptyList(), emptyMap())?.act)
+        assertEquals(true, QuickIntent.parse("音量调高一点", emptyList(), emptyMap())?.small)
+        for (said in listOf("显示音乐播放器", "顯示音樂播放器")) assertEquals(said, WidgetControls.PLAYER, QuickIntent.parse(said, emptyList(), emptyMap())?.widget)
+        for (said in listOf("今天天气怎么样", "下一首是什么歌", "播放周杰伦的歌", "可以暂停吗", "关闭电视")) assertNull(said, QuickIntent.parse(said, emptyList(), emptyMap()))
     }
 }

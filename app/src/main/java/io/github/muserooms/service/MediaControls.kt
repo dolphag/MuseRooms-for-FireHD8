@@ -53,7 +53,7 @@ internal object MediaControls {
         if (name == "media.now_playing") {
             val metadata = controller.metadata
             val status = when (state?.state) {
-                PlaybackState.STATE_PLAYING -> "playing"
+                PlaybackState.STATE_PLAYING, PlaybackState.STATE_FAST_FORWARDING, PlaybackState.STATE_REWINDING -> "playing"
                 PlaybackState.STATE_PAUSED -> "paused"
                 PlaybackState.STATE_STOPPED -> "stopped"
                 PlaybackState.STATE_BUFFERING -> "buffering"
@@ -103,8 +103,9 @@ internal object MediaControls {
         if (state.actions and action == 0L) throw CommandFailure("unsupported", "player does not support $name")
         val controls = controller.transportControls
         when (action) {
-            PlaybackState.ACTION_PLAY -> controls.play()
-            PlaybackState.ACTION_PAUSE -> controls.pause()
+            PlaybackState.ACTION_PLAY -> { CallVolume.cancelFade(); controls.play() }
+            PlaybackState.ACTION_PAUSE ->
+                CallVolume.fadeOut(context, { controller.playbackState?.state == PlaybackState.STATE_PLAYING }) { controls.pause() }
             PlaybackState.ACTION_SKIP_TO_NEXT -> controls.skipToNext()
             PlaybackState.ACTION_SKIP_TO_PREVIOUS -> controls.skipToPrevious()
             PlaybackState.ACTION_SEEK_TO -> controls.seekTo(0L)

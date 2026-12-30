@@ -26,8 +26,8 @@ internal object Ancs {
     const val FLAG_PRE_EXISTING = 0x04
     const val CATEGORY_INCOMING_CALL = 1
     const val CATEGORY_MISSED_CALL = 2
-    /** Not in Apple's list, but recent iOS sends some calls (a withheld number, for one) this way. */
-    const val CATEGORY_CALL_OTHER = 12
+    /** Active call: an answered one, or one made from the phone. The Phone app sends it until the call ends. */
+    const val CATEGORY_ACTIVE_CALL = 12
     const val PHONE_APP = "com.apple.mobilephone"
     private const val CMD_NOTIFICATION = 0
     private const val CMD_APP = 1
@@ -53,11 +53,13 @@ internal object Ancs {
         ((v[at + 2].toInt() and 0xff) shl 16) or ((v[at + 3].toInt() and 0xff) shl 24)
 
     /** Whether an added notification may be a call, worth asking about. */
-    fun mayBeCall(category: Int) = category == CATEGORY_INCOMING_CALL || category == CATEGORY_CALL_OTHER
+    fun mayBeCall(category: Int) = category == CATEGORY_INCOMING_CALL || category == CATEGORY_ACTIVE_CALL
 
-    /** Whether a notification of [category] from [app] is a ringing call. */
-    fun isCall(category: Int, app: String) =
-        category == CATEGORY_INCOMING_CALL || (category == CATEGORY_CALL_OTHER && app == PHONE_APP)
+    /** Whether a notification of [category] is a call that rings, from the Phone app or another. */
+    fun isRinging(category: Int) = category == CATEGORY_INCOMING_CALL
+
+    /** Whether a notification of [category] from [app] is a call going on. */
+    fun isTalking(category: Int, app: String) = category == CATEGORY_ACTIVE_CALL && app == PHONE_APP
 
     /** A new notification to show: not a call, not one the phone had already, not a silent one. */
     fun isNews(e: Event) = !mayBeCall(e.category) && e.category != CATEGORY_MISSED_CALL &&
@@ -170,18 +172,18 @@ internal data class PhoneNotice(
 )
 
 /**
- * Keeps a BLE link to the set phone while it is connected, and reports what an iPhone says: a ringing
- * call ([onCall] with the caller, or null when it stops), and, while [wantsNews], each new notification
+ * Keeps a BLE link to the set phone while it is connected, and reports what an iPhone says: its calls
+ * ([onCalls], at each change), and, while [wantsNews], each new notification
  * ([onNews]) and its removal ([onGone]); [AncsRouter] decides what they mean. A phone without ANCS
  * (an Android phone) is asked again now and then. Names and messages never go to the log.
  */
 @SuppressLint("MissingPermission")
 internal class AncsClient(
     private val context: Context,
-    onCall: (caller: String?, detail: String) -> Unit,
+    onCalls: (PhoneCalls) -> Unit,
     onNews: (PhoneNotice) -> Unit = {},
     onGone: (Int) -> Unit = {},
-    /** Everything the phone said about a ringing call, to keep. */
+    /** Everything the phone said about a call, to keep. */
     onCallSeen: (PhoneNotice) -> Unit = {},
     wantsNews: () -> Boolean = { false },
 ) {
@@ -207,9 +209,9 @@ internal class AncsClient(
     private val router = AncsRouter(
         ask = { asks.addLast(it); gatt?.let(::askNext) },
         later = { ms, step -> main.postDelayed(step, ms) },
-        onCall = { caller, detail ->
-            if (caller != null) note("call ringing") else note("call stopped")
-            onCall(caller, detail)
+        onCalls = { calls ->
+            note(when { calls.ringing != null -> "call ringing"; calls.talking -> "call going on"; else -> "no call" })
+            onCalls(calls)
         },
         onNews = onNews, onGone = onGone, onCallSeen = onCallSeen, wantsNews = wantsNews,
     )

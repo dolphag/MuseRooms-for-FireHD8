@@ -1,6 +1,6 @@
 # How to use it
 
-[日本語](ja/user-guide.md)
+[日本語](ja/user-guide.md) · [简体中文](zh-CN/user-guide.md) · [繁體中文](zh-TW/user-guide.md)
 
 A guide for people who use the Echo Show. For installing and pairing, see [install.md](install.md). To make it a dedicated machine, see [kiosk.md](kiosk.md).
 
@@ -22,20 +22,36 @@ There are three ways to start a conversation:
 - Tap Muse on the screen
 - Tap the talk card on the right (the card that shows the last conversation)
 
-After "Hey Muse", and when you start with a tap, the connect sound of Muse's own apps plays right away (about half a second). Start talking after it: the microphone waits until it ends.
+You can go on speaking right after "Hey Muse": "Hey Muse, what's the weather today?" If you say only "Hey Muse" and wait, the connect sound of Muse's own apps plays a moment later. When you start with a tap, it plays right away. While it plays (about half a second) the microphone does not listen, so start talking after it.
 
 If you say only a set phrase after "Hey Muse", such as "next track" or "show the weather forecast", the app does just that without opening a conversation. For details, see [quick-actions.md](quick-actions.md).
 
-To end a conversation, say only a word such as "bye" or "that's all", or press the red phone button. If you stay silent, it ends on its own after a while. The silence is counted from when Muse finishes speaking. You can choose how long it waits with "Hang up after silence" in the settings: Short, Standard or Long.
+To end a conversation, say only a word such as "bye" or "that's all", or press the red phone button. If you stay silent, it ends on its own after a while. The silence is counted from when Muse finishes speaking. You can choose how long it waits with "End after silence" in the settings: Short, Standard or Long.
 
 With "Call mode" in the settings, you can choose to talk with voice only or to use video too.
+
+### Changing the wake word
+
+You can start a conversation with a word you like, such as "Hey Jolly", instead of "Hey Muse". It is learned from recordings of your voice, and reacts to your voice.
+
+1. Ask Muse to change the wake word. Muse asks which word you want. "Hey" and a name works well, such as "Hey Jolly". A name alone is often too short, and a short word, or one you often say, wakes Muse by mistake more easily. Muse works out how it is read, in Japanese sounds, and asks you whether that is right.
+2. Muse settles with you where it is trained: on a computer that Muse can use (Mac or Linux), or on Muse's VM. It runs a training program from GitHub ([muserooms/wakeword](https://github.com/muserooms/wakeword)) and downloads about 1 GB, so it asks for your permission.
+3. After the conversation ends, the recording screen opens. Read the lines it shows, one at a time. There are 25, and it takes about three minutes. The second half is said from about 2 m away.
+4. Press "Send", and the recordings go to Muse, which starts the training. It takes about 20 minutes on a Mac.
+5. When it is done, [Muse calls you](#when-muse-calls-you). In that conversation the screen asks you to confirm: press "Change".
+
+- From then on "Hey Muse" no longer starts a conversation. You can go back at any time with "Wake word" under "Conversation" in the settings. The new wake word works in an iPhone call too.
+- The training needs 3 GB of free disk, 1.5 GB of free memory and Python 3.10 to 3.14. Muse's VM may not have enough memory.
+- It may react to someone with a similar voice, or to a recording of yours. It is not a lock. With other people's voices it was tested only with synthetic ones.
+- So far it was tried with Japanese words. English ones can be set up, but how well they work is not tested yet.
+- While it listens, it uses about half of one CPU core on an Echo Show 5.
 
 ### When Muse calls you
 
 When Muse has something it wants to talk over, for example a video it was making is ready, it can call you. The Echo Show rings: a card shows the avatar's name and what it is about, and Muse calls out to you in its recorded voice, with what it is about in a few words, as a question you can answer with yes or no (for example "The video is ready. Shall we watch it?"). If music from your phone is playing, it goes down meanwhile.
 
 - When the message ends, the microphone opens for 15 seconds, and the card says it is listening for your answer.
-- Say "sure", "yes" or "OK" (or いいよ, うん, はい, どうぞ): the conversation goes on from there and Muse gets to its point. Muse writes its call-out first in the chat chosen on the Echo Show, so the chat reads call-out, your answer, then the conversation.
+- Say "sure", "yes" or "OK": the conversation goes on from there and Muse gets to its point. Muse writes its call-out first in the chat chosen on the Echo Show, so the chat reads call-out, your answer, then the conversation.
 - You can say more after it ("sure, what is it?"). "No", "later", a yes that puts it off ("yes, wait a moment"), anything else, or 15 seconds of silence ends the call.
 - Press the green button to start talking at once, with no answer needed. Press the red button to decline.
 
@@ -64,15 +80,15 @@ The standby screen has three positions. Swipe sideways or tap beside Muse to mov
 | Center | Muse only |
 | Right | The talk card. It shows the end of the last conversation. |
 
-After one minute with no use, the screen goes back to its usual position. If there is no use for the time set in "Auto sleep" in the settings, the screen sleeps.
+After one minute with no use, the screen goes back to its usual position. If there is no use for the time set in "Auto sleep" in the settings, the screen sleeps. In this case it still listens for "Hey Muse" while it sleeps.
 
-Tap the Muse mark at the top left to open the settings. When "the device you set" is not connected, the app asks for the passcode. You set the passcode under "Passcode" in "This device" in the settings. Until you set it, anyone can open the settings, so set it first ([security.md](security.md)).
+Tap the Muse mark at the top left to open the settings. When "the device you set" is not connected, the app asks for the passcode. You set the passcode under "Passcode" in "System" in the settings. Until you set it, anyone can open the settings, so set it first ([security.md](security.md)).
 
 ## The avatar's room (videos)
 
 The background of the standby screen is a video that Muse made. Your avatar is in a room, and the video changes with the state of the conversation (listening, thinking, speaking). At night (6 p.m. to 6 a.m.), the night video plays if there is one.
 
-Ask Muse "Make a room in MuseRooms" (in Japanese, 「MuseRoomsに部屋を作って」). Muse first talks it over with you, makes a picture of the room alone and one with the avatar in it, and makes the videos once you agree. Until then, an empty white room shows with your avatar in a circle. To go back to no room, ask "Delete the room".
+Ask Muse "Make a room in MuseRooms". Muse first talks it over with you, makes a picture of the room alone and one with the avatar in it, and makes the videos once you agree. Until then, an empty white room shows with your avatar in a circle. To go back to no room, ask "Delete the room".
 
 [rooms.md](rooms.md) has the steps with example pictures, the videos Muse makes, what to ask, the generation limit, and how to fix shifts.
 
@@ -101,7 +117,7 @@ For details, see [widgets.md](widgets.md).
 When you play music from a phone or tablet to the Echo Show over Bluetooth, a now-playing card shows on the standby screen. When playback starts or the track changes, the card shows at the front on the left for 15 seconds. After that, the room picture goes back to the center, and the track name and artist show in the strip at the bottom of the screen. Tap the strip to show the card again.
 
 - Use the previous, play/pause and next buttons.
-- The button at the top right of the card switches to the playlist. Press a track to play it.
+- The button at the right end of the controls on the card switches to the playlist. Press a track to play it.
 - You can also ask Muse, for example "Play the next track", "What's this song?" or "Show the playlist".
 
 For details, see [bluetooth-music.md](bluetooth-music.md).
@@ -110,23 +126,25 @@ For details, see [bluetooth-music.md](bluetooth-music.md).
 
 If you turn on this switch in the settings, you can start a conversation only while the phone or tablet you set is connected over Bluetooth. If you take the device with you when you go out, nobody can talk to the Echo Show left at home.
 
-If you try to start a conversation while the device is away, the edge of the screen flashes red once, and "The device you set is not connected" shows on the standby screen. For details, see [phone-gate.md](phone-gate.md).
+If you try to start a conversation while the device is away, the edge of the screen flashes red once, and "The selected device is not connected" shows on the standby screen. For details, see [phone-gate.md](phone-gate.md).
 
 ## iPhone calls and notifications
 
-When the device you set is an iPhone, the Echo Show shows who is calling in the conversation window while it rings, and its notifications over the clock. While it rings, a conversation with Muse waits and the music stops. Turn on "Share System Notifications" for the Echo Show in the iPhone's Bluetooth settings. In the settings, "iPhone notifications" under "Phone" turns notifications off for each app, and lets Muse read their history. For details, see [phone-gate.md](phone-gate.md#iphone-calls-and-notifications).
+When the device you set is an iPhone, the Echo Show shows who is calling in the conversation window while it rings, and its notifications over the clock. While it rings, a conversation with Muse waits and the music stops. A dimmed screen lights up while it rings. Turn on "Share System Notifications" for the Echo Show in the iPhone's Bluetooth settings. In the settings, "iPhone notifications" under "Phone" turns notifications off for each app. "Muse access" below it shows what you allowed Muse for the iPhone's notifications, the call history and the contacts, and takes it back. For details, see [phone-gate.md](phone-gate.md#iphone-calls-and-notifications).
+
+An Echo Show 5 (1st generation) can also take the iPhone's calls itself, once it is set up for that. See [Take the iPhone's calls on the Echo Show](https://github.com/muserooms/echo/blob/main/docs/calls.md).
 
 ## Other things you can ask Muse
 
-- "Tell me when it's ready": Muse can speak in the room even when you are not talking with it. It makes the voice with its own speech and plays it on the Echo Show with `sound.speak` (up to 30 seconds), to tell you something, for example that a video or a widget you asked for is done. While it speaks, Muse talks in its room (the `speak` loop) and music from your phone goes down. It does not open a conversation: to answer, say "Hey Muse". When Muse wants to talk it over, it calls you instead.
+- "Tell me when it's ready": Muse can speak in the room even when you are not talking with it. It records its own voice and plays it on the Echo Show (up to 30 seconds), to tell you something, for example that a video or a widget you asked for is done. While it speaks, Muse talks in its room and music from your phone goes down. It does not open a conversation: to answer, say "Hey Muse". When Muse wants to talk it over, it calls you instead.
 - "Turn the volume down", "Make the screen brighter": changes the volume and brightness.
-- "Show me Spaces", "Open YouTube", "Open the browser": opens the in-app browser (WebView) full screen. If no site is named, it opens muse.ai. Tap the address field in the top bar to enter an address or words to search (if it is not an address, it searches Google). Muse can also read the open page, press links and buttons, type in search fields, scroll and go back to the previous page (for example, "Hey Muse, summarize this page" or "Open the top article"). What Muse does shows on the screen as it happens. While Muse is in control, a blue frame shows around the page and you cannot touch the page. To use it yourself, press "Take over" in the bar or press the back key. During that time Muse cannot control the page (it can still read it). To hand it back, press "Let Muse do it". If Muse does nothing for 45 seconds, you get control again. The device's keyboard has only Latin letters, so to search in Japanese, ask Muse, for example "Hey Muse, search for the weather in Tokyo". The button on the left goes back to the previous page. The full-screen button on videos also works. To close it, ask Muse to "close it" or press the close button at the top right.
+- "Show me Spaces", "Open YouTube", "Open the browser": opens the in-app browser full screen. If no site is named, it opens muse.ai. Tap the address field in the top bar to enter an address or words to search (if it is not an address, it searches Google). Muse can also read the open page, press links and buttons, type in search fields, scroll and go back to the previous page (for example, "Hey Muse, summarize this page" or "Open the top article"). What Muse does shows on the screen as it happens. While Muse is in control, a blue frame shows around the page and you cannot touch the page. To use it yourself, press "Take over" in the bar or press the back key. During that time Muse cannot control the page (it can still read it). To hand it back, press "Let Muse do it". If Muse does nothing for 45 seconds, you get control again. The device's keyboard has only Latin letters, so to search in Japanese, ask Muse, for example "Hey Muse, search for the weather in Tokyo". The button on the left goes back to the previous page. The full-screen button on videos also works. To close it, ask Muse to "close it" or press the close button at the top right.
 
 ## Troubleshooting
 
 | What shows | Meaning and what to do |
 | --- | --- |
-| "The device you set is not connected" | Check the Bluetooth of the device you set. |
+| "The selected device is not connected" | Check the Bluetooth of the device you set. |
 | "Can't reach Muse (tap to reconnect)" | The connection to Muse is lost. It reconnects on its own when Wi-Fi comes back. Tap to try to reconnect right away. |
 | The Muse mark at the top left is gray, with light running across it | Connecting to Muse. You cannot start a conversation until it turns blue; if you try, the edge of the screen flashes red and it tries to connect again at once. |
 | The Muse mark at the top left is gray and still | No Wi-Fi. It connects on its own when Wi-Fi comes back. |

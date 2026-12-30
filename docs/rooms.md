@@ -31,7 +31,7 @@ Muse also gets this empty room as a rough guide for where the walls and floor go
 
 ## Have Muse make it
 
-Ask Muse "Make a room in MuseRooms" (in Japanese, 「MuseRoomsに部屋を作って」). In front of the device, "Make the room" works too. Muse reads how to make it from the device, then works with you in these steps.
+Ask Muse "Make a room in MuseRooms". In front of the device, "Make the room" works too. Muse reads how to make it from the device, then works with you in these steps.
 
 1. **Talk it over.** Muse asks what kind of room you want: the mood, colors, season or time of day. Then it sums up the plan and asks "Something like this?". Muse generates nothing until you say yes.
 2. **The room alone.** Muse makes a picture of the room with no character in it. Look at it together, and ask for changes until you like it.
@@ -61,7 +61,7 @@ Muse makes the room over several rounds. One round makes up to 6 videos.
 | --- | --- |
 | The usual loop | All the time on the standby screen |
 | Connecting, listening, thinking, speaking | In a conversation, in that state |
-| Sleeping | While Muse's VM is suspended |
+| Sleeping | While Muse is suspended, and while the screen rests |
 | Music | While music from your phone plays on the Echo Show. Ask for the avatar listening to music or DJing |
 | Incoming call | While the iPhone you set rings, beside the caller's card ([phone-gate.md](phone-gate.md#incoming-calls)) |
 | Short moves (waving, jumping, any name) | Once, when Muse plays it; then the loop comes back |
@@ -90,7 +90,7 @@ Every video starts and ends on the same pose as the usual loop, so the screen do
 
 Generating videos uses a lot of your Muse quota (tokens). As a rough guide, you can make a round of 6 videos about twice a week. Remakes use the same quota, so settle what you want before you ask.
 
-In the settings, "Room video generation size" set to "Half (scaled up)" makes Muse generate videos at half the width and height, and the device shows them at twice the size. The picture is a little rougher, but it uses less quota. The default is "Full". The new size applies to videos made after you change it.
+In the settings, "Room video size" set to "½ (scaled up)" makes Muse generate videos at half the width and height, and the device shows them at twice the size. The picture is a little rougher, but it uses less quota. The default is "Full". The new size applies to videos made after you change it.
 
 ## Fix shifts by remaking the video
 

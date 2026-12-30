@@ -25,7 +25,7 @@ class NoticeLogTest {
     @Test fun listsNewestFirstWithLocalTimes() {
         val log = NoticeLog()
         val now = 1_767_000_000_000L
-        log.add(e(now - 5 * 60_000L, "Alice", call = true), now)
+        log.add(e(now - 5 * 60_000L, "Alice"), now)
         log.add(e(now - 60_000L, "Bob"), now)
         val json = log.listJson(10, ZoneOffset.UTC, now)
         assertEquals(2, json.getInt("count"))
@@ -33,9 +33,20 @@ class NoticeLogTest {
         assertEquals("Bob", first.getString("title"))
         assertEquals("a.b", first.getString("bundle_id"))
         assertEquals(1, first.getInt("minutes_ago"))
-        assertEquals("notification", first.getString("kind"))
-        assertEquals("call", json.getJSONArray("items").getJSONObject(1).getString("kind"))
         assertEquals(1, log.listJson(1, ZoneOffset.UTC, now).getInt("count"))
+    }
+
+    @Test fun callsAreNotAmongTheNotifications() {
+        val log = NoticeLog()
+        val now = 1_767_000_000_000L
+        log.add(e(now - 2000, "Alice", call = true).copy(number = "03-0000-0000"), now)
+        log.add(e(now - 1500, "Carol").copy(category = Ancs.CATEGORY_ACTIVE_CALL), now)  // a call in another app
+        log.add(e(now - 1400, "Dave").copy(category = Ancs.CATEGORY_MISSED_CALL), now)
+        log.add(e(now - 1000, "Bob"), now)
+        val items = log.listJson(10, ZoneOffset.UTC, now).getJSONArray("items")
+        assertEquals(listOf("Bob"), (0 until items.length()).map { items.getJSONObject(it).getString("title") })
+        log.add(e(now - 500, "Alice").copy(category = Ancs.CATEGORY_ACTIVE_CALL), now)  // the same call, as a notification
+        assertEquals(listOf("Alice", "Carol", "Dave"), log.calls().map { it.title })
     }
 
     @Test fun keepsAWeekByDefault() {
@@ -49,7 +60,8 @@ class NoticeLogTest {
     @Test fun survivesARestart() {
         val log = NoticeLog()
         val now = 5 * day
-        log.add(e(now - 1000, "Alice").copy(subtitle = "携帯", phoneTime = "20261228T081500", category = 1), now)
+        log.add(e(now - 1000, "Alice").copy(subtitle = "携帯", phoneTime = "20261228T081500", category = 1,
+            number = "03-0000-0000", outcome = "answered", here = true, talkSeconds = 42), now)
         val again = NoticeLog()
         again.load(log.toJson(), now)
         assertEquals(log.entries, again.entries)

@@ -50,6 +50,9 @@ end event (`user_hangup`, `idle_timeout`, `end_word`, `quick_action`, `remote_st
   `docs/` (`docs/README.md` and the rest) are English; the Japanese ones live in `docs/ja/` under the
   same file names, with `docs/ja/README.md` as the Japanese README. Each English document links to
   its Japanese version under the title. Change both languages in the same commit.
+  The pages for people who use the app (`README`, `features`, `install`, `user-guide`, `kiosk`, `whats-new`) are
+  also in Simplified (`docs/zh-CN/`) and Traditional Chinese (`docs/zh-TW/`, Taiwan's wording): change them in
+  the same commit too, and the four `strings.xml`. `WhatsNewTest` checks that all four tell the same.
   (`docs/muse-protocol-scope.md` is an English document from the original repository.)
 - The two READMEs stay short: what it is, screenshots, devices, installing the release APK, and links.
   Details go to documents for people who use it (`install.md`, `user-guide.md`, `kiosk.md`, the topic
@@ -59,12 +62,25 @@ end event (`user_hangup`, `idle_timeout`, `end_word`, `quick_action`, `remote_st
   "アドバタイズ" for BLE advertising, not "広告"; 「フィンガープリント」 for a key or certificate fingerprint, not 「指紋」. Write 「リポジトリ」, 「フォーク」 and 「フォーク元」 (not repo, fork, 本家),
   use です・ます調, and put no half-width space between Japanese and English words or inline code
   (「BLEで」, 「`GadgetService`が」). Use the technical term a developer expects (接続, 再接続, 応答 …).
-- Keep the documents true to the code. A change that alters behaviour, a setting, a command, a
-  script, a default or a version updates every document that describes it in the same commit:
-  `README.md` and `docs/ja/README.md`, `docs/ja/user-guide.md`, `docs/ja/install.md`, `docs/ja/kiosk.md`,
-  `docs/ja/development.md`, `docs/ja/security.md`, the topic page in `docs/ja/`, and `CHANGELOG.md`. Before committing, search the documents for the old wording
-  (`grep -rn`) and fix every hit, in `docs/` and `docs/ja/`. When you find a document that no longer matches
-  the code, fix it even if your change did not cause it.
+- `docs/whats-new.md` and its translations in `docs/ja/`, `docs/zh-CN/` and `docs/zh-TW/` tell the people who use the app what changed, and are shown in the
+  app, to Muse and in the releases. Add a line under "Next version" / 「次のバージョン」 / 「下一版本」 / 「下一個版本」 in all four for a change they
+  notice: one plain sentence on what they can do or see now, without technical words, commands or causes. When Muse does it
+  with a command, name that in a comment at the end of the line in all four (`<!-- phone.calls -->`): people do not see it,
+  Muse gets it with `muserooms.history`. What people cannot use yet is a comment as a whole
+  (`<!-- in development: text | phone.call -->`): only Muse gets it, and only on an Echo Show set up to take calls. It stays under "Next version" until it is finished. The rest goes only to `CHANGELOG.md`.
+- **The documents always match the latest code, and each other in every language.** Neither is left for later:
+  - A change that alters behaviour, a screen, a setting, a command, a script, a default or a version updates every document that
+    describes it, in all its languages, in the same commit: both READMEs, the pages for people who use the app, `development.md`,
+    `security.md`, the topic page, `CHANGELOG.md` and the texts Muse reads (`PhoneCommands.GUIDE` and the like).
+  - All languages of a page say the same: the same sections in the same order, the same steps, the same facts and limits. A name on the
+    screen is written as that language's `strings.xml` has it.
+  - Pictures are of the current screens, in the page's own language (`docs/images/` for English, `docs/ja/images/`,
+    `docs/zh-CN/images/`, `docs/zh-TW/images/`), with made-up people and songs (`PreviewSamples`). When a screen changes, take its picture
+    again in every language.
+  - Before committing, search all of `docs/` and the READMEs for the old wording (`grep -rn`) and fix every hit. When you find a document
+    that no longer matches the code or another language, fix it even if your change did not cause it.
+  - `DocsTest` fails when the sections, lists or pictures of a page differ between languages, or a link leads nowhere. It cannot tell
+    whether the words are true: read them against the code.
 
 ## Cards on the room
 
@@ -83,8 +99,9 @@ end event (`user_hangup`, `idle_timeout`, `end_word`, `quick_action`, `remote_st
 
 ## Code and commits
 
-- Code, comments and commit messages are in English. On-screen text has English and Japanese
-  (`res/values-ja/`).
+- Code, comments and commit messages are in English. On-screen text has English, Japanese and both Chinese
+  (`res/values-ja/`, `values-zh-rCN/`, `values-zh-rTW/`), changed together, in the standard wording of an app (アクセス, 送信, 確認, 削除). How to write
+  them is under "Languages" in `docs/development.md`; lint fails on a missing or mismatched text.
 - Add or update unit tests with each change. Run before committing:
 
   ```sh
@@ -103,8 +120,15 @@ end event (`user_hangup`, `idle_timeout`, `end_word`, `quick_action`, `remote_st
 - `.github/workflows/release.yml` runs on a `vX.Y.Z` tag: it checks that `versionName` and a
   `## [X.Y.Z]` section of CHANGELOG.md match the tag, builds the release APK signed with the key in
   the `RELEASE_KEYSTORE_BASE64` and `RELEASE_KEY_PASSWORD` secrets, and publishes a GitHub Release.
-  To release: raise `versionCode` and `versionName`, move Unreleased into a dated section, commit,
+  To release: raise `versionCode` and `versionName`, move Unreleased into a dated section, name the
+  next version in all four `whats-new.md`, commit,
   then push the tag. The key is never committed.
+- The version says what kind of change it is (Semantic Versioning): **major** for a change that makes owners set
+  it up again or takes a feature away; **minor** for a new feature, or a changed way to use one; **patch** for
+  fixes and small looks that add nothing new. The biggest change decides. Before 1.0.0, a minor covers what
+  would be a major.
+- The owner decides the number. Before a release, propose major, minor or patch with the reason in one line, and ask. Never tag
+  a number the owner did not confirm.
 - Workflows name actions by major version only (`actions/checkout@v7`). The commit each one runs is
   pinned in `.github/workflows/actions.lock`. After changing any `uses:` line, run
   `gh actions-lock --no-narrow` (extension `github/gh-actions-lock`) and commit the lockfile with it.

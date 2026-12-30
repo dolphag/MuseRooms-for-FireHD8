@@ -549,6 +549,9 @@ class RoomView @JvmOverloads constructor(
         val carry = if (loop && carryPosMs > 0 && android.os.SystemClock.uptimeMillis() - carryAt < 1_000L) carryPosMs else -1
         carryPosMs = -1
         try {
+            // Said to be a film, so that it does not pass for the phone's music (MusicSound).
+            mp.setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MOVIE).build())
             mp.setDataSource(file.absolutePath)
             val surface = Surface(texture)
             try { mp.setSurface(surface) } finally { surface.release() }

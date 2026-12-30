@@ -5,6 +5,7 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import io.github.muserooms.muse.protocol.VoiceCall
+import io.github.muserooms.service.CallVolume
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.Executors
@@ -120,6 +121,9 @@ object EarconPlayer {
         if (connectClip == null) playPcmAsync(readyChimePcm)
     }
 
+    /** One short note: something was taken, go on. */
+    fun playStepChime() = playPcmAsync(readyChimePcm, volume = 0.6f)
+
     fun playEndChime() {
         val clip = disconnectClip
         if (clip != null) playPcmAsync(clip.pcm, clip.sampleRate, CLIP_VOLUME) else playPcmAsync(endChimePcm)
@@ -177,7 +181,7 @@ object EarconPlayer {
                     .setAudioAttributes(
                         AudioAttributes.Builder()
                             // With Muse's voice, on its own stream: the call may turn the music down.
-                            .setUsage(io.github.muserooms.service.CallVolume.VOICE_USAGE)
+                            .setUsage(io.github.muserooms.service.VoiceOutput.usage)
                             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                             .build()
                     )
@@ -192,7 +196,7 @@ object EarconPlayer {
                     .setTransferMode(AudioTrack.MODE_STATIC)
                     .build()
                 track.write(pcm, 0, pcm.size)
-                track.setVolume(volume)
+                track.setVolume(volume * CallVolume.chimeVolume())
                 track.play()
                 val durationMs = (pcm.size / 2L) * 1000L / sampleRate
                 Thread.sleep(durationMs + 90L)

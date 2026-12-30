@@ -8,6 +8,143 @@ All notable changes to this fork are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-30
+
+- Muse's voice is as loud as music at the same volume. Songs are made much louder than speech, so the voice sounded small beside them,
+  even with no music on. The app measures the voice as it plays and turns it up, by at most 14 dB, without distortion
+  (`VoiceLift`). Recorded messages (`sound.speak`, `muserooms.call`) are turned up by as much.
+- Muse's voice follows every step of the volume. Its stream has 5 steps and the music 15, so at some volumes it was about 5 dB
+  too quiet or too loud (`VoiceSteps`).
+- Music plays one level lower than before beside the voice, and its top is one level lower (about 3 dB on an Echo Show 5). The volume
+  is taken down by a level once, at the update; the voice stays as loud (`CallVolume.top`, `VoiceSteps.ABOVE_MUSIC`).
+- The other side of a phone call is as loud as Muse. It was not turned up, and with the 5 steps of the call volume it was often
+  5 dB too quiet besides. The volume keys move it in the music's small steps instead of up to 14 dB at once (`CallLoudness`).
+- The owner's own wake word works in a phone call. Only "Hey Muse" did (`OwnerWakeEar`).
+- The screens are translated into Chinese, Simplified (`zh-CN`) and Traditional with Taiwan's wording (`zh-TW`), and so are the
+  documents for people who use the app (`docs/zh-CN/`, `docs/zh-TW/`). Quick actions, the words that end a conversation or a phone
+  call, and the answers to a question on the screen are understood in Chinese. A permission takes only a whole answer (`ChineseAnswers`).
+- Muse settles whom to call (`phone.call`). When several people or numbers match, nobody is called and Muse gets them (`result: choose`),
+  after the question about the contacts, and asks the owner in the conversation. The list to choose from on the screen is gone. The
+  one person then shows on the call card, which takes the conversation's place, with "Cancel" and "Call"; a yes or no said aloud
+  counts as before.
+- The sample screens for pictures (`ACTION_PREVIEW_UI`) are in the language of the screen (`PreviewSamples`), and sample notices are not kept.
+- The list of quick actions names a widget in the language of the screen. In English it showed the Japanese word, such as 天気.
+
+## [0.4.1] - 2026-12-29
+
+- The update check no longer uses GitHub's API, which takes 60 requests an hour from all devices of a network together. Past that,
+  the check said it failed, and Update did not install. It reads the address of the latest release's page and `SHA256SUMS` instead.
+- GitHub is asked for a new version at most once a minute, by the settings, Muse (`muserooms.update`) and an update together. "Check"
+  is off meanwhile, and Muse gets the last answer.
+- An update started by hand or by Muse that did not work says so on the screen. It ended without a word, after "Updating". A failed
+  check is logged.
+- Music goes at least 18 dB under Muse's voice in a conversation. At low volumes it went down by 9 dB only, and drowned the voice.
+
+## [0.4.0] - 2026-12-29
+
+- A wake word of the owner's own that listens to their voice. The owner asks Muse for one. Muse asks which word, and for permission to
+  run the training program, [muserooms/wakeword](https://github.com/muserooms/wakeword) v0.1.1, on the owner's computer or on its VM.
+  A card leads the owner through 25 lines to say (`wakeword.record`). Muse trains the word from the recordings, calls the owner when it is
+  done (`muserooms.call`), and brings the word back (`wakeword.add`). Sending the recordings and changing the wake word each need a press
+  on the screen. `wakeword.status`, `wakeword.send` and `wakeword.delete_recordings` go with it, and `muserooms.guide` has the topic wakeword.
+  The app runs the word (`OwnVoiceDetector`, about half of one core on an Echo Show 5) in place of "Hey Muse", and has a settings row to
+  switch between the two. Recordings and the word are encrypted and go with the pairing. In a phone call "Hey Muse" stays the word.
+  The speech model it runs on is fetched and checked when a word is added; it is not in the app. For developers: `ACTION_VOICE` and `ACTION_WAKE_WORD`.
+- In the settings, the choices of a row (sensitivity, talk mode, silence, sleep, scene size) are joined in one control, and the
+  wake word is picked from a list.
+- Words said right after the wake word reach Muse ("Hey Muse, play music" in one breath). The start sound cut off about the
+  first 0.6 seconds; it now plays only when nothing follows the wake word (`WakeOpening`).
+- The wake word is heard about a second sooner after a conversation.
+- LiteRT (TensorFlow Lite) is a new dependency, for that model. Native libraries are compressed in the APK.
+
+## [0.3.5] - 2026-12-29
+
+- The card with the last conversation scrolls, so all that is kept of it can be read back. Touching it to scroll
+  started a new conversation. A tap still does.
+- The list of people to choose from before a call has more room between its rows.
+- The iPhone's calls on the Echo Show (0.3.4) can now be set up by anyone with an Echo Show 5, 1st generation, with
+  `setup-calls` of [muserooms/echo](https://github.com/muserooms/echo) v0.2.0; the documents and the list of what is new say so.
+- `docs/features.md`: a tour of the features with their screens. `ACTION_PREVIEW_UI` has `phone_ringing`,
+  `phone_calling`, `phone_talking` and `muse_calling` for them, and `clock` shows the name as Muse.
+- The line with the track playing no longer lies over that card.
+- A conversation that opens with a long text goes on to its newest line. It could stay at the first one.
+
+## [0.3.4] - 2026-12-29
+
+- A ringing iPhone wakes the screen from rest. The card with the caller was there, but hidden on the dimmed
+  screen. When the ringing stops and nobody touched the screen, it goes back to rest.
+- The incoming call card goes away when you answer. It stayed until the call ended, and also came up for a
+  call made from the iPhone. During the call the music stays off, as while it rings, and Muse does not listen unless the call is taken here (below).
+- The screen edge no longer flashes red, and the Muse mark no longer turns red, when another app takes the
+  microphone. Android gives MuseRooms silence then, which was taken for a switched-off mic.
+- Groundwork for taking the iPhone's calls on the Echo Show itself (the `phone` package): answering, hanging up,
+  both ways of the sound, and a card for the call with the caller's number, and with buttons to answer or decline, then to mute, end the call
+  or move it to the iPhone. It does nothing yet on an ordinary device: it needs a system service, `callaudio`,
+  that is not released. There the card still only tells who is calling. The sound of a call
+  is carried at 16 kHz, so voices are clearer, and waits less in the app. The call has the microphone to itself, in
+  the device's own setting for calls. A howl between two phones in one room is taken out.
+- The card of a call made from the iPhone names the other end, from the iPhone's contacts, on an Echo Show set up to
+  take calls. Muse can look someone up in them (`phone.contacts`) when
+  you allow it, once or from now on, and gets only the people who match.
+- Muse can read the iPhone's calls, made, answered and missed (`phone.calls`), when you allow it, once or from now on.
+  An Echo Show set up to take calls has the iPhone's own list, up to 100 of each; others have the last 7 days.
+- The settings have "Muse access" under "Phone": the iPhone's notifications, the call history and the contacts, each
+  with what you allowed. `phone.notifications` no longer includes calls, nor other apps' notifications of a call; they are in `phone.calls`, asked about by itself.
+- Music that a phone call stopped plays on 2 seconds after the call, unless it was changed on the device or by Muse meanwhile.
+- Music over Bluetooth follows its sound (Android's list of what plays) where that differs from the phone's last word: after
+  a call the iPhone can stop telling the track and whether it plays. The buttons then sent "pause" whatever was pressed.
+  MuseRooms notices this in silence, and connects the music (not the calls) anew, which brings the track back.
+- The play button changes at once when pressed; the iPhone's sound can take seconds to follow.
+- The music card is no longer kept away for good when the music plays on right after a call, and comes when asked for.
+- A caller's name and photo appear during the ring when the contacts are still being copied as it begins.
+- The history of the iPhone's notifications and calls is encrypted on the device (AES-256-GCM, key in Android Keystore). One
+  kept in plain text by an older version is encrypted when the app starts.
+- In a conversation's captions the user's words stand where they were said. They were put above any reply that had begun
+  less than 8 seconds before, also when they were an answer to it. Their place is now kept when Muse takes them in.
+- During a conversation MuseRooms follows its chat (`/chat/subscribe`, over the control link) and puts what Muse writes there
+  into the captions, unless Muse said the same. The Muse app's notification of a message that is in the captions gets no card;
+  it stays in the history.
+- The music player shows in a conversation. It counted as due only for its few seconds at the front of the home screen, which
+  a conversation never started. `widget.show` and `widget.hide` take `music_player`, `widget.list` names it (`built_in`), and
+  `media.play` shows it also when the music plays already. `media.show_queue` works in a conversation too.
+  Its buttons and playlist take taps there as well (any tap used to close it), and it stays for 20 seconds after a touch.
+- Quick actions know the music player: "Hey Muse, show the music player" (音楽プレイヤー表示して, 音楽のウィジェット表示して) shows it on
+  the left of the home screen without a conversation. It also stays for its time when the conversation it was asked for in ends.
+- `sound.speak` during a conversation tells Muse to write the message in its chat instead, where it shows at once.
+- The talk card shows one line, "Tap to talk to" and the avatar's name, instead of two.
+- App icons on notifications are looked up in the App Store of the owner's country too (language, then time zone). Apps
+  sold only there had no icon.
+- The call card shows the photo from the iPhone's contacts. "Use iPhone" moved to the card's top corner.
+- Calls taken on the Echo Show can be recorded, for Muse to summarise when you ask (`phone.recording`): with "Record" on
+  the call card, or every call once you turn that on in the settings. The last 5 recordings stay on the device for 24 hours, and go to Muse only when you allow it.
+- Muse has a guide to the iPhone's notifications, calls and contacts (`muserooms.guide`, topic phone).
+- The call history that Muse can read, once you allow it, now has one entry for each call: whether you answered,
+  how long you talked, and the number where the hands-free connection gives it. It had one entry for the ring and
+  one for the talk, and did not say what came of the call.
+- Touching the room while the call card is up no longer opens the talk card behind it, to show when the call ends.
+- On a phone, or another device with an earpiece, Muse's voice comes from the loudspeaker. It came from the
+  earpiece. It follows the media volume there.
+- The labels and messages use the standard wording of an app, in English and Japanese.
+  The phrase list no longer suggests "louder" by itself, which did not work without "volume".
+- Dates, plurals and lists follow the language of the device, and Android 13 and later offers the app's languages
+  in its settings. The build fails when a language lacks a text.
+- Muse can call someone through the iPhone when you ask (`phone.call`), on an Echo Show set up to take calls. The screen
+  asks you every time, with the name and number, and a card shows the call from dialing to its end. It does not call
+  emergency numbers. Muse can also end a call, or decline one that rings (`phone.hang_up`).
+  "Hey Muse" works in a call that is taken here, and the call is held while the owner talks to Muse: the other person is
+  not played and hears nothing. A "Hey Muse" they say is
+  ignored. The call card has a button for it too.
+- Music fades out in 0.4 seconds before it is paused, by voice, by Muse or on the card.
+- "What's new" in the settings tells what changed in each version, in plain words; Muse reads the same with
+  `muserooms.history`, for all versions, one, or those since one, with the commands behind each change, and is told of it
+  after an update. On an Echo Show set up to take calls, Muse also reads there what is still in development.
+  Releases start with it. It is written in `docs/whats-new.md` and `docs/ja/whats-new.md`.
+- The standby screen no longer shows the chat's name at the top right.
+- The music card shows the pause button, and pauses, while the phone plays at another speed such as 2x. It showed
+  the play button when the phone reported that as fast forward. The time and the bar follow
+  the real speed, which is measured, as the phone does not tell it.
+- Muse's voice keeps its loudness after a phone call. Android's Bluetooth could leave it at the lowest volume.
+
 ## [0.3.3] - 2026-12-28
 
 - The "Latest" button fades away as soon as you scroll back down to the newest words; it stayed for

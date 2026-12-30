@@ -18,7 +18,13 @@ pwsh hd8/sync-upstream.ps1
 4. テスト、ビルド、lintを実行します。失敗があれば、内容を表示して止まります。
 5. すべて通ったら、マージをコミットします。
 
-問題がなければ、端末で動作を確かめてから`hd8`に反映します。
+問題がなければ、端末に入れて動作を確かめます。新しく加わった権限が自動で許可されないように、`-g`は付けません。
+
+```powershell
+adb install -r app\build\outputs\apk\debug\app-debug.apk
+```
+
+そのあと、`hd8`に反映します。
 
 ```powershell
 git switch hd8

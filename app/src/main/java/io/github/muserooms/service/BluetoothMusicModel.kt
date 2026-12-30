@@ -56,7 +56,8 @@ object BluetoothMusicModel {
     const val NO_QUEUE_NOTE = "The phone does not share its play queue over Bluetooth. Only the current track is known."
 
     fun playbackName(state: Int?): String = when (state) {
-        PlaybackState.STATE_PLAYING -> "playing"
+        // A phone playing at another speed (2x) can report fast forward: still playing, so the button pauses.
+        PlaybackState.STATE_PLAYING, PlaybackState.STATE_FAST_FORWARDING, PlaybackState.STATE_REWINDING -> "playing"
         PlaybackState.STATE_PAUSED -> "paused"
         PlaybackState.STATE_STOPPED -> "stopped"
         PlaybackState.STATE_BUFFERING, PlaybackState.STATE_CONNECTING,

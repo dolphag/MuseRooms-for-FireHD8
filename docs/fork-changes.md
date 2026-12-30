@@ -13,10 +13,9 @@ The changes that the upstream repository does not have are listed below by categ
 | Change | Location |
 | --- | --- |
 | Runs on an Echo Show 5 1st generation (`checkers`) with LineageOS 18.1. The upstream repository targets the 2nd generation (`cronos`) | README |
-| Kiosk. When the app is the device owner, it locks the screen to this app. The class that is registered as the device owner, `io.github.muserooms.kiosk.KioskAdminReceiver`, keeps its original name so that the registration does not break | `kiosk/Kiosk.kt`, `res/xml/kiosk_device_admin.xml` |
+| Kiosk. When the app is the device owner, it locks the screen to this app. The class that is registered as the device owner, `io.github.muserooms.kiosk.KioskAdminReceiver`, must keep its name: renaming it would break the registration | `kiosk/Kiosk.kt`, `res/xml/kiosk_device_admin.xml` |
 | An overlay that hides the system bars by setting their height to 0 | [muserooms/echo](https://github.com/muserooms/echo) `overlays/nobars/` |
 | A key layout for the microphone button on top of the device | [muserooms/echo](https://github.com/muserooms/echo) `scripts/gpio-privacy-button.kl` |
-| A build setting can hide the app name in the header | `res/values/bools.xml` |
 | The app calculates the screen layout, and the size of the room videos and widgets that Muse makes, from the device's screen size. At 960×480 the result is the same as before | `screen/ScreenGeometry.kt`, `screen/DisplayGeometry.kt` |
 
 ## Standby screen and the avatar's room
@@ -30,7 +29,7 @@ The changes that the upstream repository does not have are listed below by categ
 | Removed the upstream standby motion (`StandbyMotion.kt`) | — |
 | The Muse mark at the top left shows connected, disconnected and suspended. While Muse uses a device command, and while it listens, the color inside the mark moves | `ui/MainActivity.kt`, `service/MuseBusy.kt` |
 | When Muse's VM is suspended, the app shows a video of Muse sleeping and a quiet notice. The reconnect loop does not wake the VM | `ui/MainActivity.kt`, `service/MuseRoomsRuntime.kt` |
-| At night the screen dims automatically | `ui/MainActivity.kt` |
+| While the device rests, the screen brightness goes down to 10% | `ui/MainActivity.kt` |
 
 ## Widgets, notices and spaces
 
@@ -50,20 +49,21 @@ The changes that the upstream repository does not have are listed below by categ
 | The light at the screen edge spreads with the volume of the voice that is speaking and the voice that is heard | `ui/MainActivity.kt`, `service/VoiceLevel.kt` |
 | During a call the screen is split into left and right, and a widget that Muse showed appears on one side | `ui/MainActivity.kt` |
 | The hang-up button is shown at the bottom right. A few seconds before the call ends, its color warns the user | `ui/MainActivity.kt` |
-| Saying only an end word such as 「さようなら」 ("goodbye") ends the call | `service/EndWords.kt` |
+| Saying only an end word such as "goodbye" ends the call | `service/EndWords.kt` |
 | `sound.speak` plays an MP3 of Muse's own text-to-speech voice outside a call, and the room shows the `speak` loop while it plays. It plays at the call volume, as Muse's voice in a conversation, and the phone's music goes down meanwhile. Muse uses it only to tell the owner something, for example that what it was making is ready (`muserooms.call` is for a conversation). It is an app command, not the SDK's | `service/MuseRoomsRuntime.kt`, `ui/MainActivity.kt` |
-| `muserooms.call`: Muse calls the owner when it wants to talk something over. The ring card shows the avatar's name and the topic, and Muse's recorded call-out (an MP3 with what it is about, concisely, as a yes-or-no question). Muse writes the same words in the chat first, so the chat's log starts from the call plays. When it ends, the microphone opens for 15 seconds under the ring card. When the first words are a yes (いいよ, うん, はい, どうぞ) with nothing that puts it off (wait, busy, later; "いいよ、どうした？" counts), that same call goes on as the conversation (one session); a no, anything else or silence ends the call. The answer button starts it at once, with no answer needed. Nothing from the room reaches Muse while the message plays | `service/MuseRoomsRuntime.kt`, `service/CallCoordinator.kt`, `service/OwnerAsk.kt`, `ui/MainActivity.kt` |
-| Saying only a set phrase such as 「Hey Muse、次の曲」 ("Hey Muse, next song") or 「天気予報を表示して」 ("show the weather forecast") performs the action without opening the conversation screen, then ends the call. Users can also ask Muse to register phrases ([quick-actions.md](quick-actions.md)) | `service/QuickActions.kt`, `service/QuickMusic.kt` |
+| `muserooms.call`: Muse calls the owner when it wants to talk something over. The ring card shows the avatar's name and the topic, and Muse's recorded call-out (an MP3 with what it is about, concisely, as a yes-or-no question). Muse writes the same words in the chat first, so the chat's log starts from the call. When the message ends, the microphone opens for 15 seconds under the ring card. When the first words are a yes (sure, yes, OK) with nothing that puts it off (wait, busy, later; "Sure, what's up?" counts), that same call goes on as the conversation (one session); a no, anything else or silence ends the call. The answer button starts it at once, with no answer needed. Nothing from the room reaches Muse while the message plays | `service/MuseRoomsRuntime.kt`, `service/CallCoordinator.kt`, `service/OwnerAsk.kt`, `ui/MainActivity.kt` |
+| Saying only a set phrase such as "Hey Muse, next song" or "Show the weather forecast" performs the action without opening the conversation screen, then ends the call. Users can also ask Muse to register phrases ([quick-actions.md](quick-actions.md)) | `service/QuickActions.kt`, `service/QuickMusic.kt` |
 | End-of-call notifications that could not be sent are sent again later (from upstream PR #39) | `service/PendingEndCalls.kt` |
 | The app loads the pairing information before connecting, so calls start sooner | `service/MuseRoomsRuntime.kt` |
-| The app opens the microphone at the rate it actually runs at (16 kHz on the Echo Show 5), and the SDK converts it to 24 kHz. Android's linear interpolation tends to miss "Hey Muse" said with Japanese pronunciation | `service/AudioCaptureLoop.kt` |
+| The app opens the microphone at its real sample rate (16 kHz on the Echo Show 5), and the SDK converts it to 24 kHz. Android's resampling by linear interpolation tends to miss "Hey Muse" said with Japanese pronunciation | `service/AudioCaptureLoop.kt` |
 | When a call does not finish closing (for example, while it waits for name resolution) for more than 8 seconds, it no longer blocks the next call or wake word listening | `service/MuseRoomsRuntime.kt` |
 | The log and the service dump record why the app is not listening for the wake word, near-miss scores, and why a connection failed. Debug builds can write out the audio passed to the detector (`ACTION_MIC_TAP`) and score a WAV file (`ACTION_WAKE_TEST`) | `service/AudioCaptureLoop.kt`, `service/MicTap.kt` |
+| A wake word of the owner's own that reacts to their voice. It is recorded on the Echo Show, and Muse trains it with [muserooms/wakeword](https://github.com/muserooms/wakeword) and adds it | `voice/`, `service/WakeWords.kt`, `service/WakeWordSetup.kt`, `service/WakeWordCommands.kt` |
 | A switch lets the user talk only while a chosen device is connected over Bluetooth ([phone-gate.md](phone-gate.md)) | `service/PhoneGate.kt` |
 | Music streamed from a device over Bluetooth is shown on a now-playing card. Muse can control it and check the play queue ([bluetooth-music.md](bluetooth-music.md)) | `service/BluetoothMusic.kt`, `service/BluetoothMusicModel.kt`, `service/MediaControls.kt` |
 | During a conversation the music volume is lowered, and Muse's voice and the sound effects play at the same volume on the call audio stream ([bluetooth-music.md](bluetooth-music.md)) | `service/CallVolume.kt` |
 | An overlay that enables Bluetooth album art (AVRCP cover art) | [muserooms/echo](https://github.com/muserooms/echo) `overlays/bt-coverart/` |
-| The connect and disconnect sounds play from `res/raw`. The sound files are not in the repository | `audio/AndroidAudioEngine.kt` |
+| The connect and disconnect sounds play from `res/raw`. The sound files are in the repository, marked as Meta's copyrighted works | `audio/AndroidAudioEngine.kt` |
 
 ## Top button and resting screen
 
@@ -95,7 +95,7 @@ For details, see [top-button.md](top-button.md).
 | --- | --- |
 | Settings open from the Muse mark. The button on the home screen was removed | `ui/MainActivity.kt` |
 | The items are listed together: the time until the device rests automatically (can be off), the time until a call ends in silence, whether "Hey Muse" starts a conversation, and the switch and device for talking only while a chosen device is connected | `ui/MainActivity.kt`, `res/values*/strings.xml` |
-| The user can choose the size at which room videos are generated. With "Half (scaled up)", Muse makes a video at half the width and height, and the device shows it scaled up 2 times. This saves Muse's usage quota | `service/SceneSize.kt`, `service/RoomControls.kt`, `ui/MainActivity.kt` |
+| The user can choose the size at which room videos are generated. With "½ (scaled up)", Muse makes a video at half the width and height, and the device shows it scaled up 2 times. This saves Muse's usage quota | `service/SceneSize.kt`, `service/RoomControls.kt`, `ui/MainActivity.kt` |
 
 ## SDK and dependencies
 
@@ -113,10 +113,10 @@ For details, see [sdk.md](sdk.md).
 | Change | Location |
 | --- | --- |
 | GitHub Actions runs the build, tests and lint. Actions are named by major version, and their commits are pinned in a lockfile. Dependabot updates dependencies | `.github/` |
-| Added tests. They cover the device gate, Bluetooth music, end words, resending, widget zips, notice schedules and more | `app/src/test/` |
+| Added tests. They cover talking only while the set device is connected, Bluetooth music, end words, resending, widget zips, notice schedules and more | `app/src/test/` |
 | Every document is in English and Japanese: English in `README.md` and `docs/`, Japanese in `docs/ja/`. The working rules are in AGENTS.md | `README.md`, `docs/`, `docs/ja/`, `AGENTS.md` |
 | The website and the Cloudflare deployment from the upstream repository are not in this repository, because the upstream repository moved them to a separate repository | — |
 
-## Not in the repository
+## Meta's works, and what is not in the repository
 
 The Muse logo and the connect and disconnect sounds are in the repository, marked as copyrighted works of Meta Platforms, Inc. (see [third-party-notices.md](third-party-notices.md)). `app/src/debug/` stays on your own machine.

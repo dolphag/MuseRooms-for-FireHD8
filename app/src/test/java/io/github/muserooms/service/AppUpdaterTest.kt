@@ -38,28 +38,36 @@ class AppUpdaterTest {
         assertNull(AppUpdater.checksumFor("short  x.apk", "x.apk"))
     }
 
-    private fun asset(name: String, url: String) = """{"name":"$name","browser_download_url":"$url"}"""
 
-    @Test fun releaseAssets() {
-        val base = "https://github.com/muserooms/android/releases/download/v0.1.3/"
-        val json = """{"tag_name":"v0.1.3","draft":false,"prerelease":false,"published_at":"2026-12-27T15:37:08Z","assets":[
-            ${asset("muse-rooms-v0.1.3.apk", base + "muse-rooms-v0.1.3.apk")},${asset("SHA256SUMS", base + "SHA256SUMS")}]}"""
-        val r = AppUpdater.parseRelease(json, java.time.ZoneId.of("Asia/Tokyo"))!!
+    private val sumsUrl = "https://github.com/x/y/releases/download/v0.1.3/SHA256SUMS"
+
+    @Test fun releaseFromItsPageAndChecksums() {
+        assertEquals("0.1.3", AppUpdater.versionOf("https://github.com/x/y/releases/tag/v0.1.3"))
+        val published = java.time.Instant.parse("2026-12-27T15:37:08Z").toEpochMilli()
+        val sums = "a".repeat(64) + "  muse-rooms-v0.1.3.apk\n"
+        val r = AppUpdater.releaseFrom("0.1.3", sumsUrl, sums, published, java.time.ZoneId.of("Asia/Tokyo"))!!
         assertEquals("2026-12-28", r.date)
-        assertEquals("2026-12-27", AppUpdater.parseRelease(json, java.time.ZoneOffset.UTC)!!.date)
-        assertEquals("0.1.3", r.version)
+        assertEquals("2026-12-27", AppUpdater.releaseFrom("0.1.3", sumsUrl, sums, published, java.time.ZoneOffset.UTC)!!.date)
+        assertEquals("", AppUpdater.releaseFrom("0.1.3", sumsUrl, sums, 0)!!.date)
         assertEquals("muse-rooms-v0.1.3.apk", r.apkName)
-        assertEquals(base + "SHA256SUMS", r.sumsUrl)
+        assertEquals("https://github.com/x/y/releases/download/v0.1.3/muse-rooms-v0.1.3.apk", r.apkUrl)
+        assertEquals(sumsUrl, r.sumsUrl)
     }
 
     @Test fun releasesItCannotUse() {
-        val base = "https://github.com/x/y/releases/download/v1.0.0/"
-        val ok = """${asset("a.apk", base + "a.apk")},${asset("SHA256SUMS", base + "SHA256SUMS")}"""
-        assertNull(AppUpdater.parseRelease("""{"tag_name":"v1.0.0","prerelease":true,"assets":[$ok]}"""))
-        assertNull(AppUpdater.parseRelease("""{"tag_name":"latest","assets":[$ok]}"""))
-        assertNull(AppUpdater.parseRelease("""{"tag_name":"v1.0.0","assets":[${asset("a.apk", base + "a.apk")}]}"""))
-        // Assets served from anywhere but github.com are ignored.
-        assertNull(AppUpdater.parseRelease("""{"tag_name":"v1.0.0","assets":[${asset("a.apk", "https://evil.example/a.apk")},${asset("SHA256SUMS", base + "SHA256SUMS")}]}"""))
-        assertNull(AppUpdater.parseRelease("not json"))
+        for (page in listOf("https://github.com/x/y/releases", "https://github.com/x/y/releases/tag/latest", "https://github.com/x/y/releases/tag/v1.0.0-beta",
+            "https://evil.example/x/y/releases/tag/v1.0.0", "https://github.com.evil.example/x/y/releases/tag/v1.0.0", "http://github.com/x/y/releases/tag/v1.0.0"))
+            assertNull(page, AppUpdater.versionOf(page))
+        // No APK in the list, or a name that would lead to another address.
+        assertNull(AppUpdater.releaseFrom("0.1.3", sumsUrl, "", 0))
+        assertNull(AppUpdater.releaseFrom("0.1.3", sumsUrl, "a".repeat(64) + "  notes.txt\n", 0))
+        assertNull(AppUpdater.releaseFrom("0.1.3", sumsUrl, "a".repeat(64) + "  ../../v9/x.apk\n", 0))
+    }
+
+    @Test fun asksOnceAMinute() {
+        assertEquals(60_000L, AppUpdater.waitMs(askedAt = 5_000L, now = 5_000L))
+        assertEquals(1L, AppUpdater.waitMs(askedAt = 5_000L, now = 64_999L))
+        assertEquals(0L, AppUpdater.waitMs(askedAt = 5_000L, now = 65_000L))
+        assertEquals(0L, AppUpdater.waitMs(askedAt = 5_000L, now = 900_000L))
     }
 }

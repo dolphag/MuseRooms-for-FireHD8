@@ -6,8 +6,9 @@ import android.graphics.BitmapFactory
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
-import io.github.muserooms.muse.protocol.CommandFailure
-import kotlinx.coroutines.CompletableDeferred
+import io.github.muserooms.muse.protocol.AndroidKeystoreSealer
+import io.github.muserooms.phone.CallRecord
+import io.github.muserooms.phone.PastCall
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -15,12 +16,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.util.Locale
+import java.util.TimeZone
 
 /** The notices on screen, newest first, and what the owner chose about them. Pure; [PhoneNotices] holds one. */
 internal class NoticeShelf(private val max: Int = 2) {
@@ -44,11 +46,17 @@ internal class NoticeShelf(private val max: Int = 2) {
 
 /** What the iPhone said lately, kept on the device: newest last, a week and [max] entries at most. Pure. */
 internal class NoticeLog(private val max: Int = 500, private val keepMs: Long = 7 * 24 * 60 * 60 * 1000L) {
-    /** One notification or ringing call, with everything the phone told; [at] in epoch milliseconds. */
+    /** One notification or phone call, with everything the phone told; [at] in epoch milliseconds. */
     data class Entry(
         val at: Long, val call: Boolean, val app: String, val appName: String, val title: String, val message: String,
         val subtitle: String = "", val phoneTime: String = "", val category: Int = 0,
-    )
+        val number: String = "",
+        /** What came of a call ([CallRecord.Outcome], in lower case); empty for one kept by an older version. */
+        val outcome: String = "", val here: Boolean = false, val talkSeconds: Long = 0,
+    ) {
+        /** Tells of a call: the phone's own, or one in another app, which comes as an ordinary notification. */
+        val ofCall: Boolean get() = call || CallNotice.isOne(app, category, title, subtitle, message)
+    }
 
     var entries: List<Entry> = emptyList()
         private set
@@ -61,11 +69,18 @@ internal class NoticeLog(private val max: Int = 500, private val keepMs: Long = 
 
     fun clear() { entries = emptyList() }
 
+    /** The calls. Another app's call can come both as a call and as a notification: once is enough. */
+    fun calls(): List<Entry> {
+        val known = entries.filter { it.call }
+        return entries.filter { e -> e.call || e.ofCall && known.none { it.app == e.app && (it.title == e.title || !CallNotice.byKind(e.app, e.category)) && kotlin.math.abs(it.at - e.at) < 90_000L } }
+    }
+
     fun toJson(): String = org.json.JSONArray().apply {
         entries.forEach { e ->
             put(JSONObject().put("at", e.at).put("call", e.call).put("app", e.app).put("app_name", e.appName)
                 .put("title", e.title).put("subtitle", e.subtitle).put("message", e.message)
-                .put("phone_time", e.phoneTime).put("category", e.category))
+                .put("phone_time", e.phoneTime).put("category", e.category)
+                .put("number", e.number).put("outcome", e.outcome).put("here", e.here).put("talk_seconds", e.talkSeconds))
         }
     }.toString()
 
@@ -77,7 +92,7 @@ internal class NoticeLog(private val max: Int = 500, private val keepMs: Long = 
                 val o = a!!.getJSONObject(i)
                 Entry(o.getLong("at"), o.optBoolean("call"), o.optString("app"), o.optString("app_name"),
                     o.optString("title"), o.optString("message"), o.optString("subtitle"), o.optString("phone_time"),
-                    o.optInt("category"))
+                    o.optInt("category"), o.optString("number"), o.optString("outcome"), o.optBoolean("here"), o.optLong("talk_seconds"))
             }.getOrNull()
         }.let { prune(it, now) }
     }
@@ -85,19 +100,18 @@ internal class NoticeLog(private val max: Int = 500, private val keepMs: Long = 
     /** Apple's notification categories, by number. */
     private fun categoryName(c: Int) = when (c) {
         1 -> "incoming_call"; 2 -> "missed_call"; 3 -> "voicemail"; 4 -> "social"; 5 -> "schedule"; 6 -> "email"
-        7 -> "news"; 8 -> "health_and_fitness"; 9 -> "business_and_finance"; 10 -> "location"; 11 -> "entertainment"
+        12 -> "active_call"; 7 -> "news"; 8 -> "health_and_fitness"; 9 -> "business_and_finance"; 10 -> "location"; 11 -> "entertainment"
         else -> "other"
     }
 
-    /** The answer to phone.notifications: newest first, at most [limit], local times. */
+    /** The answer to phone.notifications: the notifications, newest first, at most [limit], local times. Calls are in phone.calls. */
     fun listJson(limit: Int, zone: java.time.ZoneId, now: Long): JSONObject {
         val fmt = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
         val items = org.json.JSONArray()
-        entries.asReversed().take(limit).forEach { e ->
+        entries.asReversed().filter { !it.ofCall }.take(limit).forEach { e ->
             items.put(JSONObject()
                 .put("time", java.time.Instant.ofEpochMilli(e.at).atZone(zone).format(fmt))
                 .put("minutes_ago", ((now - e.at) / 60_000L).coerceAtLeast(0))
-                .put("kind", if (e.call) "call" else "notification")
                 .put("app", e.appName.ifEmpty { e.app })
                 .put("bundle_id", e.app)
                 .put("category", categoryName(e.category))
@@ -106,6 +120,7 @@ internal class NoticeLog(private val max: Int = 500, private val keepMs: Long = 
                 .put("message", e.message))
         }
         return JSONObject().put("count", items.length()).put("items", items)
+            .put("note", "Calls are left out. For anything about calls use phone.calls; do not answer it from here or from memory.")
     }
 }
 
@@ -152,11 +167,16 @@ internal object PhoneNotices {
     private val _enabled = MutableStateFlow(true)
     val enabled: StateFlow<Boolean> = _enabled
 
-    /** Whether Muse may read the notifications kept on the device (off by default: they go to Muse's servers). */
-    private val _museReads = MutableStateFlow(false)
-    val museReads: StateFlow<Boolean> = _museReads
     private val log = NoticeLog()
-    private const val LOG_FILE = "phone_notices.json"
+    /** Its messages and callers are the owner's: encrypted, as the device's storage is not. */
+    @Volatile private var logFile: SealedFile? = null
+    /** The Muse app on the iPhone. */
+    private const val MUSE_APP = "com.facebook.hatch"
+    /** Longer than [CallThread] takes to show a message. */
+    private const val CONVERSATION_WAIT_MS = 6_000L
+    const val LOG_FILE = "phone_notices.sealed"
+    /** From before it was encrypted. */
+    const val PLAIN_LOG_FILE = "phone_notices.json"
 
     /** Icons loaded so far, by bundle id; a missing key is not looked up yet. */
     private val _icons = MutableStateFlow<Map<String, Bitmap>>(emptyMap())
@@ -167,28 +187,24 @@ internal object PhoneNotices {
         context = ctx.applicationContext
         val p = prefs() ?: return
         _enabled.value = p.getBoolean("enabled", true)
-        _museReads.value = p.getBoolean("muse_reads", false)
+        MuseReadGate.load(p)
         _apps.value = readApps()
-        val text = runCatching { logFile(ctx).readFully().toString(Charsets.UTF_8) }.getOrNull()
-        if (text != null) synchronized(log) { log.load(text, System.currentTimeMillis()) }
+        logFile = SealedFile(File(ctx.filesDir, LOG_FILE), File(ctx.filesDir, PLAIN_LOG_FILE), AndroidKeystoreSealer("muserooms-notices"))
+        // Android Keystore can fail once and work the next time.
+        val read = runCatching { logFile?.read() }.recoverCatching { logFile?.read() }
+            .onFailure { Log.w(TAG, "log not read: ${it.javaClass.simpleName}") }
+        read.getOrNull()?.let { text -> synchronized(log) { log.load(text, System.currentTimeMillis()) } }
     }
 
     private fun prefs() = context?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    /** Written whole each time, so a cut-off write leaves the last good copy. */
-    private fun logFile(ctx: Context) = android.util.AtomicFile(File(ctx.filesDir, LOG_FILE))
-
     /** Writes the log as it is when the writer gets to it; the latest state always wins. */
     private fun save() {
-        val ctx = context ?: return
+        val f = logFile ?: return
         scope.launch(writer) {
             val json = synchronized(log) { if (log.entries.isEmpty()) null else log.toJson() }
-            val f = logFile(ctx)
             if (json == null) { f.delete(); return@launch }
-            runCatching {
-                val out = f.startWrite()
-                try { out.write(json.toByteArray(Charsets.UTF_8)); f.finishWrite(out) } catch (e: Exception) { f.failWrite(out); throw e }
-            }.onFailure { Log.w(TAG, "log not saved: ${it.javaClass.simpleName}") }
+            runCatching { f.write(json) }.onFailure { Log.w(TAG, "log not saved: ${it.javaClass.simpleName}") }
         }
     }
 
@@ -206,32 +222,6 @@ internal object PhoneNotices {
         if (!on) clear()
     }
 
-    /** The owner's switch for Muse reading them; what is kept stays on the device either way. */
-    private val _museAsk = MutableStateFlow<CompletableDeferred<OwnerAsk.Answer>?>(null)
-    /** Muse is waiting to read the notices: the screen asks the owner, who answers with [answerMuse]. */
-    val museAsk: StateFlow<CompletableDeferred<OwnerAsk.Answer>?> = _museAsk
-    private const val ASK_WAIT_MS = 40_000L
-
-    fun answerMuse(answer: OwnerAsk.Answer) {
-        _museAsk.value?.complete(answer)
-    }
-
-    /** Waits for the owner's answer on the screen or by voice; null when nobody answers. */
-    private suspend fun askOwner(): OwnerAsk.Answer? {
-        val ask = CompletableDeferred<OwnerAsk.Answer>()
-        if (!_museAsk.compareAndSet(null, ask)) throw CommandFailure("busy", "The owner is already being asked. Wait for that answer.")
-        return try {
-            withTimeoutOrNull(ASK_WAIT_MS) { ask.await() }
-        } finally {
-            _museAsk.compareAndSet(ask, null)
-        }
-    }
-
-    fun setMuseReads(on: Boolean) {
-        prefs()?.edit()?.putBoolean("muse_reads", on)?.apply()
-        _museReads.value = on
-    }
-
     /** How many are kept now. */
     fun logSize(): Int = synchronized(log) { log.prune(System.currentTimeMillis()); log.entries.size }
 
@@ -244,12 +234,15 @@ internal object PhoneNotices {
     /** A new owner: nothing of the last one's is kept, and Muse may not read until they allow it. */
     fun forgetOwner() {
         forgetLog()
-        setMuseReads(false)
+        MuseReadGate.forgetOwner()
     }
 
-    /** A ringing call, with all the phone said about it, for the log. */
-    fun recordCall(n: PhoneNotice) {
-        keep(NoticeLog.Entry(System.currentTimeMillis(), true, n.app, n.appName, n.title, n.body, n.subtitle, n.date, n.category))
+    /** A call that is over, with all the phone said about it, for the log. */
+    fun recordCall(call: CallRecord) {
+        val n = call.notice
+        keep(NoticeLog.Entry(call.at, true, n?.app.orEmpty(), n?.appName.orEmpty(), n?.title.orEmpty(), n?.body.orEmpty(),
+            n?.subtitle.orEmpty(), n?.date.orEmpty(), n?.category ?: 0, call.number, call.outcome.name.lowercase(), call.here,
+            call.talkMs / 1000))
     }
 
     private fun keep(e: NoticeLog.Entry) {
@@ -257,16 +250,19 @@ internal object PhoneNotices {
         save()
     }
 
+    /** The calls kept on the device, for the call history. */
+    internal fun calls(): List<PastCall> = synchronized(log) { log.prune(System.currentTimeMillis()); log.calls() }.map { e ->
+        PastCall(e.at, when (e.outcome) {
+            "answered" -> PastCall.Kind.ANSWERED
+            "not_answered" -> PastCall.Kind.MISSED
+            "outgoing" -> PastCall.Kind.OUTGOING
+            else -> PastCall.Kind.UNKNOWN
+        }, e.number, e.title.ifEmpty { e.message }, if (e.app.isEmpty() || e.app == Ancs.PHONE_APP) "" else e.appName.ifEmpty { e.app }, e.talkSeconds, e.here)
+    }
+
     /** The answer to Muse's phone.notifications. */
     suspend fun listForMuse(limit: Int): JSONObject {
-        if (!_museReads.value) when (askOwner()) {
-            OwnerAsk.Answer.ALWAYS -> setMuseReads(true)
-            OwnerAsk.Answer.ONCE -> Unit
-            OwnerAsk.Answer.DENY -> throw CommandFailure("declined",
-                "The owner said no to reading the iPhone's notifications this time. Do not ask again unless they ask you to.")
-            null -> throw CommandFailure("no_answer",
-                "The owner did not answer the question on the Echo Show. Tell them it is waiting for their answer, then try again only if they want.")
-        }
+        MuseReadGate.pass(MuseReads.NOTICES)
         val now = System.currentTimeMillis()
         return synchronized(log) { log.prune(now); log.listJson(limit, java.time.ZoneId.systemDefault(), now) }
     }
@@ -294,6 +290,28 @@ internal object PhoneNotices {
         if (!_enabled.value || _apps.value.any { it.id == n.app && !it.on }) return
         keep(NoticeLog.Entry(System.currentTimeMillis(), false, n.app, n.appName, n.title, n.body.ifEmpty { n.message },
             n.subtitle, n.date, n.category))
+        if (n.app == MUSE_APP && MuseRoomsRuntime.conversationOpen) {
+            // The conversation may show the same message itself in a moment.
+            waiting += n.uid
+            main.postDelayed({ if (waiting.remove(n.uid) && !inConversation(n)) show(n) }, CONVERSATION_WAIT_MS)
+        } else show(n)
+    }
+
+    /** Shows a made-up one, to check the screen: it is not kept, and Muse never reads it. */
+    fun sample(n: PhoneNotice) = show(n)
+
+    /** Muse's notifications that wait for the conversation to show the same. */
+    private val waiting = HashSet<Int>()
+
+    private fun inConversation(n: PhoneNotice) = n.app == MUSE_APP &&
+        SameWords.covered(n.body.ifEmpty { n.message }, MuseRoomsRuntime.conversationLines())
+
+    /** The conversation shows a new message: its card goes. */
+    fun dropShownInConversation() {
+        main.post { shelf.shown.filter(::inConversation).forEach { remove(it.uid) } }
+    }
+
+    private fun show(n: PhoneNotice) {
         if (ringing) return
         Log.i(TAG, "notice shown")
         shelf.add(n)
@@ -320,6 +338,7 @@ internal object PhoneNotices {
 
     /** The phone cleared it, its time ran out, or the owner swiped it away. */
     fun remove(uid: Int) {
+        waiting.remove(uid)
         arrived.remove(uid)
         timers.remove(uid)?.let(main::removeCallbacks)
         if (shelf.remove(uid)) publish()
@@ -331,6 +350,7 @@ internal object PhoneNotices {
             timers.values.forEach(main::removeCallbacks)
             timers.clear()
             arrived.clear()
+            waiting.clear()
             shelf.clear()
             publish()
         }
@@ -361,7 +381,7 @@ internal object PhoneNotices {
 
     /**
      * The app's icon, asked of Apple's App Store lookup by its bundle id once and kept on the device.
-     * Only the bundle id leaves the Echo Show; Apple's own apps are found there too.
+     * Only the bundle id and the country leave the Echo Show; Apple's own apps are found there too.
      */
     private fun loadIcon(id: String) {
         if (id.isEmpty() || id in _icons.value) return
@@ -369,10 +389,14 @@ internal object PhoneNotices {
         scope.launch {
             val dir = File(ctx.filesDir, ICON_DIR).apply { mkdirs() }
             val file = File(dir, "${id.replace(Regex("[^A-Za-z0-9._-]"), "_")}.png")
-            val miss = File(dir, "${file.name}.miss")
+            val stores = AppStores.near(Locale.getDefault(), TimeZone.getDefault().id)
+            // Names the stores that were asked: others may have the app.
+            val miss = File(dir, "${file.name}.${stores.joinToString("-")}.miss")
             val bitmap = if (file.exists()) BitmapFactory.decodeFile(file.path) else {
                 if (miss.exists() && System.currentTimeMillis() - miss.lastModified() < ICON_RETRY_MS) return@launch
-                val fetched = runCatching { fetchIcon(id) }.onFailure { Log.i(TAG, "no icon: ${it.javaClass.simpleName}") }.getOrNull()
+                val fetched = runCatching { stores.firstNotNullOfOrNull { fetchIcon(id, it) } }.onFailure { Log.i(TAG, "no icon: ${it.javaClass.simpleName}") }.getOrNull()
+                // From before the stores were named.
+                File(dir, "${file.name}.miss").delete()
                 if (fetched == null) { miss.writeText(""); return@launch }
                 miss.delete()
                 file.writeBytes(fetched)
@@ -382,8 +406,8 @@ internal object PhoneNotices {
         }
     }
 
-    private fun fetchIcon(id: String): ByteArray? {
-        val lookup = "https://itunes.apple.com/lookup?bundleId=" + URLEncoder.encode(id, "UTF-8")
+    private fun fetchIcon(id: String, store: String): ByteArray? {
+        val lookup = "https://itunes.apple.com/lookup?bundleId=" + URLEncoder.encode(id, "UTF-8") + "&country=$store"
         val json = JSONObject(String(get(lookup, 256 * 1024), Charsets.UTF_8))
         val result = json.optJSONArray("results")?.optJSONObject(0) ?: return null
         val art = result.optString("artworkUrl100").ifEmpty { result.optString("artworkUrl60") }

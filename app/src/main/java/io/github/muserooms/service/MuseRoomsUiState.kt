@@ -6,8 +6,6 @@ import io.github.muserooms.muse.wakeword.WakeSensitivity
 /** Starts a caption paragraph that the user said; Muse's paragraphs carry no mark. */
 const val USER_LINE = '\u2063'
 
-/** How long after a reply starts the user's words may still arrive and go above it. */
-internal const val USER_CAPTION_LATE_MS = 8_000L
 
 enum class ScreenStage {
     SETUP,
@@ -72,12 +70,16 @@ data class MuseRoomsUiState(
     val phoneRequired: Boolean = false,
     val phoneName: String = "",
     val phoneConnected: Boolean = false,
-    /** The set iPhone is ringing: the caller as the phone shows it (empty when it gives none), or null. */
-    val incomingCall: String? = null,
-    /** What the phone shows under the caller, such as the number's area or a label like "mobile"; may be empty. */
-    val incomingCallDetail: String = "",
+    /** The phone's call as the screen shows it, or null. */
+    val callFace: io.github.muserooms.phone.CallFace? = null,
+    /** The set iPhone's calls. */
+    val phoneCalls: PhoneCalls = PhoneCalls(),
     /** The owner's "connect automatically" switch, and whether this install may do it (privileged). */
     val phoneAutoConnect: Boolean = false,
+    /** Phone calls taken here are recorded, for a summary by Muse. */
+    val recordCalls: Boolean = false,
+    /** The call that goes on now is being recorded. */
+    val callRecording: Boolean = false,
     val phoneCanReach: Boolean = false,
     /** Resting after idle time still hears the wake word; resting from the top button does not. */
     val restListens: Boolean = false,
@@ -91,6 +93,8 @@ data class MuseRoomsUiState(
      * quick action and the call closes.
      */
     val quickPending: Boolean = false,
+    /** The phone call waits while the owner talks to Muse. */
+    val phoneHeld: Boolean = false,
     val pinnedNotice: String = "",
     /** Muse's voice from `sound.speak` is playing: the room shows Muse talking. */
     val museSpeaking: Boolean = false,

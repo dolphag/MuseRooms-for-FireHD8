@@ -8,11 +8,12 @@ internal object EndWords {
     private val goodbyes = setOf(
         "終わり", "おわり", "終わって", "終わりで", "終わります", "終わりにして", "終了", "しゅうりょう", "終了して",
         "おしまい", "切って", "通話終了", "バイバイ", "ばいばい", "バイ", "さようなら", "さよなら", "じゃあね", "またね",
+        "再见", "再見", "拜拜", "掰掰", "结束对话", "結束對話", "结束", "結束",
         "bye", "byebye", "goodbye", "endcall", "hangup", "thatsall",
     )
     private val firstOnly = setOf(
         "もういい", "大丈夫", "だいじょうぶ", "なんでもない", "何でもない", "キャンセル", "ストップ", "止めて", "やめて",
-        "間違えた", "間違い", "stop", "cancel", "nevermind", "nothing",
+        "間違えた", "間違い", "取消", "没事", "沒事", "没事了", "沒事了", "算了", "stop", "cancel", "nevermind", "nothing",
     )
     private val tails = listOf("です", "ください", "します", "して", "ね", "よ", "な")
 

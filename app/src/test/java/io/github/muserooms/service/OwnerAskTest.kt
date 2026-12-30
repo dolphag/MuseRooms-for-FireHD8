@@ -48,4 +48,22 @@ class OwnerAskTest {
             assertFalse(no, OwnerAsk.clearYes(no))
         }
     }
+
+    @Test fun `only a bare yes makes a phone call`() {
+        for (yes in listOf("はい", "うん、お願い。", "かけて", "OK", "Yes, please")) assertEquals(yes, true, OwnerAsk.callAnswer(yes))
+        for (no in listOf("いいえ", "やっぱりやめて", "キャンセル", "No, thanks")) assertEquals(no, false, OwnerAsk.callAnswer(no))
+        for (other in listOf("花子さんに電話かけて", "花子に発信して", "はい、もしもし聞こえる？", "", "ちょっと待って")) assertEquals(other, null, OwnerAsk.callAnswer(other))
+    }
+
+    @Test fun chineseAnswersAreWholeOnes() {
+        for (t in listOf("允许一次", "允許一次", "可以。", "好的", "同意")) assertEquals(t, Answer.ONCE, answer(t))
+        for (t in listOf("始终允许", "一律允許", "永远允许")) assertEquals(t, Answer.ALWAYS, answer(t))
+        for (t in listOf("拒绝", "拒絕", "不可以", "不要", "不允许")) assertEquals(t, Answer.DENY, answer(t))
+        for (t in listOf("可以吗？", "可以嗎", "你可以告诉我天气吗", "允许什么", "好像不对", "不可以吗")) assertNull(t, answer(t))
+        for (t in listOf("好的", "拨打", "可以")) assertEquals(t, true, OwnerAsk.callAnswer(t))
+        for (t in listOf("不要", "取消", "別打")) assertEquals(t, false, OwnerAsk.callAnswer(t))
+        for (t in listOf("给花子打电话", "打电话给花子好吗", "可以吗")) assertNull(t, OwnerAsk.callAnswer(t))
+        for (t in listOf("好的", "好的，怎么了？", "可以", "請說")) assertTrue(t, OwnerAsk.clearYes(t))
+        for (t in listOf("不要", "等一下", "好的，等一下", "可以吗", "现在很忙", "取消")) assertFalse(t, OwnerAsk.clearYes(t))
+    }
 }

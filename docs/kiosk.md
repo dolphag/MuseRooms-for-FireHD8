@@ -1,6 +1,6 @@
 # Make it a dedicated machine (kiosk)
 
-[日本語](ja/kiosk.md)
+[日本語](ja/kiosk.md) · [简体中文](zh-CN/kiosk.md) · [繁體中文](zh-TW/kiosk.md)
 
 The Echo Show can be a machine only for Muse: only MuseRooms shows on the screen, and you cannot move to other apps or the Android home screen.
 

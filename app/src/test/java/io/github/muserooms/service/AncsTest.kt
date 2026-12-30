@@ -29,13 +29,13 @@ class AncsTest {
         assertNull(Ancs.event(byteArrayOf(0, 0, 1)))
     }
 
-    @Test fun callsAreCategoryOneOrThePhoneAppsTwelve() {
-        assertTrue(Ancs.isCall(1, "com.apple.mobilephone"))
-        assertTrue(Ancs.isCall(1, "jp.example.voip"))
-        // A withheld number comes as 12 from the Phone app; another app's 12 is not a call.
-        assertTrue(Ancs.isCall(12, Ancs.PHONE_APP))
-        assertFalse(Ancs.isCall(12, "jp.example.callerid"))
-        assertFalse(Ancs.isCall(2, Ancs.PHONE_APP)) // a missed call no longer rings
+    @Test fun categoryOneRingsAndThePhoneAppsTwelveIsACallGoingOn() {
+        assertTrue(Ancs.isRinging(1))
+        assertFalse(Ancs.isRinging(12)) // answered, or made from the phone
+        assertFalse(Ancs.isRinging(2)) // a missed call no longer rings
+        assertTrue(Ancs.isTalking(12, Ancs.PHONE_APP))
+        assertFalse(Ancs.isTalking(12, "jp.example.callerid"))
+        assertFalse(Ancs.isTalking(1, Ancs.PHONE_APP))
         assertTrue(Ancs.mayBeCall(12))
         assertFalse(Ancs.mayBeCall(4))
     }
@@ -58,7 +58,7 @@ class AncsTest {
         assertFalse(Ancs.isNews(e(0, Ancs.CATEGORY_INCOMING_CALL)))
         assertFalse(Ancs.isNews(e(0, Ancs.CATEGORY_MISSED_CALL)))
         // Category 12 is asked about as a possible call, then shown as news if it is not one.
-        assertFalse(Ancs.isNews(e(0, Ancs.CATEGORY_CALL_OTHER)))
+        assertFalse(Ancs.isNews(e(0, Ancs.CATEGORY_ACTIVE_CALL)))
     }
 
     @Test fun keepsOnlyTheFirstLineOfAMessage() {

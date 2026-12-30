@@ -16,6 +16,14 @@ changes are listed in [ja/fork-changes.md](ja/fork-changes.md) (Japanese).
 `gradlew`, `gradlew.bat` and `gradle/wrapper/gradle-wrapper.jar` come from
 [Gradle](https://github.com/gradle/gradle), Apache License 2.0.
 
+## Google's speech_embedding model
+
+This model turns sound into the numbers the owner's own wake word is recognized from. It is not in the app: the
+app fetches it when such a word is added, and checks it. It is Google's [speech_embedding](https://tfhub.dev/google/speech_embedding/1), Apache License 2.0, in the form
+[openWakeWord](https://github.com/dscripka/openWakeWord) v0.5.1 publishes (`embedding_model.tflite`). None of
+openWakeWord's own models or data, which are for non-commercial use, is used. The training is in
+[muserooms/wakeword](https://github.com/muserooms/wakeword), with the licenses of what it uses.
+
 ## Muse and Meta's materials
 
 Muse, its name, its icon, its voice, its avatar, the sounds it plays and the scenes and

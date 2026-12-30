@@ -23,4 +23,11 @@ class EndWordsTest {
             assertFalse(t, EndWords.matches(t))
         }
     }
+
+    @Test fun chinese() {
+        for (t in listOf("再见", "再見！", "拜拜", "拜拜拜拜")) assertTrue(t, EndWords.matches(t, first = false))
+        assertTrue(EndWords.matches("取消"))
+        assertFalse(EndWords.matches("取消", first = false))
+        assertFalse(EndWords.matches("什么时候结束"))
+    }
 }

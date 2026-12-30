@@ -8,7 +8,7 @@ import org.junit.Test
 class AncsRouterTest {
     private val asked = mutableListOf<ByteArray>()
     private val steps = mutableListOf<Pair<Long, () -> Unit>>()
-    private val calls = mutableListOf<Pair<String?, String>>()
+    private val calls = mutableListOf<PhoneCalls>()
     private val news = mutableListOf<PhoneNotice>()
     private val seen = mutableListOf<PhoneNotice>()
     private val gone = mutableListOf<Int>()
@@ -17,7 +17,7 @@ class AncsRouterTest {
     private val router = AncsRouter(
         ask = { asked += it },
         later = { ms, step -> steps += ms to step },
-        onCall = { c, d -> calls += c to d },
+        onCalls = { calls += it },
         onNews = { news += it },
         onGone = { gone += it },
         onCallSeen = { seen += it },
@@ -34,29 +34,36 @@ class AncsRouterTest {
         added(1, Ancs.CATEGORY_INCOMING_CALL)
         assertEquals(1, asked.size)
         answer(1, Ancs.PHONE_APP, "Sato", "Incoming call", "mobile")
-        assertEquals(listOf<Pair<String?, String>>("Sato" to "mobile"), calls)
+        assertEquals(listOf(PhoneCalls(PhoneCaller("Sato", "mobile"))), calls)
         assertEquals("Sato", seen.single().title)
-        assertTrue(router.isRinging)
         removed(1)
-        assertEquals(null to "", calls.last())
-        assertFalse(router.isRinging)
+        assertEquals(PhoneCalls(), calls.last())
+    }
+
+    @Test fun anAnsweredCallStopsRingingAndGoesOnUntilThePhoneRemovesIt() {
+        added(1, Ancs.CATEGORY_INCOMING_CALL); answer(1, Ancs.PHONE_APP, "Sato", "Incoming call")
+        removed(1)
+        added(2, Ancs.CATEGORY_ACTIVE_CALL); answer(2, Ancs.PHONE_APP, "Sato", "Current call")
+        assertEquals(PhoneCalls(talking = true), calls.last())
+        runSteps(AncsRouter.RING_MAX_MS) // a call may last longer than a ring
+        assertEquals(PhoneCalls(talking = true), calls.last())
+        removed(2)
+        assertEquals(PhoneCalls(), calls.last())
     }
 
     @Test fun aSecondCallWaitingAndThenGoneShowsTheFirstAgain() {
         added(1, Ancs.CATEGORY_INCOMING_CALL); answer(1, Ancs.PHONE_APP, "Sato")
         added(2, Ancs.CATEGORY_INCOMING_CALL); answer(2, Ancs.PHONE_APP, "Kato")
         removed(2)
-        assertEquals("Sato" to "", calls.last())
-        assertTrue(router.isRinging)
+        assertEquals(PhoneCalls(PhoneCaller("Sato")), calls.last())
         removed(1)
-        assertEquals(null to "", calls.last())
+        assertEquals(PhoneCalls(), calls.last())
     }
 
     @Test fun aRingThatIsNeverRemovedStopsOnItsOwn() {
         added(1, Ancs.CATEGORY_INCOMING_CALL); answer(1, Ancs.PHONE_APP, "Sato")
         runSteps(AncsRouter.RING_MAX_MS)
-        assertEquals(null to "", calls.last())
-        assertFalse(router.isRinging)
+        assertEquals(PhoneCalls(), calls.last())
     }
 
     @Test fun aRemovalBeforeTheAnswerDropsIt() {
@@ -68,12 +75,12 @@ class AncsRouterTest {
     }
 
     @Test fun category12FromAnotherAppIsNews() {
-        added(3, Ancs.CATEGORY_CALL_OTHER)
+        added(3, Ancs.CATEGORY_ACTIVE_CALL)
         answer(3, "jp.co.example.news", "Headline", "Body")
         assertTrue(calls.isEmpty())
         router.onReply(Ancs.AppName("jp.co.example.news", "News"))
         assertEquals("News", news.single().appName)
-        assertEquals(Ancs.CATEGORY_CALL_OTHER, news.single().category)
+        assertEquals(Ancs.CATEGORY_ACTIVE_CALL, news.single().category)
     }
 
     @Test fun newsWaitsForItsAppsNameAndShowsWithoutOneInTheEnd() {
@@ -109,7 +116,7 @@ class AncsRouterTest {
         added(1, Ancs.CATEGORY_INCOMING_CALL); answer(1, Ancs.PHONE_APP, "Sato")
         added(4, 4); answer(4, "jp.naver.line", "A")
         router.reset()
-        assertEquals(null to "", calls.last())
+        assertEquals(PhoneCalls(), calls.last())
         runSteps(AncsRouter.NAME_WAIT_MS)
         assertTrue(news.isEmpty())
     }

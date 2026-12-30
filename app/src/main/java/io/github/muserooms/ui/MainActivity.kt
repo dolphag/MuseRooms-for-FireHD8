@@ -1,6 +1,10 @@
 package io.github.muserooms.ui
 
 import android.Manifest
+import io.github.muserooms.phone.CallFace
+import io.github.muserooms.phone.Callee
+import io.github.muserooms.phone.ContactList
+import io.github.muserooms.phone.ContactPhotos
 import io.github.muserooms.R
 import io.github.muserooms.screen.ScreenGeometry
 import io.github.muserooms.screen.readScreenGeometry
@@ -79,7 +83,16 @@ import io.github.muserooms.service.MuseBusy
 import io.github.muserooms.service.CommandPermissions
 import io.github.muserooms.service.MuseRoomsRuntime
 import io.github.muserooms.service.PhoneNotice
+import io.github.muserooms.service.CallOut
+import io.github.muserooms.service.MuseReadGate
+import io.github.muserooms.service.CallSummary
+import io.github.muserooms.service.MuseReads
+import io.github.muserooms.service.RecordAsk
+import io.github.muserooms.service.VoiceRecorder
+import io.github.muserooms.service.WakeAsk
+import io.github.muserooms.service.WakeWords
 import io.github.muserooms.service.OwnerAsk
+import io.github.muserooms.service.PhoneCaller
 import io.github.muserooms.service.PhoneNotices
 import io.github.muserooms.service.MuseRoomsService
 import io.github.muserooms.service.MuseRoomsUiState
@@ -98,6 +111,7 @@ import io.github.muserooms.service.ScreenStage
 import io.github.muserooms.muse.protocol.AvatarAssets
 import io.github.muserooms.muse.protocol.GadgetStateStore
 import io.github.muserooms.muse.wakeword.WakeSensitivity
+import io.github.muserooms.voice.VoiceEnrollment
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -414,15 +428,13 @@ class MainActivity : Activity() {
         val trail = if (right) Gravity.START else Gravity.END
         clockTextView.gravity = lead or Gravity.CENTER_VERTICAL
         dateTextView.gravity = lead or Gravity.CENTER_VERTICAL
-        chatLabel.gravity = trail or Gravity.CENTER_VERTICAL
         micState.gravity = trail or Gravity.CENTER_VERTICAL
         // The Muse mark always holds the top left, so on the left the clock starts after it.
         val inset = if (right) 0 else ScreenGeometry.MARK_ROOM + CLOCK_AFTER_MARK
         clockTextView.at(30 + inset, 16, 300, 70)
         dateInline = null
         placeDate(animate = false)
-        // At the trailing side, measured from the far edge (470 and 600 at 960).
-        chatLabel.at(geo.designW - 490, 28, 250, 54)
+        // At the trailing side, measured from the far edge (600 at 960).
         micState.at(geo.designW - 360, 82, 320, 40)
 
         // A full-column widget takes the clock's place.
@@ -509,7 +521,7 @@ class MainActivity : Activity() {
         if (chromeRight == right && chromeFull == full) return
         if (chromeMoving) return
         chromeMoving = true
-        val views = listOf(clockTextView, dateTextView, chatLabel, micState)
+        val views = listOf(clockTextView, dateTextView, micState)
         // Out where it was, then in where it goes: never a slide across the scene.
         views.forEach { it.animate().cancel(); it.animate().alpha(0f).setDuration(320L).start() }
         clockTextView.postDelayed({
@@ -565,7 +577,7 @@ class MainActivity : Activity() {
                 val text = eval.evaluate(t, Color.WHITE, ink) as Int
                 // A close, strong edge in the opposite colour, so the time reads on any part of a room.
                 val halo = eval.evaluate(t, CLOCK_SHADOW, CLOCK_HALO) as Int
-                for (v in listOf(clockTextView, dateTextView, chatLabel)) {
+                for (v in listOf(clockTextView, dateTextView)) {
                     v.setTextColor(text)
                     v.setShadowLayer(8f, 0f, 1f * (1f - t), halo)
                 }
@@ -574,7 +586,11 @@ class MainActivity : Activity() {
         }
     }
     private lateinit var clockTextView: TextView
-    private val dateFormat by lazy { DateTimeFormatter.ofPattern(getString(R.string.standby_date_pattern), Locale.getDefault()) }
+    /** Month, day and weekday, in the order and words of the device's language. */
+    private val dateFormat by lazy {
+        val locale = resources.configuration.locales[0]
+        DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, "MMMdEEEE"), locale)
+    }
     private lateinit var dateTextView: TextView
 
     private lateinit var callHeaderText: TextView
@@ -611,6 +627,7 @@ class MainActivity : Activity() {
     private lateinit var phoneButton: TextView
     private lateinit var phoneRequiredSwitch: android.widget.Switch
     private lateinit var phoneAutoSwitch: android.widget.Switch
+    private lateinit var recordCallsSwitch: android.widget.Switch
     private lateinit var quickSwitch: android.widget.Switch
     private lateinit var updateStatus: TextView
     private lateinit var updateButton: TextView
@@ -623,10 +640,10 @@ class MainActivity : Activity() {
     private var settingsSelect: ((Int) -> Unit)? = null
     /** The "This device" group, where the update row is. */
     private var settingsDevicePage = 0
-    private lateinit var chatLabel: TextView
     private var chatDialog: AlertDialog? = null
-    private lateinit var modeButtons: List<TextView>
-    private lateinit var sensitivityButtons: Map<WakeSensitivity, TextView>
+    private lateinit var modeChoice: SegmentedChoice
+    private var renderWakeWord: (WakeWords.State) -> Unit = {}
+    private lateinit var sensitivityChoice: SegmentedChoice
 
     private var userScrolledUp = false
     private var lastAutoScrollResetJob: Job? = null
@@ -699,6 +716,8 @@ p{font-size:19px;line-height:1.45;margin:0 0 14px;opacity:.85}
         private const val SETTINGS_TAB_H = 56
         private const val SETTINGS_PANE_X = 264
         private const val CALL_MUSIC_CARD_MS = 8_000L
+        /** After a touch on it: time to read the playlist or press again. */
+        private const val CALL_MUSIC_TOUCHED_MS = 20_000L
         /** How long the card keeps the last title while the phone sends none (between tracks). */
         private const val NP_TITLE_GAP_MS = 3_000L
         /** How often the card, due to go during a call, looks again whether the call is over. */
@@ -727,6 +746,7 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         private const val SIDE_CARD_SHIFT_PX = 60f
         private const val SIDE_CARD_IN_DELAY_MS = 120L
         private const val SIDE_CARD_IN_MS = 520L
+        private const val RING_GONE_MS = 800L
         private const val SIDE_CARD_OUT_MS = 320L
         /** The date under or beside the time: one size everywhere. */
         private const val DATE_SIZE = 22
@@ -739,23 +759,6 @@ while(s>16&&t.scrollHeight>document.body.clientHeight-44){s-=1;t.style.fontSize=
         private const val NOTICE_TOP = 16
         private const val NOTICE_H = 72
         private const val NOTICE_GAP = 8
-        /** The ring screen: a dark frost, the call green, the icon's size and height, one pulse's length. */
-        private const val RING_GREEN = 0xFF34C759.toInt()
-        private const val RING_ICON = 96
-        private const val RING_BUTTON = 64
-        private const val RING_BUTTONS_GAP = 28
-        private const val RING_BUTTONS_APART = 72
-        private const val MUSE_RING_SHIFT = (RING_BUTTONS_GAP + RING_BUTTON) / 2
-        private const val RING_NAME_SIZE = 36
-        // Icon, name and the line under it as one block, in the middle of the screen.
-        private const val RING_NAME_GAP = 40
-        private const val RING_NAME_H = 44
-        private const val RING_SUB_GAP = 10
-        private const val RING_SUB_H = 26
-        private const val RING_BLOCK_H = RING_ICON + RING_NAME_GAP + RING_NAME_H + RING_SUB_GAP + RING_SUB_H
-        private const val RING_PULSE_MS = 2000L
-        /** The ringtone's stream can stop and start again just after the ring; music after this is the owner's. */
-        private const val RING_MUSIC_GRACE_MS = 3000L
         /** How long Muse's music loop rides out the phone's music stopping (a notification's sound). */
         private const val MUSIC_LOOP_GRACE_MS = 4000L
         /** One row's move: the stack scrolling, a card coming in or going out. */
@@ -841,6 +844,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         private val TIME_FMT = DateTimeFormatter.ofPattern("HH:mm")
         private const val REQ_PERMISSIONS = 2001
         private val AUTO_DIM_CHOICES = listOf(5, 10, 30, 60)
+        /** In the order of the settings row. */
+        private val SENSITIVITIES = listOf(WakeSensitivity.LOW, WakeSensitivity.DEFAULT, WakeSensitivity.HIGH)
         private const val PREF_AUTO_DIM_ENABLED = "auto_dim_enabled"
         private const val PREF_AUTO_DIM_MINUTES = "auto_dim_minutes"
         private const val AUTO_DIM_DEFAULT_MINUTES = 10
@@ -890,7 +895,13 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         uiScope.launch { WidgetControls.widgets.collect { updateWidget(); askWidgetHosts() } }
         uiScope.launch { PhoneNotices.shown.collect { wakeForNotices(it); renderNotices() } }
         uiScope.launch { PhoneNotices.icons.collect { renderNotices() } }
-        uiScope.launch { PhoneNotices.museAsk.collect { askMuseReads(it != null) } }
+        uiScope.launch { MuseReadGate.question.collect { askMuseReads(it) } }
+        uiScope.launch { CallOut.card.collect { askCallOut(it) } }
+        uiScope.launch { WakeWords.state.collect { renderWakeWord(it) } }
+        uiScope.launch { AppUpdater.notInstalled.collect { showCommandResult(getString(R.string.settings_update_not_installed)) } }
+        uiScope.launch { VoiceRecorder.enrollment.session.collect { voiceCard.follow(it) } }
+        uiScope.launch { WakeAsk.question.collect { askWakeWord(it) } }
+        uiScope.launch { RecordAsk.question.collect { q -> if (q != null) askRecordCalls() else recordCallsDialog?.dismiss() } }
         // A newer version found: the standby pill says so, and the settings row follows.
         uiScope.launch {
             kotlinx.coroutines.flow.combine(AppUpdater.available, AppUpdater.working, AppUpdater.autoHour, AppUpdater.autoOn) { _, _, _, _ -> }
@@ -912,6 +923,17 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                     centreLook = false
                     if (talkLook) setTalkLook(false)
                 }
+                // Asked for last: it takes the player's place.
+                if (shown != null) musicAskedInCall = false
+                updateWidget()
+            }
+        }
+        uiScope.launch {
+            BluetoothMusic.putAway.collect { at ->
+                if (at == 0L) return@collect
+                if (npFromCall) npFrontUntil = 0L
+                if (callEngaged) { callWidget.removeCallbacks(musicCardAway); musicCardAway.run() }
+                else if (widgetShown?.name == NOW_PLAYING_NAME) { stackPick = null; npQueueShown = false; centreLook = true; lastInteractionMs = at }
                 updateWidget()
             }
         }
@@ -923,9 +945,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 val playing = s.active && s.playback == "playing"
                 val track = BluetoothMusicModel.trackKey(s)
                 val newTrack = playing && wasPlaying && track != null && lastTrack != null && track != lastTrack
-                // Music starting again a moment after a ring is the owner's music once more.
-                if (musicHeld && playing && !wasPlaying && MuseRoomsRuntime.state.value.incomingCall == null &&
-                    ringEndedAt != 0L && SystemClock.elapsedRealtime() - ringEndedAt > RING_MUSIC_GRACE_MS) musicHeld = false
+                musicHold.onMusic(playing)
                 if ((playing && !wasPlaying || newTrack) && !musicHidden()) {
                     stackPick = null; npQueueShown = false
                     // Started from the phone too: the card comes forward over a centre look left by a voice pause,
@@ -951,9 +971,13 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         uiScope.launch {
             // "プレイリストを開いて": the card comes forward on its list page.
             BluetoothMusic.queueAsked.collect { at ->
-                if (at == 0L || callEngaged) return@collect
-                bringNowPlaying()
-                lastInteractionMs = SystemClock.elapsedRealtime()
+                if (at == 0L) return@collect
+                musicHold.release()
+                if (callEngaged) showPlayerInCall()
+                else {
+                    bringNowPlaying()
+                    lastInteractionMs = SystemClock.elapsedRealtime()
+                }
                 npQueueShown = true
                 bindNowPlaying()
                 updateWidget()
@@ -977,19 +1001,22 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             // Muse played or changed the music: its card comes to the front, in a call too.
             BluetoothMusic.asked.collect { at ->
                 if (at == 0L) return@collect
+                musicHold.release()
                 stackPick = null
                 npQueueShown = false
                 // A look the owner chose earlier (centre, the talk card) gives way to the card,
                 // and so does a left widget shown by name before: the music was asked for last.
-                if (!callEngaged) {
-                    bringNowPlaying()
+                val askedMs = BluetoothMusic.askedMs
+                // Asked for by name in a conversation, it stays for its time also when that ends first.
+                if (!callEngaged || askedMs != null) {
+                    bringNowPlaying(askedMs ?: BluetoothMusicModel.CARD_FRONT_MS)
+                    npFromCall = callEngaged
                     val shown = WidgetControls.shown.value
-                    if (shown != null && WidgetControls.widgets.value.firstOrNull { it.name == shown.name }?.right != true) WidgetControls.hideShown()
+                    if (shown != null && (askedMs != null || WidgetControls.widgets.value.firstOrNull { it.name == shown.name }?.right != true)) WidgetControls.hideShown()
                 }
                 // Another request while the card shows keeps it up a while longer.
-                if (callEngaged) { musicAskedInCall = true; callWidgetDismissed = null; scheduleMusicCardAway() }
+                if (callEngaged) showPlayerInCall()
                 updateWidget()
-                updateCallWidget(callEngaged && MuseRoomsRuntime.state.value.let { it.effectiveStage == ScreenStage.CALL && !it.videoCallEnabled })
             }
         }
         uiScope.launch {
@@ -1172,7 +1199,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     }
 
     override fun onDestroy() {
-        if (::ringCard.isInitialized) ringPulse(false)
+        if (::ringCard.isInitialized) { ringCard.removeCallbacks(callTick); ringCard.rest() }
         markPulse?.cancel()
         markPulse = null
         widgetWeb?.destroy()
@@ -1243,7 +1270,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         room.snapStops = {
             val st = MuseRoomsRuntime.state.value
             // Elsewhere (a call, muse.ai) the scene springs back to where it rests.
-            if (st.effectiveStage != ScreenStage.STANDBY || musePanel.isOpen) listOf(room.restShift)
+            if (st.effectiveStage != ScreenStage.STANDBY || musePanel.isOpen || callHoldsRoom()) listOf(room.restShift)
             else buildList {
                 // The left stop is always there: with no widget yet, a widget says how to get one.
                 add(widgetShiftPx)
@@ -1252,7 +1279,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             }
         }
         room.onSnap = snap@{ to ->
-            if (MuseRoomsRuntime.state.value.effectiveStage != ScreenStage.STANDBY || musePanel.isOpen) return@snap
+            if (MuseRoomsRuntime.state.value.effectiveStage != ScreenStage.STANDBY || musePanel.isOpen || callHoldsRoom()) return@snap
             lastInteractionMs = SystemClock.elapsedRealtime()
             sideLook = if (to > 0f) false else null
             centreLook = to == 0f
@@ -1490,10 +1517,11 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
 
     private fun showVolumeHud() {
         val audio = getSystemService(AudioManager::class.java) ?: return
-        val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
-        val level = io.github.muserooms.service.CallVolume.musicIndex(audio)
+        val level = MuseRoomsRuntime.echoPhone?.takeIf { it.talking }?.loudness?.level
+            ?: (io.github.muserooms.service.CallVolume.musicIndex(audio).toFloat() /
+                io.github.muserooms.service.CallVolume.top(audio))
         val trackW = VOLUME_HUD_W - 62 - 22
-        val target = trackW * level / max
+        val target = (trackW * level).toInt()
         val lp = volumeFill.layoutParams as FrameLayout.LayoutParams
         if (volumeHud.alpha < 0.05f) {
             lp.width = target
@@ -1533,8 +1561,11 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         val up = event.keyCode == KeyEvent.KEYCODE_VOLUME_UP
         if (!up && event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN) return super.dispatchKeyEvent(event)
         if (event.action == KeyEvent.ACTION_DOWN) {
+            // On the phone the keys are the caller's volume.
+            val phone = MuseRoomsRuntime.echoPhone?.takeIf { it.talking }
+            phone?.loudness?.step(up)
             // While a call has the music down, the key moves the level it comes back to.
-            if (!io.github.muserooms.service.CallVolume.step(this, up)) {
+            if (phone == null && !io.github.muserooms.service.CallVolume.step(this, up)) {
                 getSystemService(AudioManager::class.java)?.adjustStreamVolume(AudioManager.STREAM_MUSIC,
                     if (up) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER, 0)
                 io.github.muserooms.service.CallVolume.syncVoice(this)
@@ -1710,29 +1741,24 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 if (st.effectiveStage == ScreenStage.STANDBY && st.hardwareMicMuted) flashMicHint()
             }
         }
-        talkText = label("", 22).apply {
-            gravity = Gravity.BOTTOM or Gravity.START
+        talkText = LastTalkView(context, label("", 22).apply {
             setLineSpacing(0f, 1.25f)
-            ellipsize = TextUtils.TruncateAt.START
             setTextColor(Color.WHITE)
-        }
-        talkCard.addView(talkText, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT).apply { setMargins(24, 24, 24, 76) })
-        talkCard.addView(label(getString(R.string.talk_card_hint), 19, true).apply {
-            gravity = Gravity.CENTER_VERTICAL or Gravity.START
-            setTextColor(0xD9FFFFFF.toInt())
-        }, FrameLayout.LayoutParams(MATCH_PARENT, 52, Gravity.BOTTOM).apply { setMargins(24, 0, 24, 14) })
-        place(talkCard, glassX, glassY, glassW, glassH)
-        // The ringing iPhone, in the same window; over the talk card.
-        ringCard = buildRingCard()
-        place(ringCard, glassX, glassY, glassW, glassH)
-        geo.widgetBox(full = false).let { place(stackDots, it.right + 4, it.y, 12, it.h) }
-        chatLabel = label("", 20, true).apply {
-            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            setPadding(0, 24, 0, 0)
+        }, CAPTION_FADE_PX) { talkCard.performClick() }
+        // From the card's top edge, so old lines fade out inside it.
+        talkCard.addView(talkText, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT).apply { setMargins(24, 0, 24, 76) })
+        talkHint = label("", 19, true).apply {
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
-            soften()
+            setTextColor(0xD9FFFFFF.toInt())
         }
-        place(chatLabel, geo.designW - 490, 28, 250, 54)
+        talkCard.addView(talkHint, FrameLayout.LayoutParams(MATCH_PARENT, 52, Gravity.BOTTOM).apply { setMargins(24, 0, 24, 14) })
+        place(talkCard, glassX, glassY, glassW, glassH)
+        // A call, in the same window; over the talk card.
+        ringCard = buildCallCard()
+        place(ringCard, glassX, glassY, glassW, glassH)
+        geo.widgetBox(full = false).let { place(stackDots, it.right + 4, it.y, 12, it.h) }
         micState = label("", 17, true).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
         place(micState, geo.designW - 360, 82, 320, 40)
         // Night mode turns on by itself after a while untouched, and settings open from the Muse
@@ -1819,14 +1845,15 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private var npTitleAt = 0L
     /** Until when the music card stays at the front by itself (elapsedRealtime). */
     private var npFrontUntil = 0L
+    /** The card's time was given in a conversation: it does not wait for the end of it. */
+    private var npFromCall = false
 
     /**
      * The iPhone sends its ringtone as Bluetooth music: from a ring until music starts again after
-     * it, the phone's playback is not shown as music (no card, no line, no music loop).
+     * the call, the phone's playback is not shown as music (no card, no line, no music loop).
      */
-    private var musicHeld = false
-    private var ringEndedAt = 0L
-    private fun musicHidden() = musicHeld || ringShown || MuseRoomsRuntime.state.value.incomingCall != null
+    private val musicHold = MusicHold(SystemClock::elapsedRealtime)
+    private fun musicHidden() = musicHold.held || ringShown || MuseRoomsRuntime.state.value.phoneCalls.busy
     private val npAway = Runnable { nowPlayingAway() }
 
     /**
@@ -1844,13 +1871,14 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         return listOfNotNull(title, s.artist?.trim()?.takeIf { it.isNotEmpty() }).joinToString("  ·  ")
     }
 
-    /** The music card to the front for [BluetoothMusicModel.CARD_FRONT_MS], over a look chosen earlier. */
-    private fun bringNowPlaying() {
-        npFrontUntil = SystemClock.elapsedRealtime() + BluetoothMusicModel.CARD_FRONT_MS
+    /** The music card to the front for [ms], over a look chosen earlier. */
+    private fun bringNowPlaying(ms: Long = BluetoothMusicModel.CARD_FRONT_MS) {
+        npFrontUntil = SystemClock.elapsedRealtime() + ms
+        npFromCall = false
         centreLook = false; sideLook = null; stackPick = null
         if (talkLook) setTalkLook(false)
         rootFrame.removeCallbacks(npAway)
-        rootFrame.postDelayed(npAway, BluetoothMusicModel.CARD_FRONT_MS + 50)
+        rootFrame.postDelayed(npAway, ms + 50)
     }
 
     /** Its time is up: back to the centre, unless the owner is still using the card. */
@@ -1858,6 +1886,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         val now = SystemClock.elapsedRealtime()
         // Not while a call is on: "Hey Muse, 次の曲" near the end would send the card away and bring it back.
         if (MuseRoomsRuntime.state.value.callPhase != CallPhase.IDLE) {
+            if (npFromCall && callEngaged) return
             npFrontUntil = now + NP_CALL_WAIT_MS + 50
             rootFrame.removeCallbacks(npAway)
             rootFrame.postDelayed(npAway, NP_CALL_WAIT_MS)
@@ -1914,6 +1943,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private var npInfoViews: List<View> = emptyList()
     /** How many playlist rows fit on the card. */
     private var npQueueRows = 0
+    /** Where the row of buttons begins, with a little room above it. */
+    private var npButtonsTop = 0
     /** The playlist shows in place of the track's details; back to the track after a minute untouched. */
     private var npQueueShown = false
     /** What the playlist rows show now, so they are rebuilt only when it changes. */
@@ -1937,6 +1968,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         val pad = 24
         val buttonH = 64
         val buttonsY = box.h - 18 - buttonH
+        npButtonsTop = buttonsY - 10
         // The bar sits midway: the same gap above it (to the art or the list) as below it (to the buttons).
         val barGap = 22
         val barY = buttonsY - barGap - NP_BAR_H
@@ -2094,7 +2126,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         npProgress.visibility = npTrack.visibility
         if (known) npProgress.scaleX = (pos!!.toFloat() / dur!!).coerceIn(0f, 1f)
         npElapsed.text = pos?.let { BluetoothMusicModel.clock(it) }.orEmpty()
-        npLength.text = dur?.let { BluetoothMusicModel.clock(it) }.orEmpty()
+        npLength.text = dur?.takeIf { known }?.let { BluetoothMusicModel.clock(it) }.orEmpty()
         val playing = s.playback == "playing" || s.playback == "buffering"
         val icon = if (playing) R.drawable.ic_np_pause else R.drawable.ic_np_play
         if (npPlay.tag != icon) {
@@ -2269,13 +2301,23 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     /** The last conversation's captions, kept in memory only, for the talk card. */
     private var lastTalk = ""
     private lateinit var talkCard: FrameLayout
-    private lateinit var talkText: TextView
+    private lateinit var talkText: LastTalkView
+    private lateinit var talkHint: TextView
 
     private fun setTalkLook(on: Boolean) {
         if (talkLook == on) return
         talkLook = on
         if (on) {
-            talkText.text = if (lastTalk.isBlank()) getString(R.string.talk_card_empty) else emphasiseLatest(lastTalk)
+            talkText.show(emphasiseLatest(lastTalk))
+            talkHint.text = getString(R.string.talk_card_hint, MuseRoomsRuntime.state.value.museName.ifBlank { getString(R.string.ring_muse_name) })
+            // Alone it stands in the middle, else under the last conversation.
+            val alone = lastTalk.isBlank()
+            talkHint.gravity = if (alone) Gravity.CENTER else Gravity.CENTER_VERTICAL or Gravity.START
+            (talkHint.layoutParams as FrameLayout.LayoutParams).let { lp ->
+                lp.gravity = if (alone) Gravity.CENTER_VERTICAL else Gravity.BOTTOM
+                lp.bottomMargin = if (alone) 0 else 14
+                talkHint.layoutParams = lp
+            }
             talkCard.translationX = 60f
             talkCard.alpha = 0f
             talkCard.visibility = View.VISIBLE
@@ -2285,7 +2327,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             talkCard.animate().translationX(60f).alpha(0f).setDuration(320L).setStartDelay(0L)
                 .withEndAction { talkCard.visibility = View.GONE }.start()
             // The clock faded out for the talk card; bring it back, or it stays invisible until the next move.
-            if (!chromeMoving) listOf(clockTextView, dateTextView, chatLabel, micState).forEach {
+            if (!chromeMoving) listOf(clockTextView, dateTextView, micState).forEach {
                 it.animate().alpha(1f).setDuration(420L).setStartDelay(0L).start()
             }
         }
@@ -2361,137 +2403,106 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         }
     }
 
-    // The iPhone ringing: Muse steps aside as for a call, and the call's window shows who is calling.
-    // Muse plays its ringing loop if it made one. Room is left at the bottom for answer and decline buttons.
-    private lateinit var ringCard: FrameLayout
-    private lateinit var ringName: TextView
-    private lateinit var ringSub: TextView
-    private lateinit var ringIcon: FrameLayout
-    private val ringPulses = mutableListOf<View>()
-    private lateinit var ringIconImage: ImageView
-    /** The ring card shows Muse calling (its mark, in its blue) rather than the iPhone. */
-    private var ringAsMuse = false
-    private lateinit var ringClose: View
-    private lateinit var ringAccept: View
-    private lateinit var ringDecline: View
-    /** The ring card is up (or on its way out): the clock, widgets and notices stay away meanwhile. */
+    // A call, the iPhone's or Muse's: Muse steps aside as for a conversation, and its window shows the call.
+    // While the iPhone rings Muse plays its ringing loop if it made one.
+    private lateinit var ringCard: CallCard
+    private val callerPhoto by lazy { CallerPhoto(uiScope, ContactPhotos(this)::of) { renderCallCard(MuseRoomsRuntime.state.value) } }
+    /** The call card is up (or on its way out): the clock, widgets and notices stay away meanwhile. */
     private var ringShown = false
+    private var ringGoneAt = 0L
 
-    /** Clear like the talk card: the window behind it is [cardGlass]. Taps stop on it. */
-    private fun buildRingCard(): FrameLayout = FrameLayout(this).apply {
-        visibility = View.GONE
-        isClickable = true
-        val w = glassW
-        val cx = w / 2
-        val iconY = (glassH - RING_BLOCK_H) / 2
-        val nameY = iconY + RING_ICON + RING_NAME_GAP
-        // Two soft rings spread out from the icon in turn, like a phone ringing.
-        repeat(2) {
-            val pulse = View(context).apply {
-                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(RING_GREEN) }
-                alpha = 0f
-            }
-            place(pulse, cx - RING_ICON / 2, iconY, RING_ICON, RING_ICON)
-            ringPulses += pulse
-        }
-        ringIcon = FrameLayout(context).apply {
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(RING_GREEN) }
-            ringIconImage = ImageView(context).apply {
-                setImageResource(R.drawable.ic_call_incoming)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-            }
-            addView(ringIconImage, FrameLayout.LayoutParams(RING_ICON / 2, RING_ICON / 2, Gravity.CENTER))
-        }
-        place(ringIcon, cx - RING_ICON / 2, iconY, RING_ICON, RING_ICON)
-        ringName = label("", RING_NAME_SIZE, true).apply {
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-        }
-        place(ringName, 28, nameY, w - 56, RING_NAME_H)
-        ringSub = label(getString(R.string.ring_on_iphone), 18).apply {
-            setTextColor(0xB3FFFFFF.toInt())
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-        }
-        place(ringSub, 28, nameY + RING_NAME_H + RING_SUB_GAP, w - 56, RING_SUB_H)
-        // Close: away for this call only, Muse back to where it was.
-        ringClose = roundButton(R.drawable.ic_close, getString(R.string.cd_close)) {
+    /**
+     * The call card has the side of the room: a touch there must not open the talk card behind it, to
+     * show when the call ends. A tap meant for the card can land just after it has left, too.
+     */
+    private fun callHoldsRoom() = ringShown || SystemClock.elapsedRealtime() - ringGoneAt < RING_GONE_MS
+    /** The owner closed the call card: it stays away until this call stops ringing. */
+    private var ringDismissed = false
+    /** Counts the length of the call on the card. */
+    private val callTick = Runnable { renderCallCard(MuseRoomsRuntime.state.value) }
+
+    private fun buildCallCard(): CallCard {
+        val close = roundButton(R.drawable.ic_close, getString(R.string.cd_close)) {
             ringDismissed = true
-            renderRinging(MuseRoomsRuntime.state.value.incomingCall)
+            renderCallCard(MuseRoomsRuntime.state.value)
         }
-        place(ringClose, w - 16 - 48, 16, 48, 48)
-        // Muse calling: decline and answer under the name, as on a phone; the block moves up to make room.
-        val buttonsY = iconY + RING_BLOCK_H + RING_BUTTONS_GAP - MUSE_RING_SHIFT
-        fun callButton(color: Int, icon: Int, label: Int, inset: Int, action: () -> Unit) = View(context).apply {
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) }
-            foreground = android.graphics.drawable.InsetDrawable(getDrawable(icon)!!.mutate().apply { setTint(Color.WHITE) }, inset)
-            contentDescription = getString(label)
-            visibility = View.GONE
-            setOnClickListener { action() }
-        }
-        ringDecline = callButton(0xD9F2555A.toInt(), R.drawable.ic_hangup, R.string.cd_ring_decline, 14) {
-            MuseRoomsRuntime.declineMuseCall()
-        }
-        ringAccept = callButton(RING_GREEN, R.drawable.ic_answer, R.string.cd_ring_accept, 18) {
-            MuseRoomsRuntime.answerMuseCall()
-        }
-        place(ringDecline, cx - RING_BUTTONS_APART / 2 - RING_BUTTON, buttonsY, RING_BUTTON, RING_BUTTON)
-        place(ringAccept, cx + RING_BUTTONS_APART / 2, buttonsY, RING_BUTTON, RING_BUTTON)
+        return CallCard(this, glassW, glassH, markBitmap(Color.WHITE, false), close, ::onCallAction).apply { visibility = View.GONE }
     }
 
-    /** The owner closed the ring card: it stays away until this call stops ringing. */
-    private var ringDismissed = false
-
-    /** Shows the ring card while [caller] is set (empty: the phone gave no name), and takes it away after. */
-    private fun renderRinging(caller: String?) {
-        if (!::ringCard.isInitialized) return
-        if (caller == null) {
-            if (musicHeld && ringEndedAt == 0L) ringEndedAt = SystemClock.elapsedRealtime()
-            ringDismissed = false
-        } else if (!musicHeld) {
-            musicHeld = true
-            ringEndedAt = 0L
-        }
-        // Muse calling the owner (muserooms.call), when the phone does not ring.
+    private fun onCallAction(action: CallAction) {
         val st = MuseRoomsRuntime.state.value
-        val connecting = caller == null && !st.museCalling && st.museConnecting
-        val muse = caller == null && st.museCalling || connecting
-        val museTopic = if (muse) st.museCallTopic else null
-        val want = muse || caller != null && !ringDismissed && st.effectiveStage == ScreenStage.STANDBY
+        lastInteractionMs = SystemClock.elapsedRealtime()
+        if (st.callFace == null) {
+            if (action == CallAction.CALL) withOwner { CallOut.answer(true) }
+            if (action == CallAction.CANCEL) CallOut.answer(false)
+            if (action == CallAction.ANSWER) MuseRoomsRuntime.answerMuseCall()
+            if (action == CallAction.DECLINE) MuseRoomsRuntime.declineMuseCall()
+            return
+        }
+        val phone = MuseRoomsRuntime.echoPhone ?: return
+        when (action) {
+            CallAction.ANSWER -> phone.line.answer()
+            CallAction.DECLINE -> phone.line.decline()
+            CallAction.HANG_UP -> {
+                phone.line.hangUp()
+                if (st.phoneHeld) MuseRoomsRuntime.hangupCall()
+            }
+            CallAction.BACK -> MuseRoomsRuntime.hangupCall()
+            CallAction.TO_PHONE -> phone.line.moveToPhone()
+            CallAction.MUTE -> phone.muted = !phone.muted
+            CallAction.RECORD -> phone.recording = !phone.recording
+            CallAction.MUSE -> MuseRoomsRuntime.talkInPhoneCall()
+            CallAction.CALL, CallAction.CANCEL -> Unit  // only before a call
+        }
+    }
+
+    /** What the call card shows now, or null. The iPhone comes first, then a call to make, then Muse. */
+    private fun callLook(st: MuseRoomsUiState): CallLook? {
+        st.callFace?.let { face ->
+            // A held call stays on screen while the owner talks to Muse.
+            if (st.effectiveStage != ScreenStage.STANDBY && !st.phoneHeld || face is CallFace.Ringing && ringDismissed) return null
+            return CallLook.of(face, SystemClock.elapsedRealtime(), st.hardwareMicMuted, st.phoneHeld, st.callRecording) { id, args -> getString(id, *args) }
+        }
+        CallOut.card.value?.let { return CallLook.callOut(it.callee.name, numberAndKind(it.callee), it.placing) { id -> getString(id) } }
+        val connecting = !st.museCalling && st.museConnecting
+        if (!st.museCalling && !connecting) return null
+        val topic = st.museCallTopic
+        // After the message the microphone is open for the answer: the card says so.
+        val sub = if (connecting) getString(R.string.ring_muse_connecting)
+            else if (st.callPhase == CallPhase.LISTENING) getString(R.string.ring_muse_listening)
+            else if (topic.isNullOrEmpty()) getString(R.string.ring_muse) else getString(R.string.ring_muse_about, topic)
+        // The avatar's own name, as the caller.
+        return CallLook.muse(st.museName.ifBlank { getString(R.string.ring_muse_name) }, sub, answered = connecting)
+    }
+
+    /** Shows the call card while there is a call, and takes it away after. */
+    private fun renderCallCard(st: MuseRoomsUiState) {
+        if (!::ringCard.isInitialized) return
+        if (st.callFace !is CallFace.Ringing) ringDismissed = false
+        if (st.callFace == null) {
+            ringWoke = false
+            restAfterPhone()
+        } else if (!ringWoke) {
+            ringWoke = true
+            wakeForPhone()
+        }
+        val look = callLook(st)
         // Muse calling wakes the screen from rest, as a ringing phone would.
-        if (muse && st.resting) { autoDimmed = false; lastInteractionMs = SystemClock.elapsedRealtime(); MuseRoomsRuntime.setResting(false) }
-        if (muse) {
-            // The avatar's own name, as the caller.
-            val name = st.museName.ifBlank { getString(R.string.ring_muse_name) }
-            if (ringName.text != name) ringName.text = name
-            // After the message the microphone is open for the answer: the card says so.
-            val sub = if (connecting) getString(R.string.ring_muse_connecting)
-                else if (st.callPhase == CallPhase.LISTENING) getString(R.string.ring_muse_listening)
-                else if (museTopic.isNullOrEmpty()) getString(R.string.ring_muse) else getString(R.string.ring_muse_about, museTopic)
-            if (ringSub.text != sub) ringSub.text = sub
+        if (look != null && st.callFace == null && st.resting) {
+            autoDimmed = false
+            lastInteractionMs = SystemClock.elapsedRealtime()
+            MuseRoomsRuntime.setResting(false)
         }
-        if (muse != ringAsMuse) {
-            ringAsMuse = muse
-            // Who is calling, at a glance: Muse's mark in its blue, or the phone's handset in green.
-            val color = if (muse) MUSE_BLUE else RING_GREEN
-            (listOf(ringIcon) + ringPulses).forEach { (it.background as? GradientDrawable)?.setColor(color) }
-            if (muse) ringIconImage.setImageBitmap(markBitmap(Color.WHITE, false)) else ringIconImage.setImageResource(R.drawable.ic_call_incoming)
+        callerPhoto.follow(st.callFace?.caller ?: CallOut.card.value?.callee?.let { PhoneCaller(it.name, number = it.number) })
+        look?.let { ringCard.show(it, callerPhoto.bitmap) }
+        ringCard.removeCallbacks(callTick)
+        (st.callFace as? CallFace.Talking)?.let {
+            ringCard.postDelayed(callTick, 1_000L - (SystemClock.elapsedRealtime() - it.since) % 1_000L)
         }
-        val shift = if (muse) -MUSE_RING_SHIFT.toFloat() else 0f
-        (ringPulses + listOf(ringIcon, ringName, ringSub)).forEach { it.translationY = shift }
-        // Answered: the buttons go while the conversation connects.
-        ringAccept.visibility = if (muse && !connecting) View.VISIBLE else View.GONE
-        ringDecline.visibility = if (muse && !connecting) View.VISIBLE else View.GONE
-        ringClose.visibility = if (muse) View.GONE else View.VISIBLE
-        if (caller != null) {
-            val name = caller.ifEmpty { getString(R.string.ring_unknown) }
-            if (ringName.text != name) ringName.text = name
-            val detail = MuseRoomsRuntime.state.value.incomingCallDetail
-            val sub = if (detail.isEmpty()) getString(R.string.ring_on_iphone) else getString(R.string.ring_on_iphone_from, detail)
-            if (ringSub.text != sub) ringSub.text = sub
-        }
+        val want = look != null
         if (want == ringShown) return
         ringShown = want
+        if (!want) ringGoneAt = SystemClock.elapsedRealtime()
         if (want) {
             if (talkLook) setTalkLook(false)
             // In from the right as the talk card comes, while Muse slides over to the left.
@@ -2500,39 +2511,16 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             ringCard.visibility = View.VISIBLE
             ringCard.animate().translationX(0f).alpha(1f).setDuration(SIDE_CARD_IN_MS).setStartDelay(SIDE_CARD_IN_DELAY_MS)
                 .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).withEndAction(null).start()
-            ringIcon.scaleX = 0.6f; ringIcon.scaleY = 0.6f
-            ringIcon.animate().scaleX(1f).scaleY(1f).setDuration(520L).setStartDelay(SIDE_CARD_IN_DELAY_MS + 80L)
-                .setInterpolator(android.view.animation.OvershootInterpolator(2f)).start()
-            ringPulse(true)
+            ringCard.arrive(SIDE_CARD_IN_DELAY_MS + 80L)
         } else {
             ringCard.animate().translationX(SIDE_CARD_SHIFT_PX).alpha(0f).setDuration(SIDE_CARD_OUT_MS).setStartDelay(0L)
                 .setInterpolator(android.view.animation.AccelerateDecelerateInterpolator())
-                .withEndAction { ringCard.visibility = View.GONE; ringPulse(false) }.start()
+                .withEndAction { ringCard.visibility = View.GONE; ringCard.rest() }.start()
         }
         applyClockVisibility()
         updateWidget()
         renderNotices()
         renderState(MuseRoomsRuntime.state.value)
-    }
-
-    private fun ringPulse(on: Boolean) {
-        ringPulses.forEachIndexed { i, v ->
-            (v.tag as? android.animation.Animator)?.cancel()
-            v.tag = null
-            v.alpha = 0f
-            if (!on) return@forEachIndexed
-            val grow = android.animation.ObjectAnimator.ofPropertyValuesHolder(v,
-                android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 2.1f),
-                android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 2.1f),
-                android.animation.PropertyValuesHolder.ofFloat(View.ALPHA, 0.45f, 0f)).apply {
-                duration = RING_PULSE_MS
-                startDelay = i * RING_PULSE_MS / 2
-                repeatCount = android.animation.ValueAnimator.INFINITE
-                interpolator = android.view.animation.DecelerateInterpolator(1.4f)
-            }
-            v.tag = grow
-            grow.start()
-        }
     }
 
     /** The one motion every notice card shares. */
@@ -2660,7 +2648,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private fun hideHomeForDrag(on: Boolean) {
         homeDragging = on
         renderNotices()
-        val chrome = listOf(clockTextView, dateTextView, chatLabel, micState)
+        val chrome = listOf(clockTextView, dateTextView, micState)
         if (on) {
             chrome.forEach { it.animate().cancel(); it.animate().alpha(0f).setDuration(160L).setStartDelay(0L).start() }
             // The widget goes away outright once a drag starts; where the scene comes to rest
@@ -2772,6 +2760,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             room.performClick()
             return
         }
+        if (callHoldsRoom()) return
         val right = x > r
         // The right is the talk card unless a right widget is up; a tap on the other side leaves it.
         if (talkLook || (right && WidgetControls.forSide(true, System.currentTimeMillis(), java.time.LocalTime.now()) == null)) {
@@ -3045,14 +3034,31 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private var musicAskedInCall = false
     private val musicCardAway = Runnable {
         musicAskedInCall = false
-        updateCallWidget(callEngaged && MuseRoomsRuntime.state.value.let { it.effectiveStage == ScreenStage.CALL && !it.videoCallEnabled })
+        refreshCallWidget()
     }
 
-    /** The music card in a call is a brief look: it slides away after [CALL_MUSIC_CARD_MS]. */
-    private fun scheduleMusicCardAway() {
-        callWidget.removeCallbacks(musicCardAway)
-        callWidget.postDelayed(musicCardAway, CALL_MUSIC_CARD_MS)
+    private fun refreshCallWidget() =
+        updateCallWidget(callEngaged && MuseRoomsRuntime.state.value.let { it.effectiveStage == ScreenStage.CALL && !it.videoCallEnabled })
+
+    /** The player was asked for in a conversation: beside it, also when it had been tapped away. */
+    private fun showPlayerInCall() {
+        musicAskedInCall = true
+        callWidgetDismissed = null
+        scheduleMusicCardAway()
+        refreshCallWidget()
     }
+
+    /**
+     * The music card in a call is a brief look: it slides away after [CALL_MUSIC_CARD_MS], or the time
+     * Muse gave. In use it stays at least [atLeast] from the last touch.
+     */
+    private fun scheduleMusicCardAway(atLeast: Long = 0L) {
+        callWidget.removeCallbacks(musicCardAway)
+        callWidget.postDelayed(musicCardAway, (BluetoothMusic.askedMs ?: CALL_MUSIC_CARD_MS).coerceAtLeast(atLeast))
+    }
+
+    /** The player is what shows beside the conversation. */
+    private val playerInCall get() = callWidgetShown?.name == NOW_PLAYING_NAME
 
     /** A widget in a call slides in from the left edge and slides back out to it; [travel] is how far. */
     private fun slideCallWidget(show: Boolean, travel: Int) {
@@ -3092,9 +3098,10 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         if (!inCall) { callWidgetDismissed = null; musicAskedInCall = false }
         // In a call only what Muse shows there (widget.show, or a widget it saves during the call),
         // not the scheduled ones or the memo: those belong to the home screen. The music card shows
-        // once Muse plays or changes the music in the call.
+        // once Muse plays or changes the music in the call, or shows the player. Its time to be at the
+        // front of the home screen does not count here.
         val shown = WidgetControls.shown.value?.takeIf { System.currentTimeMillis() < it.until }
-        val music = if (inCall && musicAskedInCall) nowPlayingWidget() else null
+        val music = if (inCall && musicAskedInCall && !musicHidden()) nowPlayingWidget(front = false) else null
         val due = (music ?: if (!inCall || shown == null) null else WidgetControls.widgets.value.firstOrNull { it.name == shown.name })
             ?.takeIf { it.name != callWidgetDismissed }
         val same = due?.name == callWidgetShown?.name && due?.stamp == callWidgetShown?.stamp
@@ -3243,13 +3250,25 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             visibility = View.GONE
             setBackgroundColor(0x80000000.toInt())
         }
-        // The page takes no touches: a tap anywhere on the card closes it for the rest of the call.
+        // A page takes no touches: a tap anywhere on it closes it for the rest of the call. The player's
+        // buttons work as on the home screen; a tap beside them closes it, but not one in their row,
+        // which is a button just missed.
         callWidget = object : FrameLayout(context) {
-            override fun onInterceptTouchEvent(ev: MotionEvent) = true
+            var missedButton = false
+            override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+                if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+                    missedButton = playerInCall && ev.y >= npButtonsTop
+                    if (playerInCall) scheduleMusicCardAway(CALL_MUSIC_TOUCHED_MS)
+                }
+                return super.dispatchTouchEvent(ev)
+            }
+            override fun onInterceptTouchEvent(ev: MotionEvent) = !playerInCall
+            override fun performClick() = missedButton || super.performClick()
         }.apply {
             setOnClickListener {
                 val w = callWidgetShown ?: return@setOnClickListener
                 callWidgetDismissed = w.name
+                if (w.name == NOW_PLAYING_NAME && npFromCall) npFrontUntil = 0L
                 if (WidgetControls.shown.value?.name == w.name) WidgetControls.hideShown()
                 updateCallWidget(true)
             }
@@ -3382,6 +3401,10 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 setTextColor(0xFFFFFFFF.toInt())
                 setShadowLayer(12f, 0f, 1f, 0x40000000)
                 gravity = Gravity.START
+            }
+            // Words that came before the card was laid out: the follower had stopped at the old end.
+            captionTextView.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+                if (bottom - top != oldBottom - oldTop && !userScrolledUp) glideToLatest()
             }
             addView(captionTextView, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
             isVerticalFadingEdgeEnabled = true
@@ -3622,28 +3645,42 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             addView(button, LinearLayout.LayoutParams(WRAP_CONTENT, 48).apply { marginStart = 12 })
             return button
         }
+        fun LinearLayout.choice(names: List<String>, pick: (Int) -> Unit) = SegmentedChoice(this@MainActivity, names, pick).also {
+            addView(it, LinearLayout.LayoutParams(WRAP_CONTENT, SegmentedChoice.HEIGHT).apply { marginStart = 12 })
+        }
 
         section(getString(R.string.settings_section_talk), R.drawable.ic_mic)
         wakeSwitch = museSwitch(getString(R.string.cd_wake_listening)) { MuseRoomsRuntime.setWakeWordEnabled(it) }
-        row(getString(R.string.settings_row_wake)).addView(wakeSwitch, 90, 60)
-        val sensitivity = row(getString(R.string.settings_row_sensitivity))
-        sensitivityButtons = mapOf(
-            WakeSensitivity.LOW to getString(R.string.settings_sensitivity_low),
-            WakeSensitivity.DEFAULT to getString(R.string.settings_sensitivity_default),
-            WakeSensitivity.HIGH to getString(R.string.settings_sensitivity_high),
-        ).mapValues { (level, name) ->
-            sensitivity.option(name) { MuseRoomsRuntime.setWakeSensitivity(level) }
+        val wakeRow = row(getString(R.string.settings_row_wake, WakeWords.HEY_MUSE)).apply { addView(wakeSwitch, 90, 60) }
+        // Only once a word was learned from the owner's voice.
+        val wordRow = row(getString(R.string.settings_row_wake_word))
+        val word = wordRow.option("") { showWakeWordPicker() }.apply {
+            maxWidth = 520
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        val sensitivity = row(getString(R.string.settings_row_sensitivity, WakeWords.HEY_MUSE))
+        renderWakeWord = { words ->
+            // The owner's own word is private: the sample screens show the usual one.
+            val phrase = if (MuseRoomsRuntime.state.value.previewTime != null) WakeWords.HEY_MUSE else words.phrase
+            wordRow.visibility = if (words.own == null) View.GONE else View.VISIBLE
+            word.text = dropdown(getString(R.string.settings_wake_quoted, phrase))
+            (wakeRow.getChildAt(0) as TextView).text = getString(R.string.settings_row_wake, phrase)
+            (sensitivity.getChildAt(0) as TextView).text = getString(R.string.settings_row_sensitivity, phrase)
+        }
+        renderWakeWord(WakeWords.state.value)
+        sensitivityChoice = sensitivity.choice(listOf(R.string.settings_sensitivity_low, R.string.settings_sensitivity_default, R.string.settings_sensitivity_high).map(::getString)) {
+            MuseRoomsRuntime.setWakeSensitivity(SENSITIVITIES[it])
         }
         val modes = row(getString(R.string.settings_row_call_mode))
-        modeButtons = listOf(getString(R.string.settings_mode_voice), getString(R.string.settings_mode_video)).mapIndexed { index, name ->
-            modes.option(name) {
-                if (MuseRoomsRuntime.state.value.videoCallEnabled != (index == 1)) MuseRoomsRuntime.toggleVideoCallMode()
-            }
+        modeChoice = modes.choice(listOf(R.string.settings_mode_voice, R.string.settings_mode_video).map(::getString)) {
+            if (MuseRoomsRuntime.state.value.videoCallEnabled != (it == 1)) MuseRoomsRuntime.toggleVideoCallMode()
         }
         // How long a call waits through silence before it hangs up.
         val silence = row(getString(R.string.settings_row_silence))
-        silenceButtons = listOf(R.string.settings_silence_short, R.string.settings_silence_standard, R.string.settings_silence_long)
-            .mapIndexed { i, res -> silence.option(getString(res)) { MuseRoomsRuntime.setSilenceLength(i) } }
+        silenceChoice = silence.choice(listOf(R.string.settings_silence_short, R.string.settings_silence_standard, R.string.settings_silence_long).map(::getString)) {
+            MuseRoomsRuntime.setSilenceLength(it)
+        }
         chatButton = row(getString(R.string.settings_row_chat)).option("") { showChatPicker() }.apply {
             maxWidth = 520
             maxLines = 1
@@ -3702,30 +3739,36 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             }
         }
         row(getString(R.string.settings_row_phone_required)).addView(phoneRequiredSwitch, 90, 60)
+        // Only an Echo Show set up to take the phone's calls can record them.
+        recordCallsSwitch = museSwitch(getString(R.string.settings_row_record_calls)) { on ->
+            if (on) {
+                recordCallsSwitch.isChecked = false
+                askRecordCalls()
+            } else MuseRoomsRuntime.setRecordCalls(false)
+        }
+        if (MuseRoomsRuntime.echoPhone != null) row(getString(R.string.settings_row_record_calls)).addView(recordCallsSwitch, 90, 60)
         // Which of the iPhone's apps may show their notifications here.
         row(getString(R.string.settings_row_phone_notices)).option(getString(R.string.settings_action_change)) { showPhoneNotices() }
+        // What of the iPhone Muse may see: its notifications, calls and contacts.
+        row(getString(R.string.settings_row_muse_access)).option(getString(R.string.settings_action_change)) { showMuseAccess() }
 
         section(getString(R.string.settings_section_screen), R.drawable.ic_screen)
         row(getString(R.string.settings_row_widget_hosts)).option(getString(R.string.settings_action_change)) { showWidgetHosts() }
         // Off or a number of idle minutes before Muse goes to sleep.
         val sleep = row(getString(R.string.settings_row_auto_dim))
-        autoDimButtons = (listOf(0) + AUTO_DIM_CHOICES).associateWith { minutes ->
-            sleep.option(if (minutes == 0) getString(R.string.settings_auto_sleep_off) else getString(R.string.settings_minutes, minutes)) {
-                displayPrefs.edit().apply {
-                    putBoolean(PREF_AUTO_DIM_ENABLED, minutes != 0)
-                    if (minutes != 0) putInt(PREF_AUTO_DIM_MINUTES, minutes)
-                }.apply()
-                lastInteractionMs = SystemClock.elapsedRealtime()
-                renderSettings(MuseRoomsRuntime.state.value)
-            }
+        autoDimChoice = sleep.choice(listOf(getString(R.string.settings_auto_sleep_off)) + AUTO_DIM_CHOICES.map { getString(R.string.settings_minutes, it) }) { index ->
+            displayPrefs.edit().apply {
+                putBoolean(PREF_AUTO_DIM_ENABLED, index > 0)
+                if (index > 0) putInt(PREF_AUTO_DIM_MINUTES, AUTO_DIM_CHOICES[index - 1])
+            }.apply()
+            lastInteractionMs = SystemClock.elapsedRealtime()
+            renderSettings(MuseRoomsRuntime.state.value)
         }
         // Full size, or half size that the device scales up (much less of Muse's video allowance).
         val sceneSize = row(getString(R.string.settings_row_scene_size))
-        sceneSizeButtons = listOf(R.string.settings_scene_full, R.string.settings_scene_half).mapIndexed { i, res ->
-            sceneSize.option(getString(res)) {
-                io.github.muserooms.service.SceneSize.set(this@MainActivity, i == 1)
-                renderSettings(MuseRoomsRuntime.state.value)
-            }
+        sceneSizeChoice = sceneSize.choice(listOf(R.string.settings_scene_full, R.string.settings_scene_half).map(::getString)) {
+            io.github.muserooms.service.SceneSize.set(this@MainActivity, it == 1)
+            renderSettings(MuseRoomsRuntime.state.value)
         }
 
         section(getString(R.string.settings_section_muse), R.drawable.ic_bluetooth)
@@ -3755,6 +3798,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         updateStatus = update.status()
         checkButton = update.option(getString(R.string.settings_action_check)) { onCheckButton() }
         updateButton = update.option(getString(R.string.settings_action_update)) { onUpdateButton() }
+        row(getString(R.string.settings_row_whats_new)).option(getString(R.string.settings_action_show)) { showWhatsNew() }
         // Off or daily, and apart from it the hour a newer version installs by itself.
         val auto = row(getString(R.string.settings_row_auto_update))
         autoRepeatButton = auto.option("") { showAutoRepeatPicker() }
@@ -3805,8 +3849,10 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             when (val res = ownerPin.check(pin)) {
                 io.github.muserooms.service.OwnerPin.Result.Ok -> { action(); null }
                 io.github.muserooms.service.OwnerPin.Result.Wrong -> getString(R.string.dialog_pin_wrong)
-                is io.github.muserooms.service.OwnerPin.Result.Wait ->
-                    getString(R.string.dialog_pin_wait, ((res.ms + 999) / 1000).toInt())
+                is io.github.muserooms.service.OwnerPin.Result.Wait -> {
+                    val seconds = ((res.ms + 999) / 1000).toInt()
+                    resources.getQuantityString(R.plurals.dialog_pin_wait, seconds, seconds)
+                }
             }
         }
         return false
@@ -3950,8 +3996,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             setOnClickListener { lastInteractionMs = SystemClock.elapsedRealtime(); action() }
         }
 
-        /** The buttons, right-aligned along the bottom; [centre] (a hint such as a chevron) sits mid-row. */
-        fun buttons(vararg views: TextView, centre: View? = null, top: Int = 24) {
+        /** The buttons, right-aligned along the bottom; [centre] (a hint such as a chevron) sits mid-row, [note] in grey at the start. */
+        fun buttons(vararg views: TextView, centre: View? = null, note: String? = null, top: Int = 24) {
             val row = LinearLayout(this@MainActivity).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
             views.forEachIndexed { i, v ->
                 row.addView(v, LinearLayout.LayoutParams(WRAP_CONTENT, s(52)).apply { if (i > 0) marginStart = s(14) })
@@ -3959,6 +4005,10 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             val holder = FrameLayout(this@MainActivity)
             holder.addView(row, FrameLayout.LayoutParams(MATCH_PARENT, s(52)))
             centre?.let { holder.addView(it, FrameLayout.LayoutParams(s(34), s(34), Gravity.CENTER)) }
+            note?.let {
+                holder.addView(label(it, s(16)).apply { setTextColor(0x99FFFFFF.toInt()) },
+                    FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.START or Gravity.CENTER_VERTICAL))
+            }
             body.addView(holder, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = s(top) })
         }
 
@@ -3978,16 +4028,47 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private var museReadsDialog: android.app.Dialog? = null
 
     /**
-     * Muse wants to read the iPhone's notices: the owner says yes this time, yes for good, or no,
-     * here or by voice ([PhoneNotices.answerByVoice]). The card goes when the question does.
+     * Muse wants to read the iPhone's notices, calls or contacts: the owner says yes this time, yes for good, or no,
+     * here or by voice ([OwnerAsk.answerByVoice]). The card goes when the question does.
      */
-    private fun askMuseReads(asking: Boolean) {
-        if (!asking) { museReadsDialog?.dismiss(); museReadsDialog = null; return }
+    private fun askMuseReads(question: MuseReadGate.Question?) {
+        if (question == null) { museReadsDialog?.dismiss(); museReadsDialog = null; return }
         if (museReadsDialog?.isShowing == true) return
         lateinit var dialog: android.app.Dialog
-        dialog = ownerQuestion(getString(R.string.dialog_muse_reads_title), getString(R.string.dialog_muse_reads_lead),
-            onDismiss = { if (museReadsDialog === dialog) museReadsDialog = null; askWidgetHosts() }) { PhoneNotices.answerMuse(it) }
+        val (title, lead) = when (question.what) {
+            MuseReads.NOTICES -> getString(R.string.dialog_muse_reads_title) to getString(R.string.dialog_muse_reads_lead)
+            MuseReads.CALLS -> getString(R.string.dialog_muse_calls_title) to getString(R.string.dialog_muse_calls_lead)
+            MuseReads.CONTACTS -> getString(R.string.dialog_muse_contacts_title) to getString(R.string.dialog_muse_contacts_lead, question.detail)
+            MuseReads.RECORDINGS -> getString(R.string.dialog_muse_recording_title) to getString(R.string.dialog_muse_recording_lead, question.detail)
+        }
+        dialog = ownerQuestion(title, lead,
+            onDismiss = { if (museReadsDialog === dialog) museReadsDialog = null; askWidgetHosts() }) { MuseReadGate.answer(it) }
         museReadsDialog = dialog
+    }
+
+    /** Muse is asked to call someone: the call card asks the owner, who answers there or by voice. */
+    private fun askCallOut(card: CallOut.Card?) {
+        OwnerAsk.callTarget = null
+        if (card != null && !card.placing) {
+            if (MuseRoomsRuntime.state.value.resting) MuseRoomsRuntime.setResting(false)
+            lastInteractionMs = SystemClock.elapsedRealtime()
+            // The card is under a web page.
+            if (musePanel.isOpen) SpaceControls.close()
+            // A yes said aloud needs an owner no PIN is needed for.
+            OwnerAsk.callTarget = { yes -> if (!yes || ownerTrusted()) CallOut.answer(yes) }
+        }
+        renderState(MuseRoomsRuntime.state.value)
+        if (card == null) askWidgetHosts()
+    }
+
+    private fun numberAndKind(c: Callee): String {
+        val kind = when (c.kind) {
+            "mobile" -> R.string.number_mobile
+            "home" -> R.string.number_home
+            "work" -> R.string.number_work
+            else -> return c.number
+        }
+        return getString(R.string.number_with_kind, c.number, getString(kind))
     }
 
     /** Whether "yes" needs no PIN now: as [withOwner] lets it through without the pad. */
@@ -4042,7 +4123,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
      * The answer holds for that widget only.
      */
     private fun askWidgetHosts() {
-        if (hostsDialog?.isShowing == true || museReadsDialog?.isShowing == true || chatDialog?.isShowing == true || pinOverlay != null) return
+        if (hostsDialog?.isShowing == true || museReadsDialog?.isShowing == true || CallOut.card.value != null || chatDialog?.isShowing == true || pinOverlay != null) return
         val w = WidgetControls.widgets.value.firstOrNull { it.hosts.pending.isNotEmpty() } ?: return
         val hosts = w.hosts.pending
         lateinit var dialog: android.app.Dialog
@@ -4100,10 +4181,12 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
 
         heading(getString(R.string.dialog_quick_widgets))
         WidgetControls.widgets.value.sortedBy { it.stamp }.forEach { w ->
-            val word = QuickActions.spokenName(QuickActions.WidgetRef(w.name, w.words))
+            val word = QuickActions.spokenName(QuickActions.WidgetRef(w.name, w.words), resources.configuration.locales[0])
             builtIn(QuickActions.widgetKey(w.name), getString(R.string.quick_say_widget, word ?: w.name),
                 getString(R.string.quick_widget_detail, w.name))
         }
+        builtIn(QuickActions.widgetKey(WidgetControls.PLAYER), getString(R.string.quick_say_widget, getString(R.string.quick_player)),
+            getString(R.string.quick_widget_detail, getString(R.string.quick_player)))
         builtIn(QuickActions.WIDGET_ANY, getString(R.string.quick_say_widget_any), getString(R.string.quick_widget_any_detail))
         builtIn(QuickActions.WIDGET_HIDE, getString(R.string.quick_say_widget_hide), getString(R.string.quick_widget_hide_detail))
 
@@ -4115,7 +4198,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 // Laid out again from the start, so the card fits what is left.
                 setOnClickListener { QuickActions.remove(a.phrase); card.dialog.dismiss(); showQuickActions() }
             }
-            entry(a.phrase, a.steps.joinToString("・") { quickStepName(it) }, remove, card.s(90))
+            entry(a.phrase, android.icu.text.ListFormatter.getInstance(resources.configuration.locales[0]).format(a.steps.map { quickStepName(it) }), remove, card.s(90))
         }
 
         val chevron = ImageView(this).apply { setImageResource(R.drawable.ic_chevron_down) }
@@ -4153,6 +4236,18 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             background = roundedBg(0x12FFFFFF, card.s(22).toFloat(), 0x2BFFFFFF, 1)
         }
 
+        /** One point of a list, over as many lines as it needs. */
+        fun point(text: String) = list.addView(LinearLayout(this@MainActivity).apply {
+            fun part(s: String) = label(s, card.s(18)).apply {
+                gravity = Gravity.START
+                setTextColor(0xE6FFFFFF.toInt())
+                setLineSpacing(0f, 1.2f)
+            }
+            addView(part("•"), LinearLayout.LayoutParams(card.s(20), WRAP_CONTENT))
+            addView(part(text), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            setPadding(0, 0, 0, card.s(8))
+        }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+
         /** A row; returns its detail line, to change later, or null without one. */
         fun entry(title: String, detail: String, trailing: View, trailingW: Int, leading: View? = null): TextView? {
             val row = LinearLayout(this@MainActivity).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -4166,7 +4261,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             val sub = if (detail.isEmpty()) null else label(detail, card.s(15)).apply {
                 gravity = Gravity.START; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
                 setTextColor(0x99FFFFFF.toInt())
-            }.also { texts.addView(it) }
+            }.also { texts.addView(it, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)) }
             row.addView(texts, LinearLayout.LayoutParams(0, rowH, 1f))
             row.addView(trailing, LinearLayout.LayoutParams(trailingW, card.s(if (trailing is android.widget.Switch) 56 else 44)))
             list.addView(row)
@@ -4232,7 +4327,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         "display.brightness_down" -> getString(R.string.quick_step_darker)
         "audio.set_volume" -> getString(R.string.quick_step_volume, step.params.optInt("percent"))
         "display.set_brightness" -> getString(R.string.quick_step_brightness, step.params.optInt("percent"))
-        "widget.show" -> getString(R.string.quick_step_widget, step.params.optString("name"))
+        "widget.show" -> getString(R.string.quick_step_widget,
+            step.params.optString("name").let { if (it == WidgetControls.PLAYER) getString(R.string.quick_player) else it })
         "widget.hide" -> getString(R.string.quick_step_widget_hide)
         else -> step.command
     }
@@ -4301,42 +4397,6 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         allSwitch.isChecked = PhoneNotices.enabled.value
         entry(getString(R.string.dialog_phone_notices_all), "", allSwitch, card.s(90))
 
-        // Muse may read what came: kept on the device for a week, sent to Muse only when it asks.
-        heading(getString(R.string.dialog_phone_notices_heading_muse))
-        // Muse asks each time, on screen or by voice; "for good" can be taken back here.
-        val always = PhoneNotices.museReads.value
-        val reset = if (always) cl.pill(getString(R.string.dialog_phone_notices_muse_reset)) else View(this)
-        val readsState = entry(getString(R.string.dialog_phone_notices_muse),
-            getString(if (always) R.string.dialog_phone_notices_muse_always else R.string.dialog_phone_notices_muse_ask),
-            reset, if (always) card.s(110) else 0)
-        reset.setOnClickListener {
-            PhoneNotices.setMuseReads(false)
-            readsState?.text = getString(R.string.dialog_phone_notices_muse_ask)
-            reset.visibility = View.INVISIBLE
-        }
-        note(getString(R.string.dialog_phone_notices_muse_hint))
-        // Clearing asks twice, in place: the button itself turns into the question.
-        val kept = PhoneNotices.logSize()
-        var asked = false
-        lateinit var count: TextView
-        val forget = cl.pill(getString(R.string.dialog_phone_notices_forget)).apply { setPadding(card.s(18), 0, card.s(18), 0) }
-        forget.setOnClickListener {
-            lastInteractionMs = SystemClock.elapsedRealtime()
-            if (!asked) {
-                asked = true
-                forget.text = getString(R.string.dialog_phone_notices_forget_confirm)
-            } else {
-                PhoneNotices.forgetLog()
-                forget.text = getString(R.string.dialog_phone_notices_forgotten)
-                forget.isEnabled = false
-                forget.alpha = 0.4f
-                count.text = getString(R.string.dialog_phone_notices_history_count, 0)
-            }
-        }
-        if (kept == 0) { forget.isEnabled = false; forget.alpha = 0.4f }
-        count = entry(getString(R.string.dialog_phone_notices_history),
-            getString(R.string.dialog_phone_notices_history_count, kept), forget, WRAP_CONTENT)!!
-
         heading(getString(R.string.dialog_phone_notices_heading_apps))
         if (apps.isEmpty()) {
             // The hint about sharing only until the iPhone has shared once.
@@ -4373,6 +4433,163 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         card.show(cancelable = true)
     }
 
+    /** Leads someone through saying the wake word a number of times. */
+    private inner class VoiceCard {
+        private var card: MuseCard? = null
+        private lateinit var phrase: TextView
+        private lateinit var lead: TextView
+        private lateinit var count: TextView
+        private lateinit var hint: TextView
+
+        fun follow(session: VoiceEnrollment.Session?) {
+            if (session == null) { card?.dialog?.dismiss(); return }
+            lastInteractionMs = SystemClock.elapsedRealtime()
+            if (card == null) open()
+            phrase.text = getString(R.string.voice_phrase, session.phrase)
+            val near = session.place == VoiceEnrollment.Place.NEAR
+            lead.text = getString(if (session.varied) { if (near) R.string.voice_varied else R.string.voice_varied_across } else if (near) R.string.voice_near else R.string.voice_across)
+            count.text = getString(R.string.voice_count, session.done, session.needed)
+            hint.text = getString(if (session.finished) R.string.voice_done else when (session.hint) {
+                VoiceEnrollment.Hint.SAY_IT -> R.string.voice_say_it
+                VoiceEnrollment.Hint.HEARD -> if (session.changed) R.string.voice_heard_next else R.string.voice_heard
+                VoiceEnrollment.Hint.SHORT -> R.string.voice_short
+                VoiceEnrollment.Hint.LONG -> R.string.voice_long
+                VoiceEnrollment.Hint.TOO_LOUD -> R.string.voice_too_loud
+            })
+            val good = session.finished || session.hint == VoiceEnrollment.Hint.HEARD
+            hint.setTextColor(if (good) mint else 0xD9FFFFFF.toInt())
+            if (session.finished) uiScope.launch { delay(2_500); if (VoiceRecorder.enrollment.session.value == session) VoiceRecorder.enrollment.end() }
+        }
+
+        private fun open() {
+            val c = MuseCard(680)
+            card = c
+            c.text(getString(R.string.voice_title), 22, 0xB3FFFFFF.toInt(), bold = true)
+            phrase = c.text("", 34, bold = true, top = 14)
+            lead = c.text("", 20, 0xD9FFFFFF.toInt(), top = 10)
+            val row = LinearLayout(this@MainActivity).apply { gravity = Gravity.CENTER_VERTICAL }
+            count = label("", c.s(26), true)
+            hint = label("", c.s(20)).apply { gravity = Gravity.START }
+            row.addView(count, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+            row.addView(hint, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = c.s(20) })
+            c.body.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = c.s(20) })
+            c.buttons(c.button(getString(R.string.dialog_cancel), false) { c.dialog.dismiss() })
+            // However the card goes, the recording ends with it.
+            c.dialog.setOnDismissListener { card = null; VoiceRecorder.enrollment.end() }
+            c.show(cancelable = false)
+        }
+    }
+
+    private val voiceCard = VoiceCard()
+
+    private var wakeAskDialog: android.app.Dialog? = null
+
+    /** The owner's voice goes to Muse, or their own wake word comes into use, only with a press here. */
+    private fun askWakeWord(question: WakeAsk.Question?) {
+        wakeAskDialog?.dismiss()
+        wakeAskDialog = null
+        if (question == null) return
+        if (MuseRoomsRuntime.state.value.resting) MuseRoomsRuntime.setResting(false)
+        lastInteractionMs = SystemClock.elapsedRealtime()
+        val send = question.what == WakeAsk.What.SEND
+        val card = MuseCard(680)
+        wakeAskDialog = card.dialog
+        var pressed = false
+        // Whatever takes the card away is a no, unless the button was pressed: then the PIN may still be asked for.
+        card.dialog.setOnDismissListener { if (!pressed) WakeAsk.answer(question, false) }
+        card.text(getString(if (send) R.string.wake_send_title else R.string.wake_use_title, question.phrase), 26, bold = true)
+        card.text(getString(if (send) R.string.wake_send_lead else R.string.wake_use_lead, question.phrase), 20, 0xD9FFFFFF.toInt(), top = 14)
+        card.buttons(card.button(getString(R.string.dialog_cancel), false) { card.dialog.dismiss() },
+            card.button(getString(if (send) R.string.wake_send_yes else R.string.wake_use_yes), true) {
+                pressed = true
+                card.dialog.dismiss()
+                withOwner { WakeAsk.answer(question, true) }
+            })
+        card.show(cancelable = false)
+    }
+
+    private var recordCallsDialog: android.app.Dialog? = null
+
+    /** Recording touches the other person too: said before it is turned on. */
+    private fun askRecordCalls() {
+        if (recordCallsDialog?.isShowing == true) return
+        if (MuseRoomsRuntime.state.value.resting) MuseRoomsRuntime.setResting(false)
+        lastInteractionMs = SystemClock.elapsedRealtime()
+        val card = MuseCard(680)
+        recordCallsDialog = card.dialog
+        // Whatever takes the card away is a no, unless the button said yes before.
+        card.dialog.setOnDismissListener { RecordAsk.answer(false) }
+        card.text(getString(R.string.dialog_record_calls_title), 26, bold = true)
+        card.text(getString(R.string.dialog_record_calls_lead), 20, 0xD9FFFFFF.toInt(), top = 14)
+        card.buttons(card.button(getString(R.string.dialog_cancel), false) { card.dialog.dismiss() },
+            card.button(getString(R.string.dialog_record_calls_on), true) {
+                withOwner {
+                    // Muse's question sets it itself.
+                    if (RecordAsk.question.value != null) RecordAsk.answer(true) else MuseRoomsRuntime.setRecordCalls(true)
+                }
+                card.dialog.dismiss()
+            })
+        card.show(cancelable = true)
+    }
+
+    /** What of the iPhone Muse may see: each asked about when Muse wants it; "from now on" can be taken back here. */
+    private fun showMuseAccess() {
+        val card = MuseCard(680)
+        card.body.setPadding(card.s(36), card.s(22), card.s(36), card.s(20))
+        card.text(getString(R.string.settings_row_muse_access), 24, bold = true)
+        val cl = CardList(card)
+        cl.note(getString(R.string.dialog_muse_access_lead))
+        fun access(what: MuseReads, title: Int) {
+            val always = what in MuseReadGate.always.value
+            val undo = if (always) cl.pill(getString(R.string.dialog_muse_access_undo)) else View(this)
+            val state = cl.entry(getString(title), getString(if (always) R.string.dialog_muse_access_always else R.string.dialog_muse_access_ask),
+                undo, if (always) card.s(110) else 0)
+            undo.setOnClickListener {
+                MuseReadGate.setAlways(what, false)
+                state?.text = getString(R.string.dialog_muse_access_ask)
+                undo.visibility = View.INVISIBLE
+            }
+        }
+        access(MuseReads.NOTICES, R.string.dialog_muse_access_notices)
+        access(MuseReads.CALLS, R.string.dialog_muse_access_calls)
+        // Only an Echo Show set up to take the phone's calls has its contacts.
+        if (ContactList(this).allowed) access(MuseReads.CONTACTS, R.string.dialog_muse_access_contacts)
+        if (MuseRoomsRuntime.echoPhone != null) access(MuseReads.RECORDINGS, R.string.dialog_muse_access_recordings)
+
+        cl.heading(getString(R.string.dialog_muse_access_heading_kept))
+        // Clearing asks twice, in place: the button itself turns into the question.
+        fun kept(title: Int, counted: Int, count: Int, clear: () -> Unit) {
+            fun words(n: Int) = resources.getQuantityString(counted, n, n)
+            var asked = false
+            var state: TextView? = null
+            val forget = cl.pill(getString(R.string.dialog_muse_access_forget)).apply { setPadding(card.s(18), 0, card.s(18), 0) }
+            fun done() { forget.isEnabled = false; forget.alpha = 0.4f }
+            forget.setOnClickListener {
+                lastInteractionMs = SystemClock.elapsedRealtime()
+                if (!asked) {
+                    asked = true
+                    forget.text = getString(R.string.dialog_muse_access_forget_confirm)
+                } else {
+                    clear()
+                    forget.text = getString(R.string.dialog_muse_access_forgotten)
+                    done()
+                    state?.text = words(0)
+                }
+            }
+            if (count == 0) done()
+            state = cl.entry(getString(title), words(count), forget, WRAP_CONTENT)
+        }
+        kept(R.string.dialog_muse_access_kept, R.plurals.dialog_muse_access_kept_count, PhoneNotices.logSize(), PhoneNotices::forgetLog)
+        if (MuseRoomsRuntime.echoPhone != null) CallSummary.recordings(this).let { r ->
+            kept(R.string.dialog_muse_access_recordings, R.plurals.dialog_muse_access_recordings_count, r.list().size, r::clear)
+        }
+
+        val chevron = ImageView(this).apply { setImageResource(R.drawable.ic_chevron_down) }
+        card.body.addView(scrollWithHints(cl.list, card, chevron), LinearLayout.LayoutParams(MATCH_PARENT, card.s(314)).apply { topMargin = card.s(4) })
+        card.buttons(card.button(getString(R.string.cd_close), true) { card.dialog.dismiss() }, centre = chevron, top = 10)
+        card.show(cancelable = true)
+    }
+
     private fun AlertDialog.Builder.showChatDialog() {
         chatDialog = show().apply {
             getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(mint)
@@ -4401,6 +4618,25 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             .showChatDialog()
     }
 
+    /** [text] on a button that opens a list. */
+    private fun dropdown(text: String): String = getString(R.string.dropdown_label, text)
+
+    /** What changed in each version, for the owner. */
+    private fun showWhatsNew() {
+        val card = MuseCard(680)
+        card.body.setPadding(card.s(36), card.s(22), card.s(36), card.s(20))
+        card.text(getString(R.string.settings_row_whats_new), 24, bold = true)
+        val cl = CardList(card)
+        io.github.muserooms.service.WhatsNew.run { forPeople(read(this@MainActivity)) }.forEach { v ->
+            cl.heading(if (v.released) versionAndDay(v.name, v.date) else v.name)
+            v.changes.forEach { cl.point(it.text) }
+        }
+        val chevron = ImageView(this).apply { setImageResource(R.drawable.ic_chevron_down) }
+        card.body.addView(scrollWithHints(cl.list, card, chevron), LinearLayout.LayoutParams(MATCH_PARENT, card.s(314)).apply { topMargin = card.s(4) })
+        card.buttons(card.button(getString(R.string.cd_close), true) { card.dialog.dismiss() }, centre = chevron, top = 10)
+        card.show(cancelable = true)
+    }
+
     private fun updateNotice(): String =
         AppUpdater.available.value?.let { getString(R.string.standby_update_available, it.version) } ?: ""
 
@@ -4411,6 +4647,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             .withLocale(resources.configuration.locales[0]))
         return getString(R.string.settings_version_day, version, text)
     }
+
+    private val renderUpdateAgain = Runnable { renderUpdate() }
 
     private fun renderUpdate() {
         if (!::updateStatus.isInitialized) return
@@ -4426,14 +4664,19 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         // Check whenever nothing runs; Update only with a newer version and where it can install
         // (a release build as the device owner).
         val idle = !u.working.value
-        checkButton.isEnabled = idle
-        checkButton.alpha = if (idle) 1f else 0.45f
+        // Once a minute at most: the button comes back by itself.
+        val wait = u.checkAgainInMs()
+        checkButton.removeCallbacks(renderUpdateAgain)
+        if (wait > 0) checkButton.postDelayed(renderUpdateAgain, wait)
+        val mayCheck = idle && wait == 0L
+        checkButton.isEnabled = mayCheck
+        checkButton.alpha = if (mayCheck) 1f else 0.45f
         val usable = idle && found != null && u.canUpdate()
         updateButton.isEnabled = usable
         updateButton.alpha = if (usable) 1f else 0.45f
         val on = u.autoOn.value
-        autoRepeatButton.text = getString(if (on) R.string.settings_auto_update_daily else R.string.settings_auto_update_off) + "  ▾"
-        autoUpdateButton.text = getString(R.string.settings_auto_update_at, u.autoHour.value) + "  ▾"
+        autoRepeatButton.text = dropdown(getString(if (on) R.string.settings_auto_update_daily else R.string.settings_auto_update_off))
+        autoUpdateButton.text = dropdown(getString(R.string.settings_auto_update_at, u.autoHour.value))
         // A build that cannot install by itself (built here, or not the device owner) offers neither;
         // the hour matters only while it is on.
         val can = u.canUpdate()
@@ -4460,6 +4703,20 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
                 else -> r.getOrNull()!!.let { getString(R.string.settings_update_available, versionAndDay(it.version, it.date)) }
             })
         }
+    }
+
+    /** What wakes Muse: "Hey Muse", or the word learned from the owner's voice. */
+    private fun showWakeWordPicker() {
+        val words = WakeWords.state.value
+        val labels = listOfNotNull(WakeWords.HEY_MUSE, words.own).map { getString(R.string.settings_wake_quoted, it) }.toTypedArray()
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle(getString(R.string.settings_row_wake_word))
+            .setSingleChoiceItems(labels, if (words.useOwn) 1 else 0) { dialog, index ->
+                dialog.dismiss()
+                MuseRoomsRuntime.useOwnWakeWord(index == 1)
+            }
+            .setNegativeButton(getString(R.string.dialog_cancel), null)
+            .showChatDialog()
     }
 
     /** Off or daily: whether a newer version installs by itself at the set hour. */
@@ -4709,9 +4966,9 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private var errorFrameSinceMs = 0L
 
     // Auto night mode: dim after the standby screen has been idle for a while.
-    private lateinit var autoDimButtons: Map<Int, TextView>
-    private lateinit var silenceButtons: List<TextView>
-    private lateinit var sceneSizeButtons: List<TextView>
+    private lateinit var autoDimChoice: SegmentedChoice
+    private lateinit var silenceChoice: SegmentedChoice
+    private lateinit var sceneSizeChoice: SegmentedChoice
     private val displayPrefs by lazy { getSharedPreferences("display", MODE_PRIVATE) }
     private var lastInteractionMs = SystemClock.elapsedRealtime()
     private var autoDimmed = false
@@ -4719,34 +4976,45 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     private var noticeUidsSeen = emptySet<Int>()
     /** When the phone's music last stopped, for Muse's music loop to ride out a short stop. */
     private var musicStoppedAt = -MUSIC_LOOP_GRACE_MS
-    /** A notice woke the screen from rest: whether that rest listened for "Hey Muse", and when. */
-    private var noticeWokeRest: Boolean? = null
-    private var noticeWokeAt = 0L
+    /** A notice or a ringing iPhone woke the screen from rest: whether that rest listened for "Hey Muse", and when. */
+    private var phoneWokeRest: Boolean? = null
+    private var phoneWokeAt = 0L
+    /** The iPhone's call that rings now already woke the screen; resting again during it is the owner's choice. */
+    private var ringWoke = false
+
+    /** The phone has something to show: the screen wakes from rest. */
+    private fun wakeForPhone() {
+        val st = MuseRoomsRuntime.state.value
+        if (!st.resting) return
+        phoneWokeRest = st.restListens
+        autoDimmed = false
+        lastInteractionMs = SystemClock.elapsedRealtime()
+        phoneWokeAt = lastInteractionMs
+        MuseRoomsRuntime.setResting(false)
+    }
 
     /**
-     * A new notice wakes the screen from rest, once: when the notices are gone and nobody has
-     * touched the screen since, it goes back to the rest it was in.
+     * Once the notices are gone and the iPhone no longer rings, the screen goes back to the rest it
+     * was in, unless somebody touched it since.
      */
+    private fun restAfterPhone() {
+        val listens = phoneWokeRest ?: return
+        val st = MuseRoomsRuntime.state.value
+        if (noticeUidsSeen.isNotEmpty() || st.callFace != null) return
+        phoneWokeRest = null
+        if (lastInteractionMs == phoneWokeAt && !st.resting &&
+            st.effectiveStage == ScreenStage.STANDBY && st.callPhase == CallPhase.IDLE) {
+            autoDimmed = listens
+            MuseRoomsRuntime.setResting(true, listens = listens)
+        }
+    }
+
+    /** A new notice wakes the screen from rest, once. */
     private fun wakeForNotices(list: List<io.github.muserooms.service.PhoneNotice>) {
         val ids = list.mapTo(HashSet()) { it.uid }
         val fresh = !noticeUidsSeen.containsAll(ids)
         noticeUidsSeen = ids
-        val st = MuseRoomsRuntime.state.value
-        if (fresh && st.resting) {
-            noticeWokeRest = st.restListens
-            autoDimmed = false
-            lastInteractionMs = SystemClock.elapsedRealtime()
-            noticeWokeAt = lastInteractionMs
-            MuseRoomsRuntime.setResting(false)
-        } else if (ids.isEmpty()) {
-            val listens = noticeWokeRest ?: return
-            noticeWokeRest = null
-            if (lastInteractionMs == noticeWokeAt && !st.resting &&
-                st.effectiveStage == ScreenStage.STANDBY && st.callPhase == CallPhase.IDLE) {
-                autoDimmed = listens
-                MuseRoomsRuntime.setResting(true, listens = listens)
-            }
-        }
+        if (fresh) wakeForPhone() else if (ids.isEmpty()) restAfterPhone()
     }
     private var swallowTouch = false
 
@@ -4769,7 +5037,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             if (autoDimmed) restoreFromAutoDim()
             return
         }
-        if (!autoDimEnabled() || st.resting || autoDimmed) return
+        if (!autoDimEnabled() || st.resting || autoDimmed || st.callFace != null) return
         if (now - lastInteractionMs >= autoDimMinutes() * 60_000L) {
             // After a while untouched Muse goes to sleep, as with the top button, but still hears its name.
             autoDimmed = true
@@ -4822,6 +5090,10 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         if (st.callPhase == CallPhase.IDLE || stage != ScreenStage.CALL) { callEngaged = false; engageAt = 0L }
         // Muse calling and nobody has answered: the ring card, not the conversation.
         else if (st.museCalling) { callEngaged = false; engageAt = 0L }
+        // A word with Muse in a phone call: the call's card stays, with the way back to it.
+        else if (st.phoneHeld) { callEngaged = false; engageAt = 0L }
+        // Whether to call someone: the call card takes the conversation's place until the owner answers.
+        else if (CallOut.card.value != null) { callEngaged = false; engageAt = 0L }
         // The answer to Muse's call: the conversation opens on the right at once, and closes when it ends.
         else if (st.museCallTalk) callEngaged = true
         else if (st.videoCallEnabled) callEngaged = true
@@ -4898,7 +5170,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         }
         if (!callShown && callFromTalkMs != 0L && !talkFlipDue(callFromTalkMs, SystemClock.elapsedRealtime())) callFromTalkMs = 0L
         slideCallCard(callShown)
-        hangupBtn.fadeTo(stage == ScreenStage.CALL && st.callPhase != CallPhase.IDLE && !st.museCalling, ms = CARD_SLIDE_MS)
+        hangupBtn.fadeTo(stage == ScreenStage.CALL && st.callPhase != CallPhase.IDLE && !st.museCalling && !st.phoneHeld && CallOut.card.value == null, ms = CARD_SLIDE_MS)
         callContainer.fadeTo(callShown, ms = CARD_SLIDE_MS)
         updateCallWidget(callShown && !st.videoCallEnabled)
         setupContainer.fadeTo(stage == ScreenStage.SETUP)
@@ -4951,7 +5223,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         val loopPhase = (if (!callTurned && (phase == "connect" || phase == "listen")) "idle" else phase).let {
             when {
                 // While the owner's iPhone rings, Muse's own incoming-call loop if it made one.
-                it == "idle" && ringShown && !st.museCalling && RoomControls.actionFile("incoming") != null -> "incoming"
+                it == "idle" && ringShown && st.callFace is CallFace.Ringing && RoomControls.actionFile("incoming") != null -> "incoming"
                 // While the phone's music plays on standby, Muse's own music loop if it made one.
                 it == "idle" && musicPlaying && musicLoop() != null -> "music"
                 else -> it
@@ -4985,7 +5257,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         }
         if (settingsOverlay.visibility == View.VISIBLE) renderSettings(st) else ownerUnlocked = false
         renderNotices()
-        renderRinging(st.incomingCall)
+        if (musicHold.follow(st.phoneCalls.busy)) rootFrame.postDelayed({ updateWidget(); renderState(MuseRoomsRuntime.state.value) }, MusicHold.SETTLED_MS + 50)
+        renderCallCard(st)
         if (resumed) offerNewSetup(st)
     }
 
@@ -5010,12 +5283,6 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
     }
 
     private fun renderStandby(st: MuseRoomsUiState) {
-        val label = when (val selected = st.chats?.selected) {
-            ChatTargets.MAIN -> ""
-            null -> getString(R.string.standby_chat_load_error)
-            else -> selected
-        }
-        if (chatLabel.text != label) chatLabel.text = label
         val muted = st.hardwareMicMuted
         val blocked = muted && st.errorSeverity == ErrorSeverity.NONE
         val hasAvatar = st.errorSeverity == ErrorSeverity.NONE && st.avatarAssets.hasAnyMedia
@@ -5023,8 +5290,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         val outage = offlineLong(st)
         val phoneAway = st.phoneRequired && st.phoneName.isNotEmpty() && !st.phoneConnected
         val notice = when {
-            // A ringing iPhone has the whole screen ([renderRinging]); the pill waits.
-            st.incomingCall != null -> ""
+            // A call has the whole screen ([renderCallCard]); the pill waits.
+            st.callFace != null -> ""
             st.errorSeverity == ErrorSeverity.AUTH_REQUIRED -> st.errorMessage.ifEmpty { getString(R.string.standby_action_repair) }
             // The device sends a pending call end again on its own; no button for that.
             // It reconnects by itself (at once when Wi-Fi returns); the grey mark says it is offline.
@@ -5039,6 +5306,8 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             room.centred && !talkLook -> getString(R.string.standby_room_hint)
             phoneAway -> getString(R.string.standby_phone_away)
             !hasAvatar -> getString(R.string.standby_action_tap_to_talk)
+            // These two would lie over the talk card's hint; they come back when it goes.
+            talkLook -> ""
             // The track playing comes first; a newer version waits behind it.
             else -> nowPlayingNotice().ifEmpty { updateNotice() }
         }
@@ -5111,9 +5380,9 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         }
         val countdown = st.callPhase == CallPhase.LISTENING && st.hangupSeconds > 0
         callHeaderText.setTextColor(if (countdown) 0xFFFFB648.toInt() else mint)
-        callHeaderText.text = when (st.callPhase) {
+        callHeaderText.text = when {
             // The edge glow already says listening, thinking or speaking; words only when they help.
-            CallPhase.LISTENING -> if (countdown) getString(R.string.call_phase_countdown, st.hangupSeconds) else ""
+            countdown -> getString(R.string.call_phase_countdown, st.hangupSeconds)
             else -> ""
         }
         // TextureView only creates its surface while VISIBLE, so a cover hides it until live video starts.
@@ -5138,7 +5407,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         stageVisualizer.visibility = if (visualize) View.VISIBLE else View.GONE
         if (visualize) stageVisualizer.updateState(st.callPhase, MuseRoomsRuntime.state.value.micRms)
         val transcript = st.transcriptText
-        if (transcript.isNotBlank()) lastTalk = transcript.takeLast(1500)
+        if (transcript.isNotBlank()) lastTalk = transcript
         if (transcript != lastRenderedTranscript) {
             lastRenderedTranscript = transcript
             captionTextView.text = emphasiseLatest(transcript)
@@ -5235,46 +5504,43 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         }
     }
 
+    /** Marks a settings button as the chosen one of its row, or not. */
     private fun renderSettings(st: MuseRoomsUiState) {
-        fun TextView.selectOption(selected: Boolean) {
-            if (tag == selected) return
-            tag = selected
-            isSelected = selected
-            setTextColor(Color.WHITE)
-            background = if (selected) roundedBg(MUSE_BLUE, 24f) else roundedBg(0x12FFFFFF, 24f, 0x2BFFFFFF, 1)
-        }
+        renderWakeWord(WakeWords.state.value)
         val selectedChat = st.chats?.selected
         chatButton.text = when (selectedChat) {
             null -> getString(R.string.settings_chat_load_error)
-            ChatTargets.MAIN -> getString(R.string.chat_main) + "  ▾"
-            else -> selectedChat + "  ▾"
+            ChatTargets.MAIN -> dropdown(getString(R.string.chat_main))
+            else -> dropdown(selectedChat)
         }
         chatButton.isEnabled = st.isPaired && st.chats != null
-        phoneButton.text = when {
+        phoneButton.text = dropdown(when {
             st.phoneName.isEmpty() -> getString(R.string.settings_phone_none)
             st.phoneConnected -> getString(R.string.settings_phone_connected, st.phoneName)
             else -> getString(R.string.settings_phone_away, st.phoneName)
-        } + "  ▾"
+        })
         wakeSwitch.isChecked = st.wakeWordEnabled
         phoneRequiredSwitch.isChecked = st.phoneRequired
         phoneAutoSwitch.isChecked = st.phoneAutoConnect
+        recordCallsSwitch.isChecked = st.recordCalls
         quickSwitch.isChecked = QuickActions.enabled.value
         renderUpdate()
         phoneAutoSwitch.alpha = if (st.phoneCanReach) 1f else 0.45f
-        sensitivityButtons.forEach { (level, button) -> button.selectOption(level == st.wakeSensitivity) }
-        modeButtons.forEachIndexed { i, button -> button.selectOption((i == 1) == st.videoCallEnabled) }
-        silenceButtons.forEachIndexed { i, button -> button.selectOption(i == st.silenceLength) }
+        sensitivityChoice.choose(SENSITIVITIES.indexOf(st.wakeSensitivity))
+        modeChoice.choose(if (st.videoCallEnabled) 1 else 0)
+        silenceChoice.choose(st.silenceLength)
         val halfScene = io.github.muserooms.service.SceneSize.half.value
-        sceneSizeButtons.forEachIndexed { i, button -> button.selectOption((i == 1) == halfScene) }
+        sceneSizeChoice.choose(if (halfScene) 1 else 0)
         val sleepMinutes = if (autoDimEnabled()) autoDimMinutes() else 0
-        autoDimButtons.forEach { (minutes, button) -> button.selectOption(minutes == sleepMinutes) }
+        autoDimChoice.choose((listOf(0) + AUTO_DIM_CHOICES).indexOf(sleepMinutes))
         val pinSet = ownerPin.isSet
         pinStatus.text = getString(if (pinSet) R.string.settings_pin_set else R.string.settings_pin_unset)
         pinStatus.setTextColor(if (pinSet) 0xFFB4C1DF.toInt() else 0xFFFFB4A8.toInt())
         pinButton.text = getString(if (pinSet) R.string.settings_action_change else R.string.settings_action_pin_set)
         pinClearButton.visibility = if (pinSet) View.VISIBLE else View.GONE
         tokenStatus.text = if (st.hasSdkToken) getString(R.string.settings_token_registered) else getString(R.string.settings_token_unregistered)
-        pairStatus.text = st.bleName + " • " + if (st.isPaired) st.linkStatusText else getString(R.string.settings_pair_disconnected)
+        pairStatus.text = getString(R.string.settings_pair_status, st.bleName,
+            if (st.isPaired) st.linkStatusText else getString(R.string.settings_pair_disconnected))
     }
 
     private fun stillCacheKey(assets: AvatarAssets): String? {

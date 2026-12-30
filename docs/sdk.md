@@ -20,13 +20,13 @@ Where this app differs from the official one is listed in [muse-sdk-gaps.md](mus
 
 The SDK's `GadgetService` handles the connection to Muse. The app passes its policies in `ServicePolicy`. It passes these 3 policies.
 
-- Do not wake a sleeping VM. Wake it only to start a conversation or to send a notice
+- Do not wake a suspended VM. Wake it only to start a conversation or to send a notice
 - Do not connect to a VM with `vm_state: SUSPENDED`
 - Wait while there is no network
 
-The app calls `retryNow()` when Wi-Fi comes back and when pairing completes. It calls `reconnect()` when the screen is tapped and when it sends a conversation end that could not be sent before.
+The app calls `retryNow()` when Wi-Fi comes back, when pairing completes and when it has woken the VM for a notice. It calls `reconnect()` when the "can't reach Muse" message is tapped and when it sends a conversation end that could not be sent before.
 
-As the owner's data, the app passes the room scene (`room`), widgets (`widgets`) and notices (`notices.json`) to `GadgetStateStore`. These are deleted when the pairing is gone.
+As the owner's data, the app passes the room scene (`room`), widgets (`widgets`), notices (`notices.json`) and the history of the iPhone's notifications and calls (`phone_notices.sealed`) to `GadgetStateStore`. These are deleted when the pairing is gone.
 
 The app does not use the crash report feature. By default, nothing is sent.
 
@@ -34,7 +34,7 @@ The app does not use the crash report feature. By default, nothing is sent.
 
 The SDK is taken from [JitPack](https://jitpack.io/#muserooms/muse-gadget-android). A normal build gets it, so nothing else needs to be prepared.
 
-The version used is in `museGadget` in [gradle/libs.versions.toml](../gradle/libs.versions.toml) (for example `v0.8.0`). [settings.gradle.kts](../settings.gradle.kts) limits what is taken from JitPack to `com.github.muserooms.muse-gadget-android` only. The SDK version shown on the device's status screen and elsewhere is also made from this value.
+The version used is in `museGadget` in [gradle/libs.versions.toml](../gradle/libs.versions.toml) (for example `v0.8.2`). [settings.gradle.kts](../settings.gradle.kts) limits what is taken from JitPack to `com.github.muserooms.muse-gadget-android` only. The SDK version that `muserooms.health` returns to Muse (`sdk_version`) is this value too.
 
 ## Raising the SDK version
 

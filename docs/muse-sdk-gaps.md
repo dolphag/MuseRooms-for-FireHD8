@@ -35,7 +35,7 @@ How far the SDK itself matches the official one is in the SDK's [conformance.md]
 | 13 | Some command descriptions are longer than 300 bytes | Different | Low | Fixed |
 | 14 | No wait of at least 15 seconds after a rejection | Missing | Low | Fixed |
 | 15 | Healthy session check and the wait before reconnecting | Different | Low | Fixed |
-| 16 | Does not report when the SDK token changes | Missing | Low | Only logged |
+| 16 | Does not report when the SDK token changes | Missing | Low | Fixed |
 | 17 | No `device.skills` | Missing | Low | Fixed |
 | 18 | Other small differences (listed below) | — | Low | Partly fixed |
 
@@ -43,9 +43,9 @@ How far the SDK itself matches the official one is in the SDK's [conformance.md]
 
 Items 9, 10, 14 and 15 were fixed by dropping the app's own connection retry loop and moving it to the SDK's `GadgetService`. The token is refreshed before the query, and after a failure the app waits 5 minutes. When rejections continue, the wait is at least 15 seconds. A connection counts as healthy 30 seconds after registration, and the app reconnects after 1 second. The timer that refreshed the token every 60 seconds was removed. The app keeps its own behavior through `ServicePolicy`, `retryNow()` and `reconnect()`, which were added to the SDK. That own behavior is: letting the VM rest, reading `SUSPENDED`, waiting while offline, and connecting at once when Wi-Fi comes back.
 
-For item 16, the app now logs a change of the SDK token. It does not show it on the screen.
+For item 16, when an SDK token other than the one used for pairing is registered, the app now unpairs at once and goes to the pairing screen. The SDK's own notification (`SdkTokenChanged`) is only logged.
 
-For item 2, the SDK's `GadgetStateStore` got a way to register the owner's data. The app registers the room scenes that Muse made (`room`), the widgets (`widgets`), the notices (`notices.json`) and the pinned notes. These are deleted on unpairing, a rejection from Muse, an expired token, and a new pairing. They are also deleted when the user pairs again with the same account (as in the official design). Screen, call and kiosk settings are device settings, so they stay.
+For item 2, the SDK's `GadgetStateStore` got a way to register the owner's data. The app registers the room scenes that Muse made (`room`), the widgets (`widgets`), the notices (`notices.json`) and the history of the iPhone's notifications and calls (`phone_notices.sealed`). The pinned notes, quick actions and browser cookies are cleared by the app when the SDK tells it that the owner is gone (`onOwnerGone`). These are deleted on unpairing, a rejection from Muse, an expired token, and a new pairing. They are also deleted when the user pairs again with the same account (as in the official design). Screen, call and kiosk settings are device settings, so they stay.
 
 For item 3, the app does not send reports by default. For that reason, the app does not pass `crashReports` when it connects. On the SDK side, `fault.cause` now fits in 47 characters. The SDK also added recording parts (`watchRun`, `installUncaughtHandler`) for apps that decide to use reports.
 
@@ -133,13 +133,13 @@ In the official design, the client also sends Muse the 1 second of audio before 
 
 MuseRooms does not send this audio (`includePreRoll = false`). Outside a conversation, it does not even keep the recent audio in a buffer.
 
-The effect: when the user says 「Hey Muse、明日の天気は？」 ("Hey Muse, what's the weather tomorrow?") in one go, the first words may be lost. For privacy, MuseRooms's design is the more careful one.
+The effect: when the user says "Hey Muse, what's the weather tomorrow?" in one go, the first words may be lost. For privacy, MuseRooms's design is the more careful one.
 
 ### 8. Does not use the mechanism that ends a falsely detected wake word
 
 In the official design, a voice call started by the wake word ends with `no_speech` when there is no voice for 5 seconds after the pre-roll (linux/cli.py:294-299).
 
-MuseRooms does not use this mechanism (`wakePreRollBytes = null`). Instead, its silence timer of "7 seconds until the first words" ends the call. Its voice detection threshold is also 120, not the official volume of 300.
+MuseRooms does not use this mechanism (`wakePreRollBytes = null`). Instead, its silence timer of "7 seconds until the first words" ends the call. Its voice detection threshold is also 120, not the official 300 (RMS).
 
 The effect: when the wake word is falsely detected in a quiet room, the connection stays open for 7 seconds.
 
@@ -222,18 +222,18 @@ These are features that MuseRooms added and the official design does not have. T
 
 | Feature | Description |
 | --- | --- |
-| About 35 own commands | `display.*`, `scene.*`, `widget.*`, `notice.*`, `media.*`, `chat.*`, `sound.play`, `audio.set_volume`, `muserooms.guide`, `muserooms.health` and others. They use no reserved names. The registration message fits within the 256 KB limit. |
-| Device guide | `device.guide` is about 2.8 KB and fits within the 4096-byte limit. It uses two levels: detailed guides are returned per topic by `muserooms.guide`. |
+| About 50 own commands | `display.*`, `scene.*`, `widget.*`, `notice.*`, `phone.*`, `media.*`, `chat.*`, `browser.*`, `quick.*`, `sound.speak`, `audio.set_volume`, `muserooms.guide`, `muserooms.health` and others. They use no reserved names. The registration message fits within the 256 KB limit. |
+| Device guide | `device.guide` is about 4 KB and fits within the 4096-byte limit. It uses two levels: detailed guides are returned per topic by `muserooms.guide`. |
 | Ending a conversation with end words | The app reads the transcript of the user's speech and ends the call on a goodbye phrase. The official design leaves ending to Muse (`session_control` stop). A misheard word can end the call. |
-| Quick actions | When the first words after the wake word are only 「次の曲」 ("next song"), 「天気予報を表示して」 ("show the weather forecast") or a registered phrase, the app performs the action and ends the call. The official design does not have this. |
+| Quick actions | When the first words after the wake word are only "next song", "show the weather forecast" or a registered phrase, the app performs the action and ends the call. The official design does not have this. |
 | Captions of the user's own words | The ESP32 firmware reads the transcript, but the Linux client does not. Not shown in video calls. |
-| Quiet voice detection | When the volume stays at 120 or more for 80 ms, the app extends the silence timer. It never mutes audio. |
+| Quiet voice detection | When the RMS level stays at 120 or more for 80 ms, the app extends the silence timer. It never mutes audio. |
 | Handling of unconfirmed conversation ends | Follows the ESP32 firmware rules (up to 3 times in 10 minutes, no retry on 4xx). Unlike the Linux client, the app goes back to listening for the wake word once the user turns it on again. |
-| Preparing before a conversation | The app opens the audio path ahead of time, so conversations start sooner. The official client opens it for each call. |
+| Preparing before a conversation | The app connects the voice call session ahead of time, so conversations start sooner. The official client connects for each call. |
 | A 1-second wait after a conversation, and dropping audio between sound effects | The official design does not have these. |
 | Interrupting a video call | The app stops local playback and opens the microphone, but sends nothing to Muse. |
 | Permission checks | Some commands wait until the user allows them on the device's screen. |
-| Admin entry point from adb | `AdminCommandReceiver`. Protected by the DUMP permission. |
+| Admin entry point from ADB | `AdminCommandReceiver`. Protected by the DUMP permission. |
 | Token encryption | The app stores the SDK token and the pairing information (the device's access token and refresh token) encrypted with an Android Keystore key (`AndroidKeystoreSealer` in SDK v0.5.0). The official client uses plain-text files. |
 
 ## Confirmed to match the official design
@@ -241,14 +241,13 @@ These are features that MuseRooms added and the official design does not have. T
 - Bluetooth chunking, the pairing v5 steps, transcript, keys, cipher setup, timeouts and command handling
 - `device_info` fields, node id, the server allow list, how `preferred_vm_id` is checked, the check before saving, and `sdk_token` in `pairing_confirmed`
 - How the token refresh is sent and the "may have reached the server" decision, the refresh record, and revoking and holding on 401
-- VM selection (3 and 4), redirects only to the same host, the check for dangerous root certificates, and the setting that keeps tokens out of backups
+- VM selection (3 and 4), redirects only to the same host, the check for compromised root certificates, and the setting that keeps tokens out of backups
 - The Noise name, the empty prologue, the third message, nonces, the chunk limit, GADGET=6, length-prefixed control messages, keepalive, the 256 KB limit, `device_family:"gadget"`, how `model_id`/`model_name` are checked, the 4096-byte guide, 4 concurrent calls, answering `device.guide` at once, the unpair notification, handling of 401/403/502 to 504, the 20-second ping, and `/chat/stream`
 - The first two lines of a voice call, `end_call_stop`, how readiness is checked, error handling, reply handling (ReplyGate), playback, barge-in and `response.cancel`, the 24 kHz format and send rate, not sending `screen`, and the end-call body and the check of its response
-- The video call media-endpoint and JOIN, ICE, priorities, the 4-second/30-second keepalive, PT and SSRC, the rate of keyframe requests, the 0.3-second tail, and the 10-second `media_lost`
+- The video call media-endpoint and JOIN, ICE, priorities, the 4-second/30-second consent freshness check, PT and SSRC, the rate of keyframe requests, the 0.3 seconds the microphone stays muted after playback, and the 10-second `media_lost`
 
 ## Candidates for future work
 
 1. Check item 4. In a call, confirm that the microphone no longer picks up the end of the reply.
 2. Items 1 and 11 (how to wake the VM). Whether to wake a sleeping VM is a policy question. With `ServicePolicy(wakeUnreachableVm = true, skipSuspendedVm = false)`, the app follows the official design and the Echo can always connect. In exchange, the VM can no longer rest.
 3. Items 5 to 8 (conversation and wake word). The current design intends to end calls early and not to send the audio before the wake word. Decide by preference whether to change it.
-4. Item 16. Decide whether to show on the screen that the SDK token changed.

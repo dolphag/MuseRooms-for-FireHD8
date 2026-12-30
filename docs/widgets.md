@@ -45,7 +45,7 @@ Muse sends widgets with `widget.save`. It can send these 3 formats.
 | A single HTML file | 2 MiB | Simple displays |
 | Image (PNG, JPEG, WebP) | 4 MiB | Pictures only |
 
-Sending again with the same name replaces the widget. It is replaced even if the format changes, for example from HTML to zip.
+The device keeps up to 12 widgets. Sending again with the same name replaces the widget. It is replaced even if the format changes, for example from HTML to zip.
 
 ## Contents of the zip
 
@@ -60,7 +60,7 @@ news.zip
 
 Put `index.html` at the top level of the zip. If a whole folder was zipped (`news/index.html`), the device uses the inside of that folder.
 
-The page can load other files with relative paths (`style.css`, `js/app.js`, `fetch('data.json')`). The page's address is `https://widget.local/`. For requests to this address, the device returns the files from the zip stored on the device. Nothing goes out to the network.
+The page can load other files with relative paths (`style.css`, `js/app.js`, `fetch('data.json')`). The page's URL is `https://w<hash of the name>.widget.local/`, different for each widget. For requests to this URL, the device returns the files from the zip stored on the device. Nothing goes out to the network.
 
 The device does not accept a zip that:
 
@@ -76,7 +76,7 @@ When the page must fetch data from the network itself, as with a weather API, Mu
 
 - Permission is per widget. Even for the same host, the device asks again for another widget.
 - The device does not accept local names such as `localhost` and `.local`, or IP addresses. Widgets cannot reach devices on the home network.
-- The dialog offers "Deny", "Allow once" and "Always allow", and shows during a call too, so you can also answer by voice ("allow", "always allow", "deny", or 「許可」「今後も許可」「拒否」). "Allow once" lasts until Muse saves the widget again. Allowing on the screen asks for the PIN, unless the device you set is connected; allowing by voice works only when no PIN is needed then.
+- The dialog offers "Deny", "Allow once" and "Always allow", and shows during a call too, so you can also answer by voice ("allow", "always allow", "deny"). "Allow once" lasts until Muse saves the widget again. Allowing on the screen asks for the passcode, unless the device you set is connected; allowing by voice works only when no passcode is needed then.
 - You can change what you allowed or refused at any time with "Widget network access" in the settings. You can turn on a host you refused, too.
 - When Muse saves a widget again with the same name, your answers carry over for the hosts it still asks for, except "Allow once". When the widget is deleted, the answers are deleted too.
 
@@ -84,11 +84,11 @@ The device stops network traffic in 2 ways. It checks WebView's requests and ref
 
 If Muse can fetch the data itself, it is simpler for Muse to send `data.json` with `widget.save_data`. No permission is needed.
 
-## Keep the frame and the data apart
+## Keep the template and the data apart
 
-For something where only the content changes, such as the morning news, keeping the frame and the data apart makes updates simple.
+For something where only the content changes, such as the morning news, keeping the template and the data apart makes updates simple.
 
-1. First, Muse sends the frame once as a zip. The page is built to read `data.json` and show it.
+1. First, Muse sends the template once as a zip. The page is built to read `data.json` and show it.
 2. When the content changes, Muse sends only `data.json` with `widget.save_data`. It must be JSON, up to 256 KiB.
 
 When the data is sent again, the widget on the screen reloads. The data file name is always `data.json`. The page only has to read a file with a fixed name, so whoever makes it does not have to guess.
@@ -101,7 +101,7 @@ Short notes that Muse sends with `display.card` show in the same card as widgets
 
 ## When widgets show
 
-When Muse adds a daily time window (`from`, `to`) to `widget.save`, the widget shows during that time. With `widget.show`, Muse can show a widget right now for a while. You can also show a widget by voice, for example "Hey Muse, show the weather forecast". For this, Muse gives the widget names to call it by (`words`) when it saves it. To add them later, Muse uses `widget.words` ([quick-actions.md](quick-actions.md)). If you want the content made again at a fixed time every day, use [notices](notices.md).
+When Muse adds a daily time window (`from`, `to`) to `widget.save`, the widget shows during that time. With `widget.show`, Muse can show a widget right now for a while. You can also show a widget by voice, for example "Hey Muse, show the weather forecast". For this, Muse gives the widget names to call it by (`words`) when it saves it. To add them later, Muse uses `widget.words` ([quick-actions.md](quick-actions.md)). If you want the content made again at a fixed time every day, use [notices](notices.md). The player of the phone's music is built in: `widget.show` with the name `music_player` shows it, in a conversation too. Its buttons work there as well; tap beside them to close it.
 
 ## Stack
 
