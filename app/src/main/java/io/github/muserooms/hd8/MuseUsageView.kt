@@ -77,7 +77,8 @@ internal class MuseUsageView(context: Context) : View(context) {
         private const val CHECK_MS = 60_000L
         /** ロゴより目立たない大きさ。縦いっぱいのウィジェットの上端にも触れない。 */
         const val SIZE = 32
-        const val TOP = 78
+        /** 円の中心を、時計の下の日付の行の中心（99）に合わせる。 */
+        const val TOP = 99 - SIZE / 2
 
         private val home = MutableStateFlow(false)
 
