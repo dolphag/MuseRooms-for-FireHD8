@@ -8,4 +8,5 @@
     <string name="hd8_call_waiting">No answer from Muse yet.\nIf this goes on, you may have reached the usage limit.</string>
     <string name="hd8_call_not_connected">Could not connect to Muse.\nPlease try again shortly.</string>
     <string name="hd8_call_lost">The connection to Muse was lost.\nPlease talk to Muse again.</string>
+    <string name="hd8_usage">%1$d%% of your Muse usage limit used</string>
 </resources>

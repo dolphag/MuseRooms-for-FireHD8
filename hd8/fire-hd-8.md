@@ -15,6 +15,7 @@
 | 会話が失敗したときや返事がないときに、理由を画面に出します。利用上限に達したと分かるときは、そう知らせます | `hd8/CallTrouble.kt`、`hd8/CallTroubleView.kt` |
 | 保存できるアクション（動画）を16本から32本に増やします | `hd8/Hd8Limits.kt` |
 | 端末に入れた音楽アプリの曲を、再生中カードに出し、カードとMuseから操作します | `hd8/TabletMusic.kt` |
+| 待機画面のロゴの下に、Museの使用率を円グラフで出します | `hd8/MuseUsage.kt`、`hd8/MuseUsageView.kt` |
 | 新しいバージョンの確認先を、このフォークにします | `app/build.gradle.kts` |
 
 画面全体の拡大（1280×800で約1.33倍）は、フォーク元にある仕組みをそのまま使っています。
@@ -43,6 +44,33 @@ adb shell dumpsys activity service io.github.muserooms/.service.MuseRoomsService
 
 ```powershell
 adb shell am broadcast -n io.github.muserooms/io.github.muserooms.service.AdminCommandReceiver -a io.github.muserooms.ACTION_PREVIEW_UI --es mode hd8-limit
+```
+
+## Museの使用率
+
+待機画面のロゴの下に、使用率を小さな円グラフで出します。80%で黄、95%で赤に変わります。会話中と設定画面では出ません。
+
+使用率をアプリから取得する公式の手段はありません。そのため、Museが`display.set_usage`で送った値を表示します。次の文をMuseに渡すと、定期的に送るように頼めます。
+
+```text
+Fire HD 8のMuseRoomsに、使用量専用の命令 display.set_usage ができました。
+1時間ごとに、私のプランの実際の使用率とリセット日時を、この命令で送ってください。
+- used_percent：使用済みの割合。0〜100の整数（24%使用済みなら24。残りの割合ではありません）
+- resets_at：リセット日時。2027-01-05T09:00:00+09:00 の形。時刻が分からなければ 2027-01-05 のように日付だけ
+- every_hours：送る間隔（時間）。1〜24。省略すると1
+値を確かめられないときは、推測せずに送らないでください。
+使用量のウィジェットは不要です。
+まず今の値を1回送り、結果を教えてください。
+```
+
+- 送るたびに、Museの使用量を少し使います。気になるときは間隔を延ばし、`every_hours`も同じ値にするように頼んでください。
+- 古い値は出しません。リセット日時を過ぎたときと、2回続けて届かないとき（1時間ごとなら3時間後）は隠します。
+- 値は端末に保存するので、再起動しても残ります。ペアリングを解除すると消えます。
+
+表示だけを確かめるときは、次のコマンドを使います。`24`の部分は0〜100に変えられます。`hd8-usage-24`を`reset`にすると、元に戻ります。
+
+```powershell
+adb shell am broadcast -n io.github.muserooms/.service.AdminCommandReceiver -a io.github.muserooms.ACTION_PREVIEW_UI --es mode hd8-usage-24
 ```
 
 ## 端末の音楽アプリを操作する

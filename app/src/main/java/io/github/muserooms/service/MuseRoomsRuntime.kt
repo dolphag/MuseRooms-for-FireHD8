@@ -561,6 +561,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
         WidgetControls.load(ctx)
         WidgetControls.hideShown()
         NoticeControls.load(ctx)
+        io.github.muserooms.hd8.MuseUsage.forget(ctx) // HD8
         QuickActions.forget()
         PhoneNotices.forgetOwner()
         CallSummary.recordings(ctx).clear()
@@ -1404,6 +1405,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
 
     fun applyUiPreview(mode: String) {
         io.github.muserooms.hd8.CallTrouble.preview(mode) // HD8
+        io.github.muserooms.hd8.MuseUsage.preview(mode, appContext) // HD8
         previewStream?.cancel()
         BluetoothMusic.previewForUi(previewSamples().takeIf { mode == "now_playing" })
         when (mode) {
@@ -2892,6 +2894,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
             NoticeControls.commands(guard = stillPaired) + SpaceControls.commands(stillPaired) +
             BrowserControls.commands(stillPaired) + QuickActions.commands(stillPaired) +
             io.github.muserooms.hd8.MusicApp.commands({ stillPaired(); museRanQuick(io.github.muserooms.hd8.MusicApp.OPEN) }, { appContext }) + // HD8
+            io.github.muserooms.hd8.MuseUsage.commands(stillPaired, { appContext }) + // HD8
             PhoneCommands.commands(stillPaired, { appContext }) { sendRecording(session, it) } +
             RecordingCommands.commands(stillPaired, { appContext }) +
             WakeWordCommands.commands(stillPaired, { appContext }) { path ->

@@ -46,8 +46,8 @@ git merge --ff-only sync/vX.Y.Z
 
 | ファイル | 改修 |
 | --- | --- |
-| `service/MuseRoomsRuntime.kt` | `CallTrouble`の呼び出し5か所、`MusicInCall`の呼び出し3か所、`MusicApp`の呼び出し3か所、`DeviceProfile`の読み込みと端末情報 |
-| `ui/MainActivity.kt` | `CallTroubleView`の追加、マイクの案内、`Hd8Layout.artY` |
+| `service/MuseRoomsRuntime.kt` | `CallTrouble`の呼び出し5か所、`MusicInCall`の呼び出し3か所、`MusicApp`の呼び出し3か所、`MuseUsage`の呼び出し3か所、`DeviceProfile`の読み込みと端末情報 |
+| `ui/MainActivity.kt` | `CallTroubleView`の追加、`MuseUsageView`の呼び出し2か所、マイクの案内、`Hd8Layout.artY` |
 | `service/BluetoothMusic.kt`、`service/DeviceCommandHandler.kt`、`service/MediaControls.kt` | `TabletMusic`の呼び出し |
 | `service/RoomControls.kt` | アクションの上限 |
 | `screen/ScreenGeometry.kt` | ウィジェットの高さ |

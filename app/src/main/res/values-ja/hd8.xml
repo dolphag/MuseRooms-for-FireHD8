@@ -8,4 +8,5 @@
     <string name="hd8_call_waiting">Museからの返事がまだありません。\nこのまま続くときは、利用上限に達している可能性があります。</string>
     <string name="hd8_call_not_connected">Museにつながりませんでした。\nしばらくしてから、もう一度話しかけてください。</string>
     <string name="hd8_call_lost">Museとの接続が切れました。\nもう一度話しかけてください。</string>
+    <string name="hd8_usage">Museの使用率は%1$d%%です</string>
 </resources>

@@ -166,6 +166,7 @@ class MainActivity : Activity() {
     private fun updateMuseMark(st: MuseRoomsUiState, shown: Boolean) {
         markShown = shown
         museMark.visibility = if (shown) View.VISIBLE else View.GONE
+        io.github.muserooms.hd8.MuseUsageView.atHome(shown && st.effectiveStage == ScreenStage.STANDBY) // HD8
         val busy = st.callPhase == CallPhase.THINKING || st.callPhase == CallPhase.CONNECTING ||
             st.callPhase == CallPhase.WAKING_VM || MuseBusy.active()
         val state = when {
@@ -1348,6 +1349,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
         geo.mark.let { rootFrame.placeScaled(museMark, it.x, it.y, it.w, it.h) }
+        io.github.muserooms.hd8.MuseUsageView.attach(rootFrame) // HD8
         micHint = buildMicHint()
         // Centred under the button: the pill is up to MIC_HINT_W wide.
         if (io.github.muserooms.service.DeviceProfile.current.isEchoShow) rootFrame.placeScaled(micHint, MIC_BUTTON_X - MIC_HINT_W / 2, 2, MIC_HINT_W, 46)

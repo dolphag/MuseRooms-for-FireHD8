@@ -33,6 +33,9 @@ class Hd8HooksTest {
         "MusicInCall.start(scope", "MusicInCall.follow(m",
         "TabletMusic.playAsked(c)", "MusicApp.commands(", "MusicApp.OPEN, // HD8", "MusicApp.openIfAsked(said", "MusicInCall.afterSpeech(gen)")
 
+    @Test fun museUsageIsWired() = assertHas(source, "MuseUsage.commands(stillPaired", "MuseUsage.forget(ctx)",
+        "MuseUsage.preview(mode, appContext)", "MuseUsageView.atHome(shown", "MuseUsageView.attach(rootFrame)")
+
     @Test fun thirtyTwoActions() {
         assertEquals(32, Hd8Limits.MAX_ACTIONS)
         assertHas(source, "existing.size >= io.github.muserooms.hd8.Hd8Limits.MAX_ACTIONS")
