@@ -58,7 +58,32 @@ Android 11以降が必要なので、Fire OSのままでは動きません。Lin
 
 ## インストール
 
-ビルド済みのAPKは配布していないので、自分でビルドします。パソコンにAndroid Studio（Android SDKを含む）を入れ、端末のUSBデバッグをオンにしておきます。次はWindowsのPowerShellでの手順です。
+[Releases](https://github.com/dolphag/muserooms-hd8/releases/latest)にある、署名済みのAPKを使います。パソコンに[Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools)（`adb`）を入れ、端末のUSBデバッグをオンにしておきます。
+
+1. `muserooms-vX.Y.Z-hd8-N.apk`をダウンロードします。
+2. 端末をUSBでつなぎ、ダウンロードしたフォルダで、インストールして起動します。
+
+   ```powershell
+   adb install -g muserooms-vX.Y.Z-hd8-N.apk
+   adb shell appops set io.github.muserooms SYSTEM_ALERT_WINDOW allow
+   adb shell am start -n io.github.muserooms/.ui.MainActivity
+   ```
+
+3. 画面の案内に沿って、SDKトークンの登録とペアリングをします。手順は[インストール](../docs/ja/install.md#セットアップとペアリング)にあります。
+
+新しいバージョンが出ると、待機画面で知らせます。新しいAPKをダウンロードし、`adb install -r`で上書きしてください。設定とペアリングは残ります。
+
+フォーク元のアプリや、自分でビルドしたアプリが入っているときは、署名が違うので上書きできません。先にアンインストールします。設定とペアリングは消えます。
+
+APKの署名の証明書（SHA-256）は次のとおりです。Android SDKの`apksigner verify --print-certs`で確かめられます。
+
+```text
+574c8e725fe6cd111af619c117637e6d567b622b4b35f4228aa1e7dd781525e3
+```
+
+### 自分でビルドする
+
+パソコンにAndroid Studio（Android SDKを含む）を入れ、端末のUSBデバッグをオンにしておきます。次はWindowsのPowerShellでの手順です。
 
 1. ソースコードを取得します。
 
@@ -107,6 +132,7 @@ Android 11以降が必要なので、Fire OSのままでは動きません。Lin
 | [セキュリティ](../docs/ja/security.md) | 送る情報、保存する情報 |
 | [フォーク元の説明](../docs/ja/README.md) | すべての機能と文書の一覧 |
 | [変更履歴](../hd8/CHANGELOG.md) | このフォークの変更（フォーク元の変更は[CHANGELOG.md](../CHANGELOG.md)） |
+| [リリースを出す](../hd8/release.md) | バージョンの付け方、手順、署名の鍵 |
 | [フォーク元の更新を取り込む](../hd8/upstream-sync.md) | 取り込みの手順と、改修の置き場所 |
 
 `hd8/`にある文書は、このフォークのものです。それ以外はフォーク元の文書を引き継いだもので、「Echo Show」と書かれているところは、Fire HD 8に読み替えてください。英語の説明は[フォーク元のREADME](https://github.com/muserooms/android#readme)にあります。
