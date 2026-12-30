@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- フォーク独自の文言。フォーク元の strings.xml とは分けておく -->
+<resources>
+    <string name="mic_hint_silent">マイクの音が届いていません</string>
+    <string name="hd8_call_limit">Museの利用上限に達したようです。\n時間をおいて、もう一度話しかけてください。\nくわしくはMuseアプリを確認してください。</string>
+    <string name="hd8_call_refused">Museが会話を受け付けませんでした。\n利用上限に達している可能性があります。\nMuseアプリを確認してください。</string>
+    <string name="hd8_call_no_reply">Museから返事がありませんでした。\n利用上限に達している可能性があります。\nMuseアプリを確認してください。</string>
+    <string name="hd8_call_waiting">Museからの返事がまだありません。\nこのまま続くときは、利用上限に達している可能性があります。</string>
+    <string name="hd8_call_not_connected">Museにつながりませんでした。\nしばらくしてから、もう一度話しかけてください。</string>
+    <string name="hd8_call_lost">Museとの接続が切れました。\nもう一度話しかけてください。</string>
+</resources>

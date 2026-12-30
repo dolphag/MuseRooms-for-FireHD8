@@ -56,7 +56,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import io.github.muserooms.service.DeviceProfile
 import io.github.muserooms.service.USER_LINE
 import io.github.muserooms.service.ChatAction
 import io.github.muserooms.service.QuickActions
@@ -1324,7 +1323,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         geo.mark.let { rootFrame.placeScaled(museMark, it.x, it.y, it.w, it.h) }
         micHint = buildMicHint()
         // Centred under the button: the pill is up to MIC_HINT_W wide.
-        if (DeviceProfile.current.isEchoShow) rootFrame.placeScaled(micHint, MIC_BUTTON_X - MIC_HINT_W / 2, 2, MIC_HINT_W, 46)
+        if (io.github.muserooms.service.DeviceProfile.current.isEchoShow) rootFrame.placeScaled(micHint, MIC_BUTTON_X - MIC_HINT_W / 2, 2, MIC_HINT_W, 46)
         else rootFrame.placeScaled(micHint, (geo.designW - MIC_HINT_WIDE_W) / 2, 20, MIC_HINT_WIDE_W, 46)
         volumeHud = buildVolumeHud()
         rootFrame.placeScaled(volumeHud, (geo.designW - VOLUME_HUD_W) / 2, 20, VOLUME_HUD_W, 48)
@@ -1350,6 +1349,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         bannerLayer = FrameLayout(this)
         rootFrame.addView(bannerLayer, canvasParams(bannerLayer))
 
+        io.github.muserooms.hd8.CallTroubleView.attach(rootFrame) // HD8
         setContentView(rootFrame)
         updateClockText()
     }
@@ -1442,7 +1442,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         alpha = 0f
         visibility = View.GONE
         // 上部にマイクボタンがない機種では、ボタンを指す矢印を出さない。
-        val hasButton = DeviceProfile.current.isEchoShow
+        val hasButton = io.github.muserooms.service.DeviceProfile.current.isEchoShow
         if (hasButton) addView(ImageView(context).apply {
             setImageBitmap(Bitmap.createBitmap(18, 9, Bitmap.Config.ARGB_8888).also { b ->
                 val path = Path().apply { moveTo(0f, 9f); lineTo(9f, 0f); lineTo(18f, 9f); close() }
@@ -1944,8 +1944,7 @@ new MutationObserver(sweep).observe(document,{childList:true,subtree:true});
         // The art fills the room above: its top margin matches the left one, and it ends the same gap
         // above the bar as the buttons are below it.
         val art = (contentBottom - pad).coerceAtMost(box.w * 2 / 5).coerceAtLeast(40)
-        // 縦に長いカードでは、余った高さの中央に置く（960x480 では pad のまま）。
-        val artY = pad + (contentBottom - pad - art).coerceAtLeast(0) / 2
+        val artY = io.github.muserooms.hd8.Hd8Layout.artY(pad, contentBottom, art) // HD8
         npArtNote = label("\u266A", art * 2 / 5).apply {
             background = roundedBg(0x33FFFFFF, 14f)
             setTextColor(0xCCFFFFFF.toInt())

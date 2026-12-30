@@ -1,8 +1,6 @@
 # MuseRooms
 
-[English](https://github.com/muserooms/android#readme)
-
-> このリポジトリは、[muserooms/android](https://github.com/muserooms/android)をFire HD 8（LineageOS 18.1）で動かすためのフォークです。変更点と入れ方は[このリポジトリのREADME](../../README.md)にあります。以下はフォーク元の説明です。
+[English](../../README.md)
 
 MuseRoomsは、画面付きのスマートスピーカーをMuseのスマートディスプレイにするアプリです。「Hey Muse」と言うか画面をタップすると、手を使わずに[Muse](https://muse.ai/)と話せます。待機画面ではMuseが部屋の中にいて、会話は字幕で表示されます。
 

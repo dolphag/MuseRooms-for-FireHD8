@@ -1,0 +1,72 @@
+# Fire HD 8で使う
+
+このフォークは、[muserooms/android](https://github.com/muserooms/android)をFire HD 8（第10世代、`onyx`）で動かすためのものです。端末にはLineageOS 18.1（Android 11）が入っている必要があります。Fire OSのままでは動きません（Fire OS 7はAndroid 9相当です）。
+
+## 変えたところ
+
+| 変更 | 場所 |
+| --- | --- |
+| ウィジェットを画面の高さに合わせて伸ばします。1280×800の画面では、カードが448×400、フルが448×480（CSSピクセル）です。960×480では元の大きさのままです | `screen/ScreenGeometry.kt` |
+| 再生中カードの絵を、余った高さの中央に置きます | `hd8/Hd8Layout.kt` |
+| 左右どちらの横向きでも、画面が正しい向きに回ります。縦向きには対応していません | `AndroidManifest.xml` |
+| Museに伝える端末名、型番、Androidのバージョンを、端末から取得します。表示名には「(MuseRooms)」を付けるので、同じ端末のecho-museと見分けられます。Echo Show 5では元のままです | `service/DeviceProfile.kt` |
+| 本体上部のマイクボタンを指す案内を、ボタンのない機種では「マイクの音が届いていません」に変えます | `ui/MainActivity.kt` |
+| ホームアプリの候補になるのは、キオスクを有効にしたときだけです。ふつうのタブレットとして使うとき、ホームボタンで選択画面が出ません | `AndroidManifest.xml`、`kiosk/Kiosk.kt` |
+| 会話が失敗したときや返事がないときに、理由を画面に出します。利用上限に達したと分かるときは、そう知らせます | `hd8/CallTrouble.kt`、`hd8/CallTroubleView.kt` |
+| 保存できるアクション（動画）を16本から32本に増やします | `hd8/Hd8Limits.kt` |
+| 新しいバージョンの確認先を、このフォークにします | `app/build.gradle.kts` |
+
+画面全体の拡大（1280×800で約1.33倍）は、フォーク元にある仕組みをそのまま使っています。
+
+## 利用上限などの知らせ
+
+フォーク元のアプリは、会話を始められなくても画面に何も出しません。このフォークでは、次の知らせを20秒間表示します。タップすると消えます。
+
+| 起きたこと | 知らせ |
+| --- | --- |
+| Museの応答に、利用上限だと書いてある（HTTP 429、402など） | 利用上限に達したようです |
+| Museが会話を断った。理由は分からない | 利用上限に達している可能性があります |
+| 話しかけたのに、返事がないまま会話が終わった | 返事がありませんでした。利用上限に達している可能性があります |
+| 話しかけてから45秒間、返事がない | 返事がまだありません |
+| つながらない、または途中で切れた | つながりませんでした／接続が切れました |
+
+Muse Gadget SDKは、Museが返したエラーの中身をほとんどアプリに渡しません。そのため、利用上限だと言い切れない場合は「可能性があります」と書いています。
+
+失敗の記録は次のコマンドで見られます。`call failure`の行に、HTTPの番号とエラーの識別子だけが残ります。会話の内容は残りません。
+
+```powershell
+adb shell dumpsys activity service io.github.muserooms/.service.MuseRoomsService
+```
+
+表示だけを試すときは、`hd8-limit`、`hd8-refused`、`hd8-no-reply`、`hd8-waiting`、`hd8-not-connected`、`hd8-lost`のどれかを指定します。
+
+```powershell
+adb shell am broadcast -n io.github.muserooms/io.github.muserooms.service.AdminCommandReceiver -a io.github.muserooms.ACTION_PREVIEW_UI --es mode hd8-limit
+```
+
+## アクションの上限
+
+32本にしても、増えるのは保存容量だけです。動画は1本ずつ再生し、一覧はファイル名しか読まないので、メモリの使用量や動作の速さは変わりません。1本は最大24MiBなので、32本で最大768MiBです。実際の動画は1本1〜4MiBほどでした。空き容量が足りないときは、保存を断ります（フォーク元と同じ）。
+
+フォーク元のアプリに戻しても、保存した動画はそのまま再生できます。16本を超えている間は、新しい名前の動画を追加できません。
+
+## ビルドしてインストールする
+
+WindowsのPowerShellでの手順です。JDKはAndroid Studioに付属のものを使います。
+
+```powershell
+$env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+.\gradlew.bat :app:assembleDebug
+adb install -r -g app\build\outputs\apk\debug\app-debug.apk
+```
+
+トークンの登録とペアリングは、[install.md](../docs/ja/install.md)の手順と同じです。
+
+## echo-museと一緒に使う
+
+アプリIDが違う（`io.github.muserooms`と`jp.nuits.echomuse`）ので、両方を入れておけます。設定とペアリングは別々です。どちらも常駐して「Hey Muse」を待つため、マイクを取り合うことがあります。片方だけを使うときは、もう片方の「Hey Muse」をオフにするか、アプリを強制停止してください。
+
+## Windowsでのテスト
+
+`SecretKeyMoveTest`の3件と`WidgetMetaTest`の2件は、Windowsでは失敗します。Windowsの`File.renameTo`が、すでにあるファイルを置き換えられないためです。フォーク元のコードでも同じように失敗します。

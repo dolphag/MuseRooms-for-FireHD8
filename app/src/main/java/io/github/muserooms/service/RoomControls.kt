@@ -348,7 +348,7 @@ object RoomControls {
         if (ext !in VIDEO_EXT) throw CommandFailure("unsupported", "Actions are MP4 videos")
         val d = actionsDir()
         val existing = actionNames()
-        if (name !in existing && existing.size >= MAX_ACTIONS) throw CommandFailure("full", "Up to $MAX_ACTIONS actions; remove one first")
+        if (name !in existing && existing.size >= io.github.muserooms.hd8.Hd8Limits.MAX_ACTIONS) throw CommandFailure("full", "Up to ${io.github.muserooms.hd8.Hd8Limits.MAX_ACTIONS} actions; remove one first") // HD8
         if (!downloading.tryLock()) throw CommandFailure("busy", "Another file is being downloaded")
         try {
             val got = receive(session, path, MAX_VIDEO, d, ext)

@@ -21,7 +21,22 @@ internal data class DeviceProfile(
     /** コマンドの説明や各ガイドは「Echo Show」と書いているので、この端末のことだと Muse に伝える。 */
     val guideNote: String get() = if (isEchoShow) "" else " (aka \"Echo Show\")"
 
+    /**
+     * フォーク元のガイドの文面を、この端末の情報に差し替える。元の文面が変わって見つからない語は、そのまま残る。
+     * 上限の 4096 バイトを超えるとアプリが起動時に止まるので、そのときは元の文面を使う。
+     */
+    fun adaptGuide(guide: String): String {
+        if (isEchoShow) return guide
+        val adapted = guide
+            .replaceFirst("# Amazon Echo Show 5 (1st Gen)", "# $title")
+            .replaceFirst("on LineageOS 18.1 with", "on $os with")
+            .replaceFirst("two mics, a speaker", hardware)
+            .replaceFirst("- This device is your room", "- This device$guideNote is your room")
+        return if (adapted.toByteArray().size <= MAX_GUIDE_BYTES) adapted else guide
+    }
+
     companion object {
+        const val MAX_GUIDE_BYTES = 4096
         private const val MAX_NAME = 64
         private const val MAX_TITLE_BYTES = 28
         private const val SUFFIX = " (MuseRooms)"

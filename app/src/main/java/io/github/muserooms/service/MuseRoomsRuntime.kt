@@ -482,11 +482,11 @@ object MuseRoomsRuntime {
     private fun isCallGenActive(gen: Long): Boolean =
         gen != 0L && activeCallGen == gen
 
-    private fun deviceGuide(firstMsg: String): String = """# ${DeviceProfile.current.title}
+    private fun deviceGuide(firstMsg: String): String = """# Amazon Echo Show 5 (1st Gen)
 
-A smart display running MuseRooms v${io.github.muserooms.BuildConfig.VERSION_NAME} on ${DeviceProfile.current.os} with a ${ScreenGeometry.current.widthPx}x${ScreenGeometry.current.heightPx} touchscreen, ${DeviceProfile.current.hardware} and local Hey Muse wake-word detection.
+A smart display running MuseRooms v${io.github.muserooms.BuildConfig.VERSION_NAME} on LineageOS 18.1 with a ${ScreenGeometry.current.widthPx}x${ScreenGeometry.current.heightPx} touchscreen, two mics, a speaker and local Hey Muse wake-word detection.
 
-- This device${DeviceProfile.current.guideNote} is your room in MuseRooms (called ルーム, 部屋 or MuseRooms).
+- This device is your room in MuseRooms (called ルーム, 部屋 or MuseRooms).
 - Supports hands-free realtime voice conversations and live captions on screen.
 - MuseRooms can start realtime voice and video calls in side chats. The first text message creates the chat. MuseRooms then targets it by thread ID when starting a call. Users do not need to supply IDs. Never speak IDs.
 - When asked to use a side chat for calls, check `chat.list` for local names. For an existing name use `chat.switch`. To return to main, switch to Main. Use `chat.current` to distinguish the active call from the next one.
@@ -1216,6 +1216,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
     private fun previewJapanese() = appContext?.resources?.configuration?.locales?.get(0)?.language == "ja"
 
     fun applyUiPreview(mode: String) {
+        io.github.muserooms.hd8.CallTrouble.preview(mode) // HD8
         previewStream?.cancel()
         BluetoothMusic.previewForUi(mode == "now_playing")
         when (mode) {
@@ -1662,7 +1663,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
                             greeting = greeting,
                             overallTimeoutSec = CALL_LIMIT_SEC,
                             onRemoteCleanupFailed = cleanupFailure(session),
-                            onEvent = events::onVoice,
+                            onEvent = io.github.muserooms.hd8.CallTrouble.watch(callGen, events::onVoice), // HD8
                         )
                     }
                     synchronized(callLock) {
@@ -1675,6 +1676,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
                         admissionSent = call.admissionSent
                     }
                     CallDiagnostics.record("call", reason)
+                    io.github.muserooms.hd8.CallTrouble.finished(callGen, call) // HD8
                 }
 
                 val prewarmed = links.takePrewarmedVoiceLink(ownerKey, connectedVmId())
@@ -1726,6 +1728,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
             } catch (_: CancellationException) {
             } catch (e: Exception) {
                 CallDiagnostics.record("call", "failed")
+                io.github.muserooms.hd8.CallTrouble.failed(callGen, e) // HD8
                 Log.w(TAG, "Call failed: ${e.javaClass.simpleName}: ${e.message}")
                 if (isCallGenActive(callGen)) {
                     _state.update {
@@ -1754,6 +1757,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
                 } catch (_: Exception) {
                 }
                 if (endedAsActiveCall) {
+                    io.github.muserooms.hd8.CallTrouble.ended(callGen, _state.value) // HD8
                     resetCallState(SystemClock.elapsedRealtime() + POST_HANGUP_GUARD_MS)
                     EarconPlayer.playEndChime()
                     resumeAfterCall(500L)
@@ -2505,7 +2509,7 @@ When you enter MuseRooms, and whenever its version above changes, read each guid
             version = MuseApi.APP_VERSION,
             modelId = DeviceProfile.current.modelId,
             modelName = DeviceProfile.current.modelName,
-            guide = deviceGuide(s(R.string.chat_first_message, ChatTargets.FIRST_MESSAGE)),
+            guide = DeviceProfile.current.adaptGuide(deviceGuide(s(R.string.chat_first_message, ChatTargets.FIRST_MESSAGE))), // HD8
         )
 
     private val chat = ChatController(

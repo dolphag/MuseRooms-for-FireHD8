@@ -1,105 +1,72 @@
-# MuseRooms for Fire HD 8
+# MuseRooms
 
-Amazon Fire HD 8（第10世代）を、[Muse](https://muse.ai/)のスマートディスプレイにするAndroidアプリです。Echo Show 5向けの[muserooms/android](https://github.com/muserooms/android)をフォークし、Fire HD 8の画面とタブレットとしての使い方に合わせて直しています。
+[日本語](docs/ja/README.md)
 
-> 個人が作った非公式のフォークです。Meta、Amazon、フォーク元の開発者が作ったものでも、認めたものでもありません。
+MuseRooms turns a smart speaker with a screen into a Muse smart display. Say "Hey Muse" or tap the screen to talk to [Muse](https://muse.ai/) hands-free. Muse lives in a room on the standby screen, and the conversation shows as captions.
 
-![アバターの部屋と時計が出ている待機画面](docs/ja/images/home.jpg)
-
-画像はフォーク元のもので、Echo Show 5（960×480）の画面です。Fire HD 8でも横向きで表示します。縦向きには対応していません。
-
-## できること
-
-待機画面では、Museと一緒に作った部屋にアバターがいます。画面をタップするか「Hey Muse」と言うと、字幕付きで会話できます。ウィジェット、スマートフォンの音楽の再生カード、iPhoneの通知の表示など、機能はフォーク元のv0.3.3と同じです。詳しくは[フォーク元の説明](docs/ja/README.md)と[使い方](docs/ja/user-guide.md)を参照してください。
-
-## Fire HD 8向けに直したところ
-
-| 項目 | フォーク元（Echo Show 5向け） | このフォーク |
-| --- | --- | --- |
-| ウィジェットと再生中カード | 高さは960×480の画面に合わせて固定 | 横向きの1280×800の画面に合わせて、高さを伸ばす |
-| 画面の向き | 横向きの片方だけ | 左右どちらの横向きにも回る（縦向きには非対応） |
-| Museに伝える端末の情報 | 「Echo Show 5」で固定 | 端末名、型番、Androidのバージョンを端末から取得 |
-| ホームアプリ | いつもホームアプリの候補になる | キオスクを有効にしたときだけ候補になる |
-| マイクの音が届かないときの案内 | 本体上部のボタンを指す | Fire HD 8にはそのボタンがないので、文字だけで知らせる |
-| 新しいバージョンの確認先 | フォーク元 | このリポジトリ |
-
-画面全体の拡大には、フォーク元の仕組みをそのまま使っています。Echo Show 5で動かしたときの画面の大きさと端末の情報は、フォーク元と同じです。変更したファイルなどの詳細は[Fire HD 8で使う](docs/ja/fire-hd-8.md)にまとめています。
-
-## 動作を確認した環境
-
-| 項目 | 内容 |
+| | |
 | --- | --- |
-| 端末 | Fire HD 8 第10世代（`onyx`、1280×800） |
-| OS | LineageOS 18.1（Android 11） |
+| ![Standby screen with the avatar's room](docs/images/home.jpg) | ![Now-playing card for music from a phone](docs/images/music.jpg) |
+| Standby: the avatar's room and the clock | Music from your phone, with the avatar's music clip |
+| ![A conversation with captions](docs/images/call.jpg) | ![The last conversation beside Muse](docs/images/talk.jpg) |
+| A conversation with live captions | The last conversation; tap to talk |
+| ![iPhone notifications over the clock](docs/images/notices.jpg) | ![An incoming call on the iPhone](docs/images/incoming-call.jpg) |
+| The iPhone's notifications, with the app's icon | An incoming call on the iPhone, beside Muse |
 
-Android 11以降が必要なので、Fire OSのままでは動きません。LineageOSの入れ方は、このリポジトリでは扱いません。
+The time, track, conversation, notifications and caller in these screenshots are samples.
 
-次の動作は、Fire HD 8ではまだ確かめていません。
+## Install it on an Echo Show
 
-- 「Hey Muse」での呼びかけ
-- 画面を逆の横向きに回したときの表示
-- キオスク
-- 再起動したあとの自動起動
+**If you have an Echo Show 5, start with [muserooms/echo](https://github.com/muserooms/echo).** It guides you from an Echo Show as you buy it to talking with Muse: which models work, installing LineageOS, installing MuseRooms, pairing, and making it a machine only for Muse (a kiosk).
 
-## インストール
-
-ビルド済みのAPKは配布していないので、自分でビルドします。パソコンにAndroid Studio（Android SDKを含む）を入れ、端末のUSBデバッグをオンにしておきます。次はWindowsのPowerShellでの手順です。
-
-1. ソースコードを取得します。
-
-   ```powershell
-   git clone -b hd8 https://github.com/dolphag/muserooms-hd8.git
-   cd muserooms-hd8
-   ```
-
-2. ビルドします。
-
-   ```powershell
-   $env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
-   $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
-   .\gradlew.bat :app:assembleDebug
-   ```
-
-3. 端末をUSBでつなぎ、インストールして起動します。
-
-   ```powershell
-   $adb = "$env:ANDROID_HOME\platform-tools\adb.exe"
-   & $adb install -r -g app\build\outputs\apk\debug\app-debug.apk
-   & $adb shell appops set io.github.muserooms SYSTEM_ALERT_WINDOW allow
-   & $adb shell am start -n io.github.muserooms/.ui.MainActivity
-   ```
-
-4. 画面の案内に沿って、SDKトークンの登録とペアリングをします。手順は[インストール](docs/ja/install.md#セットアップとペアリング)にあります。
-
-自分でビルドしたアプリでは、アプリ内の「更新」を使えません。新しくするときは、`git pull`のあとに2と3をもう一度行います。設定とペアリングは残ります。
-
-## echo-museと一緒に使うとき
-
-[echo-muse](https://github.com/nuitsjp/echo-muse)とはアプリIDが違うので、同じ端末に両方を入れられます。ただし、どちらも常駐してマイクを使うため、片方に音が届かなくなることがあります。使わないほうは「設定」アプリから強制停止してください。
-
-## 文書
-
-| 文書 | 内容 |
+| What you want to do | Page |
 | --- | --- |
-| [Fire HD 8で使う](docs/ja/fire-hd-8.md) | このフォークの変更点、ビルド、Windowsでのテスト |
-| [使い方](docs/ja/user-guide.md) | 会話、部屋、ウィジェット、音楽、設定 |
-| [アバターの部屋](docs/ja/rooms.md) | Museに部屋を作ってもらう流れと頼み方 |
-| [セキュリティ](docs/ja/security.md) | 送る情報、保存する情報 |
-| [フォーク元の説明](docs/ja/README.md) | すべての機能と文書の一覧 |
-| [変更履歴](CHANGELOG.md) | バージョンごとの変更 |
+| Set up an Echo Show for the first time | [Set it up for the first time](https://github.com/muserooms/echo/blob/main/docs/setup.md) |
+| Make it a machine only for Muse | [Make it a kiosk](https://github.com/muserooms/echo/blob/main/docs/kiosk.md) |
+| Move to a new version | [Update](https://github.com/muserooms/echo/blob/main/docs/update.md) |
 
-「Fire HD 8で使う」以外は、フォーク元の文書を引き継いだものです。「Echo Show」と書かれているところは、Fire HD 8に読み替えてください。英語の説明は[フォーク元のREADME](https://github.com/muserooms/android#readme)にあります。
+If the device already runs Android 11 or later and you only need the app, get the signed APK from [GitHub Releases](https://github.com/muserooms/android/releases) and follow [docs/install.md](docs/install.md). The app is tuned best for a 960x480 screen, and is tested on an Echo Show 5, 1st generation, running LineageOS 18.1.
 
-## フォークの系譜
+## What it does
 
-1. [nuitsjp/echo-muse](https://github.com/nuitsjp/echo-muse)：Echo Show 5（第2世代）向けの元のアプリ
-2. [muserooms/android](https://github.com/muserooms/android)：アバターの部屋などを加えたフォーク
-3. このリポジトリ：Fire HD 8向けのフォーク
+| Feature | What it does |
+| --- | --- |
+| [The avatar's room](docs/rooms.md) | The standby screen shows your avatar in a room that Muse makes and changes with you. |
+| [Widgets](docs/widgets.md) and [notices](docs/notices.md) | Small panels that Muse makes for the standby screen, such as a morning news summary. |
+| [Bluetooth music](docs/bluetooth-music.md) | Music from your phone shows on a now-playing card; Muse can play, pause and skip. |
+| [Quick actions](docs/quick-actions.md) | "Hey Muse" and a short request ("next song", "volume down") runs on the device without opening a conversation. |
+| [Talk only while your phone is connected](docs/phone-gate.md) | An optional switch: calls start only while the device you set is connected over Bluetooth. An iPhone's incoming calls and notifications show on the screen. |
+| [Kiosk](docs/kiosk.md) ([set it up](https://github.com/muserooms/echo/blob/main/docs/kiosk.md)) | No system bars, all settings on one screen, sleep after idle time. |
 
-Museとの接続には、Metaの[Muse Gadget SDK](https://github.com/meta/muse-gadget-sdk)のフォークである[muserooms/muse-gadget-android](https://github.com/muserooms/muse-gadget-android)を使います。
+After you update the app or change the settings, or when Muse does not seem to know a feature or remembers it wrongly, ask it to "check what MuseRooms can do" first (「MuseRoomsの機能を確認して」). Muse then reads the device's guides again, and its answers match the device as it is now.
 
-## ライセンス
+## Documents
 
-[MIT](LICENSE)です。[nuitsjp/echo-muse](https://github.com/nuitsjp/echo-muse)と[muserooms/android](https://github.com/muserooms/android)のコード（MIT）と、Gradle Wrapper（Apache-2.0）を含みます。
+For people who use it:
 
-Museとその名前、アイコン、声、アバター、音はMetaのものです。このリポジトリに含むMuseのロゴと、接続時と切断時の音は、Meta Platforms, Inc.の著作物で、MITライセンスの対象ではありません。詳しくは[third-party-notices.md](docs/third-party-notices.md)を参照してください。
+| Document | Contents |
+| --- | --- |
+| [docs/install.md](docs/install.md) | Installing the APK, pairing, updating |
+| [docs/user-guide.md](docs/user-guide.md) | Talking, the room, widgets, music, settings |
+| [docs/rooms.md](docs/rooms.md) | Having Muse make its room: steps, example pictures, videos |
+| [docs/kiosk.md](docs/kiosk.md) | What the app does as a kiosk, and stopping it |
+| [docs/security.md](docs/security.md) | What is sent, what is stored, known gaps |
+
+For developers:
+
+| Document | Contents |
+| --- | --- |
+| [docs/development.md](docs/development.md) | Building, the repository layout, debug commands, releases |
+| [CHANGELOG.md](CHANGELOG.md) | Changes, by release |
+| [docs/fork-changes.md](docs/fork-changes.md) | Every change from [nuitsjp/echo-muse](https://github.com/nuitsjp/echo-muse) |
+| [AGENTS.md](AGENTS.md) | Rules for working on this repository |
+
+This repository is a fork of [nuitsjp/echo-muse](https://github.com/nuitsjp/echo-muse), which targets the 2nd generation (`cronos`); see also [echo-muse.dev](https://echo-muse.dev/en/). The Muse connection uses [muserooms/muse-gadget-android](https://github.com/muserooms/muse-gadget-android), a fork of Meta's [Muse Gadget SDK](https://github.com/meta/muse-gadget-sdk).
+
+## Notes
+
+The app does not send crash reports.
+
+## License
+
+[MIT](LICENSE). The repository also contains code from [nuitsjp/echo-muse](https://github.com/nuitsjp/echo-muse) (MIT) and the Gradle Wrapper (Apache-2.0). Muse and its name, icon, voice, avatar and sounds belong to Meta; this app is not made or endorsed by Meta. The Muse logo and the connect and disconnect sounds included in this repository are copyrighted works of Meta Platforms, Inc., and are not under the MIT License. See [docs/third-party-notices.md](docs/third-party-notices.md).

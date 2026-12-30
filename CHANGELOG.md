@@ -8,8 +8,6 @@ All notable changes to this fork are recorded here. The format follows
 
 ## [Unreleased]
 
-- Fire HD 8（1280×800、LineageOS 18.1）に対応しました。詳しくは[docs/ja/fire-hd-8.md](docs/ja/fire-hd-8.md)にあります。
-
 ## [0.3.3] - 2026-12-28
 
 - The "Latest" button fades away as soon as you scroll back down to the newest words; it stayed for

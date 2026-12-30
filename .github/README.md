@@ -1,0 +1,108 @@
+# MuseRooms for Fire HD 8
+
+Amazon Fire HD 8（第10世代）を、[Muse](https://muse.ai/)のスマートディスプレイにするAndroidアプリです。Echo Show 5向けの[muserooms/android](https://github.com/muserooms/android)をフォークし、Fire HD 8の画面とタブレットとしての使い方に合わせて直しています。
+
+> 個人が作った非公式のフォークです。Meta、Amazon、フォーク元の開発者が作ったものでも、認めたものでもありません。
+
+![アバターの部屋と時計が出ている待機画面](../docs/ja/images/home.jpg)
+
+画像はフォーク元のもので、Echo Show 5（960×480）の画面です。Fire HD 8でも横向きで表示します。縦向きには対応していません。
+
+## できること
+
+待機画面では、Museと一緒に作った部屋にアバターがいます。画面をタップするか「Hey Muse」と言うと、字幕付きで会話できます。ウィジェット、スマートフォンの音楽の再生カード、iPhoneの通知の表示など、機能はフォーク元のv0.3.3をもとにしています。詳しくは[フォーク元の説明](../docs/ja/README.md)と[使い方](../docs/ja/user-guide.md)を参照してください。
+
+## Fire HD 8向けに直したところ
+
+| 項目 | フォーク元（Echo Show 5向け） | このフォーク |
+| --- | --- | --- |
+| ウィジェットと再生中カード | 高さは960×480の画面に合わせて固定 | 横向きの1280×800の画面に合わせて、高さを伸ばす |
+| 画面の向き | 横向きの片方だけ | 左右どちらの横向きにも回る（縦向きには非対応） |
+| Museに伝える端末の情報 | 「Echo Show 5」で固定 | 端末名、型番、Androidのバージョンを端末から取得 |
+| ホームアプリ | いつもホームアプリの候補になる | キオスクを有効にしたときだけ候補になる |
+| マイクの音が届かないときの案内 | 本体上部のボタンを指す | Fire HD 8にはそのボタンがないので、文字だけで知らせる |
+| 利用上限などで会話できないとき | 画面に何も出ない | 理由を画面に出す |
+| 保存できるアクション（動画） | 16本 | 32本 |
+| 新しいバージョンの確認先 | フォーク元 | このリポジトリ |
+
+画面全体の拡大には、フォーク元の仕組みをそのまま使っています。Echo Show 5で動かしたときの画面の大きさと端末の情報は、フォーク元と同じです。変更したファイルなどの詳細は[Fire HD 8で使う](../hd8/fire-hd-8.md)にまとめています。
+
+## 動作を確認した環境
+
+| 項目 | 内容 |
+| --- | --- |
+| 端末 | Fire HD 8 第10世代（`onyx`、1280×800） |
+| OS | LineageOS 18.1（Android 11） |
+
+Android 11以降が必要なので、Fire OSのままでは動きません。LineageOSの入れ方は、このリポジトリでは扱いません。
+
+次の動作は、Fire HD 8ではまだ確かめていません。
+
+- 「Hey Muse」での呼びかけ
+- 画面を逆の横向きに回したときの表示
+- キオスク
+- 再起動したあとの自動起動
+
+## インストール
+
+ビルド済みのAPKは配布していないので、自分でビルドします。パソコンにAndroid Studio（Android SDKを含む）を入れ、端末のUSBデバッグをオンにしておきます。次はWindowsのPowerShellでの手順です。
+
+1. ソースコードを取得します。
+
+   ```powershell
+   git clone -b hd8 https://github.com/dolphag/muserooms-hd8.git
+   cd muserooms-hd8
+   ```
+
+2. ビルドします。
+
+   ```powershell
+   $env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
+   $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+   .\gradlew.bat :app:assembleDebug
+   ```
+
+3. 端末をUSBでつなぎ、インストールして起動します。
+
+   ```powershell
+   $adb = "$env:ANDROID_HOME\platform-tools\adb.exe"
+   & $adb install -r -g app\build\outputs\apk\debug\app-debug.apk
+   & $adb shell appops set io.github.muserooms SYSTEM_ALERT_WINDOW allow
+   & $adb shell am start -n io.github.muserooms/.ui.MainActivity
+   ```
+
+4. 画面の案内に沿って、SDKトークンの登録とペアリングをします。手順は[インストール](../docs/ja/install.md#セットアップとペアリング)にあります。
+
+自分でビルドしたアプリでは、アプリ内の「更新」を使えません。新しくするときは、`git pull`のあとに2と3をもう一度行います。設定とペアリングは残ります。
+
+## echo-museと一緒に使うとき
+
+[echo-muse](https://github.com/nuitsjp/echo-muse)とはアプリIDが違うので、同じ端末に両方を入れられます。ただし、どちらも常駐してマイクを使うため、片方に音が届かなくなることがあります。使わないほうは「設定」アプリから強制停止してください。
+
+## 文書
+
+| 文書 | 内容 |
+| --- | --- |
+| [Fire HD 8で使う](../hd8/fire-hd-8.md) | このフォークの変更点、ビルド、Windowsでのテスト |
+| [使い方](../docs/ja/user-guide.md) | 会話、部屋、ウィジェット、音楽、設定 |
+| [アバターの部屋](../docs/ja/rooms.md) | Museに部屋を作ってもらう流れと頼み方 |
+| [セキュリティ](../docs/ja/security.md) | 送る情報、保存する情報 |
+| [フォーク元の説明](../docs/ja/README.md) | すべての機能と文書の一覧 |
+| [変更履歴](../hd8/CHANGELOG.md) | このフォークの変更（フォーク元の変更は[CHANGELOG.md](../CHANGELOG.md)） |
+| [フォーク元の更新を取り込む](../hd8/upstream-sync.md) | 取り込みの手順と、改修の置き場所 |
+
+「Fire HD 8で使う」以外は、フォーク元の文書を引き継いだものです。「Echo Show」と書かれているところは、Fire HD 8に読み替えてください。英語の説明は[フォーク元のREADME](https://github.com/muserooms/android#readme)にあります。
+
+## フォークの系譜
+
+1. [nuitsjp/echo-muse](https://github.com/nuitsjp/echo-muse)：Echo Show 5（第2世代）向けの元のアプリ
+2. [muserooms/android](https://github.com/muserooms/android)：アバターの部屋などを加えたフォーク
+3. このリポジトリ：Fire HD 8向けのフォーク
+
+Museとの接続には、Metaの[Muse Gadget SDK](https://github.com/meta/muse-gadget-sdk)のフォークである[muserooms/muse-gadget-android](https://github.com/muserooms/muse-gadget-android)を使います。
+
+## ライセンス
+
+[MIT](../LICENSE)です。[nuitsjp/echo-muse](https://github.com/nuitsjp/echo-muse)と[muserooms/android](https://github.com/muserooms/android)のコード（MIT）と、Gradle Wrapper（Apache-2.0）を含みます。
+
+Museとその名前、アイコン、声、アバター、音はMetaのものです。このリポジトリに含むMuseのロゴと、接続時と切断時の音は、Meta Platforms, Inc.の著作物で、MITライセンスの対象ではありません。詳しくは[third-party-notices.md](../docs/third-party-notices.md)を参照してください。
