@@ -240,7 +240,7 @@ object AppUpdater {
 
     /** The version a release's page is for (".../releases/tag/v1.2.3"), or null for any other address. */
     fun versionOf(page: String): String? =
-        page.takeIf { TAG_PAGE.matches(it) }?.substringAfterLast('/')?.removePrefix("v")?.takeIf { parseVersion(it) != null }
+        page.takeIf { TAG_PAGE.matches(it) }?.substringAfterLast('/')?.removePrefix("v")?.takeIf { parseVersion(it) != null || io.github.muserooms.hd8.Hd8Version.parse(it) != null } // HD8
 
     /** The release from its list of checksums, which names the APK; null when it lists none. [publishedMs]: 0 when unknown. */
     fun releaseFrom(version: String, sumsUrl: String, sums: String, publishedMs: Long, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Release? {
@@ -258,6 +258,7 @@ object AppUpdater {
     }
 
     fun isNewer(candidate: String, current: String): Boolean {
+        io.github.muserooms.hd8.Hd8Version.isNewer(candidate, current)?.let { return it } // HD8
         val a = parseVersion(candidate) ?: return false
         val b = parseVersion(current) ?: return false
         for (i in 0..2) if (a[i] != b[i]) return a[i] > b[i]

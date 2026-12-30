@@ -33,6 +33,8 @@ git merge --ff-only sync/vX.Y.Z
 
 途中で止まったときは、直してから`git commit`で完了します。やめるときは、`git merge --abort`のあとに`git switch hd8`で戻り、`sync/vX.Y.Z`ブランチを削除します。
 
+取り込んだら、`hd8/release.txt`を`1`に戻します（[リリースを出す](release.md)）。
+
 ## 改修が消えない仕組み
 
 - **独自の処理は、フォーク元にないファイルに置きます。** コードは`app/src/main/java/io/github/muserooms/hd8/`、文言は`res/values*/hd8.xml`、文書は`hd8/`です。
@@ -50,7 +52,9 @@ git merge --ff-only sync/vX.Y.Z
 | `service/RoomControls.kt` | アクションの上限 |
 | `screen/ScreenGeometry.kt` | ウィジェットの高さ |
 | `kiosk/Kiosk.kt`、`AndroidManifest.xml` | `HomeAlias`、`sensorLandscape`、Spotifyの`<queries>` |
-| `app/build.gradle.kts` | `UPDATE_REPOSITORY` |
+| `app/build.gradle.kts` | `UPDATE_REPOSITORY`、バージョンに足す番号 |
+| `service/AppUpdater.kt` | `Hd8Version`の呼び出し2か所 |
+| `.github/workflows/` | `release.yml`を止める条件、`ci.yml`のブランチ、`actions.lock`の`hd8-release.yml` |
 | `.gitattributes` | 照合用テキストの改行 |
 | `ScreenGeometryTest.kt`、`ScreenTextGoldenTest.kt` | ウィジェットの高さの期待値 |
 

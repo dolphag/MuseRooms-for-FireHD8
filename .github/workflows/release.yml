@@ -11,6 +11,7 @@ permissions:
 
 jobs:
   release:
+    if: github.repository == 'muserooms/android' # HD8: このフォークのリリースは hd8-release.yml で作る
     name: Build and publish the release APK
     runs-on: ubuntu-latest
     steps:

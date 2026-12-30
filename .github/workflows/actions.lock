@@ -7,6 +7,10 @@ workflows:
         - 'actions/checkout@v7'
         - 'actions/setup-java@v6'
         - 'gradle/actions@v6'
+    '.github/workflows/hd8-release.yml':
+        - 'actions/checkout@v7'
+        - 'actions/setup-java@v6'
+        - 'gradle/actions@v6'
     '.github/workflows/release.yml':
         - 'actions/checkout@v7'
         - 'actions/setup-java@v6'

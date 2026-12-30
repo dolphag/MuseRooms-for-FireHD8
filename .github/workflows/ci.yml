@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, hd8] # HD8
   pull_request:
   workflow_dispatch:
 
